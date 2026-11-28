@@ -48,7 +48,7 @@ class LocalRFFModel(BaseModel):
         Sorted list of atomic numbers present in the dataset.
     repr_params : dict, optional
         Extra keyword arguments forwarded to
-        :func:`~kernelforge._ext.fchl19_repr.generate_fchl_acsf_and_gradients`.
+        :func:`~kernelforge.representations.fchl19.generate_with_gradients`.
 
     Examples
     --------

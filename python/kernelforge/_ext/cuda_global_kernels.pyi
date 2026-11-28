@@ -1,31 +1,4 @@
-"""CUDA-accelerated Gaussian kernel functions for global molecular descriptors.
-
-Mirrors the CPU ``global_kernels`` module but operates on CUDA (GPU) tensors.
-All functions accept and return ``torch.Tensor`` objects on the same CUDA device.
-
-Functions
----------
-kernel_gaussian_full_symm(X, dX, sigma)
-    Build the symmetric (N*(1+D))² energy+force kernel matrix for training.
-
-kernel_gaussian_full_symm_rfp(X, dX, sigma)
-    Build the energy+force kernel matrix directly in RFP packed format
-    (TRANSR=N, UPLO=U).  No dense BIG×BIG intermediate is allocated.
-
-kernel_gaussian_full_matvec(X_q, dX_q, X_t, alpha_E, alpha_desc_F, sigma)
-    Contracted E+F inference using the J^T·alpha trick (no full K_test_train
-    materialisation).
-
-kernel_gaussian_symm_rfp(X, sigma)
-    Build the energy-only N×N Gaussian kernel matrix in RFP packed format.
-
-rfp_potrf(K_rfp, N, l2)
-    Cholesky factorisation of an RFP matrix (with optional diagonal shift l2).
-    Returns *info* (0 = success).
-
-rfp_potrs(L_rfp, B)
-    Triangular solve with Cholesky factor from rfp_potrf.  B is overwritten
-    with the solution X."""
+"""CUDA Gaussian kernels for global descriptors (private; use kernelforge.cuda.kernels.global_)."""
 
 import torch
 

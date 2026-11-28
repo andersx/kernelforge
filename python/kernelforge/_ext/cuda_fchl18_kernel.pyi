@@ -1,17 +1,4 @@
-"""CUDA-accelerated FCHL18 scalar kernels.
-
-Current scope:
-- fp32 and fp64
-- rectangular energy-only kernel_gaussian
-- symmetric energy-only kernel_gaussian_symm (upper triangle + mirror)
-- symmetric RFP kernel_gaussian_symm_rfp (TRANSR='N', UPLO='U')
-- Jacobian kernel_gaussian_jacobian (dK/dR of the query molecules)
-- Jacobian-T kernel_gaussian_jacobian_t (transposed store layout)
-- Gradient kernel_gaussian_gradient (single-query, CPU G layout)
-- Hessian kernel_gaussian_hessian (d2K/dR_A dR_B)
-- Symmetric Hessian kernel_gaussian_hessian_symm / _symm_rfp
-- Full combined kernel_gaussian_full / _symm / _symm_rfp
-- operates on precomputed FCHL18 representations already resident on GPU"""
+"""CUDA FCHL18 kernels (private; use kernelforge.cuda.kernels.fchl18)."""
 
 import torch
 

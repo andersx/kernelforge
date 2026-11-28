@@ -4,7 +4,7 @@ Architecture
 ------------
 energy_and_force training:
   1. Build invdist X (N,M), dX (N,D,M) on GPU (float32) via cuda_invdist_repr.
-  2. Call ``cuda_global_kernels.kernel_gaussian_full_symm_rfp`` (GPU, float32)
+  2. Call ``cuda_global_kernels.kernel_full_symm_rfp`` (GPU, float32)
      to build K_full in RFP packed format (TRANSR=N, UPLO=L).
      BIG = N*(1+D); buffer size = BIG*(BIG+1)/2 floats (50% vs dense).
   3. Cholesky-factorize in-place with ``rfp_potrf`` (GPU, float32, cuSolver).
@@ -16,7 +16,7 @@ energy_and_force training:
 
 energy_only training:
   1. Build invdist X (N,M) on GPU (float32) via cuda_invdist_repr.
-  2. Call ``cuda_global_kernels.kernel_gaussian_symm_rfp`` (GPU, float32)
+  2. Call ``cuda_global_kernels.kernel_symm_rfp`` (GPU, float32)
      to build the N*N kernel in RFP packed format.
   3. Cholesky-factorize in-place with ``cuda_global_kernels.rfp_potrf``
      (GPU, float32, cuSolver); fall back to CPU float64 if factorisation fails.
@@ -24,7 +24,7 @@ energy_only training:
   5. Store X_train (float64) and alpha (float64) for CPU inference.
 
 Inference:
-  energy_and_force: ``cuda_global_kernels.kernel_gaussian_full_matvec`` (GPU).
+  energy_and_force: ``cuda_global_kernels.kernel_full_matvec`` (GPU).
   energy_only: ``global_kernels.kernel`` + Jacobian kernel (CPU).
 """
 
@@ -145,7 +145,7 @@ class CudaGlobalKRRModel(BaseModel):
     Supports two training modes:
 
     ``energy_and_force``
-        GPU float32 RFP kernel assembly (``kernel_gaussian_full_symm_rfp``)
+        GPU float32 RFP kernel assembly (``kernel_full_symm_rfp``)
         with in-place Cholesky via cuSolver (``rfp_potrf`` / ``rfp_potrs``).
         Uses 50% less VRAM than the equivalent dense matrix.  Raises
         ``RuntimeError`` immediately if the float32 factorisation fails.
@@ -239,7 +239,7 @@ class CudaGlobalKRRModel(BaseModel):
                 sigma=float(self.sigma),
             )
             del X_cuda
-            _t("Step 2  kernel_gaussian_symm_rfp (GPU)")
+            _t("Step 2  kernel_symm_rfp (GPU)")
 
             # Step 3: in-place Cholesky + triangular solve (GPU float32)
             info = _ext.rfp_potrf(K_rfp, N, l2=float(self.l2))  # type: ignore[union-attr]
@@ -346,7 +346,7 @@ class CudaGlobalKRRModel(BaseModel):
             dX_cuda,
             sigma=float(self.sigma),
         )
-        _t("Step 2  kernel_gaussian_full_symm_rfp (GPU)")
+        _t("Step 2  kernel_full_symm_rfp (GPU)")
 
         # ---- Step 3: GPU RFP Cholesky solve (float32) ----
         info = _ext.rfp_potrf(K_rfp, BIG, l2=float(self.l2))  # type: ignore[union-attr]
@@ -479,7 +479,7 @@ class CudaGlobalKRRModel(BaseModel):
         compute_energy: bool = True,
         compute_forces: bool = True,
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-        """CPU inference via kernel_gaussian + Jacobian kernel."""
+        """CPU inference via kernel + Jacobian kernel."""
         from kernelforge.kernels import global_ as global_kernels
 
         n_test = len(coords_list)
@@ -533,7 +533,7 @@ class CudaGlobalKRRModel(BaseModel):
                 self._alpha_desc_F_cuda,
                 sigma=float(self.sigma),
             )
-            _tp("kernel_gaussian_full_matvec (GPU)")
+            _tp("kernel_full_matvec (GPU)")
 
             E_pred = (
                 E_cuda.cpu().numpy().astype(np.float64)

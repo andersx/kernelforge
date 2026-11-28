@@ -101,8 +101,7 @@ py::array_t<double> kernel_gaussian_full_py(
         throw std::invalid_argument("coords_A_list and z_A_list must have the same length");
     if (static_cast<int>(z_B_list.size()) != N_B)
         throw std::invalid_argument("coords_B_list and z_B_list must have the same length");
-    if (N_A == 0 || N_B == 0)
-        throw std::invalid_argument("kernel_gaussian_full: empty molecule list");
+    if (N_A == 0 || N_B == 0) throw std::invalid_argument("kernel_full: empty molecule list");
 
     // Parse molecules
     std::vector<kf::fchl18::MolData> mols_A(N_A), mols_B(N_B);
@@ -335,7 +334,7 @@ py::array_t<double> kernel_gaussian_full_symm_py(
     const int nm = static_cast<int>(coords_list.size());
     if (static_cast<int>(z_list.size()) != nm)
         throw std::invalid_argument("coords_list and z_list must have the same length");
-    if (nm == 0) throw std::invalid_argument("kernel_gaussian_full_symm: empty molecule list");
+    if (nm == 0) throw std::invalid_argument("kernel_full_symm: empty molecule list");
 
     std::vector<kf::fchl18::MolData> mols(nm);
     for (int a = 0; a < nm; ++a)
@@ -491,7 +490,7 @@ py::array_t<double> kernel_gaussian_full_symm_rfp_py(
     const int nm = static_cast<int>(coords_list.size());
     if (static_cast<int>(z_list.size()) != nm)
         throw std::invalid_argument("coords_list and z_list must have the same length");
-    if (nm == 0) throw std::invalid_argument("kernel_gaussian_full_symm_rfp: empty molecule list");
+    if (nm == 0) throw std::invalid_argument("kernel_full_symm_rfp: empty molecule list");
 
     std::vector<kf::fchl18::MolData> mols(nm);
     for (int a = 0; a < nm; ++a)
@@ -654,7 +653,7 @@ py::tuple kernel_gaussian_full_matvec_py(
     if (static_cast<int>(z_A_list.size()) != N_A || static_cast<int>(z_B_list.size()) != N_B)
         throw std::invalid_argument("coords/z list size mismatch");
     if (N_A == 0 || N_B == 0)
-        throw std::invalid_argument("kernel_gaussian_full_matvec: empty molecule list");
+        throw std::invalid_argument("kernel_full_matvec: empty molecule list");
     if (alpha_E.ndim() != 1 || alpha_E.shape(0) != N_B)
         throw std::invalid_argument("alpha_E must have shape (N_B,)");
 

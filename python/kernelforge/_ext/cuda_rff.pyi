@@ -1,4 +1,4 @@
-"""CUDA Random Fourier Features for global descriptors (FP32)."""
+"""CUDA random Fourier features (private; use kernelforge.cuda.rff)."""
 
 from collections.abc import Sequence
 

@@ -615,41 +615,41 @@ static py::array_t<double> compute_alpha_desc_py(
 
 // ---- J^T·α trick: hessian_matvec ----
 static py::array_t<double> hessian_matvec_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> X_q,         // (N_q, M)
-    py::array_t<double, py::array::c_style | py::array::forcecast> dX_q,        // (N_q, D, M)
-    py::array_t<double, py::array::c_style | py::array::forcecast> X_t,         // (N_t, M)
-    py::array_t<double, py::array::c_style | py::array::forcecast> alpha_desc,  // (N_t, M)
+    py::array_t<double, py::array::c_style | py::array::forcecast> X1,          // (n1, M)
+    py::array_t<double, py::array::c_style | py::array::forcecast> dX1,         // (n1, D, M)
+    py::array_t<double, py::array::c_style | py::array::forcecast> X2,          // (n2, M)
+    py::array_t<double, py::array::c_style | py::array::forcecast> alpha_desc,  // (n2, M)
     double sigma
 ) {
-    if (X_q.ndim() != 2) throw std::invalid_argument("X_q must be 2D (N_q,M).");
-    if (dX_q.ndim() != 3) throw std::invalid_argument("dX_q must be 3D (N_q,D,M).");
-    if (X_t.ndim() != 2) throw std::invalid_argument("X_t must be 2D (N_t,M).");
-    if (alpha_desc.ndim() != 2) throw std::invalid_argument("alpha_desc must be 2D (N_t,M).");
+    if (X1.ndim() != 2) throw std::invalid_argument("X1 must be 2D (n1,M).");
+    if (dX1.ndim() != 3) throw std::invalid_argument("dX1 must be 3D (n1,D,M).");
+    if (X2.ndim() != 2) throw std::invalid_argument("X2 must be 2D (n2,M).");
+    if (alpha_desc.ndim() != 2) throw std::invalid_argument("alpha_desc must be 2D (n2,M).");
     if (!(sigma > 0.0)) throw std::invalid_argument("sigma must be > 0.");
 
-    const auto N_q = static_cast<std::size_t>(X_q.shape(0));
-    const auto M = static_cast<std::size_t>(X_q.shape(1));
-    const auto N_t = static_cast<std::size_t>(X_t.shape(0));
-    const auto D = static_cast<std::size_t>(dX_q.shape(1));
+    const auto n1 = static_cast<std::size_t>(X1.shape(0));
+    const auto M = static_cast<std::size_t>(X1.shape(1));
+    const auto n2 = static_cast<std::size_t>(X2.shape(0));
+    const auto D = static_cast<std::size_t>(dX1.shape(1));
 
-    if (static_cast<std::size_t>(X_t.shape(1)) != M)
-        throw std::invalid_argument("X_t.shape[1] must equal X_q.shape[1] (M).");
-    if (static_cast<std::size_t>(dX_q.shape(0)) != N_q)
-        throw std::invalid_argument("dX_q.shape[0] must equal N_q.");
-    if (static_cast<std::size_t>(dX_q.shape(2)) != M)
-        throw std::invalid_argument("dX_q.shape[2] must equal M.");
-    if (static_cast<std::size_t>(alpha_desc.shape(0)) != N_t)
-        throw std::invalid_argument("alpha_desc.shape[0] must equal N_t.");
+    if (static_cast<std::size_t>(X2.shape(1)) != M)
+        throw std::invalid_argument("X2.shape[1] must equal X1.shape[1] (M).");
+    if (static_cast<std::size_t>(dX1.shape(0)) != n1)
+        throw std::invalid_argument("dX1.shape[0] must equal n1.");
+    if (static_cast<std::size_t>(dX1.shape(2)) != M)
+        throw std::invalid_argument("dX1.shape[2] must equal M.");
+    if (static_cast<std::size_t>(alpha_desc.shape(0)) != n2)
+        throw std::invalid_argument("alpha_desc.shape[0] must equal n2.");
     if (static_cast<std::size_t>(alpha_desc.shape(1)) != M)
         throw std::invalid_argument("alpha_desc.shape[1] must equal M.");
 
-    const double *X_qp = X_q.unchecked<2>().data(0, 0);
-    const double *dX_qp = dX_q.unchecked<3>().data(0, 0, 0);
-    const double *X_tp = X_t.unchecked<2>().data(0, 0);
+    const double *X_qp = X1.unchecked<2>().data(0, 0);
+    const double *dX_qp = dX1.unchecked<3>().data(0, 0, 0);
+    const double *X_tp = X2.unchecked<2>().data(0, 0);
     const double *adp = alpha_desc.unchecked<2>().data(0, 0);
 
-    // Output (N_q, D)
-    py::array_t<double> F({static_cast<py::ssize_t>(N_q), static_cast<py::ssize_t>(D)});
+    // Output (n1, D)
+    py::array_t<double> F({static_cast<py::ssize_t>(n1), static_cast<py::ssize_t>(D)});
     auto Fv = F.mutable_unchecked<2>();
 
     {
@@ -659,8 +659,8 @@ static py::array_t<double> hessian_matvec_py(
             dX_qp,
             X_tp,
             adp,
-            N_q,
-            N_t,
+            n1,
+            n2,
             M,
             D,
             sigma,
@@ -672,33 +672,33 @@ static py::array_t<double> hessian_matvec_py(
 
 // ---- J^T·α trick: jacobian_t_matvec ----
 static py::array_t<double> jacobian_t_matvec_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> X_q,         // (N_q, M)
-    py::array_t<double, py::array::c_style | py::array::forcecast> X_t,         // (N_t, M)
-    py::array_t<double, py::array::c_style | py::array::forcecast> alpha_desc,  // (N_t, M)
+    py::array_t<double, py::array::c_style | py::array::forcecast> X1,          // (n1, M)
+    py::array_t<double, py::array::c_style | py::array::forcecast> X2,          // (n2, M)
+    py::array_t<double, py::array::c_style | py::array::forcecast> alpha_desc,  // (n2, M)
     double sigma
 ) {
-    if (X_q.ndim() != 2) throw std::invalid_argument("X_q must be 2D (N_q,M).");
-    if (X_t.ndim() != 2) throw std::invalid_argument("X_t must be 2D (N_t,M).");
-    if (alpha_desc.ndim() != 2) throw std::invalid_argument("alpha_desc must be 2D (N_t,M).");
+    if (X1.ndim() != 2) throw std::invalid_argument("X1 must be 2D (n1,M).");
+    if (X2.ndim() != 2) throw std::invalid_argument("X2 must be 2D (n2,M).");
+    if (alpha_desc.ndim() != 2) throw std::invalid_argument("alpha_desc must be 2D (n2,M).");
     if (!(sigma > 0.0)) throw std::invalid_argument("sigma must be > 0.");
 
-    const auto N_q = static_cast<std::size_t>(X_q.shape(0));
-    const auto M = static_cast<std::size_t>(X_q.shape(1));
-    const auto N_t = static_cast<std::size_t>(X_t.shape(0));
+    const auto n1 = static_cast<std::size_t>(X1.shape(0));
+    const auto M = static_cast<std::size_t>(X1.shape(1));
+    const auto n2 = static_cast<std::size_t>(X2.shape(0));
 
-    if (static_cast<std::size_t>(X_t.shape(1)) != M)
-        throw std::invalid_argument("X_t.shape[1] must equal X_q.shape[1] (M).");
-    if (static_cast<std::size_t>(alpha_desc.shape(0)) != N_t)
-        throw std::invalid_argument("alpha_desc.shape[0] must equal N_t.");
+    if (static_cast<std::size_t>(X2.shape(1)) != M)
+        throw std::invalid_argument("X2.shape[1] must equal X1.shape[1] (M).");
+    if (static_cast<std::size_t>(alpha_desc.shape(0)) != n2)
+        throw std::invalid_argument("alpha_desc.shape[0] must equal n2.");
     if (static_cast<std::size_t>(alpha_desc.shape(1)) != M)
         throw std::invalid_argument("alpha_desc.shape[1] must equal M.");
 
-    const double *X_qp = X_q.unchecked<2>().data(0, 0);
-    const double *X_tp = X_t.unchecked<2>().data(0, 0);
+    const double *X_qp = X1.unchecked<2>().data(0, 0);
+    const double *X_tp = X2.unchecked<2>().data(0, 0);
     const double *adp = alpha_desc.unchecked<2>().data(0, 0);
 
-    // Output (N_q,)
-    py::array_t<double> E({static_cast<py::ssize_t>(N_q)});
+    // Output (n1,)
+    py::array_t<double> E({static_cast<py::ssize_t>(n1)});
     auto Ev = E.mutable_unchecked<1>();
 
     {
@@ -707,8 +707,8 @@ static py::array_t<double> jacobian_t_matvec_py(
             X_qp,
             X_tp,
             adp,
-            N_q,
-            N_t,
+            n1,
+            n2,
             M,
             sigma,
             Ev.mutable_data(0)
@@ -719,47 +719,47 @@ static py::array_t<double> jacobian_t_matvec_py(
 
 // ---- J^T·α trick: full_matvec ----
 static std::tuple<py::array_t<double>, py::array_t<double>> full_matvec_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> X_q,           // (N_q, M)
-    py::array_t<double, py::array::c_style | py::array::forcecast> dX_q,          // (N_q, D, M)
-    py::array_t<double, py::array::c_style | py::array::forcecast> X_t,           // (N_t, M)
-    py::array_t<double, py::array::c_style | py::array::forcecast> alpha_E,       // (N_t,)
-    py::array_t<double, py::array::c_style | py::array::forcecast> alpha_desc_F,  // (N_t, M)
+    py::array_t<double, py::array::c_style | py::array::forcecast> X1,          // (n1, M)
+    py::array_t<double, py::array::c_style | py::array::forcecast> dX1,         // (n1, D, M)
+    py::array_t<double, py::array::c_style | py::array::forcecast> X2,          // (n2, M)
+    py::array_t<double, py::array::c_style | py::array::forcecast> alpha_E,     // (n2,)
+    py::array_t<double, py::array::c_style | py::array::forcecast> alpha_desc,  // (n2, M)
     double sigma
 ) {
-    if (X_q.ndim() != 2) throw std::invalid_argument("X_q must be 2D (N_q,M).");
-    if (dX_q.ndim() != 3) throw std::invalid_argument("dX_q must be 3D (N_q,D,M).");
-    if (X_t.ndim() != 2) throw std::invalid_argument("X_t must be 2D (N_t,M).");
-    if (alpha_E.ndim() != 1) throw std::invalid_argument("alpha_E must be 1D (N_t,).");
-    if (alpha_desc_F.ndim() != 2) throw std::invalid_argument("alpha_desc_F must be 2D (N_t,M).");
+    if (X1.ndim() != 2) throw std::invalid_argument("X1 must be 2D (n1,M).");
+    if (dX1.ndim() != 3) throw std::invalid_argument("dX1 must be 3D (n1,D,M).");
+    if (X2.ndim() != 2) throw std::invalid_argument("X2 must be 2D (n2,M).");
+    if (alpha_E.ndim() != 1) throw std::invalid_argument("alpha_E must be 1D (n2,).");
+    if (alpha_desc.ndim() != 2) throw std::invalid_argument("alpha_desc must be 2D (n2,M).");
     if (!(sigma > 0.0)) throw std::invalid_argument("sigma must be > 0.");
 
-    const auto N_q = static_cast<std::size_t>(X_q.shape(0));
-    const auto M = static_cast<std::size_t>(X_q.shape(1));
-    const auto N_t = static_cast<std::size_t>(X_t.shape(0));
-    const auto D = static_cast<std::size_t>(dX_q.shape(1));
+    const auto n1 = static_cast<std::size_t>(X1.shape(0));
+    const auto M = static_cast<std::size_t>(X1.shape(1));
+    const auto n2 = static_cast<std::size_t>(X2.shape(0));
+    const auto D = static_cast<std::size_t>(dX1.shape(1));
 
-    if (static_cast<std::size_t>(X_t.shape(1)) != M)
-        throw std::invalid_argument("X_t.shape[1] must equal X_q.shape[1] (M).");
-    if (static_cast<std::size_t>(dX_q.shape(0)) != N_q)
-        throw std::invalid_argument("dX_q.shape[0] must equal N_q.");
-    if (static_cast<std::size_t>(dX_q.shape(2)) != M)
-        throw std::invalid_argument("dX_q.shape[2] must equal M.");
-    if (static_cast<std::size_t>(alpha_E.shape(0)) != N_t)
-        throw std::invalid_argument("alpha_E.shape[0] must equal N_t.");
-    if (static_cast<std::size_t>(alpha_desc_F.shape(0)) != N_t)
-        throw std::invalid_argument("alpha_desc_F.shape[0] must equal N_t.");
-    if (static_cast<std::size_t>(alpha_desc_F.shape(1)) != M)
-        throw std::invalid_argument("alpha_desc_F.shape[1] must equal M.");
+    if (static_cast<std::size_t>(X2.shape(1)) != M)
+        throw std::invalid_argument("X2.shape[1] must equal X1.shape[1] (M).");
+    if (static_cast<std::size_t>(dX1.shape(0)) != n1)
+        throw std::invalid_argument("dX1.shape[0] must equal n1.");
+    if (static_cast<std::size_t>(dX1.shape(2)) != M)
+        throw std::invalid_argument("dX1.shape[2] must equal M.");
+    if (static_cast<std::size_t>(alpha_E.shape(0)) != n2)
+        throw std::invalid_argument("alpha_E.shape[0] must equal n2.");
+    if (static_cast<std::size_t>(alpha_desc.shape(0)) != n2)
+        throw std::invalid_argument("alpha_desc.shape[0] must equal n2.");
+    if (static_cast<std::size_t>(alpha_desc.shape(1)) != M)
+        throw std::invalid_argument("alpha_desc.shape[1] must equal M.");
 
-    const double *X_qp = X_q.unchecked<2>().data(0, 0);
-    const double *dX_qp = dX_q.unchecked<3>().data(0, 0, 0);
-    const double *X_tp = X_t.unchecked<2>().data(0, 0);
+    const double *X_qp = X1.unchecked<2>().data(0, 0);
+    const double *dX_qp = dX1.unchecked<3>().data(0, 0, 0);
+    const double *X_tp = X2.unchecked<2>().data(0, 0);
     const double *aEp = alpha_E.unchecked<1>().data(0);
-    const double *adFp = alpha_desc_F.unchecked<2>().data(0, 0);
+    const double *adFp = alpha_desc.unchecked<2>().data(0, 0);
 
     // Outputs
-    py::array_t<double> E({static_cast<py::ssize_t>(N_q)});
-    py::array_t<double> F({static_cast<py::ssize_t>(N_q), static_cast<py::ssize_t>(D)});
+    py::array_t<double> E({static_cast<py::ssize_t>(n1)});
+    py::array_t<double> F({static_cast<py::ssize_t>(n1), static_cast<py::ssize_t>(D)});
     auto Ev = E.mutable_unchecked<1>();
     auto Fv = F.mutable_unchecked<2>();
 
@@ -771,8 +771,8 @@ static std::tuple<py::array_t<double>, py::array_t<double>> full_matvec_py(
             X_tp,
             aEp,
             adFp,
-            N_q,
-            N_t,
+            n1,
+            n2,
             M,
             D,
             sigma,

@@ -1,10 +1,4 @@
-"""GPU-accelerated FCHL19 ACSF representation generator (FP32).
-
-Computes the FCHL19 representation for a batch of molecules in parallel on
-the GPU.  The input tensors must already reside on a CUDA device.
-
-The convention for Q (element indices), basis construction (Rs2/Rs3/Ts), and
-three_body_weight normalisation is identical to the CPU ``fchl19_repr`` module."""
+"""CUDA FCHL19 descriptors (private; use kernelforge.cuda.representations.fchl19)."""
 
 import torch
 

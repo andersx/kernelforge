@@ -131,8 +131,8 @@ class GlobalRFFModel(BaseModel):
                 msg = "dX is None in energy_and_force fit — internal error"
                 raise RuntimeError(msg)
             F_flat = forces.ravel()
-            # rff_full's energy features produce predictions with a sign flip vs
-            # the gramian targets: rff_full @ w ≈ [-E; F].  Store y_train with the
+            # full's energy features produce predictions with a sign flip vs
+            # the gramian targets: full @ w ≈ [-E; F].  Store y_train with the
             # same sign convention ([-E; F]) so training scores compare correctly.
             y_tr = np.concatenate([-energies, F_flat])
             ZtZ_rfp, ZtY = full_gramian_rfp(X, dX, W, b, energies, F_flat)

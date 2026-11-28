@@ -61,7 +61,7 @@ py::array_t<double> kernel_gaussian_jacobian_py(
 
     if (static_cast<int>(z_A_list.size()) != N_A)
         throw std::invalid_argument("coords_A_list and z_A_list must have the same length");
-    if (N_A == 0) throw std::invalid_argument("kernel_gaussian_jacobian: empty query set");
+    if (N_A == 0) throw std::invalid_argument("kernel_jacobian: empty query set");
 
     // Parse A molecules
     std::vector<std::vector<double>> coords_A(static_cast<std::size_t>(N_A));

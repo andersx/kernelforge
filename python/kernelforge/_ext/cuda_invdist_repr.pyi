@@ -1,4 +1,4 @@
-"""GPU batched inverse-distance representation and Jacobian (FP32)."""
+"""CUDA inverse-distance descriptors (private; use kernelforge.cuda.representations.invdist)."""
 
 import torch
 

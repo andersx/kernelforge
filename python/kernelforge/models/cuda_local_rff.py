@@ -31,7 +31,7 @@ def _require_cuda() -> None:
     require("cuda_rff", "cuda_global_kernels")
 
 
-def _require_cuda_solvers() -> None:
+def _require_cuda_linalg() -> None:
     require("cuda_linalg")
 
 
@@ -442,7 +442,7 @@ class CudaLocalRFFModel(BaseModel):
             )
             raise ValueError(msg)
         if self.solver in ("svd", "qr", "gels", "svdr"):
-            _require_cuda_solvers()
+            _require_cuda_linalg()
         if mode in ("energy_only", "energy_and_force") and energies is None:
             msg = f"energies must be provided for {mode} mode"
             raise ValueError(msg)
@@ -565,9 +565,9 @@ class CudaLocalRFFModel(BaseModel):
                     b_cuda,
                     chunk_size=int(self.chunk_size),
                 )
-                _t("Step 3  rff_gradient_elemental (G col-major)")
+                _t("Step 3  gradient_elemental (G col-major)")
                 weights_cuda = _solve_direct(G_cuda, F_cuda, k_eff)
-                _t(f"Step 4  cuda_solve_{self.solver} (force_only)")
+                _t(f"Step 4  cuda.linalg.solve_{self.solver} (force_only)")
                 del G_cuda
             elif mode == "energy_and_force":
                 if forces is None or dX_cuda is None or Y_cuda is None:
@@ -583,7 +583,7 @@ class CudaLocalRFFModel(BaseModel):
                     W_cuda,
                     b_cuda,
                 )
-                _t("Step 3a rff_features_elemental (Z col-major)")
+                _t("Step 3a features_elemental (Z col-major)")
                 G_cuda = _rff_ext._gradient_elemental_col_major(
                     X_cuda,
                     dX5_cuda,
@@ -593,13 +593,13 @@ class CudaLocalRFFModel(BaseModel):
                     b_cuda,
                     chunk_size=int(self.chunk_size),
                 )
-                _t("Step 3b rff_gradient_elemental (G col-major)")
+                _t("Step 3b gradient_elemental (G col-major)")
                 ZG_cuda = torch.cat([Z_cuda, G_cuda], dim=1)
                 EF_cuda = torch.cat([Y_cuda, F_cuda], dim=0)
                 del Z_cuda, G_cuda
                 _t("Step 3c cat [Z;G] col-major and [E;F]")
                 weights_cuda = _solve_direct(ZG_cuda, EF_cuda, k_eff)
-                _t(f"Step 4  cuda_solve_{self.solver} (E+F)")
+                _t(f"Step 4  cuda.linalg.solve_{self.solver} (E+F)")
                 del ZG_cuda, EF_cuda
             else:
                 if Y_cuda is None:
@@ -612,9 +612,9 @@ class CudaLocalRFFModel(BaseModel):
                     W_cuda,
                     b_cuda,
                 )
-                _t("Step 3  rff_features_elemental (materialize Z col-major)")
+                _t("Step 3  features_elemental (materialize Z col-major)")
                 weights_cuda = _solve_direct(Z_cuda, Y_cuda, k_eff)
-                _t(f"Step 4  cuda_solve_{self.solver} (energy_only)")
+                _t(f"Step 4  cuda.linalg.solve_{self.solver} (energy_only)")
                 del Z_cuda
         elif mode == "force_only":
             if forces is None or dX_cuda is None:
@@ -633,7 +633,7 @@ class CudaLocalRFFModel(BaseModel):
                 b_cuda,
                 chunk_size=int(self.chunk_size),
             )
-            _t("Step 3  rff_gradient_elemental (G col-major)")
+            _t("Step 3  gradient_elemental (G col-major)")
             GtG = G_cuda @ G_cuda.mT
             GtG.diagonal().add_(float(self.l2))
             GtF = G_cuda @ F_cuda
@@ -662,7 +662,7 @@ class CudaLocalRFFModel(BaseModel):
                 energy_chunk=int(self.chunk_size),
                 force_chunk=int(self.chunk_size),
             )
-            _t("Step 3  rff_full_gramian_elemental_rfp")
+            _t("Step 3  full_gramian_elemental_rfp")
             rhs = ZtY.unsqueeze(-1)
             _t("Step 4a build RHS view")
             info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
@@ -688,7 +688,7 @@ class CudaLocalRFFModel(BaseModel):
                 Y_cuda,
                 chunk_size=int(self.chunk_size),
             )
-            _t("Step 3  rff_gramian_elemental_rfp")
+            _t("Step 3  gramian_elemental_rfp")
             rhs = ZtY.unsqueeze(-1)
             _t("Step 4a build RHS view")
             info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
@@ -803,7 +803,7 @@ class CudaLocalRFFModel(BaseModel):
                 self._weights_cuda,
                 chunk_size=int(self.chunk_size),
             )
-            _tp("rff_predict_energy_elemental (GPU)")
+            _tp("predict_energy_elemental (GPU)")
             E_pred: NDArray[np.float64] = E_cuda.cpu().numpy().astype(np.float64)
         else:
             E_pred = np.zeros(len(coords_list), dtype=np.float64)
@@ -832,7 +832,7 @@ class CudaLocalRFFModel(BaseModel):
                 int(force_topology["total_grads"]),
                 chunk_size=int(self.chunk_size),
             )
-            _tp("rff_predict_force_elemental (GPU)")
+            _tp("predict_force_elemental (GPU)")
             F_pred = F_cuda.cpu().numpy().astype(np.float64)
         elif compute_forces:
             # Energy-only: zero placeholder for default callers (legacy shape contract).

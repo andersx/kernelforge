@@ -1,4 +1,4 @@
-"""GPU FCHL18 representation generation (fp32 / fp64)."""
+"""CUDA FCHL18 representations (private; use kernelforge.cuda.representations.fchl18)."""
 
 import torch
 

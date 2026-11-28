@@ -148,9 +148,9 @@ class CudaFCHL18KRRModel(BaseModel):
       still returned as float64 numpy arrays.
 
     Mirrors ``FCHL18KRRModel`` training modes:
-      - ``energy_only``      — ``kernel_gaussian_symm`` / ``_symm_rfp``
-      - ``force_only``       — ``kernel_gaussian_hessian_symm_rfp``
-      - ``energy_and_force`` — ``kernel_gaussian_full_symm_rfp``
+      - ``energy_only``      — ``kernel_symm`` / ``_symm_rfp``
+      - ``force_only``       — ``kernel_hessian_symm_rfp``
+      - ``energy_and_force`` — ``kernel_full_symm_rfp``
 
     ``kernel_params`` may include ``use_alchemy`` (default ``False``),
     ``alchemy_period_width`` and ``alchemy_group_width`` (both default ``1.6``)

@@ -191,7 +191,7 @@ class CudaGlobalRFFModel(BaseModel):
                 b_np.astype(np.float64),
                 F_flat,
             )
-            _t("Step 3  rff_gradient_gramian_symm_rfp (CPU)")
+            _t("Step 3  gradient_gramian_rfp (CPU)")
             weights_np = linalg.solve_cholesky_rfp(GtG_rfp, GtF, l2=self.l2).astype(np.float32)
             weights_cuda = torch.from_numpy(weights_np).cuda().contiguous()
             _t("Step 4  cho_solve_rfp (CPU) + H2D weights")
@@ -223,7 +223,7 @@ class CudaGlobalRFFModel(BaseModel):
                 energy_chunk=int(self.chunk_size),
                 force_chunk=int(self.chunk_size),
             )
-            _t("Step 3  rff_full_gramian_symm_rfp (GPU, RFP)")
+            _t("Step 3  full_gramian_rfp (GPU, RFP)")
             rhs = ZtY.unsqueeze(-1)
             _t("Step 4a build RHS view")
             info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
@@ -270,7 +270,7 @@ class CudaGlobalRFFModel(BaseModel):
                 Y_cuda,
                 chunk_size=int(self.chunk_size),
             )
-            _t("Step 3  rff_gramian_symm_rfp (GPU, RFP)")
+            _t("Step 3  gramian_rfp (GPU, RFP)")
             rhs = ZtY.unsqueeze(-1)
             _t("Step 4a build RHS view")
             info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
@@ -362,7 +362,7 @@ class CudaGlobalRFFModel(BaseModel):
                 self._weights_cuda,
                 chunk_size=int(self.chunk_size),
             )
-            _tp("rff_predict_energy (GPU)")
+            _tp("predict_energy (GPU)")
             E_pred: NDArray[np.float64] = E_cuda.cpu().numpy().astype(np.float64)
         else:
             E_pred = np.zeros(len(coords_list), dtype=np.float64)
@@ -375,7 +375,7 @@ class CudaGlobalRFFModel(BaseModel):
                 self._weights_cuda,
                 chunk_size=int(self.chunk_size),
             )
-            _tp("rff_predict_force (GPU)")
+            _tp("predict_force (GPU)")
             F_pred = F_cuda.cpu().numpy().astype(np.float64)
         else:
             F_pred = np.empty(0, dtype=np.float64)

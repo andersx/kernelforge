@@ -84,6 +84,18 @@ def _model_fit_predict(kwargs: dict[str, Any], cls_name: str, mode: str) -> Thun
 # optional kwarg transform and output transform.  Doubles as the migration guide.
 # ---------------------------------------------------------------------------
 
+#: v1 -> v2 argument names of the CUDA local-kernel bindings (private cached paths too).
+_CUDA_LOCAL_ARGS = {
+    "X_q": "X1",
+    "dX_q": "dX1",
+    "Q_q": "Z1",
+    "N_q": "N1",
+    "X_t": "X2",
+    "Q_t": "Z2",
+    "N_t": "N2",
+    "alpha_desc_F": "alpha_desc",
+}
+
 _SWAP_UPLO = {"U": "L", "L": "U", "u": "L", "l": "U"}
 
 
@@ -510,16 +522,17 @@ V2_MAP: dict[str, V2] = {
         },
     ),
     "cuda_local_kernels.precompute_train": V2(
-        "kernelforge._ext.cuda_local_kernels._precompute_train"
+        "kernelforge._ext.cuda_local_kernels._precompute_train", _CUDA_LOCAL_ARGS
     ),
     "cuda_local_kernels.kernel_gaussian_full_matvec_cached": V2(
-        "kernelforge._ext.cuda_local_kernels._kernel_full_matvec_cached"
+        "kernelforge._ext.cuda_local_kernels._kernel_full_matvec_cached", _CUDA_LOCAL_ARGS
     ),
     "cuda_local_kernels.kernel_gaussian_full_matvec_cached_graph": V2(
-        "kernelforge._ext.cuda_local_kernels._kernel_full_matvec_cached_graph"
+        "kernelforge._ext.cuda_local_kernels._kernel_full_matvec_cached_graph", _CUDA_LOCAL_ARGS
     ),
     "cuda_local_kernels.kernel_gaussian_full_matvec_cached_graph_with_offsets": V2(
-        "kernelforge._ext.cuda_local_kernels._kernel_full_matvec_cached_graph_with_offsets"
+        "kernelforge._ext.cuda_local_kernels._kernel_full_matvec_cached_graph_with_offsets",
+        _CUDA_LOCAL_ARGS,
     ),
     "cuda_fchl18_repr.generate": V2("kernelforge._ext.cuda_fchl18_repr.generate", {"coords": "R"}),
     "cuda_fchl19_repr.generate_fchl_acsf": V2(

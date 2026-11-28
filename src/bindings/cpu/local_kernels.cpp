@@ -1657,9 +1657,9 @@ E : ndarray, shape (n1,)
            py::array_t<double, py::array::c_style | py::array::forcecast>
                alpha_E,
            py::array_t<double, py::array::c_style | py::array::forcecast>
-               alpha_desc_F,
+               alpha_desc,
            double sigma) -> py::tuple {
-            if (x1.ndim() != 3 || dx1.ndim() != 4 || x2.ndim() != 3 || alpha_desc_F.ndim() != 3 ||
+            if (x1.ndim() != 3 || dx1.ndim() != 4 || x2.ndim() != 3 || alpha_desc.ndim() != 3 ||
                 alpha_E.ndim() != 1 || q1.ndim() != 2 || q2.ndim() != 2 || n1.ndim() != 1 ||
                 n2.ndim() != 1)
                 throw std::invalid_argument("shape error");
@@ -1674,9 +1674,9 @@ E : ndarray, shape (n1,)
                 dx1.shape(3) != 3 * max_atoms1)
                 throw std::invalid_argument("dX1 shape mismatch");
             if (x2.shape(2) != rep_size) throw std::invalid_argument("X2 rep_size mismatch");
-            if (alpha_desc_F.shape(0) != nm2 || alpha_desc_F.shape(1) != max_atoms2 ||
-                alpha_desc_F.shape(2) != rep_size)
-                throw std::invalid_argument("alpha_desc_F shape mismatch");
+            if (alpha_desc.shape(0) != nm2 || alpha_desc.shape(1) != max_atoms2 ||
+                alpha_desc.shape(2) != rep_size)
+                throw std::invalid_argument("alpha_desc shape mismatch");
             if (alpha_E.shape(0) != nm2) throw std::invalid_argument("alpha_E length mismatch");
             if (q1.shape(0) != nm1 || q1.shape(1) != max_atoms1)
                 throw std::invalid_argument("Q1 shape mismatch");
@@ -1702,7 +1702,7 @@ E : ndarray, shape (n1,)
                     x1.data(),
                     dx1.data(),
                     x2.data(),
-                    alpha_desc_F.data(),
+                    alpha_desc.data(),
                     alpha_E.data(),
                     q1.data(),
                     q2.data(),

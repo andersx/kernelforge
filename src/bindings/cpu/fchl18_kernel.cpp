@@ -406,7 +406,7 @@ static py::array_t<double> kernel_gaussian_jacobian_t_py(
     if (x_test.ndim() != 4 || x_test.shape(2) != 5)
         throw std::invalid_argument("X_test must be 4-D with shape (N_test, max_size, 5, max_size)"
         );
-    if (N_train == 0) throw std::invalid_argument("kernel_gaussian_jacobian_t: empty training set");
+    if (N_train == 0) throw std::invalid_argument("kernel_jacobian_t: empty training set");
 
     const int N_test = static_cast<int>(x_test.shape(0));
     const int max_size = static_cast<int>(x_test.shape(1));

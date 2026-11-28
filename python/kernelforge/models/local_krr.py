@@ -42,7 +42,7 @@ class LocalKRRModel(BaseModel):
         Used to build element-indexed Q arrays.
     repr_params : dict, optional
         Extra keyword arguments forwarded to
-        :func:`~kernelforge._ext.fchl19_repr.generate_fchl_acsf_and_gradients`,
+        :func:`~kernelforge.representations.fchl19.generate_with_gradients`,
         e.g. ``nRs2``, ``nRs3``, ``rcut``, ``eta2``, ...
 
     Examples
@@ -151,7 +151,7 @@ class LocalKRRModel(BaseModel):
             F_neg = -forces  # (n_train, n_atoms*3)  dE/dR = -F
             y_tr = np.concatenate([energies, F_neg.ravel()])
             K_rfp = local_kernels.kernel_full_symm_rfp(X, dX, Q_krr, N, sigma=self.sigma)
-            _t("Step 2  kernel_gaussian_full_symm_rfp (CPU)")
+            _t("Step 2  kernel_full_symm_rfp (CPU)")
             self._y_train = y_tr
             self._alpha = linalg.solve_cholesky_rfp(K_rfp, y_tr, l2=self.l2)
             _t("Step 3  cho_solve_rfp (CPU, f64)")

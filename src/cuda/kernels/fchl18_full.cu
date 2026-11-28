@@ -175,7 +175,7 @@ void kernel_gaussian_full_cu_impl(
     const FullParams &P
 ) {
     if (nm1 <= 0 || nm2 <= 0 || d_a_rows <= 0 || d_b_cols <= 0) {
-        throw std::invalid_argument("kernel_gaussian_full: empty molecule set");
+        throw std::invalid_argument("kernel_full: empty molecule set");
     }
 
     const int full_rows = nm1 + d_a_rows;
@@ -334,7 +334,7 @@ void kernel_gaussian_full_symm_cu_impl(
     int nm, int max_size, int D, const FullParams &P
 ) {
     if (nm <= 0 || D <= 0) {
-        throw std::invalid_argument("kernel_gaussian_full_symm: empty molecule set");
+        throw std::invalid_argument("kernel_full_symm: empty molecule set");
     }
 
     const int BIG = nm + D;
@@ -455,7 +455,7 @@ void kernel_gaussian_full_symm_rfp_cu_impl(
     int nm, int max_size, int D, const FullParams &P
 ) {
     if (nm <= 0 || D <= 0) {
-        throw std::invalid_argument("kernel_gaussian_full_symm_rfp: empty molecule set");
+        throw std::invalid_argument("kernel_full_symm_rfp: empty molecule set");
     }
 
     const int BIG = nm + D;

@@ -4,21 +4,21 @@
 //
 // Exposed Python functions (module: cuda_global_kernels):
 //
-//   kernel_gaussian_full_symm(X, dX, sigma)
+//   kernel_full_symm(X, dX, sigma)
 //       X   : (N, M)    float32 CUDA tensor
 //       dX  : (N, D, M) float32 CUDA tensor
 //       sigma: float
 //       → K_full : (N*(1+D), N*(1+D)) float32 CUDA tensor, fully symmetric
 //
-//   kernel_gaussian_full_matvec(X_q, dX_q, X_t, alpha_E, alpha_desc_F, sigma)
-//       X_q          : (N_q, M)    float32 CUDA
-//       dX_q         : (N_q, D, M) float32 CUDA
-//       X_t          : (N_t, M)    float32 CUDA
-//       alpha_E      : (N_t,)      float32 CUDA
-//       alpha_desc_F : (N_t, M)    float32 CUDA  [= Σ_d J_t[m,d,:] * alpha_F[m,d]]
+//   kernel_full_matvec(X1, dX1, X2, alpha_E, alpha_desc, sigma)
+//       X1          : (n1, M)    float32 CUDA
+//       dX1         : (n1, D, M) float32 CUDA
+//       X2          : (n2, M)    float32 CUDA
+//       alpha_E      : (n2,)      float32 CUDA
+//       alpha_desc : (n2, M)    float32 CUDA  [= Σ_d J_t[m,d,:] * alpha_F[m,d]]
 //       sigma        : float
-//       → (E_pred : (N_q,) float32 CUDA,
-//          F_pred : (N_q, D) float32 CUDA)
+//       → (E_pred : (n1,) float32 CUDA,
+//          F_pred : (n1, D) float32 CUDA)
 
 #include "cuda/kernels/global_kernels.hpp"
 
@@ -42,7 +42,7 @@ static void check_cuda_float32(const torch::Tensor &t, const char *name) {
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_symm
+// kernel_full_symm
 // ---------------------------------------------------------------------------
 
 torch::Tensor kernel_gaussian_full_symm(
@@ -86,61 +86,61 @@ torch::Tensor kernel_gaussian_full_symm(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_matvec
+// kernel_full_matvec
 // ---------------------------------------------------------------------------
 
 std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
-    torch::Tensor X_q,           // (N_q, M)
-    torch::Tensor dX_q,          // (N_q, D, M)
-    torch::Tensor X_t,           // (N_t, M)
-    torch::Tensor alpha_E,       // (N_t,)
-    torch::Tensor alpha_desc_F,  // (N_t, M)
+    torch::Tensor X1,          // (n1, M)
+    torch::Tensor dX1,         // (n1, D, M)
+    torch::Tensor X2,          // (n2, M)
+    torch::Tensor alpha_E,     // (n2,)
+    torch::Tensor alpha_desc,  // (n2, M)
     double sigma
 ) {
-    check_cuda_float32(X_q, "X_q");
-    check_cuda_float32(dX_q, "dX_q");
-    check_cuda_float32(X_t, "X_t");
+    check_cuda_float32(X1, "X1");
+    check_cuda_float32(dX1, "dX1");
+    check_cuda_float32(X2, "X2");
     check_cuda_float32(alpha_E, "alpha_E");
-    check_cuda_float32(alpha_desc_F, "alpha_desc_F");
+    check_cuda_float32(alpha_desc, "alpha_desc");
 
-    TORCH_CHECK(X_q.dim() == 2, "X_q must be 2-D (N_q, M)");
-    TORCH_CHECK(dX_q.dim() == 3, "dX_q must be 3-D (N_q, D, M)");
-    TORCH_CHECK(X_t.dim() == 2, "X_t must be 2-D (N_t, M)");
-    TORCH_CHECK(alpha_E.dim() == 1, "alpha_E must be 1-D (N_t,)");
-    TORCH_CHECK(alpha_desc_F.dim() == 2, "alpha_desc_F must be 2-D (N_t, M)");
+    TORCH_CHECK(X1.dim() == 2, "X1 must be 2-D (n1, M)");
+    TORCH_CHECK(dX1.dim() == 3, "dX1 must be 3-D (n1, D, M)");
+    TORCH_CHECK(X2.dim() == 2, "X2 must be 2-D (n2, M)");
+    TORCH_CHECK(alpha_E.dim() == 1, "alpha_E must be 1-D (n2,)");
+    TORCH_CHECK(alpha_desc.dim() == 2, "alpha_desc must be 2-D (n2, M)");
     TORCH_CHECK(sigma > 0.0, "sigma must be positive");
 
-    int N_q = (int)X_q.size(0);
-    int M = (int)X_q.size(1);
-    int D = (int)dX_q.size(1);
-    int N_t = (int)X_t.size(0);
+    int n1 = (int)X1.size(0);
+    int M = (int)X1.size(1);
+    int D = (int)dX1.size(1);
+    int n2 = (int)X2.size(0);
 
-    TORCH_CHECK(dX_q.size(0) == N_q, "dX_q.size(0) must equal N_q");
-    TORCH_CHECK(dX_q.size(2) == M, "dX_q.size(2) must equal M");
-    TORCH_CHECK(X_t.size(1) == M, "X_t.size(1) must equal M");
-    TORCH_CHECK(alpha_E.size(0) == N_t, "alpha_E.size(0) must equal N_t");
-    TORCH_CHECK(alpha_desc_F.size(0) == N_t, "alpha_desc_F.size(0) must equal N_t");
-    TORCH_CHECK(alpha_desc_F.size(1) == M, "alpha_desc_F.size(1) must equal M");
+    TORCH_CHECK(dX1.size(0) == n1, "dX1.size(0) must equal n1");
+    TORCH_CHECK(dX1.size(2) == M, "dX1.size(2) must equal M");
+    TORCH_CHECK(X2.size(1) == M, "X2.size(1) must equal M");
+    TORCH_CHECK(alpha_E.size(0) == n2, "alpha_E.size(0) must equal n2");
+    TORCH_CHECK(alpha_desc.size(0) == n2, "alpha_desc.size(0) must equal n2");
+    TORCH_CHECK(alpha_desc.size(1) == M, "alpha_desc.size(1) must equal M");
 
     // Allocate outputs
-    auto opts = X_q.options();
-    auto E_pred = torch::empty({N_q}, opts);
-    auto F_pred = torch::empty({N_q, D}, opts);
+    auto opts = X1.options();
+    auto E_pred = torch::empty({n1}, opts);
+    auto F_pred = torch::empty({n1, D}, opts);
 
-    // Reshape dX_q: (N_q, D, M) → (N_q*D, M)
-    auto dXT_q = dX_q.reshape({(long long)N_q * D, M});
+    // Reshape dX1: (n1, D, M) → (n1*D, M)
+    auto dXT_q = dX1.reshape({(long long)n1 * D, M});
 
     kf::cuda::global::kernel_gaussian_full_matvec_cu(
-        X_q.data_ptr<float>(),
+        X1.data_ptr<float>(),
         dXT_q.data_ptr<float>(),
-        X_t.data_ptr<float>(),
+        X2.data_ptr<float>(),
         alpha_E.data_ptr<float>(),
-        alpha_desc_F.data_ptr<float>(),
+        alpha_desc.data_ptr<float>(),
         E_pred.data_ptr<float>(),
         F_pred.data_ptr<float>(),
         (float)sigma,
-        N_q,
-        N_t,
+        n1,
+        n2,
         M,
         D
     );
@@ -149,7 +149,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_symm_rfp
+// kernel_full_symm_rfp
 // ---------------------------------------------------------------------------
 
 torch::Tensor kernel_gaussian_full_symm_rfp(
@@ -191,7 +191,7 @@ torch::Tensor kernel_gaussian_full_symm_rfp(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_symm_rfp
+// kernel_symm_rfp
 // ---------------------------------------------------------------------------
 
 torch::Tensor kernel_gaussian_symm_rfp(

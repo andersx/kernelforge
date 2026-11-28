@@ -3,7 +3,7 @@
 //
 // Exposed Python functions (module: cuda_local_kernels):
 //
-//   kernel_gaussian_full_symm(X, dX, Q, N, sigma)
+//   kernel_full_symm(X, dX, Q, N, sigma)
 //       X   : (nm, max_atoms, rep)                float32 CUDA
 //       dX  : (nm, max_atoms, rep, 3*max_atoms)   float32 CUDA
 //       Q   : (nm, max_atoms)                     int32   CUDA
@@ -17,9 +17,9 @@
 //       alpha_F : (naq,)                            float32 CUDA
 //       → alpha_desc : (nm, max_atoms, rep) float32 CUDA
 //
-//   kernel_gaussian_full_matvec(X_q,dX_q,Q_q,N_q, X_t,Q_t,N_t, alpha_E,alpha_desc_F, sigma)
-//       → (E_pred : (nm_q,) float32 CUDA,
-//          F_pred : (naq_q,) float32 CUDA)
+//   kernel_full_matvec(X1,dX1,Z1,N1, X2,Z2,N2, alpha_E,alpha_desc, sigma)
+//       → (E_pred : (n1,) float32 CUDA,
+//          F_pred : (naq1,) float32 CUDA)
 
 #include "cuda/kernels/local_kernels.hpp"
 
@@ -49,7 +49,7 @@ static void check_cuda_int32(const torch::Tensor &t, const char *name) {
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_symm
+// kernel_full_symm
 // ---------------------------------------------------------------------------
 
 torch::Tensor kernel_gaussian_full_symm_local(
@@ -111,7 +111,7 @@ torch::Tensor kernel_gaussian_full_symm_local(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_symm_rfp (energy+force in RFP packed format)
+// kernel_full_symm_rfp (energy+force in RFP packed format)
 // ---------------------------------------------------------------------------
 
 torch::Tensor kernel_gaussian_full_symm_rfp_local(
@@ -173,7 +173,7 @@ torch::Tensor kernel_gaussian_full_symm_rfp_local(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_symm (energy-only K_EE)
+// kernel_symm (energy-only K_EE)
 // ---------------------------------------------------------------------------
 
 torch::Tensor kernel_gaussian_symm_local(
@@ -212,7 +212,7 @@ torch::Tensor kernel_gaussian_symm_local(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_symm_rfp (energy-only K_EE in RFP packed format)
+// kernel_symm_rfp (energy-only K_EE in RFP packed format)
 // ---------------------------------------------------------------------------
 
 torch::Tensor kernel_gaussian_symm_rfp_local(
@@ -252,48 +252,48 @@ torch::Tensor kernel_gaussian_symm_rfp_local(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_rect (energy-only rectangular K_EE)
+// kernel (energy-only rectangular K_EE)
 // ---------------------------------------------------------------------------
 
 torch::Tensor kernel_gaussian_rect_local(
-    torch::Tensor X_q,  // (nm_q, max_atoms_q, rep)
-    torch::Tensor Q_q,  // (nm_q, max_atoms_q)
-    torch::Tensor N_q,  // (nm_q,)
-    torch::Tensor X_t,  // (nm_t, max_atoms_t, rep)
-    torch::Tensor Q_t,  // (nm_t, max_atoms_t)
-    torch::Tensor N_t,  // (nm_t,)
+    torch::Tensor X1,  // (n1, max_atoms1, rep)
+    torch::Tensor Z1,  // (n1, max_atoms1)
+    torch::Tensor N1,  // (n1,)
+    torch::Tensor X2,  // (n2, max_atoms2, rep)
+    torch::Tensor Z2,  // (n2, max_atoms2)
+    torch::Tensor N2,  // (n2,)
     double sigma
 ) {
-    check_cuda_float32(X_q, "X_q");
-    check_cuda_int32(Q_q, "Q_q");
-    check_cuda_int32(N_q, "N_q");
-    check_cuda_float32(X_t, "X_t");
-    check_cuda_int32(Q_t, "Q_t");
-    check_cuda_int32(N_t, "N_t");
+    check_cuda_float32(X1, "X1");
+    check_cuda_int32(Z1, "Z1");
+    check_cuda_int32(N1, "N1");
+    check_cuda_float32(X2, "X2");
+    check_cuda_int32(Z2, "Z2");
+    check_cuda_int32(N2, "N2");
 
-    int nm_q = (int)X_q.size(0);
-    int max_atoms_q = (int)X_q.size(1);
-    int rep_size = (int)X_q.size(2);
-    int nm_t = (int)X_t.size(0);
-    int max_atoms_t = (int)X_t.size(1);
+    int n1 = (int)X1.size(0);
+    int max_atoms1 = (int)X1.size(1);
+    int rep_size = (int)X1.size(2);
+    int n2 = (int)X2.size(0);
+    int max_atoms2 = (int)X2.size(1);
 
-    TORCH_CHECK(X_t.size(2) == rep_size, "rep_size must match between X_q and X_t");
+    TORCH_CHECK(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
 
-    auto KEE = torch::zeros({nm_q, nm_t}, X_q.options());
+    auto KEE = torch::zeros({n1, n2}, X1.options());
 
     kf::cuda::local::kernel_gaussian_rect_local_cu(
-        X_q.data_ptr<float>(),
-        Q_q.data_ptr<int>(),
-        N_q.data_ptr<int>(),
-        X_t.data_ptr<float>(),
-        Q_t.data_ptr<int>(),
-        N_t.data_ptr<int>(),
+        X1.data_ptr<float>(),
+        Z1.data_ptr<int>(),
+        N1.data_ptr<int>(),
+        X2.data_ptr<float>(),
+        Z2.data_ptr<int>(),
+        N2.data_ptr<int>(),
         KEE.data_ptr<float>(),
         (float)sigma,
-        nm_q,
-        nm_t,
-        max_atoms_q,
-        max_atoms_t,
+        n1,
+        n2,
+        max_atoms1,
+        max_atoms2,
         rep_size
     );
 
@@ -344,82 +344,82 @@ torch::Tensor compute_alpha_desc_local(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_matvec
+// kernel_full_matvec
 // ---------------------------------------------------------------------------
 
 std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec_local(
-    torch::Tensor X_q,         // (nm_q, max_atoms_q, rep)
-    torch::Tensor dX_q,        // (nm_q, max_atoms_q, rep, 3*max_atoms_q)
-    torch::Tensor Q_q,         // (nm_q, max_atoms_q)
-    torch::Tensor N_q,         // (nm_q,)
-    torch::Tensor X_t,         // (nm_t, max_atoms_t, rep)
-    torch::Tensor Q_t,         // (nm_t, max_atoms_t)
-    torch::Tensor N_t,         // (nm_t,)
-    torch::Tensor alpha_E,     // (nm_t,)
-    torch::Tensor alpha_desc,  // (nm_t, max_atoms_t, rep)
+    torch::Tensor X1,          // (n1, max_atoms1, rep)
+    torch::Tensor dX1,         // (n1, max_atoms1, rep, 3*max_atoms1)
+    torch::Tensor Z1,          // (n1, max_atoms1)
+    torch::Tensor N1,          // (n1,)
+    torch::Tensor X2,          // (n2, max_atoms2, rep)
+    torch::Tensor Z2,          // (n2, max_atoms2)
+    torch::Tensor N2,          // (n2,)
+    torch::Tensor alpha_E,     // (n2,)
+    torch::Tensor alpha_desc,  // (n2, max_atoms2, rep)
     double sigma
 ) {
-    check_cuda_float32(X_q, "X_q");
-    check_cuda_float32(dX_q, "dX_q");
-    check_cuda_int32(Q_q, "Q_q");
-    check_cuda_int32(N_q, "N_q");
-    check_cuda_float32(X_t, "X_t");
-    check_cuda_int32(Q_t, "Q_t");
-    check_cuda_int32(N_t, "N_t");
+    check_cuda_float32(X1, "X1");
+    check_cuda_float32(dX1, "dX1");
+    check_cuda_int32(Z1, "Z1");
+    check_cuda_int32(N1, "N1");
+    check_cuda_float32(X2, "X2");
+    check_cuda_int32(Z2, "Z2");
+    check_cuda_int32(N2, "N2");
     check_cuda_float32(alpha_E, "alpha_E");
     check_cuda_float32(alpha_desc, "alpha_desc");
 
-    TORCH_CHECK(X_q.dim() == 3, "X_q must be 3-D");
-    TORCH_CHECK(dX_q.dim() == 4, "dX_q must be 4-D");
-    TORCH_CHECK(Q_q.dim() == 2, "Q_q must be 2-D");
-    TORCH_CHECK(N_q.dim() == 1, "N_q must be 1-D");
-    TORCH_CHECK(X_t.dim() == 3, "X_t must be 3-D");
-    TORCH_CHECK(Q_t.dim() == 2, "Q_t must be 2-D");
-    TORCH_CHECK(N_t.dim() == 1, "N_t must be 1-D");
+    TORCH_CHECK(X1.dim() == 3, "X1 must be 3-D");
+    TORCH_CHECK(dX1.dim() == 4, "dX1 must be 4-D");
+    TORCH_CHECK(Z1.dim() == 2, "Z1 must be 2-D");
+    TORCH_CHECK(N1.dim() == 1, "N1 must be 1-D");
+    TORCH_CHECK(X2.dim() == 3, "X2 must be 3-D");
+    TORCH_CHECK(Z2.dim() == 2, "Z2 must be 2-D");
+    TORCH_CHECK(N2.dim() == 1, "N2 must be 1-D");
     TORCH_CHECK(alpha_E.dim() == 1, "alpha_E must be 1-D");
     TORCH_CHECK(alpha_desc.dim() == 3, "alpha_desc must be 3-D");
     TORCH_CHECK(sigma > 0.0, "sigma must be positive");
 
-    int nm_q = (int)X_q.size(0);
-    int max_atoms_q = (int)X_q.size(1);
-    int rep_size = (int)X_q.size(2);
-    int nm_t = (int)X_t.size(0);
-    int max_atoms_t = (int)X_t.size(1);
+    int n1 = (int)X1.size(0);
+    int max_atoms1 = (int)X1.size(1);
+    int rep_size = (int)X1.size(2);
+    int n2 = (int)X2.size(0);
+    int max_atoms2 = (int)X2.size(1);
 
-    TORCH_CHECK(X_t.size(2) == rep_size, "rep_size must match between X_q and X_t");
+    TORCH_CHECK(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
 
-    // Compute naq_q = 3 * sum(N_q)
-    auto N_q_cpu = N_q.cpu();
+    // Compute naq1 = 3 * sum(N1)
+    auto N_q_cpu = N1.cpu();
     const int *Nq_ptr = N_q_cpu.data_ptr<int>();
-    int naq_q = 0;
-    for (int m = 0; m < nm_q; m++) {
+    int naq1 = 0;
+    for (int m = 0; m < n1; m++) {
         int n = Nq_ptr[m];
-        if (n > 0) naq_q += 3 * n;
+        if (n > 0) naq1 += 3 * n;
     }
 
-    auto opts = X_q.options();
-    auto E_pred = torch::zeros({nm_q}, opts);
-    auto F_pred = torch::zeros({naq_q}, opts);
+    auto opts = X1.options();
+    auto E_pred = torch::zeros({n1}, opts);
+    auto F_pred = torch::zeros({naq1}, opts);
 
     kf::cuda::local::kernel_gaussian_full_matvec_local_cu(
-        X_q.data_ptr<float>(),
-        dX_q.data_ptr<float>(),
-        Q_q.data_ptr<int>(),
-        N_q.data_ptr<int>(),
-        X_t.data_ptr<float>(),
-        Q_t.data_ptr<int>(),
-        N_t.data_ptr<int>(),
+        X1.data_ptr<float>(),
+        dX1.data_ptr<float>(),
+        Z1.data_ptr<int>(),
+        N1.data_ptr<int>(),
+        X2.data_ptr<float>(),
+        Z2.data_ptr<int>(),
+        N2.data_ptr<int>(),
         alpha_E.data_ptr<float>(),
         alpha_desc.data_ptr<float>(),
         E_pred.data_ptr<float>(),
         F_pred.data_ptr<float>(),
         (float)sigma,
-        nm_q,
-        nm_t,
-        max_atoms_q,
-        max_atoms_t,
+        n1,
+        n2,
+        max_atoms1,
+        max_atoms2,
         rep_size,
-        naq_q
+        naq1
     );
 
     return {E_pred, F_pred};
@@ -430,45 +430,45 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec_local(
 // ---------------------------------------------------------------------------
 
 std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor> precompute_train_local(
-    torch::Tensor X_t,      // (nm_t, max_atoms_t, rep)
-    torch::Tensor Q_t,      // (nm_t, max_atoms_t)  — unused here but kept for API symmetry
-    torch::Tensor N_t,      // (nm_t,)
-    torch::Tensor alpha_E,  // (nm_t,)
+    torch::Tensor X2,       // (n2, max_atoms2, rep)
+    torch::Tensor Z2,       // (n2, max_atoms2)  — unused here but kept for API symmetry
+    torch::Tensor N2,       // (n2,)
+    torch::Tensor alpha_E,  // (n2,)
     torch::Tensor alpha_desc
-)  // (nm_t, max_atoms_t, rep)
+)  // (n2, max_atoms2, rep)
 {
-    check_cuda_float32(X_t, "X_t");
-    check_cuda_int32(N_t, "N_t");
+    check_cuda_float32(X2, "X2");
+    check_cuda_int32(N2, "N2");
     check_cuda_float32(alpha_E, "alpha_E");
     check_cuda_float32(alpha_desc, "alpha_desc");
 
-    TORCH_CHECK(X_t.dim() == 3, "X_t must be 3-D (nm_t, max_atoms_t, rep)");
-    TORCH_CHECK(N_t.dim() == 1, "N_t must be 1-D (nm_t,)");
-    TORCH_CHECK(alpha_E.dim() == 1, "alpha_E must be 1-D (nm_t,)");
-    TORCH_CHECK(alpha_desc.dim() == 3, "alpha_desc must be 3-D (nm_t, max_atoms_t, rep)");
+    TORCH_CHECK(X2.dim() == 3, "X2 must be 3-D (n2, max_atoms2, rep)");
+    TORCH_CHECK(N2.dim() == 1, "N2 must be 1-D (n2,)");
+    TORCH_CHECK(alpha_E.dim() == 1, "alpha_E must be 1-D (n2,)");
+    TORCH_CHECK(alpha_desc.dim() == 3, "alpha_desc must be 3-D (n2, max_atoms2, rep)");
 
-    int nm_t = (int)X_t.size(0);
-    int max_atoms_t = (int)X_t.size(1);
-    int rep_size = (int)X_t.size(2);
-    int N_t_flat = nm_t * max_atoms_t;
+    int n2 = (int)X2.size(0);
+    int max_atoms2 = (int)X2.size(1);
+    int rep_size = (int)X2.size(2);
+    int N_t_flat = n2 * max_atoms2;
 
-    auto opts = X_t.options();
+    auto opts = X2.options();
     auto norms_t = torch::empty({N_t_flat}, opts);
     auto S_adF = torch::empty({N_t_flat}, opts);
     auto alpha_E_t = torch::empty({N_t_flat}, opts);
     auto combined_t = torch::empty({N_t_flat, rep_size}, opts);
 
     kf::cuda::local::kernel_gaussian_precompute_train_local_cu(
-        X_t.data_ptr<float>(),
+        X2.data_ptr<float>(),
         alpha_desc.data_ptr<float>(),
         alpha_E.data_ptr<float>(),
-        N_t.data_ptr<int>(),
+        N2.data_ptr<int>(),
         norms_t.data_ptr<float>(),
         S_adF.data_ptr<float>(),
         alpha_E_t.data_ptr<float>(),
         combined_t.data_ptr<float>(),
-        nm_t,
-        max_atoms_t,
+        n2,
+        max_atoms2,
         rep_size
     );
 
@@ -476,32 +476,32 @@ std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor> precomput
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_matvec_cached
+// kernel_full_matvec_cached
 // ---------------------------------------------------------------------------
 
 std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec_cached_local(
-    torch::Tensor X_q,         // (nm_q, max_atoms_q, rep)
-    torch::Tensor dX_q,        // (nm_q, max_atoms_q, rep, 3*max_atoms_q)
-    torch::Tensor Q_q,         // (nm_q, max_atoms_q)
-    torch::Tensor N_q,         // (nm_q,)
-    torch::Tensor X_t,         // (nm_t, max_atoms_t, rep)
-    torch::Tensor Q_t,         // (nm_t, max_atoms_t)
-    torch::Tensor N_t,         // (nm_t,)
-    torch::Tensor alpha_E,     // (nm_t,)
-    torch::Tensor alpha_desc,  // (nm_t, max_atoms_t, rep)
-    torch::Tensor norms_t,     // (nm_t * max_atoms_t,)   precomputed
-    torch::Tensor S_adF,       // (nm_t * max_atoms_t,)   precomputed
-    torch::Tensor alpha_E_t,   // (nm_t * max_atoms_t,)   precomputed
-    torch::Tensor combined_t,  // (nm_t * max_atoms_t, rep) precomputed
+    torch::Tensor X1,          // (n1, max_atoms1, rep)
+    torch::Tensor dX1,         // (n1, max_atoms1, rep, 3*max_atoms1)
+    torch::Tensor Z1,          // (n1, max_atoms1)
+    torch::Tensor N1,          // (n1,)
+    torch::Tensor X2,          // (n2, max_atoms2, rep)
+    torch::Tensor Z2,          // (n2, max_atoms2)
+    torch::Tensor N2,          // (n2,)
+    torch::Tensor alpha_E,     // (n2,)
+    torch::Tensor alpha_desc,  // (n2, max_atoms2, rep)
+    torch::Tensor norms_t,     // (n2 * max_atoms2,)   precomputed
+    torch::Tensor S_adF,       // (n2 * max_atoms2,)   precomputed
+    torch::Tensor alpha_E_t,   // (n2 * max_atoms2,)   precomputed
+    torch::Tensor combined_t,  // (n2 * max_atoms2, rep) precomputed
     double sigma
 ) {
-    check_cuda_float32(X_q, "X_q");
-    check_cuda_float32(dX_q, "dX_q");
-    check_cuda_int32(Q_q, "Q_q");
-    check_cuda_int32(N_q, "N_q");
-    check_cuda_float32(X_t, "X_t");
-    check_cuda_int32(Q_t, "Q_t");
-    check_cuda_int32(N_t, "N_t");
+    check_cuda_float32(X1, "X1");
+    check_cuda_float32(dX1, "dX1");
+    check_cuda_int32(Z1, "Z1");
+    check_cuda_int32(N1, "N1");
+    check_cuda_float32(X2, "X2");
+    check_cuda_int32(Z2, "Z2");
+    check_cuda_int32(N2, "N2");
     check_cuda_float32(alpha_E, "alpha_E");
     check_cuda_float32(alpha_desc, "alpha_desc");
     check_cuda_float32(norms_t, "norms_t");
@@ -509,13 +509,13 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec_cached_local
     check_cuda_float32(alpha_E_t, "alpha_E_t");
     check_cuda_float32(combined_t, "combined_t");
 
-    TORCH_CHECK(X_q.dim() == 3, "X_q must be 3-D");
-    TORCH_CHECK(dX_q.dim() == 4, "dX_q must be 4-D");
-    TORCH_CHECK(Q_q.dim() == 2, "Q_q must be 2-D");
-    TORCH_CHECK(N_q.dim() == 1, "N_q must be 1-D");
-    TORCH_CHECK(X_t.dim() == 3, "X_t must be 3-D");
-    TORCH_CHECK(Q_t.dim() == 2, "Q_t must be 2-D");
-    TORCH_CHECK(N_t.dim() == 1, "N_t must be 1-D");
+    TORCH_CHECK(X1.dim() == 3, "X1 must be 3-D");
+    TORCH_CHECK(dX1.dim() == 4, "dX1 must be 4-D");
+    TORCH_CHECK(Z1.dim() == 2, "Z1 must be 2-D");
+    TORCH_CHECK(N1.dim() == 1, "N1 must be 1-D");
+    TORCH_CHECK(X2.dim() == 3, "X2 must be 3-D");
+    TORCH_CHECK(Z2.dim() == 2, "Z2 must be 2-D");
+    TORCH_CHECK(N2.dim() == 1, "N2 must be 1-D");
     TORCH_CHECK(alpha_E.dim() == 1, "alpha_E must be 1-D");
     TORCH_CHECK(alpha_desc.dim() == 3, "alpha_desc must be 3-D");
     TORCH_CHECK(norms_t.dim() == 1, "norms_t must be 1-D");
@@ -524,36 +524,36 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec_cached_local
     TORCH_CHECK(combined_t.dim() == 2, "combined_t must be 2-D");
     TORCH_CHECK(sigma > 0.0, "sigma must be positive");
 
-    int nm_q = (int)X_q.size(0);
-    int max_atoms_q = (int)X_q.size(1);
-    int rep_size = (int)X_q.size(2);
-    int nm_t = (int)X_t.size(0);
-    int max_atoms_t = (int)X_t.size(1);
+    int n1 = (int)X1.size(0);
+    int max_atoms1 = (int)X1.size(1);
+    int rep_size = (int)X1.size(2);
+    int n2 = (int)X2.size(0);
+    int max_atoms2 = (int)X2.size(1);
 
-    TORCH_CHECK(X_t.size(2) == rep_size, "rep_size must match between X_q and X_t");
+    TORCH_CHECK(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
 
-    // Compute naq_q = 3 * sum(N_q)
-    auto N_q_cpu = N_q.cpu();
+    // Compute naq1 = 3 * sum(N1)
+    auto N_q_cpu = N1.cpu();
     const int *Nq_ptr = N_q_cpu.data_ptr<int>();
-    int naq_q = 0;
-    for (int m = 0; m < nm_q; m++) {
+    int naq1 = 0;
+    for (int m = 0; m < n1; m++) {
         int n = Nq_ptr[m];
-        if (n > 0) naq_q += 3 * n;
+        if (n > 0) naq1 += 3 * n;
     }
 
-    auto opts = X_q.options();
-    auto E_pred = torch::zeros({nm_q}, opts);
-    auto F_pred = torch::zeros({naq_q}, opts);
-    cudaStream_t stream = c10::cuda::getCurrentCUDAStream(Q_q.device().index()).stream();
+    auto opts = X1.options();
+    auto E_pred = torch::zeros({n1}, opts);
+    auto F_pred = torch::zeros({naq1}, opts);
+    cudaStream_t stream = c10::cuda::getCurrentCUDAStream(Z1.device().index()).stream();
 
     kf::cuda::local::kernel_gaussian_full_matvec_cached_local_cu(
-        X_q.data_ptr<float>(),
-        dX_q.data_ptr<float>(),
-        Q_q.data_ptr<int>(),
-        N_q.data_ptr<int>(),
-        X_t.data_ptr<float>(),
-        Q_t.data_ptr<int>(),
-        N_t.data_ptr<int>(),
+        X1.data_ptr<float>(),
+        dX1.data_ptr<float>(),
+        Z1.data_ptr<int>(),
+        N1.data_ptr<int>(),
+        X2.data_ptr<float>(),
+        Z2.data_ptr<int>(),
+        N2.data_ptr<int>(),
         alpha_E.data_ptr<float>(),
         alpha_desc.data_ptr<float>(),
         norms_t.data_ptr<float>(),
@@ -564,31 +564,31 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec_cached_local
         F_pred.data_ptr<float>(),
         stream,
         (float)sigma,
-        nm_q,
-        nm_t,
-        max_atoms_q,
-        max_atoms_t,
+        n1,
+        n2,
+        max_atoms1,
+        max_atoms2,
         rep_size,
-        naq_q
+        naq1
     );
 
     return {E_pred, F_pred};
 }
 
 void kernel_gaussian_full_matvec_cached_graph_local(
-    torch::Tensor X_q, torch::Tensor dX_q, torch::Tensor Q_q, torch::Tensor N_q, torch::Tensor X_t,
-    torch::Tensor Q_t, torch::Tensor N_t, torch::Tensor alpha_E, torch::Tensor alpha_desc,
+    torch::Tensor X1, torch::Tensor dX1, torch::Tensor Z1, torch::Tensor N1, torch::Tensor X2,
+    torch::Tensor Z2, torch::Tensor N2, torch::Tensor alpha_E, torch::Tensor alpha_desc,
     torch::Tensor norms_t, torch::Tensor S_adF, torch::Tensor alpha_E_t, torch::Tensor combined_t,
     std::vector<torch::Tensor> query_indices_by_group, std::vector<int> query_counts_by_group,
     torch::Tensor E_pred, torch::Tensor F_pred, double sigma
 ) {
-    check_cuda_float32(X_q, "X_q");
-    check_cuda_float32(dX_q, "dX_q");
-    check_cuda_int32(Q_q, "Q_q");
-    check_cuda_int32(N_q, "N_q");
-    check_cuda_float32(X_t, "X_t");
-    check_cuda_int32(Q_t, "Q_t");
-    check_cuda_int32(N_t, "N_t");
+    check_cuda_float32(X1, "X1");
+    check_cuda_float32(dX1, "dX1");
+    check_cuda_int32(Z1, "Z1");
+    check_cuda_int32(N1, "N1");
+    check_cuda_float32(X2, "X2");
+    check_cuda_int32(Z2, "Z2");
+    check_cuda_int32(N2, "N2");
     check_cuda_float32(alpha_E, "alpha_E");
     check_cuda_float32(alpha_desc, "alpha_desc");
     check_cuda_float32(norms_t, "norms_t");
@@ -600,21 +600,21 @@ void kernel_gaussian_full_matvec_cached_graph_local(
 
     TORCH_CHECK(sigma > 0.0, "sigma must be positive");
 
-    int nm_q = (int)X_q.size(0);
-    int max_atoms_q = (int)X_q.size(1);
-    int rep_size = (int)X_q.size(2);
-    int nm_t = (int)X_t.size(0);
-    int max_atoms_t = (int)X_t.size(1);
-    TORCH_CHECK(X_t.size(2) == rep_size, "rep_size must match between X_q and X_t");
-    TORCH_CHECK(E_pred.dim() == 1 && E_pred.size(0) == nm_q, "E_pred has wrong shape");
+    int n1 = (int)X1.size(0);
+    int max_atoms1 = (int)X1.size(1);
+    int rep_size = (int)X1.size(2);
+    int n2 = (int)X2.size(0);
+    int max_atoms2 = (int)X2.size(1);
+    TORCH_CHECK(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
+    TORCH_CHECK(E_pred.dim() == 1 && E_pred.size(0) == n1, "E_pred has wrong shape");
 
-    int naq_q = (int)F_pred.size(0);
-    TORCH_CHECK(F_pred.dim() == 1 && F_pred.size(0) == naq_q, "F_pred has wrong shape");
+    int naq1 = (int)F_pred.size(0);
+    TORCH_CHECK(F_pred.dim() == 1 && F_pred.size(0) == naq1, "F_pred has wrong shape");
     TORCH_CHECK(
         (int)query_indices_by_group.size() == (int)query_counts_by_group.size(),
         "query_indices_by_group and query_counts_by_group must match"
     );
-    cudaStream_t stream = c10::cuda::getCurrentCUDAStream(Q_q.device().index()).stream();
+    cudaStream_t stream = c10::cuda::getCurrentCUDAStream(Z1.device().index()).stream();
 
     std::vector<const int *> query_index_ptrs;
     query_index_ptrs.reserve(query_indices_by_group.size());
@@ -626,13 +626,13 @@ void kernel_gaussian_full_matvec_cached_graph_local(
     }
 
     kf::cuda::local::kernel_gaussian_full_matvec_cached_graph_local_cu(
-        X_q.data_ptr<float>(),
-        dX_q.data_ptr<float>(),
-        Q_q.data_ptr<int>(),
-        N_q.data_ptr<int>(),
-        X_t.data_ptr<float>(),
-        Q_t.data_ptr<int>(),
-        N_t.data_ptr<int>(),
+        X1.data_ptr<float>(),
+        dX1.data_ptr<float>(),
+        Z1.data_ptr<int>(),
+        N1.data_ptr<int>(),
+        X2.data_ptr<float>(),
+        Z2.data_ptr<int>(),
+        N2.data_ptr<int>(),
         alpha_E.data_ptr<float>(),
         alpha_desc.data_ptr<float>(),
         norms_t.data_ptr<float>(),
@@ -646,31 +646,30 @@ void kernel_gaussian_full_matvec_cached_graph_local(
         F_pred.data_ptr<float>(),
         stream,
         (float)sigma,
-        nm_q,
-        nm_t,
-        max_atoms_q,
-        max_atoms_t,
+        n1,
+        n2,
+        max_atoms1,
+        max_atoms2,
         rep_size,
-        naq_q
+        naq1
     );
 }
 
 void kernel_gaussian_full_matvec_cached_graph_with_offsets_local(
-    torch::Tensor X_q, torch::Tensor dX_q, torch::Tensor Q_q, torch::Tensor N_q,
-    torch::Tensor offs_q, torch::Tensor X_t, torch::Tensor Q_t, torch::Tensor N_t,
-    torch::Tensor alpha_E, torch::Tensor alpha_desc, torch::Tensor norms_t, torch::Tensor S_adF,
-    torch::Tensor alpha_E_t, torch::Tensor combined_t,
-    std::vector<torch::Tensor> query_indices_by_group, std::vector<int> query_counts_by_group,
-    torch::Tensor E_pred, torch::Tensor F_pred, double sigma
+    torch::Tensor X1, torch::Tensor dX1, torch::Tensor Z1, torch::Tensor N1, torch::Tensor offs_q,
+    torch::Tensor X2, torch::Tensor Z2, torch::Tensor N2, torch::Tensor alpha_E,
+    torch::Tensor alpha_desc, torch::Tensor norms_t, torch::Tensor S_adF, torch::Tensor alpha_E_t,
+    torch::Tensor combined_t, std::vector<torch::Tensor> query_indices_by_group,
+    std::vector<int> query_counts_by_group, torch::Tensor E_pred, torch::Tensor F_pred, double sigma
 ) {
-    check_cuda_float32(X_q, "X_q");
-    check_cuda_float32(dX_q, "dX_q");
-    check_cuda_int32(Q_q, "Q_q");
-    check_cuda_int32(N_q, "N_q");
+    check_cuda_float32(X1, "X1");
+    check_cuda_float32(dX1, "dX1");
+    check_cuda_int32(Z1, "Z1");
+    check_cuda_int32(N1, "N1");
     check_cuda_int32(offs_q, "offs_q");
-    check_cuda_float32(X_t, "X_t");
-    check_cuda_int32(Q_t, "Q_t");
-    check_cuda_int32(N_t, "N_t");
+    check_cuda_float32(X2, "X2");
+    check_cuda_int32(Z2, "Z2");
+    check_cuda_int32(N2, "N2");
     check_cuda_float32(alpha_E, "alpha_E");
     check_cuda_float32(alpha_desc, "alpha_desc");
     check_cuda_float32(norms_t, "norms_t");
@@ -682,22 +681,22 @@ void kernel_gaussian_full_matvec_cached_graph_with_offsets_local(
 
     TORCH_CHECK(sigma > 0.0, "sigma must be positive");
 
-    int nm_q = (int)X_q.size(0);
-    int max_atoms_q = (int)X_q.size(1);
-    int rep_size = (int)X_q.size(2);
-    int nm_t = (int)X_t.size(0);
-    int max_atoms_t = (int)X_t.size(1);
-    TORCH_CHECK(X_t.size(2) == rep_size, "rep_size must match between X_q and X_t");
-    TORCH_CHECK(offs_q.dim() == 1 && offs_q.size(0) == nm_q, "offs_q has wrong shape");
-    TORCH_CHECK(E_pred.dim() == 1 && E_pred.size(0) == nm_q, "E_pred has wrong shape");
+    int n1 = (int)X1.size(0);
+    int max_atoms1 = (int)X1.size(1);
+    int rep_size = (int)X1.size(2);
+    int n2 = (int)X2.size(0);
+    int max_atoms2 = (int)X2.size(1);
+    TORCH_CHECK(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
+    TORCH_CHECK(offs_q.dim() == 1 && offs_q.size(0) == n1, "offs_q has wrong shape");
+    TORCH_CHECK(E_pred.dim() == 1 && E_pred.size(0) == n1, "E_pred has wrong shape");
 
-    int naq_q = (int)F_pred.size(0);
-    TORCH_CHECK(F_pred.dim() == 1 && F_pred.size(0) == naq_q, "F_pred has wrong shape");
+    int naq1 = (int)F_pred.size(0);
+    TORCH_CHECK(F_pred.dim() == 1 && F_pred.size(0) == naq1, "F_pred has wrong shape");
     TORCH_CHECK(
         (int)query_indices_by_group.size() == (int)query_counts_by_group.size(),
         "query_indices_by_group and query_counts_by_group must match"
     );
-    cudaStream_t stream = c10::cuda::getCurrentCUDAStream(Q_q.device().index()).stream();
+    cudaStream_t stream = c10::cuda::getCurrentCUDAStream(Z1.device().index()).stream();
 
     std::vector<const int *> query_index_ptrs;
     query_index_ptrs.reserve(query_indices_by_group.size());
@@ -709,14 +708,14 @@ void kernel_gaussian_full_matvec_cached_graph_with_offsets_local(
     }
 
     kf::cuda::local::kernel_gaussian_full_matvec_cached_graph_local_offsets_cu(
-        X_q.data_ptr<float>(),
-        dX_q.data_ptr<float>(),
-        Q_q.data_ptr<int>(),
-        N_q.data_ptr<int>(),
+        X1.data_ptr<float>(),
+        dX1.data_ptr<float>(),
+        Z1.data_ptr<int>(),
+        N1.data_ptr<int>(),
         offs_q.data_ptr<int>(),
-        X_t.data_ptr<float>(),
-        Q_t.data_ptr<int>(),
-        N_t.data_ptr<int>(),
+        X2.data_ptr<float>(),
+        Z2.data_ptr<int>(),
+        N2.data_ptr<int>(),
         alpha_E.data_ptr<float>(),
         alpha_desc.data_ptr<float>(),
         norms_t.data_ptr<float>(),
@@ -730,12 +729,12 @@ void kernel_gaussian_full_matvec_cached_graph_with_offsets_local(
         F_pred.data_ptr<float>(),
         stream,
         (float)sigma,
-        nm_q,
-        nm_t,
-        max_atoms_q,
-        max_atoms_t,
+        n1,
+        n2,
+        max_atoms1,
+        max_atoms2,
         rep_size,
-        naq_q
+        naq1
     );
 }
 
@@ -960,36 +959,36 @@ F : torch.Tensor, shape (3 sum(N1),)
     m.def(
         "_precompute_train",
         kf::cuda::bindings::entry(&precompute_train_local),
-        py::arg("X_t"),
-        py::arg("Q_t"),
-        py::arg("N_t"),
+        py::arg("X2"),
+        py::arg("Z2"),
+        py::arg("N2"),
         py::arg("alpha_E"),
         py::arg("alpha_desc"),
         R"doc(
 Precompute training-side constants for repeated inference (e.g. MD simulation).
 
-These three tensors are fixed as long as X_t, alpha_E, and alpha_desc do not
-change.  Pass the returned tensors to ``kernel_gaussian_full_matvec_cached``
+These three tensors are fixed as long as X2, alpha_E, and alpha_desc do not
+change.  Pass the returned tensors to ``kernel_full_matvec_cached``
 at every inference step to avoid recomputing them.
 
 Parameters
 ----------
-X_t : torch.Tensor, shape (nm_t, max_atoms_t, rep), float32, CUDA
-Q_t : torch.Tensor, shape (nm_t, max_atoms_t), int32, CUDA
-N_t : torch.Tensor, shape (nm_t,), int32, CUDA
-alpha_E : torch.Tensor, shape (nm_t,), float32, CUDA
-alpha_desc : torch.Tensor, shape (nm_t, max_atoms_t, rep), float32, CUDA
+X2 : torch.Tensor, shape (n2, max_atoms2, rep), float32, CUDA
+Z2 : torch.Tensor, shape (n2, max_atoms2), int32, CUDA
+N2 : torch.Tensor, shape (n2,), int32, CUDA
+alpha_E : torch.Tensor, shape (n2,), float32, CUDA
+alpha_desc : torch.Tensor, shape (n2, max_atoms2, rep), float32, CUDA
 
 Returns
 -------
-norms_t : torch.Tensor, shape (nm_t * max_atoms_t,), float32, CUDA
-    Precomputed squared norms ||X_t[t]||^2.
-S_adF : torch.Tensor, shape (nm_t * max_atoms_t,), float32, CUDA
-    Precomputed dot products X_t[t] · alpha_desc[t].
-alpha_E_t : torch.Tensor, shape (nm_t * max_atoms_t,), float32, CUDA
+norms_t : torch.Tensor, shape (n2 * max_atoms2,), float32, CUDA
+    Precomputed squared norms ||X2[t]||^2.
+S_adF : torch.Tensor, shape (n2 * max_atoms2,), float32, CUDA
+    Precomputed dot products X2[t] · alpha_desc[t].
+alpha_E_t : torch.Tensor, shape (n2 * max_atoms2,), float32, CUDA
     Atom-expanded energy dual coefficients alpha_E[mol(t)].
-combined_t : torch.Tensor, shape (nm_t * max_atoms_t, rep), float32, CUDA
-    Precomputed combined matrix alpha_desc + alpha_E_t[t] * X_t.
+combined_t : torch.Tensor, shape (n2 * max_atoms2, rep), float32, CUDA
+    Precomputed combined matrix alpha_desc + alpha_E_t[t] * X2.
 )doc",
         py::call_guard<py::gil_scoped_release>()
     );
@@ -997,13 +996,13 @@ combined_t : torch.Tensor, shape (nm_t * max_atoms_t, rep), float32, CUDA
     m.def(
         "_kernel_full_matvec_cached",
         kf::cuda::bindings::entry(&kernel_gaussian_full_matvec_cached_local),
-        py::arg("X_q"),
-        py::arg("dX_q"),
-        py::arg("Q_q"),
-        py::arg("N_q"),
-        py::arg("X_t"),
-        py::arg("Q_t"),
-        py::arg("N_t"),
+        py::arg("X1"),
+        py::arg("dX1"),
+        py::arg("Z1"),
+        py::arg("N1"),
+        py::arg("X2"),
+        py::arg("Z2"),
+        py::arg("N2"),
         py::arg("alpha_E"),
         py::arg("alpha_desc"),
         py::arg("norms_t"),
@@ -1012,33 +1011,33 @@ combined_t : torch.Tensor, shape (nm_t * max_atoms_t, rep), float32, CUDA
         py::arg("combined_t"),
         py::arg("sigma"),
         R"doc(
-Cached variant of kernel_gaussian_full_matvec for repeated inference.
+Cached variant of kernel_full_matvec for repeated inference.
 
-Compared to ``kernel_gaussian_full_matvec``, this version accepts four
+Compared to ``kernel_full_matvec``, this version accepts four
 precomputed training-side tensors (from ``precompute_train``) and avoids
 recomputing them on every call.  Significantly faster for MD simulations where
 the training set is fixed across all steps.
 
 Parameters
 ----------
-X_q : torch.Tensor, shape (nm_q, max_atoms_q, rep), float32, CUDA
-dX_q : torch.Tensor, shape (nm_q, max_atoms_q, rep, 3*max_atoms_q), float32, CUDA
-Q_q : torch.Tensor, shape (nm_q, max_atoms_q), int32, CUDA
-N_q : torch.Tensor, shape (nm_q,), int32, CUDA
-X_t : torch.Tensor, shape (nm_t, max_atoms_t, rep), float32, CUDA
-Q_t : torch.Tensor, shape (nm_t, max_atoms_t), int32, CUDA
-N_t : torch.Tensor, shape (nm_t,), int32, CUDA
-alpha_E : torch.Tensor, shape (nm_t,), float32, CUDA
-alpha_desc : torch.Tensor, shape (nm_t, max_atoms_t, rep), float32, CUDA
-norms_t : torch.Tensor, shape (nm_t * max_atoms_t,), float32, CUDA
-S_adF : torch.Tensor, shape (nm_t * max_atoms_t,), float32, CUDA
-combined_t : torch.Tensor, shape (nm_t * max_atoms_t, rep), float32, CUDA
+X1 : torch.Tensor, shape (n1, max_atoms1, rep), float32, CUDA
+dX1 : torch.Tensor, shape (n1, max_atoms1, rep, 3*max_atoms1), float32, CUDA
+Z1 : torch.Tensor, shape (n1, max_atoms1), int32, CUDA
+N1 : torch.Tensor, shape (n1,), int32, CUDA
+X2 : torch.Tensor, shape (n2, max_atoms2, rep), float32, CUDA
+Z2 : torch.Tensor, shape (n2, max_atoms2), int32, CUDA
+N2 : torch.Tensor, shape (n2,), int32, CUDA
+alpha_E : torch.Tensor, shape (n2,), float32, CUDA
+alpha_desc : torch.Tensor, shape (n2, max_atoms2, rep), float32, CUDA
+norms_t : torch.Tensor, shape (n2 * max_atoms2,), float32, CUDA
+S_adF : torch.Tensor, shape (n2 * max_atoms2,), float32, CUDA
+combined_t : torch.Tensor, shape (n2 * max_atoms2, rep), float32, CUDA
 sigma : float
 
 Returns
 -------
-E_pred : torch.Tensor, shape (nm_q,), float32, CUDA
-F_pred : torch.Tensor, shape (naq_q,), float32, CUDA  (flat Cartesian forces)
+E_pred : torch.Tensor, shape (n1,), float32, CUDA
+F_pred : torch.Tensor, shape (naq1,), float32, CUDA  (flat Cartesian forces)
 )doc",
         py::call_guard<py::gil_scoped_release>()
     );
@@ -1046,13 +1045,13 @@ F_pred : torch.Tensor, shape (naq_q,), float32, CUDA  (flat Cartesian forces)
     m.def(
         "_kernel_full_matvec_cached_graph",
         kf::cuda::bindings::entry(&kernel_gaussian_full_matvec_cached_graph_local),
-        py::arg("X_q"),
-        py::arg("dX_q"),
-        py::arg("Q_q"),
-        py::arg("N_q"),
-        py::arg("X_t"),
-        py::arg("Q_t"),
-        py::arg("N_t"),
+        py::arg("X1"),
+        py::arg("dX1"),
+        py::arg("Z1"),
+        py::arg("N1"),
+        py::arg("X2"),
+        py::arg("Z2"),
+        py::arg("N2"),
         py::arg("alpha_E"),
         py::arg("alpha_desc"),
         py::arg("norms_t"),
@@ -1077,14 +1076,14 @@ be captured inside a CUDA graph for repeated fixed-shape inference.
     m.def(
         "_kernel_full_matvec_cached_graph_with_offsets",
         kf::cuda::bindings::entry(&kernel_gaussian_full_matvec_cached_graph_with_offsets_local),
-        py::arg("X_q"),
-        py::arg("dX_q"),
-        py::arg("Q_q"),
-        py::arg("N_q"),
+        py::arg("X1"),
+        py::arg("dX1"),
+        py::arg("Z1"),
+        py::arg("N1"),
         py::arg("offs_q"),
-        py::arg("X_t"),
-        py::arg("Q_t"),
-        py::arg("N_t"),
+        py::arg("X2"),
+        py::arg("Z2"),
+        py::arg("N2"),
         py::arg("alpha_E"),
         py::arg("alpha_desc"),
         py::arg("norms_t"),

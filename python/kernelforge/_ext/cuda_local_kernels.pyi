@@ -1,31 +1,17 @@
-"""CUDA-accelerated Gaussian kernel functions for local (FCHL19) molecular descriptors.
-
-Mirrors the CPU ``local_kernels`` module but operates on CUDA (GPU) tensors.
-All functions accept and return ``torch.Tensor`` objects on the same CUDA device.
-
-Functions
----------
-kernel_gaussian_full_symm(X, dX, Q, N, sigma)
-    Build the symmetric (nm+naq)² energy+force kernel matrix for training.
-
-compute_alpha_desc(dX, N, alpha_F)
-    Precompute descriptor-space force weights for the J^T·alpha trick.
-
-kernel_gaussian_full_matvec(X_q, dX_q, Q_q, N_q, X_t, Q_t, N_t, alpha_E, alpha_desc_F, sigma)
-    Contracted E+F inference using the J^T·alpha trick (no K_test_train materialisation)."""
+"""CUDA Gaussian kernels for local descriptors (private; use kernelforge.cuda.kernels.local)."""
 
 from collections.abc import Sequence
 
 import torch
 
 def _kernel_full_matvec_cached(
-    X_q: torch.Tensor,
-    dX_q: torch.Tensor,
-    Q_q: torch.Tensor,
-    N_q: torch.Tensor,
-    X_t: torch.Tensor,
-    Q_t: torch.Tensor,
-    N_t: torch.Tensor,
+    X1: torch.Tensor,
+    dX1: torch.Tensor,
+    Z1: torch.Tensor,
+    N1: torch.Tensor,
+    X2: torch.Tensor,
+    Z2: torch.Tensor,
+    N2: torch.Tensor,
     alpha_E: torch.Tensor,
     alpha_desc: torch.Tensor,
     norms_t: torch.Tensor,
@@ -34,43 +20,43 @@ def _kernel_full_matvec_cached(
     combined_t: torch.Tensor,
     sigma: float,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Cached variant of kernel_gaussian_full_matvec for repeated inference.
+    """Cached variant of kernel_full_matvec for repeated inference.
 
-    Compared to ``kernel_gaussian_full_matvec``, this version accepts four
+    Compared to ``kernel_full_matvec``, this version accepts four
     precomputed training-side tensors (from ``precompute_train``) and avoids
     recomputing them on every call.  Significantly faster for MD simulations where
     the training set is fixed across all steps.
 
     Parameters
     ----------
-    X_q : torch.Tensor, shape (nm_q, max_atoms_q, rep), float32, CUDA
-    dX_q : torch.Tensor, shape (nm_q, max_atoms_q, rep, 3*max_atoms_q), float32, CUDA
-    Q_q : torch.Tensor, shape (nm_q, max_atoms_q), int32, CUDA
-    N_q : torch.Tensor, shape (nm_q,), int32, CUDA
-    X_t : torch.Tensor, shape (nm_t, max_atoms_t, rep), float32, CUDA
-    Q_t : torch.Tensor, shape (nm_t, max_atoms_t), int32, CUDA
-    N_t : torch.Tensor, shape (nm_t,), int32, CUDA
-    alpha_E : torch.Tensor, shape (nm_t,), float32, CUDA
-    alpha_desc : torch.Tensor, shape (nm_t, max_atoms_t, rep), float32, CUDA
-    norms_t : torch.Tensor, shape (nm_t * max_atoms_t,), float32, CUDA
-    S_adF : torch.Tensor, shape (nm_t * max_atoms_t,), float32, CUDA
-    combined_t : torch.Tensor, shape (nm_t * max_atoms_t, rep), float32, CUDA
+    X1 : torch.Tensor, shape (n1, max_atoms1, rep), float32, CUDA
+    dX1 : torch.Tensor, shape (n1, max_atoms1, rep, 3*max_atoms1), float32, CUDA
+    Z1 : torch.Tensor, shape (n1, max_atoms1), int32, CUDA
+    N1 : torch.Tensor, shape (n1,), int32, CUDA
+    X2 : torch.Tensor, shape (n2, max_atoms2, rep), float32, CUDA
+    Z2 : torch.Tensor, shape (n2, max_atoms2), int32, CUDA
+    N2 : torch.Tensor, shape (n2,), int32, CUDA
+    alpha_E : torch.Tensor, shape (n2,), float32, CUDA
+    alpha_desc : torch.Tensor, shape (n2, max_atoms2, rep), float32, CUDA
+    norms_t : torch.Tensor, shape (n2 * max_atoms2,), float32, CUDA
+    S_adF : torch.Tensor, shape (n2 * max_atoms2,), float32, CUDA
+    combined_t : torch.Tensor, shape (n2 * max_atoms2, rep), float32, CUDA
     sigma : float
 
     Returns
     -------
-    E_pred : torch.Tensor, shape (nm_q,), float32, CUDA
-    F_pred : torch.Tensor, shape (naq_q,), float32, CUDA  (flat Cartesian forces)
+    E_pred : torch.Tensor, shape (n1,), float32, CUDA
+    F_pred : torch.Tensor, shape (naq1,), float32, CUDA  (flat Cartesian forces)
     """
 
 def _kernel_full_matvec_cached_graph(
-    X_q: torch.Tensor,
-    dX_q: torch.Tensor,
-    Q_q: torch.Tensor,
-    N_q: torch.Tensor,
-    X_t: torch.Tensor,
-    Q_t: torch.Tensor,
-    N_t: torch.Tensor,
+    X1: torch.Tensor,
+    dX1: torch.Tensor,
+    Z1: torch.Tensor,
+    N1: torch.Tensor,
+    X2: torch.Tensor,
+    Z2: torch.Tensor,
+    N2: torch.Tensor,
     alpha_E: torch.Tensor,
     alpha_desc: torch.Tensor,
     norms_t: torch.Tensor,
@@ -91,14 +77,14 @@ def _kernel_full_matvec_cached_graph(
     """
 
 def _kernel_full_matvec_cached_graph_with_offsets(
-    X_q: torch.Tensor,
-    dX_q: torch.Tensor,
-    Q_q: torch.Tensor,
-    N_q: torch.Tensor,
+    X1: torch.Tensor,
+    dX1: torch.Tensor,
+    Z1: torch.Tensor,
+    N1: torch.Tensor,
     offs_q: torch.Tensor,
-    X_t: torch.Tensor,
-    Q_t: torch.Tensor,
-    N_t: torch.Tensor,
+    X2: torch.Tensor,
+    Z2: torch.Tensor,
+    N2: torch.Tensor,
     alpha_E: torch.Tensor,
     alpha_desc: torch.Tensor,
     norms_t: torch.Tensor,
@@ -118,36 +104,36 @@ def _kernel_full_matvec_cached_graph_with_offsets(
     """
 
 def _precompute_train(
-    X_t: torch.Tensor,
-    Q_t: torch.Tensor,
-    N_t: torch.Tensor,
+    X2: torch.Tensor,
+    Z2: torch.Tensor,
+    N2: torch.Tensor,
     alpha_E: torch.Tensor,
     alpha_desc: torch.Tensor,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
     """Precompute training-side constants for repeated inference (e.g. MD simulation).
 
-    These three tensors are fixed as long as X_t, alpha_E, and alpha_desc do not
-    change.  Pass the returned tensors to ``kernel_gaussian_full_matvec_cached``
+    These three tensors are fixed as long as X2, alpha_E, and alpha_desc do not
+    change.  Pass the returned tensors to ``kernel_full_matvec_cached``
     at every inference step to avoid recomputing them.
 
     Parameters
     ----------
-    X_t : torch.Tensor, shape (nm_t, max_atoms_t, rep), float32, CUDA
-    Q_t : torch.Tensor, shape (nm_t, max_atoms_t), int32, CUDA
-    N_t : torch.Tensor, shape (nm_t,), int32, CUDA
-    alpha_E : torch.Tensor, shape (nm_t,), float32, CUDA
-    alpha_desc : torch.Tensor, shape (nm_t, max_atoms_t, rep), float32, CUDA
+    X2 : torch.Tensor, shape (n2, max_atoms2, rep), float32, CUDA
+    Z2 : torch.Tensor, shape (n2, max_atoms2), int32, CUDA
+    N2 : torch.Tensor, shape (n2,), int32, CUDA
+    alpha_E : torch.Tensor, shape (n2,), float32, CUDA
+    alpha_desc : torch.Tensor, shape (n2, max_atoms2, rep), float32, CUDA
 
     Returns
     -------
-    norms_t : torch.Tensor, shape (nm_t * max_atoms_t,), float32, CUDA
-        Precomputed squared norms ||X_t[t]||^2.
-    S_adF : torch.Tensor, shape (nm_t * max_atoms_t,), float32, CUDA
-        Precomputed dot products X_t[t] · alpha_desc[t].
-    alpha_E_t : torch.Tensor, shape (nm_t * max_atoms_t,), float32, CUDA
+    norms_t : torch.Tensor, shape (n2 * max_atoms2,), float32, CUDA
+        Precomputed squared norms ||X2[t]||^2.
+    S_adF : torch.Tensor, shape (n2 * max_atoms2,), float32, CUDA
+        Precomputed dot products X2[t] · alpha_desc[t].
+    alpha_E_t : torch.Tensor, shape (n2 * max_atoms2,), float32, CUDA
         Atom-expanded energy dual coefficients alpha_E[mol(t)].
-    combined_t : torch.Tensor, shape (nm_t * max_atoms_t, rep), float32, CUDA
-        Precomputed combined matrix alpha_desc + alpha_E_t[t] * X_t.
+    combined_t : torch.Tensor, shape (n2 * max_atoms2, rep), float32, CUDA
+        Precomputed combined matrix alpha_desc + alpha_E_t[t] * X2.
     """
 
 def compute_alpha_desc(dX: torch.Tensor, N: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor:

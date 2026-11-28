@@ -443,7 +443,7 @@ torch::Tensor kernel_gaussian_jacobian(
         );
         d_a_rows += 3LL * n1_ptr[a];
     }
-    TORCH_CHECK(d_a_rows > 0, "kernel_gaussian_jacobian: query set has no atoms");
+    TORCH_CHECK(d_a_rows > 0, "kernel_jacobian: query set has no atoms");
 
     auto J = torch::empty({d_a_rows, nm2}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
@@ -571,7 +571,7 @@ torch::Tensor kernel_gaussian_jacobian_t(
         );
         d_a_rows += 3LL * n1_ptr[a];
     }
-    TORCH_CHECK(d_a_rows > 0, "kernel_gaussian_jacobian_t: query set has no atoms");
+    TORCH_CHECK(d_a_rows > 0, "kernel_jacobian_t: query set has no atoms");
 
     auto Jt = torch::empty({nm2, d_a_rows}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
@@ -719,7 +719,7 @@ torch::Tensor kernel_gaussian_hessian(
         );
         d_b_cols += 3LL * n2_ptr[b];
     }
-    TORCH_CHECK(d_a_rows > 0 && d_b_cols > 0, "kernel_gaussian_hessian: empty molecule set");
+    TORCH_CHECK(d_a_rows > 0 && d_b_cols > 0, "kernel_hessian: empty molecule set");
 
     auto H = torch::empty({d_a_rows, d_b_cols}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
@@ -855,7 +855,7 @@ torch::Tensor kernel_gaussian_full(
     for (int b = 0; b < nm2; ++b) {
         d_b_cols += 3LL * n2_ptr[b];
     }
-    TORCH_CHECK(d_a_rows > 0 && d_b_cols > 0, "kernel_gaussian_full: empty molecule set");
+    TORCH_CHECK(d_a_rows > 0 && d_b_cols > 0, "kernel_full: empty molecule set");
 
     auto K = torch::empty({nm1 + d_a_rows, nm2 + d_b_cols}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
@@ -956,7 +956,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
     const int max_size2 = static_cast<int>(x2.size(1));
     const long long d_a_rows = fchl18_sum_d(n1, nm1, max_size1);
     const long long d_b_cols = fchl18_sum_d(n2, nm2, max_size2);
-    TORCH_CHECK(d_a_rows > 0 && d_b_cols > 0, "kernel_gaussian_full_matvec: empty molecule set");
+    TORCH_CHECK(d_a_rows > 0 && d_b_cols > 0, "kernel_full_matvec: empty molecule set");
     TORCH_CHECK(alpha_E.dim() == 1 && alpha_E.size(0) == nm2, "alpha_E must have shape (N_B,)");
     TORCH_CHECK(
         alpha_F.dim() == 1 && alpha_F.size(0) == d_b_cols,
@@ -1270,7 +1270,7 @@ torch::Tensor kernel_gaussian_hessian_matvec(
     const int max_size2 = static_cast<int>(x2.size(1));
     const long long d_a_rows = fchl18_sum_d(n1, nm1, max_size1);
     const long long d_b_cols = fchl18_sum_d(n2, nm2, max_size2);
-    TORCH_CHECK(d_a_rows > 0 && d_b_cols > 0, "kernel_gaussian_hessian_matvec: empty molecule set");
+    TORCH_CHECK(d_a_rows > 0 && d_b_cols > 0, "kernel_hessian_matvec: empty molecule set");
     TORCH_CHECK(
         alpha_F.dim() == 1 && alpha_F.size(0) == d_b_cols,
         "alpha_F must have shape (D_B,)"
@@ -1365,7 +1365,7 @@ torch::Tensor kernel_gaussian_jacobian_t_matvec(
     const int max_train = static_cast<int>(x_train.size(1));
     const int max_test = static_cast<int>(x_test.size(1));
     const long long d_train = fchl18_sum_d(n_train, nm_train, max_train);
-    TORCH_CHECK(d_train > 0, "kernel_gaussian_jacobian_t_matvec: empty molecule set");
+    TORCH_CHECK(d_train > 0, "kernel_jacobian_t_matvec: empty molecule set");
     TORCH_CHECK(
         alpha_F.dim() == 1 && alpha_F.size(0) == d_train,
         "alpha_F must have shape (D_train,)"
@@ -1474,7 +1474,7 @@ torch::Tensor kernel_gaussian_full_symm(
     for (int a = 0; a < nm; ++a) {
         D += 3LL * n_ptr[a];
     }
-    TORCH_CHECK(D > 0, "kernel_gaussian_full_symm: empty molecule set");
+    TORCH_CHECK(D > 0, "kernel_full_symm: empty molecule set");
 
     auto K = torch::empty({nm + D, nm + D}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
@@ -1567,7 +1567,7 @@ torch::Tensor kernel_gaussian_full_symm_rfp(
     for (int a = 0; a < nm; ++a) {
         D += 3LL * n_ptr[a];
     }
-    TORCH_CHECK(D > 0, "kernel_gaussian_full_symm_rfp: empty molecule set");
+    TORCH_CHECK(D > 0, "kernel_full_symm_rfp: empty molecule set");
 
     const long long BIG = nm + D;
     const long long rfp_len = BIG * (BIG + 1) / 2;
@@ -1638,12 +1638,12 @@ torch::Tensor kernel_gaussian_gradient(
 ) {
     // Single-query convenience wrapper around jacobian with CPU gradient layout
     // G[alpha, mu, b] = dK[A,b]/dR_A[alpha, mu].
-    TORCH_CHECK(x1.dim() == 4 && x1.size(0) == 1, "kernel_gaussian_gradient requires nm1 == 1");
+    TORCH_CHECK(x1.dim() == 4 && x1.size(0) == 1, "kernel_gradient requires nm1 == 1");
     check_cuda_int32(n1, "N1");
     const auto n1_host = n1.to(torch::kCPU);
     TORCH_CHECK(n1_host.numel() == 1, "N1 must have length 1");
     const int n_atoms = n1_host.data_ptr<int>()[0];
-    TORCH_CHECK(n_atoms > 0, "kernel_gaussian_gradient: empty query molecule");
+    TORCH_CHECK(n_atoms > 0, "kernel_gradient: empty query molecule");
 
     auto J = kernel_gaussian_jacobian(
         x1,
@@ -1707,7 +1707,7 @@ torch::Tensor kernel_gaussian_hessian_symm(
     for (int a = 0; a < nm; ++a) {
         D += 3LL * n_ptr[a];
     }
-    TORCH_CHECK(D > 0, "kernel_gaussian_hessian_symm: empty molecule set");
+    TORCH_CHECK(D > 0, "kernel_hessian_symm: empty molecule set");
 
     auto H = torch::empty({D, D}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
@@ -1800,7 +1800,7 @@ torch::Tensor kernel_gaussian_hessian_symm_rfp(
     for (int a = 0; a < nm; ++a) {
         D += 3LL * n_ptr[a];
     }
-    TORCH_CHECK(D > 0, "kernel_gaussian_hessian_symm_rfp: empty molecule set");
+    TORCH_CHECK(D > 0, "kernel_hessian_symm_rfp: empty molecule set");
 
     const long long rfp_len = D * (D + 1) / 2;
     auto H_rfp = torch::empty({rfp_len}, x.options());

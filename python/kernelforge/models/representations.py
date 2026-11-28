@@ -87,8 +87,8 @@ def compute_fchl19(
         If True, also compute and return representation Jacobians (dX).
         Required for force training/prediction.
     repr_params:
-        Extra keyword arguments forwarded to generate_fchl_acsf_and_gradients
-        or generate_fchl_acsf (e.g. nRs2, nRs3, rcut, eta2, ...).
+        Extra keyword arguments forwarded to fchl19.generate_with_gradients
+        or fchl19.generate (e.g. nRs2, nRs3, rcut, eta2, ...).
 
     Returns
     -------

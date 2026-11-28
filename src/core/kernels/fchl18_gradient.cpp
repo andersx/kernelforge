@@ -1438,7 +1438,7 @@ static void kernel_gaussian_jacobian_impl(
     if (!out) throw std::invalid_argument("jacobian output is null");
     if (sigma <= 0.0) throw std::invalid_argument("sigma must be > 0");
     const int N_A = static_cast<int>(coords_A_list.size());
-    if (N_A == 0) throw std::invalid_argument("kernel_gaussian_jacobian: empty query set");
+    if (N_A == 0) throw std::invalid_argument("kernel_jacobian: empty query set");
     if (static_cast<int>(z_A_list.size()) != N_A)
         throw std::invalid_argument("coords_A_list and z_A_list size mismatch");
 

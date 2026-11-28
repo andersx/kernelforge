@@ -6,7 +6,7 @@ Architecture
 energy_only training:
   1. Build FCHL19 X (nm,max_atoms,rep), Q (nm,max_atoms), N (nm,) on GPU.
   2. Upload float32 CUDA tensors.
-  3. Call ``cuda_local_kernels.kernel_gaussian_symm_rfp`` (GPU, float32) to
+  3. Call ``cuda_local_kernels.kernel_symm_rfp`` (GPU, float32) to
       build K_EE directly in RFP packed format - no nm*nm intermediate.
   4. Solve with GPU RFP Cholesky (``cuda_global_kernels.rfp_potrf`` +
      ``rfp_potrs``).  On failure fall back to CPU float64 Cholesky.
@@ -15,7 +15,7 @@ energy_only training:
 energy_and_force training:
   1. Build FCHL19 X, dX (nm,max_atoms,rep,3*max_atoms), Q, N on GPU.
   2. Upload float32 CUDA tensors.
-  3. Call ``cuda_local_kernels.kernel_gaussian_full_symm`` (GPU, float32)
+  3. Call ``cuda_local_kernels.kernel_full_symm`` (GPU, float32)
      to build K_full (nm+naq)² on GPU.
   4. Optionally diagonally scale the system, then solve entirely on GPU using
      either truncated ``torch.linalg.eigh`` (default), preconditioned conjugate
@@ -25,8 +25,8 @@ energy_and_force training:
      persistent float32 CUDA tensors.
 
 Inference:
-  energy_only:  ``cuda_local_kernels.kernel_gaussian_rect`` + K@alpha_E.
-  energy_and_force: ``cuda_local_kernels.kernel_gaussian_full_matvec`` using
+  energy_only:  ``cuda_local_kernels.kernel`` + K@alpha_E.
+  energy_and_force: ``cuda_local_kernels.kernel_full_matvec`` using
     the J^T·alpha trick — no K_test_train materialisation.
 """
 
@@ -434,7 +434,7 @@ class CudaLocalKRRModel(BaseModel):
     elements : list[int], optional
         Sorted list of unique atomic numbers.  Defaults to [1, 6, 7, 8, 16].
     repr_params : dict, optional
-        Extra keyword arguments forwarded to ``generate_fchl_acsf_and_gradients``.
+        Extra keyword arguments forwarded to ``fchl19.generate_with_gradients``.
 
     Examples
     --------
@@ -603,7 +603,7 @@ class CudaLocalKRRModel(BaseModel):
 
         if mode == "energy_only":
             # ---- energy_only: build K_EE in RFP format directly ----
-            # Uses kernel_gaussian_symm_rfp (no nm*nm intermediate) + GPU
+            # Uses kernel_symm_rfp (no nm*nm intermediate) + GPU
             # Cholesky (rfp_potrf / rfp_potrs).  Training predictions are
             # recovered as y_pred = energies - l2 * alpha, which follows from
             # (K + l2*I) @ alpha = energies => K @ alpha = energies - l2*alpha.
@@ -616,7 +616,7 @@ class CudaLocalKRRModel(BaseModel):
                 N_cuda,
                 sigma=float(self.sigma),
             )
-            _t("Step 3  kernel_gaussian_symm_rfp (GPU, RFP)")
+            _t("Step 3  kernel_symm_rfp (GPU, RFP)")
 
             rhs_gpu = torch.from_numpy(energies.astype(np.float32)).cuda().unsqueeze(-1)
             _t("Step 4a build RHS + H2D")
@@ -678,7 +678,7 @@ class CudaLocalKRRModel(BaseModel):
 
         else:
             # ---- energy_and_force: build K_full in RFP packed format ----
-            # Uses kernel_gaussian_full_symm_rfp (no dense BIGxBIG intermediate)
+            # Uses kernel_full_symm_rfp (no dense BIGxBIG intermediate)
             # + GPU float32 Cholesky (rfp_potrf / rfp_potrs).  Training
             # predictions are recovered as y_pred = y - l2*alpha (analogous
             # to the energy_only branch).  The ``solver`` constructor argument
@@ -693,7 +693,7 @@ class CudaLocalKRRModel(BaseModel):
                 N_cuda,
                 sigma=float(self.sigma),
             )
-            _t("Step 3  kernel_gaussian_full_symm_rfp (GPU, RFP)")
+            _t("Step 3  kernel_full_symm_rfp (GPU, RFP)")
 
             BIG = nm + naq
             F_neg = -forces
@@ -754,7 +754,7 @@ class CudaLocalKRRModel(BaseModel):
     # ------------------------------------------------------------------
 
     def _precompute_matvec_cache(self) -> None:
-        """Precompute fixed training-side constants for kernel_gaussian_full_matvec_cached.
+        """Precompute fixed training-side constants for kernel_full_matvec_cached.
 
         Stores four GPU tensors that depend only on X_train, alpha_E, and
         alpha_desc_F.  They are valid for the lifetime of the fitted model and
@@ -1062,7 +1062,7 @@ class CudaLocalKRRModel(BaseModel):
                     sigma=float(self.sigma),
                 )
                 E_cuda = K_EE_test @ self._alpha_E_cuda
-                _tp("kernel_gaussian_rect + E = K@alpha (GPU)")
+                _tp("kernel + E = K@alpha (GPU)")
                 E_pred = E_cuda.cpu().numpy().astype(np.float64)
             else:
                 E_pred = np.zeros(n_test, dtype=np.float64)
@@ -1100,7 +1100,7 @@ class CudaLocalKRRModel(BaseModel):
                     self._combined_t_cuda,
                     float(self.sigma),
                 )
-            _tp("kernel_gaussian_full_matvec_cached (GPU)")
+            _tp("kernel_full_matvec_cached (GPU)")
 
             if compute_energy:
                 E_pred = E_cuda.cpu().numpy().astype(np.float64)

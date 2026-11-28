@@ -39,7 +39,7 @@ py::array_t<double> kernel_gaussian_hessian_symm_py(
     const int nm = static_cast<int>(coords_list.size());
     if (static_cast<int>(z_list.size()) != nm)
         throw std::invalid_argument("coords_list and z_list must have the same length");
-    if (nm == 0) throw std::invalid_argument("kernel_gaussian_hessian_symm: empty molecule list");
+    if (nm == 0) throw std::invalid_argument("kernel_hessian_symm: empty molecule list");
 
     std::vector<kf::fchl18::MolData> mols(nm);
     for (int a = 0; a < nm; ++a)

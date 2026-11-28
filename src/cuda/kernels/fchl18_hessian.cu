@@ -2346,7 +2346,7 @@ static void kernel_gaussian_hessian_symm_rfp_cu_impl(
     double alchemy_group_width
 ) {
     if (nm <= 0 || d_rows <= 0) {
-        throw std::invalid_argument("kernel_gaussian_hessian_symm_rfp: empty molecule set");
+        throw std::invalid_argument("kernel_hessian_symm_rfp: empty molecule set");
     }
 
     HessWorkspace<T> &ws = hess_workspace<T>();
