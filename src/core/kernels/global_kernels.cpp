@@ -13,7 +13,7 @@
 #include "common/aligned_alloc64.hpp"
 #include "common/blas_config.hpp"
 #include "common/constants.hpp"
-#include "common/rfp_utils.hpp"
+#include "common/rfp_index.hpp"
 
 namespace kf::global {
 
@@ -84,58 +84,6 @@ void kernel_gaussian_symm(
 // The code is kept here for reference and in case a future MKL release improves
 // DSFRK performance, or for use on platforms where DSYRK tile memory is tight.
 // =============================================================================
-#if 0
-
-// Inverse RFP map: linear RFP index (0-based) -> (i, j) 0-based, i <= j
-// Valid for TRANSR='N', UPLO='U', any n. Ported from Fortran rfp_ij_n_u.
-static inline void rfp_ij_n_u(blas_int n, std::size_t idx, blas_int *i_out, blas_int *j_out) {
-    const blas_int k      = n / 2;
-    const bool     even   = (n % 2 == 0);
-    const blas_int stride = even ? (n + 1) : n;
-    const blas_int p  = static_cast<blas_int>(idx);
-    const blas_int c0 = p / stride;
-    const blas_int r0 = p - c0 * stride;
-    const blas_int iA = r0, jA = k + c0;
-    const bool     useA = (iA <= jA);
-    const blas_int q  = p - (k + 1);
-    const blas_int iB = (q >= 0) ? (q / stride) : 0;
-    const blas_int jB = (q >= 0) ? (q - iB * stride) : 0;
-    *i_out = useA ? iA : iB;
-    *j_out = useA ? jA : jB;
-}
-
-void kernel_gaussian_symm_rfp_dsfrk(const double *Xptr, blas_int n, blas_int rep_size,
-                                     double alpha, double *arf) {
-    if (n <= 0 || rep_size <= 0) throw std::invalid_argument("n and rep_size must be > 0");
-    if (!Xptr || !arf)           throw std::invalid_argument("Xptr and arf must be non-null");
-
-    const std::size_t n_size = static_cast<std::size_t>(n);
-    const std::size_t nt     = n_size * (n_size + 1) / 2;
-
-    std::memset(arf, 0, nt * sizeof(double));  // beta=0 may skip writes on uninit buffer
-
-    kf_dsfrk('N', 'U', 'T', n, rep_size, -2.0 * alpha, Xptr, rep_size, 0.0, arf);
-
-    std::vector<double> sq(n_size);
-    #pragma omp parallel for schedule(static)
-    for (blas_int i = 0; i < n; ++i) {
-        const double *row = Xptr + static_cast<std::size_t>(i) * static_cast<std::size_t>(rep_size);
-        double acc = 0.0;
-        for (blas_int kk = 0; kk < rep_size; ++kk) acc += row[kk] * row[kk];
-        sq[i] = alpha * acc;
-    }
-
-    const blas_int k_rfp      = n / 2;
-    const blas_int stride_rfp = (n % 2 == 0) ? (n + 1) : n;
-    #pragma omp parallel for schedule(guided)
-    for (std::ptrdiff_t idx = 0; idx < static_cast<std::ptrdiff_t>(nt); ++idx) {
-        blas_int ii, jj;
-        rfp_ij_n_u(n, static_cast<std::size_t>(idx), &ii, &jj);
-        arf[idx] = std::exp(arf[idx] + sq[ii] + sq[jj]);
-    }
-}
-
-#endif  // LEGACY DSFRK implementation
 
 // =============================================================================
 // Tile size for kernel_gaussian_symm_rfp (number of rows/cols per tile).
@@ -174,7 +122,8 @@ void kernel_gaussian_symm_rfp(
     // 2) Allocate one reusable tile buffer (TILE_RFP × TILE_RFP or smaller if n < TILE_RFP)
     const blas_int T = std::min<blas_int>(TILE_RFP, n);
     const std::size_t tile_buf_sz = static_cast<std::size_t>(T) * static_cast<std::size_t>(T);
-    double *tile = aligned_alloc_64(tile_buf_sz);
+    kf::AlignedBuffer tile_buf(tile_buf_sz);
+    double *tile = tile_buf.data();
     if (!tile) throw std::bad_alloc();
 
     // 3) Tile over the upper triangle.
@@ -213,7 +162,8 @@ void kernel_gaussian_symm_rfp(
                 // Scatter lower triangle of tile → RFP (with exp).
                 // DSYRK row-major lower: tile[p*Ti + q] valid for q <= p.
                 // In global indexing: row = i0+p, col = i0+q, with row >= col (lower tri),
-                // which maps to rfp_index_upper_N(n, col, row) = rfp_index_upper_N(n, i0+q, i0+p).
+                // which maps to kf::rfp_index_upper(n, col, row) = kf::rfp_index_upper(n, i0+q,
+                // i0+p).
 #pragma omp parallel for schedule(guided)
                 for (blas_int p = 0; p < Ti; ++p) {
                     for (blas_int q = 0; q <= p; ++q) {
@@ -225,7 +175,7 @@ void kernel_gaussian_symm_rfp(
                                 [static_cast<std::size_t>(p) * static_cast<std::size_t>(Ti) +
                                  static_cast<std::size_t>(q)]
                         );
-                        arf[rfp_index_upper_N(n, gi, gj)] = val;
+                        arf[kf::rfp_index_upper(n, gi, gj)] = val;
                     }
                 }
             } else {
@@ -261,14 +211,12 @@ void kernel_gaussian_symm_rfp(
                                 [static_cast<std::size_t>(p) * static_cast<std::size_t>(Tj) +
                                  static_cast<std::size_t>(q)]
                         );
-                        arf[rfp_index_upper_N(n, gi, gj)] = val;
+                        arf[kf::rfp_index_upper(n, gi, gj)] = val;
                     }
                 }
             }
         }
     }
-
-    aligned_free_64(tile);
 }
 
 static inline void rowwise_self_norms(const double *X, std::size_t n, std::size_t d, double *out) {
@@ -370,7 +318,8 @@ void kernel_gaussian_jacobian(
     rowwise_self_norms(X2, N2, M, n2.data());
 
     // S = X1 @ X2^T, then transform in-place to C
-    double *C = aligned_alloc_64(N1 * N2);
+    kf::AlignedBuffer C_buf(N1 * N2);
+    double *C = C_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -421,8 +370,7 @@ void kernel_gaussian_jacobian(
     // Phase 3: Self-projections u[a*D:(a+1)*D] = J1a @ x1a
     std::vector<double> u(N1 * D);
 
-    int saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads(1);
 
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N1; ++a) {
@@ -444,7 +392,7 @@ void kernel_gaussian_jacobian(
         );
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
+    saved_blas_threads.restore();
 
     // Phase 4: Fused scale + subtract: K_out[a*D+d, b] = C[a,b] * (K_out[a*D+d, b] - u[a*D+d])
 #pragma omp parallel for schedule(static)
@@ -466,7 +414,6 @@ void kernel_gaussian_jacobian(
     }
 
     // Cleanup
-    aligned_free_64(C);
 }
 
 // Transposed Jacobian kernel: Jacobians on reference side (X2, dX2) instead of query side
@@ -492,7 +439,8 @@ void kernel_gaussian_jacobian_t(
     rowwise_self_norms(X2, N2, M, n2.data());
 
     // S = X1 @ X2^T, then transform in-place to C
-    double *C = aligned_alloc_64(N1 * N2);
+    kf::AlignedBuffer C_buf(N1 * N2);
+    double *C = C_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -543,8 +491,7 @@ void kernel_gaussian_jacobian_t(
     // Phase 3: Self-projections u[b*D:(b+1)*D] = J2b @ x2b
     std::vector<double> u(N2 * D);
 
-    int saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads(1);
 
 #pragma omp parallel for schedule(static)
     for (std::size_t b = 0; b < N2; ++b) {
@@ -566,7 +513,7 @@ void kernel_gaussian_jacobian_t(
         );
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
+    saved_blas_threads.restore();
 
     // Phase 4: Fused scale + subtract
     // K_out[a, b*D+d] = C[a,b] * (K_out[a, b*D+d] - u[b*D+d])
@@ -589,7 +536,6 @@ void kernel_gaussian_jacobian_t(
     }
 
     // Cleanup
-    aligned_free_64(C);
 }
 
 static inline void row_axpy(std::size_t n, double alpha, const double *x, double *y) {
@@ -639,8 +585,10 @@ void kernel_gaussian_hessian(
     }
 
     // C = -2 * X1 @ X2^T  (write directly into C, will be transformed in-place)
-    double *C = aligned_alloc_64(N1 * N2);
-    double *C4 = aligned_alloc_64(N1 * N2);
+    kf::AlignedBuffer C_buf(N1 * N2);
+    double *C = C_buf.data();
+    kf::AlignedBuffer C4_buf(N1 * N2);
+    double *C4 = C4_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -681,7 +629,8 @@ void kernel_gaussian_hessian(
     //    V1X2 = dX1 @ X2^T  (big_rows × N2) -- unchanged for now
     //    V2X1_T = X1 @ dX2^T  (N1 × big_cols) -- transposed for contiguous v2 reads
     //    dX1 and dX2 are already in (N*D × M) row-major layout
-    double *V1X2_all = aligned_alloc_64(big_rows * N2);
+    kf::AlignedBuffer V1X2_all_buf(big_rows * N2);
+    double *V1X2_all = V1X2_all_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -701,7 +650,8 @@ void kernel_gaussian_hessian(
 
     // V2X1_T(N1 × N2*D2) = X1(N1 × M) @ dX2^T(M × N2*D2)
     // This makes v2 extraction contiguous in Phase 6
-    double *V2X1_T = aligned_alloc_64(N1 * big_cols);
+    kf::AlignedBuffer V2X1_T_buf(N1 * big_cols);
+    double *V2X1_T = V2X1_T_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -722,8 +672,7 @@ void kernel_gaussian_hessian(
     // 5) Self projections: U1[a]=J1_a^T x1_a, U2[b]=J2_b^T x2_b
     std::vector<double> U1(N1 * D1), U2(N2 * D2);
 
-    int saved_blas_threads_phase5 = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads_phase5(1);
 
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N1; ++a) {
@@ -765,7 +714,7 @@ void kernel_gaussian_hessian(
         );
     }
 
-    kf_blas_set_num_threads(saved_blas_threads_phase5);
+    saved_blas_threads_phase5.restore();
 
     // 6) Tiled Gram computation: for each (a, b-tile), compute ONE large DGEMM
     //    instead of tile_B small ones. This reduces BLAS dispatch overhead from
@@ -776,14 +725,14 @@ void kernel_gaussian_hessian(
     //    Then apply scale + rank-1 correction per (a,b) from the tiled result.
     if (tile_B == 0) tile_B = std::min<std::size_t>(DEFAULT_TILE_SIZE, N2);
 
-    int saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads(1);
 
 #pragma omp parallel
     {
         // Allocate per-thread G_tile buffer for tiled Gram results
         // Max size: D1 × tile_B*D2 (e.g., 27 × 64*27 = 46656 doubles = 364.5 KB)
-        double *G_tile = aligned_alloc_64(D1 * tile_B * D2);
+        kf::AlignedBuffer G_tile_buf(D1 * tile_B * D2);
+        double *G_tile = G_tile_buf.data();
         std::vector<double> v1(D1), v2(D2);
 
 #pragma omp for schedule(static)
@@ -850,16 +799,11 @@ void kernel_gaussian_hessian(
                 }
             }
         }
-        aligned_free_64(G_tile);
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
+    saved_blas_threads.restore();
 
     // Free aligned allocations
-    aligned_free_64(V2X1_T);
-    aligned_free_64(V1X2_all);
-    aligned_free_64(C4);
-    aligned_free_64(C);
 }
 
 // Symmetric (training) RBF Hessian kernel, Gaussian.
@@ -901,8 +845,10 @@ void kernel_gaussian_hessian_symm(
     }
 
     // C = -2 * X1 @ X1^T (write directly into C, will be transformed in-place)
-    double *C = aligned_alloc_64(N * N);
-    double *C4 = aligned_alloc_64(N * N);
+    kf::AlignedBuffer C_buf(N * N);
+    double *C = C_buf.data();
+    kf::AlignedBuffer C4_buf(N * N);
+    double *C4 = C4_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -940,7 +886,8 @@ void kernel_gaussian_hessian_symm(
 
     // 4) Projection table V = dX1 @ X1^T  (BIG x N)
     //    dX1 is already in (N*D × M) row-major layout
-    double *V = aligned_alloc_64(BIG * N);
+    kf::AlignedBuffer V_buf(BIG * N);
+    double *V = V_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -961,8 +908,7 @@ void kernel_gaussian_hessian_symm(
     // 5) Self projections: U[a] = J_a^T x_a  (N x D)
     std::vector<double> U(N * D);
 
-    int saved_blas_threads_phase5 = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads_phase5(1);
 
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N; ++a) {
@@ -985,20 +931,20 @@ void kernel_gaussian_hessian_symm(
         );
     }
 
-    kf_blas_set_num_threads(saved_blas_threads_phase5);
+    saved_blas_threads_phase5.restore();
 
     // 6) Lower-triangle blocks: compute D×D Gram on-the-fly per (a,b), fuse scale + rank-1.
     //    Avoids ever writing the cold BIG×BIG global Gram matrix; each D×D Gblk
     //    (D=27: 5832 bytes) stays hot in L1 cache.
     if (tile_B == 0) tile_B = std::min<std::size_t>(DEFAULT_TILE_SIZE, N);
 
-    int saved_blas_threads_symm = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads_symm(1);
 
 #pragma omp parallel
     {
         // Allocate tiled Gram buffer: G_tile(D × tile_B*D) for one medium DGEMM per tile
-        double *G_tile = aligned_alloc_64(D * tile_B * D);
+        kf::AlignedBuffer G_tile_buf(D * tile_B * D);
+        double *G_tile = G_tile_buf.data();
         std::vector<double> v1(D), v2(D);
 
 #pragma omp for schedule(static)
@@ -1065,10 +1011,9 @@ void kernel_gaussian_hessian_symm(
                 }
             }
         }
-        aligned_free_64(G_tile);
     }
 
-    kf_blas_set_num_threads(saved_blas_threads_symm);
+    saved_blas_threads_symm.restore();
 
     // 7) Mirror lower-triangle D×D blocks to upper triangle.
     //    For each (a, b) with a > b, copy the D×D block at [a*D:, b*D:] → [b*D:, a*D:].
@@ -1089,10 +1034,6 @@ void kernel_gaussian_hessian_symm(
             }
         }
     }
-
-    aligned_free_64(V);
-    aligned_free_64(C4);
-    aligned_free_64(C);
 }
 
 // ============================================================================
@@ -1135,7 +1076,8 @@ void kernel_gaussian_hessian_symm_rfp(
     }
 
     // C = -2.0 * X1 @ X1^T (DGEMM with alpha=-2.0, no S allocation needed)
-    double *C = aligned_alloc_64(N * N);
+    kf::AlignedBuffer C_buf(N * N);
+    double *C = C_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -1153,7 +1095,8 @@ void kernel_gaussian_hessian_symm_rfp(
         static_cast<blas_int>(N)
     );
 
-    double *C4 = aligned_alloc_64(N * N);
+    kf::AlignedBuffer C4_buf(N * N);
+    double *C4 = C4_buf.data();
 #pragma omp parallel for collapse(2) schedule(static)
     for (std::size_t a = 0; a < N; ++a) {
         for (std::size_t b = 0; b < N; ++b) {
@@ -1175,7 +1118,8 @@ void kernel_gaussian_hessian_symm_rfp(
 
     // 4) Projection table V = dX1 @ X1^T  (BIG x N)  (identical to hessian_symm)
     //    dX1 is already in (N*D × M) row-major layout
-    double *V = aligned_alloc_64(BIG * N);
+    kf::AlignedBuffer V_buf(BIG * N);
+    double *V = V_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -1196,8 +1140,7 @@ void kernel_gaussian_hessian_symm_rfp(
     // 5) Self projections: U[a] = J_a^T x_a  (N x D)  (identical to hessian_symm)
     std::vector<double> U(N * D);
 
-    int saved_blas_threads_phase5 = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads_phase5(1);
 
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N; ++a) {
@@ -1220,20 +1163,20 @@ void kernel_gaussian_hessian_symm_rfp(
         );
     }
 
-    kf_blas_set_num_threads(saved_blas_threads_phase5);
+    saved_blas_threads_phase5.restore();
 
     // 6) Per-block lower-triangle: tiled DGEMM approach for efficiency
     //    Compute D×tile_len*D Gram blocks per tile, then apply scaling +
     //    rank-1 correction, write directly to RFP. No H_temp needed.
     if (tile_B == 0) tile_B = std::min<std::size_t>(DEFAULT_TILE_SIZE, N);
 
-    int saved_blas_threads_symm = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads_symm(1);
 
 #pragma omp parallel
     {
         // Thread-local scratch: G_tile(D × tile_B*D) for tiled DGEMM + v1/v2 correction vectors
-        double *G_tile = aligned_alloc_64(D * tile_B * D);
+        kf::AlignedBuffer G_tile_buf(D * tile_B * D);
+        double *G_tile = G_tile_buf.data();
         std::vector<double> v1(D), v2(D);
 
 #pragma omp for schedule(static)
@@ -1297,21 +1240,16 @@ void kernel_gaussian_hessian_symm_rfp(
                         for (std::size_t j = 0; j < j_max; ++j) {
                             const std::size_t col = b * D + j;
                             const double val = Grow[j] * cab - c4ab * v1[i] * v2[j];
-                            // RFP upper: rfp_index_upper_N(BIG, col, row) with col <= row
-                            H_rfp[rfp_index_upper_N(BIG, col, row)] = val;
+                            // RFP upper: kf::rfp_index_upper(BIG, col, row) with col <= row
+                            H_rfp[kf::rfp_index_upper(BIG, col, row)] = val;
                         }
                     }
                 }
             }
         }
-        aligned_free_64(G_tile);
     }
 
-    kf_blas_set_num_threads(saved_blas_threads_symm);
-
-    aligned_free_64(V);
-    aligned_free_64(C4);
-    aligned_free_64(C);
+    saved_blas_threads_symm.restore();
 }
 
 // ============================================================================
@@ -1374,7 +1312,8 @@ void kernel_gaussian_full(
     }
 
     // Optimized: DGEMM with alpha=-2.0 writes -2*X1@X2^T directly to C, avoiding S allocation
-    double *C = aligned_alloc_64(N1 * N2);
+    kf::AlignedBuffer C_buf(N1 * N2);
+    double *C = C_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -1392,7 +1331,8 @@ void kernel_gaussian_full(
         static_cast<blas_int>(N2)
     );
 
-    double *C4 = aligned_alloc_64(N1 * N2);
+    kf::AlignedBuffer C4_buf(N1 * N2);
+    double *C4 = C4_buf.data();
 #pragma omp parallel for collapse(2) schedule(static)
     for (std::size_t a = 0; a < N1; ++a) {
         for (std::size_t b = 0; b < N2; ++b) {
@@ -1414,7 +1354,8 @@ void kernel_gaussian_full(
     //   V2X1 (big_cols x N1) = dX2 @ X1^T
     //   dX1 and dX2 are already in (N*D × M) row-major layout
     // -------------------------------------------------------------------------
-    double *V1X2 = aligned_alloc_64(big_rows * N2);
+    kf::AlignedBuffer V1X2_buf(big_rows * N2);
+    double *V1X2 = V1X2_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -1435,7 +1376,8 @@ void kernel_gaussian_full(
     // Compute V2X1 in original layout, then transpose it for cache efficiency
     // Original: V2X1(big_cols × N1) = dX2 @ X1^T
     // Then transpose to: V2X1_T(N1 × big_cols) for contiguous v2 reads
-    double *V2X1 = aligned_alloc_64(big_cols * N1);
+    kf::AlignedBuffer V2X1_buf(big_cols * N1);
+    double *V2X1 = V2X1_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -1454,14 +1396,14 @@ void kernel_gaussian_full(
     );
 
     // Transpose V2X1 to V2X1_T for better cache locality
-    double *V2X1_T = aligned_alloc_64(N1 * big_cols);
+    kf::AlignedBuffer V2X1_T_buf(N1 * big_cols);
+    double *V2X1_T = V2X1_T_buf.data();
 #pragma omp parallel for schedule(static)
     for (std::size_t i = 0; i < big_cols; ++i) {
         for (std::size_t j = 0; j < N1; ++j) {
             V2X1_T[j * big_cols + i] = V2X1[i * N1 + j];
         }
     }
-    aligned_free_64(V2X1);
 
     // -------------------------------------------------------------------------
     // Phase 4: Self projections U1[a*D1+d] = dX1[a,d,:] · X1[a,:]
@@ -1469,8 +1411,7 @@ void kernel_gaussian_full(
     // -------------------------------------------------------------------------
     std::vector<double> U1(big_rows), U2(big_cols);
 
-    int saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads(1);
 
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N1; ++a) {
@@ -1507,7 +1448,7 @@ void kernel_gaussian_full(
         );
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
+    saved_blas_threads.restore();
 
     // -------------------------------------------------------------------------
     // Phase 5: Fill K_full — all four blocks in a single pass over (a, b).
@@ -1522,13 +1463,13 @@ void kernel_gaussian_full(
     // -------------------------------------------------------------------------
     if (tile_B == 0) tile_B = std::min<std::size_t>(DEFAULT_TILE_SIZE, N2);
 
-    saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    saved_blas_threads.engage(1);
 
 #pragma omp parallel
     {
         // Allocate tiled Gram buffer: G_tile(D1 × tile_B*D2) for one medium DGEMM per tile
-        double *G_tile = aligned_alloc_64(D1 * tile_B * D2);
+        kf::AlignedBuffer G_tile_buf(D1 * tile_B * D2);
+        double *G_tile = G_tile_buf.data();
         std::vector<double> v1(D1), v2(D2);
 
 #pragma omp for schedule(static)
@@ -1622,15 +1563,9 @@ void kernel_gaussian_full(
                 }
             }
         }
-        aligned_free_64(G_tile);
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
-
-    aligned_free_64(V2X1_T);
-    aligned_free_64(V1X2);
-    aligned_free_64(C4);
-    aligned_free_64(C);
+    saved_blas_threads.restore();
 }
 
 // ============================================================================
@@ -1677,7 +1612,8 @@ void kernel_gaussian_full_symm(
     }
 
     // Optimized: DGEMM with alpha=-2.0 writes -2*X@X^T directly to C, avoiding S allocation
-    double *C = aligned_alloc_64(N * N);
+    kf::AlignedBuffer C_buf(N * N);
+    double *C = C_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -1695,7 +1631,8 @@ void kernel_gaussian_full_symm(
         static_cast<blas_int>(N)
     );
 
-    double *C4 = aligned_alloc_64(N * N);
+    kf::AlignedBuffer C4_buf(N * N);
+    double *C4 = C4_buf.data();
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N; ++a) {
         for (std::size_t b = 0; b <= a; ++b) {
@@ -1713,7 +1650,8 @@ void kernel_gaussian_full_symm(
     // ---- Phase 2: dX is already in (N*D × M) layout - no packing needed! ----
 
     // ---- Phase 3: Projection table V (big x N) = dX @ X^T ----
-    double *V = aligned_alloc_64(big * N);
+    kf::AlignedBuffer V_buf(big * N);
+    double *V = V_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -1734,8 +1672,7 @@ void kernel_gaussian_full_symm(
     // ---- Phase 4: Self projections U[a*D+d] = dX[a,d,:] · X[a,:] ----
     std::vector<double> U(big);
 
-    int saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads(1);
 
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N; ++a) {
@@ -1755,7 +1692,7 @@ void kernel_gaussian_full_symm(
         );
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
+    saved_blas_threads.restore();
 
     // ---- Phase 5: Fill K_full lower triangle ----
     // For (a, b) pairs with a >= b:
@@ -1767,13 +1704,13 @@ void kernel_gaussian_full_symm(
 
     if (tile_B == 0) tile_B = std::min<std::size_t>(DEFAULT_TILE_SIZE, N);
 
-    saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    saved_blas_threads.engage(1);
 
 #pragma omp parallel
     {
         // Allocate tiled Gram buffer: G_tile(D × tile_B*D) for one medium DGEMM per tile
-        double *G_tile = aligned_alloc_64(D * tile_B * D);
+        kf::AlignedBuffer G_tile_buf(D * tile_B * D);
+        double *G_tile = G_tile_buf.data();
         std::vector<double> v1(D), v2(D);
 
 #pragma omp for schedule(static)
@@ -1891,10 +1828,9 @@ void kernel_gaussian_full_symm(
                 }
             }
         }
-        aligned_free_64(G_tile);
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
+    saved_blas_threads.restore();
 
     // ---- Mirror off-diagonal hessian blocks to upper triangle ----
     // For each pair (a > b), the block at [N+a*D:, N+b*D:] (D×D) has been filled.
@@ -1912,10 +1848,6 @@ void kernel_gaussian_full_symm(
             }
         }
     }
-
-    aligned_free_64(V);
-    aligned_free_64(C4);
-    aligned_free_64(C);
 }
 
 // ============================================================================
@@ -1951,7 +1883,8 @@ void kernel_gaussian_full_symm_rfp(
     }
 
     // Optimized: DGEMM with alpha=-2.0 writes -2*X@X^T directly to C, avoiding S allocation
-    double *C = aligned_alloc_64(N * N);
+    kf::AlignedBuffer C_buf(N * N);
+    double *C = C_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -1969,7 +1902,8 @@ void kernel_gaussian_full_symm_rfp(
         static_cast<blas_int>(N)
     );
 
-    double *C4 = aligned_alloc_64(N * N);
+    kf::AlignedBuffer C4_buf(N * N);
+    double *C4 = C4_buf.data();
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N; ++a) {
         for (std::size_t b = 0; b <= a; ++b) {
@@ -1984,7 +1918,8 @@ void kernel_gaussian_full_symm_rfp(
     // ---- Phase 2: dX is already in (N*D × M) layout - no packing needed! ----
 
     // ---- Phase 3: Projection table V (big x N) ----
-    double *V = aligned_alloc_64(big * N);
+    kf::AlignedBuffer V_buf(big * N);
+    double *V = V_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -2005,8 +1940,7 @@ void kernel_gaussian_full_symm_rfp(
     // ---- Phase 4: Self projections ----
     std::vector<double> U(big);
 
-    int saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads(1);
 
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N; ++a) {
@@ -2026,7 +1960,7 @@ void kernel_gaussian_full_symm_rfp(
         );
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
+    saved_blas_threads.restore();
 
     // ---- Phase 5: Fill RFP ----
     // RFP index for (row, col) in the upper triangle of a BIG×BIG symmetric matrix.
@@ -2048,13 +1982,13 @@ void kernel_gaussian_full_symm_rfp(
 
     if (tile_B == 0) tile_B = std::min<std::size_t>(DEFAULT_TILE_SIZE, N);
 
-    saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    saved_blas_threads.engage(1);
 
 #pragma omp parallel
     {
         // Allocate tiled Gram buffer: G_tile(D × tile_B*D) for one medium DGEMM per tile
-        double *G_tile = aligned_alloc_64(D * tile_B * D);
+        kf::AlignedBuffer G_tile_buf(D * tile_B * D);
+        double *G_tile = G_tile_buf.data();
         std::vector<double> v1(D), v2(D);
 
 #pragma omp for schedule(static)
@@ -2096,13 +2030,13 @@ void kernel_gaussian_full_symm_rfp(
                     const double *Vb = V + (b * D) * N;
 
                     // ---- Scalar block [a, b] (upper: a <= b) ----
-                    K_rfp[rfp_index_upper_N(BIG, a, b)] = (a == b) ? 1.0 : kab;
+                    K_rfp[kf::rfp_index_upper(BIG, a, b)] = (a == b) ? 1.0 : kab;
 
                     // ---- Jac_t block: [a, N+b*D+d] (always upper since N+b*D+d > a for any a<N)
                     // ---- K_full[a, N+b*D+d] = K_j[N+b*D+d, a] = C[a,b] * (V[b,d,a] - U[b,d])
                     for (std::size_t d = 0; d < D; ++d) {
                         const std::size_t col = N + b * D + d;
-                        K_rfp[rfp_index_upper_N(BIG, a, col)] = cab * (Vb[d * N + a] - Ub[d]);
+                        K_rfp[kf::rfp_index_upper(BIG, a, col)] = cab * (Vb[d * N + a] - Ub[d]);
                     }
 
                     if (a < b) {
@@ -2110,7 +2044,7 @@ void kernel_gaussian_full_symm_rfp(
                         // K_full[b, N+a*D+d] = K_j[N+a*D+d, b] = C[a,b] * (V[a,d,b] - U[a,d])
                         for (std::size_t d = 0; d < D; ++d) {
                             const std::size_t col = N + a * D + d;
-                            K_rfp[rfp_index_upper_N(BIG, b, col)] = cab * (Va[d * N + b] - Ua[d]);
+                            K_rfp[kf::rfp_index_upper(BIG, b, col)] = cab * (Va[d * N + b] - Ua[d]);
                         }
                     }
 
@@ -2132,7 +2066,7 @@ void kernel_gaussian_full_symm_rfp(
                             for (std::size_t d2 = d1; d2 < D; ++d2) {
                                 const std::size_t row = N + a * D + d1;
                                 const std::size_t col = N + b * D + d2;
-                                K_rfp[rfp_index_upper_N(BIG, row, col)] =
+                                K_rfp[kf::rfp_index_upper(BIG, row, col)] =
                                     Grow[d2] * cab - c4ab * v1[d1] * v2[d2];
                             }
                         }
@@ -2143,7 +2077,7 @@ void kernel_gaussian_full_symm_rfp(
                             for (std::size_t d2 = 0; d2 < D; ++d2) {
                                 const std::size_t row = N + a * D + d1;
                                 const std::size_t col = N + b * D + d2;
-                                K_rfp[rfp_index_upper_N(BIG, row, col)] =
+                                K_rfp[kf::rfp_index_upper(BIG, row, col)] =
                                     Grow[d2] * cab - c4ab * v1[d1] * v2[d2];
                             }
                         }
@@ -2151,14 +2085,9 @@ void kernel_gaussian_full_symm_rfp(
                 }
             }
         }
-        aligned_free_64(G_tile);
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
-
-    aligned_free_64(V);
-    aligned_free_64(C4);
-    aligned_free_64(C);
+    saved_blas_threads.restore();
 }
 
 // ============================================================================
@@ -2175,8 +2104,7 @@ void kernel_gaussian_compute_alpha_desc(
     // Compute α̃[m] = J[m]^T · α[m] for each training sample.
     // dX[m] is (D, M) row-major, alpha[m] is (D,).
     // DGEMV(Trans, D, M): y(M) = A^T(M×D) · x(D)
-    int saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads(1);
 
 #pragma omp parallel for schedule(static)
     for (std::size_t m = 0; m < N; ++m) {
@@ -2200,7 +2128,7 @@ void kernel_gaussian_compute_alpha_desc(
         );
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
+    saved_blas_threads.restore();
 }
 
 // Efficient force prediction via Hessian kernel matvec using the J^T·α trick.
@@ -2258,7 +2186,8 @@ void kernel_gaussian_hessian_matvec(
     }
 
     // Phase 3: C_raw(N_q × N_t) = X_q @ X_t^T, then transform to C = K/σ²
-    double *C = aligned_alloc_64(N_q * N_t);
+    kf::AlignedBuffer C_buf(N_q * N_t);
+    double *C = C_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -2285,7 +2214,8 @@ void kernel_gaussian_hessian_matvec(
     }
 
     // Phase 4: cross(N_q × N_t) = X_q @ α̃^T, then compute weight
-    double *cross = aligned_alloc_64(N_q * N_t);
+    kf::AlignedBuffer cross_buf(N_q * N_t);
+    double *cross = cross_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -2376,8 +2306,7 @@ void kernel_gaussian_hessian_matvec(
     // Phase 6: Back-project to Cartesian forces: F[a] = dX_q[a] @ G_all[a]
     // dX_q[a] is (D, M) row-major, G_a is (M,), F_a is (D,)
     // NoTrans: y(D) = A(D×M) · x(M)
-    int saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads(1);
 
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N_q; ++a) {
@@ -2401,11 +2330,9 @@ void kernel_gaussian_hessian_matvec(
         );
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
+    saved_blas_threads.restore();
 
     // Cleanup
-    aligned_free_64(weight);  // == cross
-    aligned_free_64(C);
 }
 
 // Efficient energy prediction via Jacobian-T kernel matvec using the J^T·α trick.
@@ -2464,7 +2391,8 @@ void kernel_gaussian_jacobian_t_matvec(
     }
 
     // Phase 3: C_raw(N_q × N_t) = X_q @ X_t^T, then transform to C = K/σ²
-    double *C = aligned_alloc_64(N_q * N_t);
+    kf::AlignedBuffer C_buf(N_q * N_t);
+    double *C = C_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -2527,8 +2455,7 @@ void kernel_gaussian_jacobian_t_matvec(
     );
 
     // Phase 6: E[a] = X_q[a] · G_all[a] − E_term2[a]
-    int saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads(1);
 
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N_q; ++a) {
@@ -2536,9 +2463,7 @@ void kernel_gaussian_jacobian_t_matvec(
                    E_term2[a];
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
-
-    aligned_free_64(C);
+    saved_blas_threads.restore();
 }
 
 // Efficient combined energy+force prediction via full kernel matvec using the J^T·α trick.
@@ -2612,7 +2537,8 @@ void kernel_gaussian_full_matvec(
     }
 
     // Phase 3: C(N_q × N_t) = K/σ²
-    double *C = aligned_alloc_64(N_q * N_t);
+    kf::AlignedBuffer C_buf(N_q * N_t);
+    double *C = C_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -2639,7 +2565,8 @@ void kernel_gaussian_full_matvec(
     }
 
     // Phase 4: cross_F(N_q × N_t) = X_q @ α̃_F^T
-    double *cross_F = aligned_alloc_64(N_q * N_t);
+    kf::AlignedBuffer cross_F_buf(N_q * N_t);
+    double *cross_F = cross_F_buf.data();
     cblas_dgemm(
         CblasRowMajor,
         CblasNoTrans,
@@ -2712,8 +2639,7 @@ void kernel_gaussian_full_matvec(
         1
     );
 
-    int saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads(1);
 
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N_q; ++a) {
@@ -2724,7 +2650,7 @@ void kernel_gaussian_full_matvec(
             E_jt_term2[a];
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
+    saved_blas_threads.restore();
 
     // Phase 7: G_full(N_q × M) for forces
     // alpha_E_Xt[m,k] = alpha_E[m] * X_t[m,k]  (scaled training descriptors)
@@ -2795,8 +2721,7 @@ void kernel_gaussian_full_matvec(
     }
 
     // Phase 8: Back-project to Cartesian forces: F[a] = dX_q[a] @ G_full[a]
-    saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    saved_blas_threads.engage(1);
 
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N_q; ++a) {
@@ -2820,10 +2745,7 @@ void kernel_gaussian_full_matvec(
         );
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
-
-    aligned_free_64(weight_F);  // == cross_F
-    aligned_free_64(C);
+    saved_blas_threads.restore();
 }
 
 }  // namespace kf::global

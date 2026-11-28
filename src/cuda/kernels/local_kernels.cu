@@ -22,6 +22,7 @@
 //   dX[m,i,k,c]    at d_dX[((m*max_atoms+i)*rep+k)*3*max_atoms + c]
 //   K_full[r,c]     at d_K_full[r*BIG + c]
 
+#include "common/rfp_index.hpp"
 #include "cuda/kernels/local_kernels.hpp"
 
 #include <cuda_runtime.h>
@@ -1835,12 +1836,12 @@ void kernel_gaussian_full_symm_local_cu(
 
     // CUDA events for per-stage timing
     cudaEvent_t ev_start, ev_s1, ev_s2, ev_s3, ev_s4;
-    KF_CUDA_CHECK(cudaEventCreate(&ev_start));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_s1));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_s2));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_s3));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_s4));
-    KF_CUDA_CHECK(cudaEventRecord(ev_start));
+    KF_PROF(cudaEventCreate(&ev_start));
+    KF_PROF(cudaEventCreate(&ev_s1));
+    KF_PROF(cudaEventCreate(&ev_s2));
+    KF_PROF(cudaEventCreate(&ev_s3));
+    KF_PROF(cudaEventCreate(&ev_s4));
+    KF_PROF(cudaEventRecord(ev_start, kf::cuda::current_stream()));
 
     // ================================================================
     // Stage 1: Build C_label matrix (N × N) — Gaussian kernel values
@@ -1901,7 +1902,7 @@ void kernel_gaussian_full_symm_local_cu(
             max_atoms
         );
     }
-    KF_CUDA_CHECK(cudaEventRecord(ev_s1));
+    KF_PROF(cudaEventRecord(ev_s1, kf::cuda::current_stream()));
 
     // ================================================================
     // Stage 2: K_FF static part via batched SGEMM
@@ -2273,7 +2274,7 @@ void kernel_gaussian_full_symm_local_cu(
             kf::cuda::device_free(d_Cptr2);
         }
     }
-    KF_CUDA_CHECK(cudaEventRecord(ev_s2));
+    KF_PROF(cudaEventRecord(ev_s2, kf::cuda::current_stream()));
 
     // ================================================================
     // Stage 3: VA/VB via SGEMM, rank-1 correction via SGEMM,
@@ -2485,7 +2486,7 @@ void kernel_gaussian_full_symm_local_cu(
             }
         }
     }
-    KF_CUDA_CHECK(cudaEventRecord(ev_s3));
+    KF_PROF(cudaEventRecord(ev_s3, kf::cuda::current_stream()));
 
     // ================================================================
     // Stage 4: scatter K_FF (static + rank-1) into K_full.
@@ -2502,32 +2503,34 @@ void kernel_gaussian_full_symm_local_cu(
         BIG
     );
     kf::cuda::stream_sync();
-    KF_CUDA_CHECK(cudaEventRecord(ev_s4));
-    KF_CUDA_CHECK(cudaEventSynchronize(ev_s4));
+    KF_PROF(cudaEventRecord(ev_s4, kf::cuda::current_stream()));
+    KF_PROF(cudaEventSynchronize(ev_s4));
 
     // Print per-stage timing
     {
-        float t1, t2, t3, t4;
-        cudaEventElapsedTime(&t1, ev_start, ev_s1);
-        cudaEventElapsedTime(&t2, ev_s1, ev_s2);
-        cudaEventElapsedTime(&t3, ev_s2, ev_s3);
-        cudaEventElapsedTime(&t4, ev_s3, ev_s4);
-        fprintf(
-            stderr,
-            "  [kernel_symm stages]  S1=%.1f ms  S2=%.1f ms  S3=%.1f ms  S4=%.1f ms  total=%.1f "
-            "ms\n",
-            t1,
-            t2,
-            t3,
-            t4,
-            t1 + t2 + t3 + t4
-        );
+        float t1 = 0.0f, t2 = 0.0f, t3 = 0.0f, t4 = 0.0f;
+        KF_PROF(cudaEventElapsedTime(&t1, ev_start, ev_s1));
+        KF_PROF(cudaEventElapsedTime(&t2, ev_s1, ev_s2));
+        KF_PROF(cudaEventElapsedTime(&t3, ev_s2, ev_s3));
+        KF_PROF(cudaEventElapsedTime(&t4, ev_s3, ev_s4));
+        if (kf::cuda::profiling_enabled())
+            fprintf(
+                stderr,
+                "  [kernel_symm stages]  S1=%.1f ms  S2=%.1f ms  S3=%.1f ms  S4=%.1f ms  "
+                "total=%.1f "
+                "ms\n",
+                t1,
+                t2,
+                t3,
+                t4,
+                t1 + t2 + t3 + t4
+            );
     }
-    cudaEventDestroy(ev_start);
-    cudaEventDestroy(ev_s1);
-    cudaEventDestroy(ev_s2);
-    cudaEventDestroy(ev_s3);
-    cudaEventDestroy(ev_s4);
+    KF_PROF(cudaEventDestroy(ev_start));
+    KF_PROF(cudaEventDestroy(ev_s1));
+    KF_PROF(cudaEventDestroy(ev_s2));
+    KF_PROF(cudaEventDestroy(ev_s3));
+    KF_PROF(cudaEventDestroy(ev_s4));
 
     // Cleanup
     free(h_N);
@@ -2599,11 +2602,11 @@ void kernel_gaussian_full_matvec_local_cu(
     kf::cuda::memset_async(d_wE_arr, 0, n_q_atoms * sizeof(float));
 
     cudaEvent_t ev_mv0, ev_mv1, ev_mv2, ev_mv3;
-    KF_CUDA_CHECK(cudaEventCreate(&ev_mv0));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_mv1));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_mv2));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_mv3));
-    KF_CUDA_CHECK(cudaEventRecord(ev_mv0));
+    KF_PROF(cudaEventCreate(&ev_mv0));
+    KF_PROF(cudaEventCreate(&ev_mv1));
+    KF_PROF(cudaEventCreate(&ev_mv2));
+    KF_PROF(cudaEventCreate(&ev_mv3));
+    KF_PROF(cudaEventRecord(ev_mv0, kf::cuda::current_stream()));
 
     // Phase 1: SGEMM-based accumulation of E_partial, G_acc, wE
     //
@@ -2850,7 +2853,7 @@ void kernel_gaussian_full_matvec_local_cu(
         }
         kf::cuda::stream_sync();
     }
-    KF_CUDA_CHECK(cudaEventRecord(ev_mv1));
+    KF_PROF(cudaEventRecord(ev_mv1, kf::cuda::current_stream()));
 
     // Phase 2: reduce E_partial → E_pred (sum over query atoms per molecule)
     {
@@ -2867,7 +2870,7 @@ void kernel_gaussian_full_matvec_local_cu(
         );
         kf::cuda::stream_sync();
     }
-    KF_CUDA_CHECK(cudaEventRecord(ev_mv2));
+    KF_PROF(cudaEventRecord(ev_mv2, kf::cuda::current_stream()));
 
     // Phase 3: back-project G_acc → F_pred via dX_q^T @ G_acc per query molecule
     {
@@ -2886,28 +2889,29 @@ void kernel_gaussian_full_matvec_local_cu(
         );
         kf::cuda::stream_sync();
     }
-    KF_CUDA_CHECK(cudaEventRecord(ev_mv3));
-    KF_CUDA_CHECK(cudaEventSynchronize(ev_mv3));
+    KF_PROF(cudaEventRecord(ev_mv3, kf::cuda::current_stream()));
+    KF_PROF(cudaEventSynchronize(ev_mv3));
 
     {
-        float t1, t2, t3;
-        cudaEventElapsedTime(&t1, ev_mv0, ev_mv1);
-        cudaEventElapsedTime(&t2, ev_mv1, ev_mv2);
-        cudaEventElapsedTime(&t3, ev_mv2, ev_mv3);
-        fprintf(
-            stderr,
-            "  [matvec phases]  P1_accum=%.1f ms  P2_reduce=%.1f ms  P3_backproj=%.1f ms  "
-            "total=%.1f ms\n",
-            t1,
-            t2,
-            t3,
-            t1 + t2 + t3
-        );
+        float t1 = 0.0f, t2 = 0.0f, t3 = 0.0f;
+        KF_PROF(cudaEventElapsedTime(&t1, ev_mv0, ev_mv1));
+        KF_PROF(cudaEventElapsedTime(&t2, ev_mv1, ev_mv2));
+        KF_PROF(cudaEventElapsedTime(&t3, ev_mv2, ev_mv3));
+        if (kf::cuda::profiling_enabled())
+            fprintf(
+                stderr,
+                "  [matvec phases]  P1_accum=%.1f ms  P2_reduce=%.1f ms  P3_backproj=%.1f ms  "
+                "total=%.1f ms\n",
+                t1,
+                t2,
+                t3,
+                t1 + t2 + t3
+            );
     }
-    cudaEventDestroy(ev_mv0);
-    cudaEventDestroy(ev_mv1);
-    cudaEventDestroy(ev_mv2);
-    cudaEventDestroy(ev_mv3);
+    KF_PROF(cudaEventDestroy(ev_mv0));
+    KF_PROF(cudaEventDestroy(ev_mv1));
+    KF_PROF(cudaEventDestroy(ev_mv2));
+    KF_PROF(cudaEventDestroy(ev_mv3));
 
     // Cleanup
 }
@@ -3743,23 +3747,6 @@ void kernel_gaussian_symm_local_cu(
 //   j < n1  →  i + j*n
 //   j >= n1 →  n + (j-n1) + (i-n1)*n
 // ---------------------------------------------------------------------------
-__device__ static long long rfp_index_lower_N_local(int n, int row, int col) {
-    int i = row, j = col; /* lower triangle: i >= j */
-    if (n & 1) {
-        int n1 = (n + 1) / 2;
-        if (j < n1)
-            return (long long)i + (long long)j * n;
-        else
-            return (long long)n + (j - n1) + (long long)(i - n1) * n;
-    } else {
-        int nk = n / 2;
-        if (j < nk)
-            return 1LL + i + (long long)j * (n + 1);
-        else
-            return (long long)(j - nk) + (long long)(i - nk) * (n + 1);
-    }
-}
-
 // ---------------------------------------------------------------------------
 // scatter_C_to_KEE_rfp_kernel — scatter C_elem tile directly into RFP buffer.
 //
@@ -3802,7 +3789,7 @@ __global__ static void scatter_C_to_KEE_rfp_kernel(
     int row = mol_a >= mol_b ? mol_a : mol_b;
     int col = mol_a >= mol_b ? mol_b : mol_a;
 
-    atomicAdd(&d_K_rfp[rfp_index_lower_N_local(nm, row, col)], val);
+    atomicAdd(&d_K_rfp[kf::rfp_index_lower(nm, row, col)], val);
 }
 
 // ---------------------------------------------------------------------------
@@ -4107,7 +4094,7 @@ void kernel_gaussian_rect_local_cu(
 //
 //   * The K_EE / K_FE / K_EF writes inside prepare_WA_VB_and_scalars are
 //     replaced with atomicAdd into d_K_rfp at indices computed via
-//     rfp_index_lower_N_local(BIG, row, col).  Since each pair (a, b) with
+//     kf::rfp_index_lower(BIG, row, col).  Since each pair (a, b) with
 //     a >= b contributes to disjoint global slots there are no actual
 //     conflicts; we still use atomicAdd defensively (single thread writes
 //     after a __syncthreads()).
@@ -4240,14 +4227,14 @@ __global__ static void prepare_WA_VB_and_scalars_rfp_kernel(
      */
     if (threadIdx.x == 0) {
         float kee = sh_KEE[0];
-        atomicAdd(&d_K_rfp[rfp_index_lower_N_local(BIG, b, a)], kee);
+        atomicAdd(&d_K_rfp[kf::rfp_index_lower(BIG, b, a)], kee);
     }
 
     for (int c1 = (int)threadIdx.x; c1 < ncols_a; c1 += (int)blockDim.x) {
         float v = sh_KFE[c1];
         int row = nm + col_off_a + c1;
         int col = b;
-        atomicAdd(&d_K_rfp[rfp_index_lower_N_local(BIG, row, col)], v);
+        atomicAdd(&d_K_rfp[kf::rfp_index_lower(BIG, row, col)], v);
     }
 
     if (a != b) {
@@ -4255,7 +4242,7 @@ __global__ static void prepare_WA_VB_and_scalars_rfp_kernel(
             float v = sh_Kjact[c2];
             int row = nm + row_off_b + c2; /* > a */
             int col = a;
-            atomicAdd(&d_K_rfp[rfp_index_lower_N_local(BIG, row, col)], v);
+            atomicAdd(&d_K_rfp[kf::rfp_index_lower(BIG, row, col)], v);
         }
     }
 }
@@ -4308,7 +4295,7 @@ __global__ static void scatter_K_FF_rfp_kernel(
         if (a == b) {
             if (c1 < c2) continue;
         }
-        atomicAdd(&d_K_rfp[rfp_index_lower_N_local(BIG, row, col)], v);
+        atomicAdd(&d_K_rfp[kf::rfp_index_lower(BIG, row, col)], v);
     }
 }
 
@@ -4344,12 +4331,12 @@ void kernel_gaussian_full_symm_rfp_local_cu(
     kf::cuda::memset_async(d_K_rfp, 0, (size_t)nt * sizeof(float));
 
     cudaEvent_t ev_start, ev_s1, ev_s2_total, ev_s3_total, ev_s4_total;
-    KF_CUDA_CHECK(cudaEventCreate(&ev_start));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_s1));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_s2_total));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_s3_total));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_s4_total));
-    KF_CUDA_CHECK(cudaEventRecord(ev_start));
+    KF_PROF(cudaEventCreate(&ev_start));
+    KF_PROF(cudaEventCreate(&ev_s1));
+    KF_PROF(cudaEventCreate(&ev_s2_total));
+    KF_PROF(cudaEventCreate(&ev_s3_total));
+    KF_PROF(cudaEventCreate(&ev_s4_total));
+    KF_PROF(cudaEventRecord(ev_start, kf::cuda::current_stream()));
 
     /* ===== Stage 1: build C_label (NxN) ===== */
     float *d_C, *d_norms;
@@ -4393,7 +4380,7 @@ void kernel_gaussian_full_symm_rfp_local_cu(
             max_atoms
         );
     }
-    KF_CUDA_CHECK(cudaEventRecord(ev_s1));
+    KF_PROF(cudaEventRecord(ev_s1, kf::cuda::current_stream()));
 
     /* ===== Pair indices, persistent ===== */
     long long n_pairs = (long long)nm * (nm + 1) / 2;
@@ -4572,14 +4559,15 @@ void kernel_gaussian_full_symm_rfp_local_cu(
         }
     }
 
-    cudaEventRecord(ev_s2_total); /* placeholder; we'll re-record after Stage 2 of last chunk */
+    KF_PROF(cudaEventRecord(ev_s2_total, kf::cuda::current_stream())
+    ); /* placeholder; we'll re-record after Stage 2 of last chunk */
 
     float t_s2_acc = 0.0f, t_s3_acc = 0.0f, t_s4_acc = 0.0f;
     cudaEvent_t e_a, e_b, e_c, e_d;
-    cudaEventCreate(&e_a);
-    cudaEventCreate(&e_b);
-    cudaEventCreate(&e_c);
-    cudaEventCreate(&e_d);
+    KF_PROF(cudaEventCreate(&e_a));
+    KF_PROF(cudaEventCreate(&e_b));
+    KF_PROF(cudaEventCreate(&e_c));
+    KF_PROF(cudaEventCreate(&e_d));
 
     for (long long chunk_start = 0; chunk_start < n_pairs; chunk_start += max_chunk_pairs) {
         int chunk_sz = (int)std::min((long long)max_chunk_pairs, n_pairs - chunk_start);
@@ -4589,7 +4577,7 @@ void kernel_gaussian_full_symm_rfp_local_cu(
             cudaMemsetAsync(d_K_FF_chunk, 0, (long long)chunk_sz * K_FF_per_pair * sizeof(float))
         );
 
-        cudaEventRecord(e_a);
+        KF_PROF(cudaEventRecord(e_a, kf::cuda::current_stream()));
 
         /* ---------- Stage 2: K_FF static for this chunk ---------- */
         if (uniform && na0 > 0) {
@@ -4816,7 +4804,7 @@ void kernel_gaussian_full_symm_rfp_local_cu(
             }
         }
 
-        cudaEventRecord(e_b);
+        KF_PROF(cudaEventRecord(e_b, kf::cuda::current_stream()));
 
         /* ---------- Stage 3: P_ab/P_ba; K_EE/K_FE/K_EF -> RFP; rank-1 SGEMM ---------- */
         int batch_pab = chunk_sz * max_atoms;
@@ -4932,7 +4920,7 @@ void kernel_gaussian_full_symm_rfp_local_cu(
             chunk_sz
         ));
 
-        cudaEventRecord(e_c);
+        KF_PROF(cudaEventRecord(e_c, kf::cuda::current_stream()));
 
         /* ---------- Stage 4: scatter K_FF chunk into RFP ---------- */
         scatter_K_FF_rfp_kernel<<<chunk_sz, 256, 0, kf::cuda::current_stream()>>>(
@@ -4947,54 +4935,56 @@ void kernel_gaussian_full_symm_rfp_local_cu(
             (int)chunk_start
         );
 
-        cudaEventRecord(e_d);
-        cudaEventSynchronize(e_d);
+        KF_PROF(cudaEventRecord(e_d, kf::cuda::current_stream()));
+        KF_PROF(cudaEventSynchronize(e_d));
 
-        float t_ab, t_bc, t_cd;
-        cudaEventElapsedTime(&t_ab, e_a, e_b);
-        cudaEventElapsedTime(&t_bc, e_b, e_c);
-        cudaEventElapsedTime(&t_cd, e_c, e_d);
+        float t_ab = 0.0f, t_bc = 0.0f, t_cd = 0.0f;
+        KF_PROF(cudaEventElapsedTime(&t_ab, e_a, e_b));
+        KF_PROF(cudaEventElapsedTime(&t_bc, e_b, e_c));
+        KF_PROF(cudaEventElapsedTime(&t_cd, e_c, e_d));
         t_s2_acc += t_ab;
         t_s3_acc += t_bc;
         t_s4_acc += t_cd;
     }
 
-    cudaEventRecord(ev_s4_total);
-    KF_CUDA_CHECK(cudaEventSynchronize(ev_s4_total));
+    KF_PROF(cudaEventRecord(ev_s4_total, kf::cuda::current_stream()));
+    KF_PROF(cudaEventSynchronize(ev_s4_total));
 
     {
-        float t1;
-        cudaEventElapsedTime(&t1, ev_start, ev_s1);
-        fprintf(
-            stderr,
-            "  [kernel_full_symm_rfp stages]  S1=%.1f ms  S2=%.1f ms  S3=%.1f ms  S4=%.1f ms  "
-            "total=%.1f ms\n",
-            t1,
-            t_s2_acc,
-            t_s3_acc,
-            t_s4_acc,
-            t1 + t_s2_acc + t_s3_acc + t_s4_acc
-        );
-        fprintf(
-            stderr,
-            "  [kernel_full_symm_rfp chunk]   pairs=%lld  chunk_pairs=%d  n_chunks=%lld  "
-            "K_FF_chunk=%.2f MB\n",
-            n_pairs,
-            max_chunk_pairs,
-            (n_pairs + max_chunk_pairs - 1) / max_chunk_pairs,
-            (double)max_chunk_pairs * K_FF_per_pair * sizeof(float) / (1024.0 * 1024.0)
-        );
+        float t1 = 0.0f;
+        KF_PROF(cudaEventElapsedTime(&t1, ev_start, ev_s1));
+        if (kf::cuda::profiling_enabled())
+            fprintf(
+                stderr,
+                "  [kernel_full_symm_rfp stages]  S1=%.1f ms  S2=%.1f ms  S3=%.1f ms  S4=%.1f ms  "
+                "total=%.1f ms\n",
+                t1,
+                t_s2_acc,
+                t_s3_acc,
+                t_s4_acc,
+                t1 + t_s2_acc + t_s3_acc + t_s4_acc
+            );
+        if (kf::cuda::profiling_enabled())
+            fprintf(
+                stderr,
+                "  [kernel_full_symm_rfp chunk]   pairs=%lld  chunk_pairs=%d  n_chunks=%lld  "
+                "K_FF_chunk=%.2f MB\n",
+                n_pairs,
+                max_chunk_pairs,
+                (n_pairs + max_chunk_pairs - 1) / max_chunk_pairs,
+                (double)max_chunk_pairs * K_FF_per_pair * sizeof(float) / (1024.0 * 1024.0)
+            );
     }
 
-    cudaEventDestroy(e_a);
-    cudaEventDestroy(e_b);
-    cudaEventDestroy(e_c);
-    cudaEventDestroy(e_d);
-    cudaEventDestroy(ev_start);
-    cudaEventDestroy(ev_s1);
-    cudaEventDestroy(ev_s2_total);
-    cudaEventDestroy(ev_s3_total);
-    cudaEventDestroy(ev_s4_total);
+    KF_PROF(cudaEventDestroy(e_a));
+    KF_PROF(cudaEventDestroy(e_b));
+    KF_PROF(cudaEventDestroy(e_c));
+    KF_PROF(cudaEventDestroy(e_d));
+    KF_PROF(cudaEventDestroy(ev_start));
+    KF_PROF(cudaEventDestroy(ev_s1));
+    KF_PROF(cudaEventDestroy(ev_s2_total));
+    KF_PROF(cudaEventDestroy(ev_s3_total));
+    KF_PROF(cudaEventDestroy(ev_s4_total));
 
     free(h_N);
 }

@@ -1,6 +1,8 @@
 // Own header
 #include "core/kernels/local_kernels.hpp"
 
+#include "common/rfp_index.hpp"
+
 // C++ standard library
 #include <algorithm>
 #include <cmath>
@@ -216,8 +218,8 @@ void kernel_gaussian(
         }
 
         // Reusable aligned scratch tile (B×B), written anew per dgemm call
-        double *Cblk = aligned_alloc_64((size_t)B * B);
-        if (!Cblk) throw std::bad_alloc();
+        kf::AlignedBuffer Cblk_buf((size_t)B * B);
+        double *Cblk = Cblk_buf.data();
 
         // ---- Tile over (rows, cols) ----
         for (int i0 = 0; i0 < R; i0 += B) {
@@ -290,7 +292,6 @@ void kernel_gaussian(
             }  // j0
         }  // i0
 
-        std::free(Cblk);
     }  // labels
 }
 
@@ -370,7 +371,7 @@ static inline PackedLabelSym pack_label_block_sym_T(
 }
 
 // assume you already have:
-//   double* aligned_alloc_64(size_t n);  // aligned, uninitialized; free with std::free
+//   kf::AlignedBuffer (common/aligned_alloc64.hpp) for aligned, uninitialized scratch
 
 //  #######################################
 //  # FCHL19 KERNEL PACKED IMPLEMENTATION #
@@ -378,22 +379,6 @@ static inline PackedLabelSym pack_label_block_sym_T(
 
 // Map (i,j) with 0-based indices and i <= j to linear 0-based RFP index.
 // Matches your Fortran rfp_index (TRANSR='N', UPLO='U').
-static inline size_t rfp_index_upper_N(int n, int i, int j) {
-    // Preconditions: 0 <= i <= j < n
-    // if (i > j) std::swap(i, j);
-    const int k = n / 2;                            // floor(n/2)
-    const int stride = (n % 2 == 0) ? (n + 1) : n;  // even->n+1, odd->n
-
-    // "top" zone if j >= k  (same as your Fortran)
-    // top:   idx = (j-k)*stride + i
-    // bottom:idx = i*stride + j + k + 1
-    if (j >= k) {
-        return (size_t)(j - k) * (size_t)stride + (size_t)i;
-    } else {
-        return (size_t)i * (size_t)stride + (size_t)(j + k + 1);
-    }
-}
-
 // Tiled, memory-bounded version that writes **directly to RFP** (TRANSR='N', UPLO='U')
 void kernel_gaussian_symm_rfp(
     const double *x,  // (nm, max_atoms, rep_size)
@@ -439,8 +424,8 @@ void kernel_gaussian_symm_rfp(
         }
 
         // Scratch tile
-        double *Cblk = aligned_alloc_64((size_t)B * B);
-        if (!Cblk) throw std::bad_alloc();
+        kf::AlignedBuffer Cblk_buf((size_t)B * B);
+        double *Cblk = Cblk_buf.data();
 
         for (int i0 = 0; i0 < R; i0 += B) {
             const int ib = std::min(B, R - i0);
@@ -489,7 +474,7 @@ void kernel_gaussian_symm_rfp(
                         }
                     }
                     // Write once to RFP (a<=b)
-                    const size_t idx = rfp_index_upper_N(nm, a, b);
+                    const size_t idx = kf::rfp_index_upper(nm, a, b);
                     arf[idx] += kab;
                 }
             }
@@ -561,14 +546,13 @@ void kernel_gaussian_symm_rfp(
                         // Self-kernel cross-block pairs counted twice
                         if (a == b) kab *= 2.0;
 
-                        const size_t idx = rfp_index_upper_N(nm, a, b);
+                        const size_t idx = kf::rfp_index_upper(nm, a, b);
                         arf[idx] += kab;
                     }
                 }
             }  // j0
         }  // i0
 
-        std::free(Cblk);
     }  // labels
 }
 
@@ -623,8 +607,8 @@ void kernel_gaussian_symm(
         }
 
         // Aligned scratch tile (reused for all tiles of this label)
-        double *Cblk = aligned_alloc_64((size_t)B * B);
-        if (!Cblk) throw std::bad_alloc();
+        kf::AlignedBuffer Cblk_buf((size_t)B * B);
+        double *Cblk = Cblk_buf.data();
 
         for (int i0 = 0; i0 < R; i0 += B) {
             const int ib = std::min(B, R - i0);
@@ -750,7 +734,6 @@ void kernel_gaussian_symm(
             }  // j0
         }  // i0
 
-        std::free(Cblk);
     }  // labels
 }
 
@@ -853,8 +836,7 @@ void kernel_gaussian_jacobian(
     // Parallelize over b: each thread owns a disjoint column block
     // Serialise BLAS inside OMP to prevent oversubscription.
     // ------------------------------------------------------------
-    const int blas_nt = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard blas_nt(1);
 #pragma omp parallel default(none) \
     shared(x1,                     \
                x2,                 \
@@ -878,8 +860,10 @@ void kernel_gaussian_jacobian(
                ncols_max)
     {
         // Thread-local scratch: D is (T x rep_size), H is (T x ncols_max).
-        double *D = aligned_alloc_64((size_t)BATCH_T * rep_size);   // (T x rep_size)
-        double *H = aligned_alloc_64((size_t)BATCH_T * ncols_max);  // (T x ncols_max)
+        kf::AlignedBuffer D_buf((size_t)BATCH_T * rep_size);  // (T x rep_size)
+        double *D = D_buf.data();
+        kf::AlignedBuffer H_buf((size_t)BATCH_T * ncols_max);  // (T x ncols_max)
+        double *H = H_buf.data();
 
 #pragma omp for schedule(dynamic)
         for (int b = 0; b < nm2; ++b) {
@@ -958,10 +942,8 @@ void kernel_gaussian_jacobian(
             }  // j2
         }  // omp for
 
-        aligned_free_64(D);
-        aligned_free_64(H);
     }  // omp parallel
-    kf_blas_set_num_threads(blas_nt);
+    blas_nt.restore();
 }
 
 // ###################################
@@ -1039,8 +1021,7 @@ void kernel_gaussian_jacobian_t(
 
     // Parallelize over a: each thread owns a disjoint row block of kernel_out.
     // Serialise BLAS inside OMP to prevent oversubscription.
-    const int blas_nt = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard blas_nt(1);
 #pragma omp parallel default(none) \
     shared(x1,                     \
                x2,                 \
@@ -1064,8 +1045,10 @@ void kernel_gaussian_jacobian_t(
                nrows_max)
     {
         // Thread-local scratch: D is (T x rep_size), H is (T x nrows_max).
-        double *D = aligned_alloc_64((size_t)BATCH_T * rep_size);
-        double *H = aligned_alloc_64((size_t)BATCH_T * nrows_max);
+        kf::AlignedBuffer D_buf((size_t)BATCH_T * rep_size);
+        double *D = D_buf.data();
+        kf::AlignedBuffer H_buf((size_t)BATCH_T * nrows_max);
+        double *H = H_buf.data();
 
 #pragma omp for schedule(dynamic)
         for (int a = 0; a < nm1; ++a) {
@@ -1144,10 +1127,8 @@ void kernel_gaussian_jacobian_t(
             }  // j1
         }  // omp for
 
-        aligned_free_64(D);
-        aligned_free_64(H);
     }  // omp parallel
-    kf_blas_set_num_threads(blas_nt);
+    blas_nt.restore();
 }
 
 // #########################
@@ -1262,10 +1243,14 @@ void kernel_gaussian_hessian(
         // rank-1: Kba += W[0]^T @ V[0] = dger(ncols_b, ncols_a, 1, W[0], 1, V[0], 1, Kba, naq1)
         //
         // This avoids GEMM overhead for tiny T. Use GEMV for T=1, GEMM for T>1.
-        double *D_row = aligned_alloc_64((size_t)rep_size);                // single diff row
-        double *W_row = aligned_alloc_64((size_t)ncols_b_max);             // one W vector
-        double *V_row = aligned_alloc_64((size_t)ncols_a_max);             // one V vector
-        double *S_sum = aligned_alloc_64((size_t)rep_size * ncols_a_max);  // static sum
+        kf::AlignedBuffer D_row_buf((size_t)rep_size);  // single diff row
+        double *D_row = D_row_buf.data();
+        kf::AlignedBuffer W_row_buf((size_t)ncols_b_max);  // one W vector
+        double *W_row = W_row_buf.data();
+        kf::AlignedBuffer V_row_buf((size_t)ncols_a_max);  // one V vector
+        double *V_row = V_row_buf.data();
+        kf::AlignedBuffer S_sum_buf((size_t)rep_size * ncols_a_max);  // static sum
+        double *S_sum = S_sum_buf.data();
 
         for (int a = 0; a < nm1; ++a) {
             const int na = std::max(0, std::min(n1[a], max_atoms1));
@@ -1388,10 +1373,6 @@ void kernel_gaussian_hessian(
             }  // i2
         }  // a
 
-        aligned_free_64(D_row);
-        aligned_free_64(W_row);
-        aligned_free_64(V_row);
-        aligned_free_64(S_sum);
     }  // b
     (void)M_MAX;
 }
@@ -1462,11 +1443,16 @@ void kernel_gaussian_hessian_symm(
         // W_row:  (ncols_max,)         — W = SD_b^T @ D_row
         // V_row:  (ncols_max,)         — V = -SD_a^T @ D_row
         // S_sum:  (rep x ncols_max)    — sum_i1 expdiag*SD_a(i1) for static term
-        double *D_row = aligned_alloc_64((size_t)rep_size);
-        double *W_row = aligned_alloc_64((size_t)ncols_max);
-        double *V_row = aligned_alloc_64((size_t)ncols_max);
-        double *S_sum = aligned_alloc_64((size_t)rep_size * ncols_max);
-        double *xbv = aligned_alloc_64((size_t)rep_size);
+        kf::AlignedBuffer D_row_buf((size_t)rep_size);
+        double *D_row = D_row_buf.data();
+        kf::AlignedBuffer W_row_buf((size_t)ncols_max);
+        double *W_row = W_row_buf.data();
+        kf::AlignedBuffer V_row_buf((size_t)ncols_max);
+        double *V_row = V_row_buf.data();
+        kf::AlignedBuffer S_sum_buf((size_t)rep_size * ncols_max);
+        double *S_sum = S_sum_buf.data();
+        kf::AlignedBuffer xbv_buf((size_t)rep_size);
+        double *xbv = xbv_buf.data();
 
         for (int a = 0; a <= b; ++a) {  // lower triangle only
             const int na = std::max(0, std::min(n[a], max_atoms));
@@ -1619,17 +1605,12 @@ void kernel_gaussian_hessian_symm(
             }
         }  // a
 
-        aligned_free_64(D_row);
-        aligned_free_64(W_row);
-        aligned_free_64(V_row);
-        aligned_free_64(S_sum);
-        aligned_free_64(xbv);
     }  // b
 }
 
 // Symmetric Hessian kernel in RFP (Rectangular Full Packed) format.
 // Output: 1-D array of length naq*(naq+1)/2, TRANSR='N', UPLO='U'.
-// rfp_index_upper_N(naq, col, row) with 0 <= col <= row < naq.
+// kf::rfp_index_upper(naq, col, row) with 0 <= col <= row < naq.
 //
 // This is identical to kernel_gaussian_hessian_symm, but instead of writing
 // to a full (naq x naq) square matrix, each (a,b) block is accumulated into
@@ -1697,11 +1678,16 @@ void kernel_gaussian_hessian_symm_rfp(
         const int row_off = offs[b];
 
         // Thread-local scratch
-        double *D_row = aligned_alloc_64((size_t)rep_size);
-        double *W_row = aligned_alloc_64((size_t)ncols_max);
-        double *V_row = aligned_alloc_64((size_t)ncols_max);
-        double *S_sum = aligned_alloc_64((size_t)rep_size * ncols_max);
-        double *xbv = aligned_alloc_64((size_t)rep_size);
+        kf::AlignedBuffer D_row_buf((size_t)rep_size);
+        double *D_row = D_row_buf.data();
+        kf::AlignedBuffer W_row_buf((size_t)ncols_max);
+        double *W_row = W_row_buf.data();
+        kf::AlignedBuffer V_row_buf((size_t)ncols_max);
+        double *V_row = V_row_buf.data();
+        kf::AlignedBuffer S_sum_buf((size_t)rep_size * ncols_max);
+        double *S_sum = S_sum_buf.data();
+        kf::AlignedBuffer xbv_buf((size_t)rep_size);
+        double *xbv = xbv_buf.data();
 
         for (int a = 0; a <= b; ++a) {  // lower triangle only (col <= row)
             const int na = std::max(0, std::min(n[a], max_atoms));
@@ -1827,8 +1813,8 @@ void kernel_gaussian_hessian_symm_rfp(
                 );
             }  // j2
 
-            // Scatter Cblk[(r, c)] -> arf[rfp_index_upper_N(naq, col_off+c, row_off+r)]
-            // Convention: rfp_index_upper_N(n, col, row) with col <= row.
+            // Scatter Cblk[(r, c)] -> arf[kf::rfp_index_upper(naq, col_off+c, row_off+r)]
+            // Convention: kf::rfp_index_upper(n, col, row) with col <= row.
             // For (a <= b): col = col_off + c, row = row_off + r
             // Off-diagonal (a < b): all entries are valid since col_off <= row_off.
             // Diagonal (a == b): only lower-triangle of Cblk (r >= c) is valid.
@@ -1837,7 +1823,7 @@ void kernel_gaussian_hessian_symm_rfp(
                 for (int r = 0; r < ncols_b; ++r) {
                     const double *crow = Cblk.data() + (size_t)r * ncols_a;
                     for (int c = 0; c <= r; ++c) {
-                        const size_t idx = rfp_index_upper_N(naq, col_off + c, row_off + r);
+                        const size_t idx = kf::rfp_index_upper(naq, col_off + c, row_off + r);
                         arf[idx] += crow[c];
                     }
                 }
@@ -1846,18 +1832,13 @@ void kernel_gaussian_hessian_symm_rfp(
                 for (int r = 0; r < ncols_b; ++r) {
                     const double *crow = Cblk.data() + (size_t)r * ncols_a;
                     for (int c = 0; c < ncols_a; ++c) {
-                        const size_t idx = rfp_index_upper_N(naq, col_off + c, row_off + r);
+                        const size_t idx = kf::rfp_index_upper(naq, col_off + c, row_off + r);
                         arf[idx] += crow[c];
                     }
                 }
             }
         }  // a
 
-        aligned_free_64(D_row);
-        aligned_free_64(W_row);
-        aligned_free_64(V_row);
-        aligned_free_64(S_sum);
-        aligned_free_64(xbv);
     }  // b
 }
 
@@ -1953,12 +1934,18 @@ void kernel_gaussian_full(
         const int row2_off = offs2[b];  // offset in naq2 axis
 
         // Thread-local scratch
-        double *D_row = aligned_alloc_64((size_t)rep_size);  // raw diff (reused)
-        double *D_ew = aligned_alloc_64((size_t)rep_size);   // (-expdiag)-weighted D sum (for jact)
-        double *sD_row = aligned_alloc_64((size_t)rep_size);    // s-scaled D_row (for V/W dgemv)
-        double *W_row = aligned_alloc_64((size_t)ncols_b_max);  // W per i1 (for hessian rank-1)
-        double *V_row = aligned_alloc_64((size_t)ncols_a_max);
-        double *S_sum = aligned_alloc_64((size_t)rep_size * ncols_a_max);
+        kf::AlignedBuffer D_row_buf((size_t)rep_size);  // raw diff (reused)
+        double *D_row = D_row_buf.data();
+        kf::AlignedBuffer D_ew_buf((size_t)rep_size);  // (-expdiag)-weighted D sum (for jact)
+        double *D_ew = D_ew_buf.data();
+        kf::AlignedBuffer sD_row_buf((size_t)rep_size);  // s-scaled D_row (for V/W dgemv)
+        double *sD_row = sD_row_buf.data();
+        kf::AlignedBuffer W_row_buf((size_t)ncols_b_max);  // W per i1 (for hessian rank-1)
+        double *W_row = W_row_buf.data();
+        kf::AlignedBuffer V_row_buf((size_t)ncols_a_max);
+        double *V_row = V_row_buf.data();
+        kf::AlignedBuffer S_sum_buf((size_t)rep_size * ncols_a_max);
+        double *S_sum = S_sum_buf.data();
 
         for (int a = 0; a < nm1; ++a) {
             const int na = std::max(0, std::min(n1[a], max_atoms1));
@@ -2133,12 +2120,6 @@ void kernel_gaussian_full(
             }  // i2
         }  // a
 
-        aligned_free_64(D_row);
-        aligned_free_64(D_ew);
-        aligned_free_64(sD_row);
-        aligned_free_64(W_row);
-        aligned_free_64(V_row);
-        aligned_free_64(S_sum);
     }  // b
 }
 
@@ -2209,13 +2190,19 @@ void kernel_gaussian_full_symm(
         const int lda_b = 3 * max_atoms;
         const int row_off = offs[b];  // naq offset for molecule b
 
-        double *D_row = aligned_alloc_64((size_t)rep_size);
-        double *D_ew_b =
-            aligned_alloc_64((size_t)rep_size);  // +expdiag-weighted D sum for jact (b-side)
-        double *V_row = aligned_alloc_64((size_t)ncols_max);
-        double *W_row = aligned_alloc_64((size_t)ncols_max);
-        double *S_sum = aligned_alloc_64((size_t)rep_size * ncols_max);
-        double *xbv = aligned_alloc_64((size_t)rep_size);
+        kf::AlignedBuffer D_row_buf((size_t)rep_size);
+        double *D_row = D_row_buf.data();
+        // +expdiag-weighted D sum for jact (b-side)
+        kf::AlignedBuffer D_ew_b_buf((size_t)rep_size);
+        double *D_ew_b = D_ew_b_buf.data();
+        kf::AlignedBuffer V_row_buf((size_t)ncols_max);
+        double *V_row = V_row_buf.data();
+        kf::AlignedBuffer W_row_buf((size_t)ncols_max);
+        double *W_row = W_row_buf.data();
+        kf::AlignedBuffer S_sum_buf((size_t)rep_size * ncols_max);
+        double *S_sum = S_sum_buf.data();
+        kf::AlignedBuffer xbv_buf((size_t)rep_size);
+        double *xbv = xbv_buf.data();
 
         for (int a = 0; a <= b; ++a) {  // lower triangle only
             const int na = std::max(0, std::min(n[a], max_atoms));
@@ -2439,12 +2426,6 @@ void kernel_gaussian_full_symm(
             }
         }  // a
 
-        aligned_free_64(D_row);
-        aligned_free_64(D_ew_b);
-        aligned_free_64(V_row);
-        aligned_free_64(W_row);
-        aligned_free_64(S_sum);
-        aligned_free_64(xbv);
     }  // b
 }
 
@@ -2515,13 +2496,20 @@ void kernel_gaussian_full_symm_rfp(
         const int lda_b = 3 * max_atoms;
         const int row_off = offs[b];
 
-        double *D_row = aligned_alloc_64((size_t)rep_size);
-        double *D_ew = aligned_alloc_64((size_t)rep_size);       // expdiag-weighted D sum for jact
-        double *jact_tmp = aligned_alloc_64((size_t)ncols_max);  // jact dgemv output buffer
-        double *W_row = aligned_alloc_64((size_t)ncols_max);
-        double *V_row = aligned_alloc_64((size_t)ncols_max);
-        double *S_sum = aligned_alloc_64((size_t)rep_size * ncols_max);
-        double *xbv = aligned_alloc_64((size_t)rep_size);
+        kf::AlignedBuffer D_row_buf((size_t)rep_size);
+        double *D_row = D_row_buf.data();
+        kf::AlignedBuffer D_ew_buf((size_t)rep_size);  // expdiag-weighted D sum for jact
+        double *D_ew = D_ew_buf.data();
+        kf::AlignedBuffer jact_tmp_buf((size_t)ncols_max);  // jact dgemv output buffer
+        double *jact_tmp = jact_tmp_buf.data();
+        kf::AlignedBuffer W_row_buf((size_t)ncols_max);
+        double *W_row = W_row_buf.data();
+        kf::AlignedBuffer V_row_buf((size_t)ncols_max);
+        double *V_row = V_row_buf.data();
+        kf::AlignedBuffer S_sum_buf((size_t)rep_size * ncols_max);
+        double *S_sum = S_sum_buf.data();
+        kf::AlignedBuffer xbv_buf((size_t)rep_size);
+        double *xbv = xbv_buf.data();
 
         for (int a = 0; a <= b; ++a) {  // upper triangle: b >= a
             const int na = std::max(0, std::min(n[a], max_atoms));
@@ -2564,7 +2552,7 @@ void kernel_gaussian_full_symm_rfp(
                     const double s = std::sqrt(-e1);
 
                     // --- Scalar ---
-                    arf[rfp_index_upper_N(BIG, a, b)] += eb;
+                    arf[kf::rfp_index_upper(BIG, a, b)] += eb;
 
 // Accumulate D_ew += expdiag * D_row  (for jact b-side batched dgemv)
 #pragma omp simd
@@ -2589,7 +2577,7 @@ void kernel_gaussian_full_symm_rfp(
                             static_cast<blas_int>(1)
                         );
                         for (int c = 0; c < ncols_a; ++c) {
-                            const size_t idx = rfp_index_upper_N(BIG, b, nm + col_off + c);
+                            const size_t idx = kf::rfp_index_upper(BIG, b, nm + col_off + c);
                             arf[idx] += jact_tmp[c];
                         }
                     }
@@ -2672,7 +2660,7 @@ void kernel_gaussian_full_symm_rfp(
                     static_cast<blas_int>(1)
                 );
                 for (int r = 0; r < ncols_b; ++r) {
-                    const size_t idx = rfp_index_upper_N(BIG, a, nm + row_off + r);
+                    const size_t idx = kf::rfp_index_upper(BIG, a, nm + row_off + r);
                     arf[idx] += jact_tmp[r];
                 }
 
@@ -2706,7 +2694,7 @@ void kernel_gaussian_full_symm_rfp(
                     const double *hrow = Hblk.data() + (size_t)c * ncols_b;
                     for (int r = c; r < ncols_b; ++r) {
                         const size_t idx =
-                            rfp_index_upper_N(BIG, nm + col_off + c, nm + row_off + r);
+                            kf::rfp_index_upper(BIG, nm + col_off + c, nm + row_off + r);
                         arf[idx] += hrow[r];
                     }
                 }
@@ -2716,20 +2704,13 @@ void kernel_gaussian_full_symm_rfp(
                     const double *hrow = Hblk.data() + (size_t)c * ncols_b;
                     for (int r = 0; r < ncols_b; ++r) {
                         const size_t idx =
-                            rfp_index_upper_N(BIG, nm + col_off + c, nm + row_off + r);
+                            kf::rfp_index_upper(BIG, nm + col_off + c, nm + row_off + r);
                         arf[idx] += hrow[r];
                     }
                 }
             }
         }  // a
 
-        aligned_free_64(D_row);
-        aligned_free_64(D_ew);
-        aligned_free_64(jact_tmp);
-        aligned_free_64(W_row);
-        aligned_free_64(V_row);
-        aligned_free_64(S_sum);
-        aligned_free_64(xbv);
     }  // b
 }
 
@@ -2766,8 +2747,7 @@ void kernel_gaussian_local_compute_alpha_desc(
     // Initialize output to zero
     std::fill(alpha_desc, alpha_desc + (size_t)nm2 * max_atoms2 * rep_size, 0.0);
 
-    int saved_blas_threads = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard saved_blas_threads(1);
 
 #pragma omp parallel for schedule(static)
     for (int b = 0; b < nm2; ++b) {
@@ -2803,7 +2783,7 @@ void kernel_gaussian_local_compute_alpha_desc(
         );
     }
 
-    kf_blas_set_num_threads(saved_blas_threads);
+    saved_blas_threads.restore();
 }
 
 void kernel_gaussian_local_hessian_matvec(
@@ -3160,7 +3140,7 @@ void kernel_gaussian_local_jacobian_t_matvec(
     std::vector<int> labels;
     collect_distinct_labels_T(q1, nm1, max_atoms1, n1, q2, nm2, max_atoms2, n2, labels);
 
-    int saved_blas_threads = kf_blas_get_num_threads();
+    kf::BlasThreadGuard saved_blas_threads;
 
     for (int label : labels) {
         // Count + pack query atoms of this label
@@ -3228,7 +3208,7 @@ void kernel_gaussian_local_jacobian_t_matvec(
 
         // Tiled dual-DGEMM: Dots = -2 A @ B^T, Ads = A @ Bd^T
         // OpenMP outside BLAS (BLAS single-threaded inside the parallel region).
-        kf_blas_set_num_threads(1);
+        saved_blas_threads.engage(1);
 #pragma omp parallel
         {
             std::vector<double> td((size_t)TILE * TILE);
@@ -3285,7 +3265,7 @@ void kernel_gaussian_local_jacobian_t_matvec(
             for (int a = 0; a < nm1; ++a)
                 E_out[a] += Eloc[a];
         }
-        kf_blas_set_num_threads(saved_blas_threads);
+        saved_blas_threads.restore();
     }
 }
 
@@ -3349,7 +3329,7 @@ void kernel_gaussian_local_full_matvec(
     std::vector<int> labels;
     collect_distinct_labels_T(q1, nm1, max_atoms1, n1, q2, nm2, max_atoms2, n2, labels);
 
-    int saved_blas_threads = kf_blas_get_num_threads();
+    kf::BlasThreadGuard saved_blas_threads;
 
     for (int label : labels) {
         int R = 0;
@@ -3416,7 +3396,7 @@ void kernel_gaussian_local_full_matvec(
 
         std::vector<double> G((size_t)R * rep_size, 0.0), wE(R, 0.0);
 
-        kf_blas_set_num_threads(1);
+        saved_blas_threads.engage(1);
 #pragma omp parallel
         {
             std::vector<double> td((size_t)TILE * TILE), ta((size_t)TILE * TILE);
@@ -3523,7 +3503,7 @@ void kernel_gaussian_local_full_matvec(
                 1
             );
         }
-        kf_blas_set_num_threads(saved_blas_threads);
+        saved_blas_threads.restore();
     }
 }
 
@@ -3549,7 +3529,7 @@ void kernel_gaussian_local_matvec(
     std::vector<int> labels;
     collect_distinct_labels_T(q1, nm1, max_atoms1, n1, q2, nm2, max_atoms2, n2, labels);
 
-    int saved_blas_threads = kf_blas_get_num_threads();
+    kf::BlasThreadGuard saved_blas_threads;
 
     for (int label : labels) {
         int R = 0;
@@ -3607,7 +3587,7 @@ void kernel_gaussian_local_matvec(
             }
         }
 
-        kf_blas_set_num_threads(1);
+        saved_blas_threads.engage(1);
 #pragma omp parallel
         {
             std::vector<double> tile((size_t)TILE * TILE);
@@ -3647,7 +3627,7 @@ void kernel_gaussian_local_matvec(
             for (int a = 0; a < nm1; ++a)
                 E_out[a] += yloc[a];
         }
-        kf_blas_set_num_threads(saved_blas_threads);
+        saved_blas_threads.restore();
     }
 }
 

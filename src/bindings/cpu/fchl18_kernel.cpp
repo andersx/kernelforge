@@ -9,7 +9,7 @@
 #endif
 
 // RFP index helper
-#include "common/rfp_utils.hpp"
+#include "common/rfp_index.hpp"
 
 // Third-party libraries
 #include <pybind11/numpy.h>

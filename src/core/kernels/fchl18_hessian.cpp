@@ -1,4 +1,5 @@
 // FCHL18 second-derivative kernels and matvec inference: hessian, full, *_matvec.
+#include "common/rfp_index.hpp"
 #include "core/kernels/fchl18_kernel_detail.hpp"
 
 namespace kf {
@@ -1073,7 +1074,7 @@ void kernel_gaussian_hessian_symm_rfp_blocks(
                         val = 0.5 * (block[static_cast<std::size_t>(amu) * na3B + bnu] +
                                      block[static_cast<std::size_t>(bnu) * na3B + amu]);
                     }
-                    rfp_out[rfp_index_upper_N(BIG, col, row)] = val;
+                    rfp_out[kf::rfp_index_upper(BIG, col, row)] = val;
                 }
             }
         } else {
@@ -1081,7 +1082,7 @@ void kernel_gaussian_hessian_symm_rfp_blocks(
                 const std::size_t row = static_cast<std::size_t>(r0 + amu);
                 for (int bnu = 0; bnu < na3B; ++bnu) {
                     const std::size_t col = static_cast<std::size_t>(c0 + bnu);
-                    rfp_out[rfp_index_upper_N(BIG, col, row)] =
+                    rfp_out[kf::rfp_index_upper(BIG, col, row)] =
                         block[static_cast<std::size_t>(amu) * na3B + bnu];
                 }
             }

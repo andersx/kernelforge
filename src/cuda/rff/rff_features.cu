@@ -1047,9 +1047,9 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_symm_rfp_cuda(
     float beta = 0.0f;
 
     cudaEvent_t ev_start, ev_end;
-    KF_CUDA_CHECK(cudaEventCreate(&ev_start));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_end));
-    KF_CUDA_CHECK(cudaEventRecord(ev_start));
+    KF_PROF(cudaEventCreate(&ev_start));
+    KF_PROF(cudaEventCreate(&ev_end));
+    KF_PROF(cudaEventRecord(ev_start, kf::cuda::current_stream()));
 
     for (int cs = 0; cs < N; cs += chunk_size) {
         int nc = std::min(chunk_size, N - cs);
@@ -1096,20 +1096,21 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_symm_rfp_cuda(
         beta = 1.0f;
     }
 
-    KF_CUDA_CHECK(cudaEventRecord(ev_end));
-    KF_CUDA_CHECK(cudaEventSynchronize(ev_end));
+    KF_PROF(cudaEventRecord(ev_end, kf::cuda::current_stream()));
+    KF_PROF(cudaEventSynchronize(ev_end));
     float total_ms = 0.0f;
-    KF_CUDA_CHECK(cudaEventElapsedTime(&total_ms, ev_start, ev_end));
-    std::fprintf(
-        stderr,
-        "  [rff_gramian_symm_rfp]        chunks=%d  chunk_size=%d  D=%d  total=%.1f ms\n",
-        (N + chunk_size - 1) / chunk_size,
-        chunk_size,
-        D,
-        total_ms
-    );
-    KF_CUDA_CHECK(cudaEventDestroy(ev_start));
-    KF_CUDA_CHECK(cudaEventDestroy(ev_end));
+    KF_PROF(cudaEventElapsedTime(&total_ms, ev_start, ev_end));
+    if (kf::cuda::profiling_enabled())
+        std::fprintf(
+            stderr,
+            "  [rff_gramian_symm_rfp]        chunks=%d  chunk_size=%d  D=%d  total=%.1f ms\n",
+            (N + chunk_size - 1) / chunk_size,
+            chunk_size,
+            D,
+            total_ms
+        );
+    KF_PROF(cudaEventDestroy(ev_start));
+    KF_PROF(cudaEventDestroy(ev_end));
 
     return {ZtZ_rfp, ZtY};
 }
@@ -1151,10 +1152,10 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
     float beta = 0.0f;
 
     cudaEvent_t ev_start, ev_energy, ev_force;
-    KF_CUDA_CHECK(cudaEventCreate(&ev_start));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_energy));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_force));
-    KF_CUDA_CHECK(cudaEventRecord(ev_start));
+    KF_PROF(cudaEventCreate(&ev_start));
+    KF_PROF(cudaEventCreate(&ev_energy));
+    KF_PROF(cudaEventCreate(&ev_force));
+    KF_PROF(cudaEventRecord(ev_start, kf::cuda::current_stream()));
 
     for (int cs = 0; cs < N; cs += energy_chunk) {
         int nc = std::min(energy_chunk, N - cs);
@@ -1201,7 +1202,7 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
         beta = 1.0f;
     }
 
-    KF_CUDA_CHECK(cudaEventRecord(ev_energy));
+    KF_PROF(cudaEventRecord(ev_energy, kf::cuda::current_stream()));
 
     for (int cs = 0; cs < N; cs += force_chunk) {
         int nc = std::min(force_chunk, N - cs);
@@ -1238,33 +1239,35 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
         ));
     }
 
-    KF_CUDA_CHECK(cudaEventRecord(ev_force));
-    KF_CUDA_CHECK(cudaEventSynchronize(ev_force));
+    KF_PROF(cudaEventRecord(ev_force, kf::cuda::current_stream()));
+    KF_PROF(cudaEventSynchronize(ev_force));
     float energy_ms = 0.0f;
     float force_ms = 0.0f;
-    KF_CUDA_CHECK(cudaEventElapsedTime(&energy_ms, ev_start, ev_energy));
-    KF_CUDA_CHECK(cudaEventElapsedTime(&force_ms, ev_energy, ev_force));
-    std::fprintf(
-        stderr,
-        "  [rff_full_gramian_symm_rfp]   energy=%.1f ms  force=%.1f ms  total=%.1f ms\n",
-        energy_ms,
-        force_ms,
-        energy_ms + force_ms
-    );
-    std::fprintf(
-        stderr,
-        "  [rff_full_gramian_symm_rfp]   N=%d  ncoords=%d  M=%d  D=%d  "
-        "energy_chunk=%d  force_chunk=%d\n",
-        N,
-        ncoords,
-        (int)X.size(1),
-        D,
-        energy_chunk,
-        force_chunk
-    );
-    KF_CUDA_CHECK(cudaEventDestroy(ev_start));
-    KF_CUDA_CHECK(cudaEventDestroy(ev_energy));
-    KF_CUDA_CHECK(cudaEventDestroy(ev_force));
+    KF_PROF(cudaEventElapsedTime(&energy_ms, ev_start, ev_energy));
+    KF_PROF(cudaEventElapsedTime(&force_ms, ev_energy, ev_force));
+    if (kf::cuda::profiling_enabled())
+        std::fprintf(
+            stderr,
+            "  [rff_full_gramian_symm_rfp]   energy=%.1f ms  force=%.1f ms  total=%.1f ms\n",
+            energy_ms,
+            force_ms,
+            energy_ms + force_ms
+        );
+    if (kf::cuda::profiling_enabled())
+        std::fprintf(
+            stderr,
+            "  [rff_full_gramian_symm_rfp]   N=%d  ncoords=%d  M=%d  D=%d  "
+            "energy_chunk=%d  force_chunk=%d\n",
+            N,
+            ncoords,
+            (int)X.size(1),
+            D,
+            energy_chunk,
+            force_chunk
+        );
+    KF_PROF(cudaEventDestroy(ev_start));
+    KF_PROF(cudaEventDestroy(ev_energy));
+    KF_PROF(cudaEventDestroy(ev_force));
 
     return {ZtZ_rfp, ZtY};
 }
@@ -1585,9 +1588,9 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_elemental_rfp_cuda(
     float beta = 0.0f;
 
     cudaEvent_t ev_start, ev_end;
-    KF_CUDA_CHECK(cudaEventCreate(&ev_start));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_end));
-    KF_CUDA_CHECK(cudaEventRecord(ev_start));
+    KF_PROF(cudaEventCreate(&ev_start));
+    KF_PROF(cudaEventCreate(&ev_end));
+    KF_PROF(cudaEventRecord(ev_start, kf::cuda::current_stream()));
 
     for (int cs = 0; cs < nmol; cs += chunk_size) {
         int nc = std::min(chunk_size, nmol - cs);
@@ -1630,20 +1633,21 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_elemental_rfp_cuda(
         beta = 1.0f;
     }
 
-    KF_CUDA_CHECK(cudaEventRecord(ev_end));
-    KF_CUDA_CHECK(cudaEventSynchronize(ev_end));
+    KF_PROF(cudaEventRecord(ev_end, kf::cuda::current_stream()));
+    KF_PROF(cudaEventSynchronize(ev_end));
     float total_ms = 0.0f;
-    KF_CUDA_CHECK(cudaEventElapsedTime(&total_ms, ev_start, ev_end));
-    std::fprintf(
-        stderr,
-        "  [rff_gramian_elemental_rfp]   chunks=%d  chunk_size=%d  D=%d  total=%.1f ms\n",
-        (nmol + chunk_size - 1) / chunk_size,
-        chunk_size,
-        D,
-        total_ms
-    );
-    KF_CUDA_CHECK(cudaEventDestroy(ev_start));
-    KF_CUDA_CHECK(cudaEventDestroy(ev_end));
+    KF_PROF(cudaEventElapsedTime(&total_ms, ev_start, ev_end));
+    if (kf::cuda::profiling_enabled())
+        std::fprintf(
+            stderr,
+            "  [rff_gramian_elemental_rfp]   chunks=%d  chunk_size=%d  D=%d  total=%.1f ms\n",
+            (nmol + chunk_size - 1) / chunk_size,
+            chunk_size,
+            D,
+            total_ms
+        );
+    KF_PROF(cudaEventDestroy(ev_start));
+    KF_PROF(cudaEventDestroy(ev_end));
     return {ZtZ_rfp, ZtY};
 }
 
@@ -1716,10 +1720,10 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_elemental_rfp_cuda(
     float beta = 0.0f;
 
     cudaEvent_t ev_start, ev_energy, ev_force;
-    KF_CUDA_CHECK(cudaEventCreate(&ev_start));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_energy));
-    KF_CUDA_CHECK(cudaEventCreate(&ev_force));
-    KF_CUDA_CHECK(cudaEventRecord(ev_start));
+    KF_PROF(cudaEventCreate(&ev_start));
+    KF_PROF(cudaEventCreate(&ev_energy));
+    KF_PROF(cudaEventCreate(&ev_force));
+    KF_PROF(cudaEventRecord(ev_start, kf::cuda::current_stream()));
 
     for (int cs = 0; cs < nmol; cs += energy_chunk) {
         int nc = std::min(energy_chunk, nmol - cs);
@@ -1762,7 +1766,7 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_elemental_rfp_cuda(
         beta = 1.0f;
     }
 
-    KF_CUDA_CHECK(cudaEventRecord(ev_energy));
+    KF_PROF(cudaEventRecord(ev_energy, kf::cuda::current_stream()));
 
     for (int cs = 0; cs < nmol; cs += force_chunk) {
         int nc = std::min(force_chunk, nmol - cs);
@@ -1797,33 +1801,35 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_elemental_rfp_cuda(
         ));
     }
 
-    KF_CUDA_CHECK(cudaEventRecord(ev_force));
-    KF_CUDA_CHECK(cudaEventSynchronize(ev_force));
+    KF_PROF(cudaEventRecord(ev_force, kf::cuda::current_stream()));
+    KF_PROF(cudaEventSynchronize(ev_force));
     float energy_ms = 0.0f;
     float force_ms = 0.0f;
-    KF_CUDA_CHECK(cudaEventElapsedTime(&energy_ms, ev_start, ev_energy));
-    KF_CUDA_CHECK(cudaEventElapsedTime(&force_ms, ev_energy, ev_force));
-    std::fprintf(
-        stderr,
-        "  [rff_full_gramian_elemental_rfp] energy=%.1f ms  force=%.1f ms  total=%.1f ms\n",
-        energy_ms,
-        force_ms,
-        energy_ms + force_ms
-    );
-    std::fprintf(
-        stderr,
-        "  [rff_full_gramian_elemental_rfp] nmol=%d  max_atoms=%d  rep=%d  D=%d  "
-        "energy_chunk=%d  force_chunk=%d\n",
-        nmol,
-        (int)X.size(1),
-        (int)X.size(2),
-        D,
-        energy_chunk,
-        force_chunk
-    );
-    KF_CUDA_CHECK(cudaEventDestroy(ev_start));
-    KF_CUDA_CHECK(cudaEventDestroy(ev_energy));
-    KF_CUDA_CHECK(cudaEventDestroy(ev_force));
+    KF_PROF(cudaEventElapsedTime(&energy_ms, ev_start, ev_energy));
+    KF_PROF(cudaEventElapsedTime(&force_ms, ev_energy, ev_force));
+    if (kf::cuda::profiling_enabled())
+        std::fprintf(
+            stderr,
+            "  [rff_full_gramian_elemental_rfp] energy=%.1f ms  force=%.1f ms  total=%.1f ms\n",
+            energy_ms,
+            force_ms,
+            energy_ms + force_ms
+        );
+    if (kf::cuda::profiling_enabled())
+        std::fprintf(
+            stderr,
+            "  [rff_full_gramian_elemental_rfp] nmol=%d  max_atoms=%d  rep=%d  D=%d  "
+            "energy_chunk=%d  force_chunk=%d\n",
+            nmol,
+            (int)X.size(1),
+            (int)X.size(2),
+            D,
+            energy_chunk,
+            force_chunk
+        );
+    KF_PROF(cudaEventDestroy(ev_start));
+    KF_PROF(cudaEventDestroy(ev_energy));
+    KF_PROF(cudaEventDestroy(ev_force));
     return {ZtZ_rfp, ZtY};
 }
 

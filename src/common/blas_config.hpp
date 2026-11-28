@@ -126,3 +126,38 @@ inline void kf_dsfrk(
     dsfrk_(&transr, &uplo, &trans, &n, &k, &alpha, a, &lda, &beta, c);
 #endif
 }
+
+namespace kf {
+
+// Scoped change of the BLAS library's internal thread count, used to keep BLAS
+// single-threaded inside OpenMP parallel regions (prevents oversubscription).
+// restore() puts the saved value back early; the destructor restores it on every
+// exit path, including exceptions.
+class BlasThreadGuard {
+public:
+    BlasThreadGuard() = default;  // disengaged; call engage(n) later
+    explicit BlasThreadGuard(int n) { engage(n); }
+    ~BlasThreadGuard() { restore(); }
+    BlasThreadGuard(const BlasThreadGuard &) = delete;
+    BlasThreadGuard &operator=(const BlasThreadGuard &) = delete;
+
+    // Save the current thread count and switch to n threads.
+    void engage(int n) {
+        restore();
+        saved_ = kf_blas_get_num_threads();
+        kf_blas_set_num_threads(n);
+        active_ = true;
+    }
+    void restore() {
+        if (active_) {
+            kf_blas_set_num_threads(saved_);
+            active_ = false;
+        }
+    }
+
+private:
+    int saved_ = 1;
+    bool active_ = false;
+};
+
+}  // namespace kf

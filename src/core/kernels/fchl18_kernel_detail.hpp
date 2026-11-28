@@ -3,7 +3,7 @@
 // (fchl18_scalar.cpp, fchl18_gradient.cpp, fchl18_hessian.cpp).
 // Not part of the public interface: include core/kernels/fchl18_kernel.hpp instead.
 
-#include "common/rfp_utils.hpp"
+#include "common/rfp_index.hpp"
 #include "core/kernels/fchl18_alchemy.hpp"
 #include "core/kernels/fchl18_kernel.hpp"
 #include "core/representations/fchl18_repr.hpp"
@@ -72,7 +72,7 @@ struct HessPhaseAccum {
 
 inline bool hess_phase_enabled() {
     static const bool on = [] {
-        const char *e = std::getenv("KF_HESS_PHASE");
+        const char *e = std::getenv("KF_PROFILE");
         return e && e[0] == '1';
     }();
     return on;

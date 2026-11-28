@@ -11,6 +11,7 @@
 #include <cusolverDn.h>
 
 #include <cstddef>
+#include <cstdlib>
 
 #include "cuda/common/cuda_check.cuh"
 #include <ATen/cuda/CUDAContext.h>
@@ -90,4 +91,19 @@ inline void memset_async(void *p, int value, size_t bytes) {
     KF_CUDA_CHECK(cudaMemsetAsync(p, value, bytes, current_stream()));
 }
 
+// Developer timing output (CUDA events + stderr) is opt-in: set KF_PROFILE=1.
+// When disabled no events are created/recorded and no host synchronisation happens.
+inline bool profiling_enabled() {
+    static const bool on = [] {
+        const char *e = std::getenv("KF_PROFILE");
+        return e != nullptr && e[0] == '1';
+    }();
+    return on;
+}
+
 }  // namespace kf::cuda
+
+#define KF_PROF(call)                                             \
+    do {                                                          \
+        if (::kf::cuda::profiling_enabled()) KF_CUDA_CHECK(call); \
+    } while (0)

@@ -1,17 +1,18 @@
 /*
- * curfpDpftrf — Cholesky factorization in RFP format (double precision)
+ * curfp{S,D}pftrf — Cholesky factorization in RFP format (single and double precision)
  *
- * Direct translation of LAPACK dpftrf.f to CUDA using cuSOLVER (DPOTRF)
- * and cuBLAS (DTRSM, DSYRK).
+ * Direct translation of LAPACK spftrf.f / dpftrf.f to CUDA using cuSOLVER (POTRF)
+ * and cuBLAS (TRSM, SYRK).
  *
  * There are 8 RFP storage variants: N parity × transr × uplo.
- * Each variant performs: DPOTRF → DTRSM → DSYRK → DPOTRF on sub-blocks.
+ * Each variant performs: POTRF → TRSM → SYRK → POTRF on sub-blocks.
  *
  * Instead of 8 copy-pasted blocks, sub-block layout is captured in a struct
  * and one generic code path runs the 4 calls.
  */
 
 #include "cuda/curfp/curfp_internal.h"
+#include "cuda/curfp/curfp_traits.h"
 
 #include <stdlib.h>
 
@@ -23,8 +24,8 @@
  *   blk21: strsm  block   (off-diagonal)
  *   blk22: spotrf2 block  (lower-right factor)
  *
- * DTRSM solves: op(blk11) * blk21 = rhs  or  blk21 * op(blk11) = rhs
- * DSYRK updates: blk22 -= blk21 * blk21^T  (or transposed)
+ * TRSM solves: op(blk11) * blk21 = rhs  or  blk21 * op(blk11) = rhs
+ * SYRK updates: blk22 -= blk21 * blk21^T  (or transposed)
  * ------------------------------------------------------------------------- */
 typedef struct {
     /* spotrf block 1 */
@@ -57,10 +58,10 @@ typedef struct {
     long off22;
     int lda22;
     int info22_offset; /* added to sub_info for block-2 failures */
-} dpftrf_params_t;
+} pftrf_params_t;
 
-static void get_dpftrf_params(
-    int nisodd, int normaltransr, int lower, int n, int n1, int n2, int nk, dpftrf_params_t *p
+static void get_spftrf_params(
+    int nisodd, int normaltransr, int lower, int n, int n1, int n2, int nk, pftrf_params_t *p
 ) {
     if (nisodd) {
         if (normaltransr) {
@@ -315,8 +316,9 @@ static void get_dpftrf_params(
     }
 }
 
-curfpStatus_t curfpDpftrf(
-    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, double *A, int *info
+template <typename T>
+static curfpStatus_t pftrf_impl(
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, T *A, int *info
 ) {
     CURFP_CHECK_HANDLE(handle);
     if (n < 0) return CURFP_STATUS_INVALID_VALUE;
@@ -346,19 +348,19 @@ curfpStatus_t curfpDpftrf(
         n2 = nk;
     }
 
-    dpftrf_params_t p;
-    get_dpftrf_params(nisodd, normaltransr, lower, n, n1, n2, nk, &p);
+    pftrf_params_t p;
+    get_spftrf_params(nisodd, normaltransr, lower, n, n1, n2, nk, &p);
 
-    const double one = 1.0;
-    const double mone = -1.0;
+    const T one = T(1);
+    const T mone = T(-1);
 
-    /* --- Pre-allocate shared workspace for both DPOTRF calls ------------- */
+    /* --- Pre-allocate shared workspace for both POTRF calls ------------- */
     int lwork11 = 0, lwork22 = 0;
     CURFP_CHECK_CUSOLVER(
-        cusolverDnDpotrf_bufferSize(cs, p.fill11, p.dim11, A + p.off11, p.lda11, &lwork11)
+        CurfpBlas<T>::potrf_bufferSize(cs, p.fill11, p.dim11, A + p.off11, p.lda11, &lwork11)
     );
     CURFP_CHECK_CUSOLVER(
-        cusolverDnDpotrf_bufferSize(cs, p.fill22, p.dim22, A + p.off22, p.lda22, &lwork22)
+        CurfpBlas<T>::potrf_bufferSize(cs, p.fill22, p.dim22, A + p.off22, p.lda22, &lwork22)
     );
     int lwork = (lwork11 > lwork22) ? lwork11 : lwork22;
     if (lwork < 1) lwork = 1; /* cudaMalloc(0) is implementation-defined */
@@ -366,9 +368,9 @@ curfpStatus_t curfpDpftrf(
     cudaStream_t stream;
     CURFP_CHECK_CUBLAS(cublasGetStream(cb, &stream));
 
-    double *work = NULL;
+    T *work = NULL;
     int *devInfo = NULL;
-    CURFP_CHECK_CUDA(cudaMallocAsync((void **)&work, (size_t)lwork * sizeof(double), stream));
+    CURFP_CHECK_CUDA(cudaMallocAsync((void **)&work, (size_t)lwork * sizeof(T), stream));
     CURFP_CHECK_CUDA(cudaMallocAsync((void **)&devInfo, sizeof(int), stream));
 
     curfpStatus_t st = CURFP_STATUS_SUCCESS;
@@ -400,9 +402,9 @@ curfpStatus_t curfpDpftrf(
         }                                       \
     } while (0)
 
-    /* 1. DPOTRF on block 11 */
+    /* 1. POTRF on block 11 */
     CHK_CU(cudaMemsetAsync(devInfo, 0, sizeof(int), stream));
-    CHK_CS(cusolverDnDpotrf(cs, p.fill11, p.dim11, A + p.off11, p.lda11, work, lwork, devInfo));
+    CHK_CS(CurfpBlas<T>::potrf(cs, p.fill11, p.dim11, A + p.off11, p.lda11, work, lwork, devInfo));
     CHK_CU(cudaMemcpyAsync(&h_info, devInfo, sizeof(int), cudaMemcpyDeviceToHost, stream));
     CHK_CU(cudaStreamSynchronize(stream));
     if (h_info != 0) {
@@ -410,8 +412,8 @@ curfpStatus_t curfpDpftrf(
         goto cleanup;
     }
 
-    /* 2. DTRSM: solve triangular system to update off-diagonal block */
-    CHK_CB(cublasDtrsm(
+    /* 2. TRSM: solve triangular system to update off-diagonal block */
+    CHK_CB(CurfpBlas<T>::trsm(
         cb,
         p.trsm_side,
         p.trsm_fill,
@@ -426,8 +428,8 @@ curfpStatus_t curfpDpftrf(
         p.trsm_ldb
     ));
 
-    /* 3. DSYRK: update block 22 using the solved off-diagonal */
-    CHK_CB(cublasDsyrk(
+    /* 3. SYRK: update block 22 using the solved off-diagonal */
+    CHK_CB(CurfpBlas<T>::syrk(
         cb,
         p.syrk_fill,
         p.syrk_op,
@@ -441,9 +443,9 @@ curfpStatus_t curfpDpftrf(
         p.syrk_ldc
     ));
 
-    /* 4. DPOTRF on block 22 (reuse work + devInfo) */
+    /* 4. POTRF on block 22 (reuse work + devInfo) */
     CHK_CU(cudaMemsetAsync(devInfo, 0, sizeof(int), stream));
-    CHK_CS(cusolverDnDpotrf(cs, p.fill22, p.dim22, A + p.off22, p.lda22, work, lwork, devInfo));
+    CHK_CS(CurfpBlas<T>::potrf(cs, p.fill22, p.dim22, A + p.off22, p.lda22, work, lwork, devInfo));
     CHK_CU(cudaMemcpyAsync(&h_info, devInfo, sizeof(int), cudaMemcpyDeviceToHost, stream));
     CHK_CU(cudaStreamSynchronize(stream));
     if (h_info != 0) {
@@ -459,4 +461,16 @@ cleanup:
     cudaFreeAsync(work, stream);
     cudaFreeAsync(devInfo, stream);
     return st;
+}
+
+curfpStatus_t curfpSpftrf(
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, float *A, int *info
+) {
+    return pftrf_impl<float>(handle, transr, uplo, n, A, info);
+}
+
+curfpStatus_t curfpDpftrf(
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, double *A, int *info
+) {
+    return pftrf_impl<double>(handle, transr, uplo, n, A, info);
 }

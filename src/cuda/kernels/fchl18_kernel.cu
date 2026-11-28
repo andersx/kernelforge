@@ -1,3 +1,4 @@
+#include "common/rfp_index.hpp"
 #include "cuda/kernels/fchl18_kernel.hpp"
 
 #include <cuda_runtime.h>
@@ -914,17 +915,8 @@ __device__ inline void upper_pair_from_index(int p, int nm, int *a_out, int *b_o
     *b_out = a + static_cast<int>(p - cum_a);
 }
 
-// Device RFP index — matches kf::rfp_index_upper_N (TRANSR='N', UPLO='U').
+// Device RFP index — matches kf::rfp_index_upper (TRANSR='N', UPLO='U').
 // Precondition: 0 <= i <= j < n
-__device__ inline long long rfp_index_upper_N_dev(int n, int i, int j) {
-    const int k = n / 2;
-    const int stride = (n % 2 == 0) ? (n + 1) : n;
-    if (j >= k) {
-        return static_cast<long long>(j - k) * stride + i;
-    }
-    return static_cast<long long>(i) * stride + (j + k + 1);
-}
-
 // One block per molecule pair (a,b). Threads parallelize over atom pairs (i,j)
 // to raise occupancy and reduce warp divergence vs one-thread-per-mol-pair.
 // Target >=8 warps/SM: minBlocksPerSM=8 forces fewer regs if possible.
@@ -1154,7 +1146,7 @@ __global__ void __launch_bounds__(128, 8) kernel_gaussian_symm_precomputed_kerne
 }
 
 // Symmetric training kernel writing RFP directly (TRANSR='N', UPLO='U').
-// One block per upper-triangle pair (a <= b); stores at rfp_index_upper_N(nm, a, b).
+// One block per upper-triangle pair (a <= b); stores at kf::rfp_index_upper(nm, a, b).
 template <typename T, bool Alch>
 __global__ void __launch_bounds__(128, 8) kernel_gaussian_symm_rfp_precomputed_kernel(
     const T *x, const int *n, const int *nn, const T *ss, const T *ksi, const T *cosp,
@@ -1175,7 +1167,7 @@ __global__ void __launch_bounds__(128, 8) kernel_gaussian_symm_rfp_precomputed_k
     const int nb = n[b];
     if (na <= 0 || nb <= 0) {
         if (threadIdx.x == 0) {
-            kernel_rfp_out[rfp_index_upper_N_dev(nm, a, b)] = Math<T>::zero();
+            kernel_rfp_out[kf::rfp_index_upper(nm, a, b)] = Math<T>::zero();
         }
         return;
     }
@@ -1225,7 +1217,7 @@ __global__ void __launch_bounds__(128, 8) kernel_gaussian_symm_rfp_precomputed_k
 
     kab = block_reduce_sum(kab);
     if (threadIdx.x == 0) {
-        kernel_rfp_out[rfp_index_upper_N_dev(nm, a, b)] = kab;
+        kernel_rfp_out[kf::rfp_index_upper(nm, a, b)] = kab;
     }
 }
 

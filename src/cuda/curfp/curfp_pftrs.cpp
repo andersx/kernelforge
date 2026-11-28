@@ -1,14 +1,14 @@
 /*
- * curfpDpftrs — Triangular solve using RFP Cholesky factor (double precision)
+ * curfp{S,D}pftrs — Triangular solve using RFP Cholesky factor (single and double precision)
  *
- * Direct translation of LAPACK dpftrs.f to CUDA using cuBLAS DTRSM/DGEMM.
+ * Direct translation of LAPACK spftrs.f / dpftrs.f to CUDA using cuBLAS TRSM/GEMM.
  *
- * Given the RFP Cholesky factor from curfpDpftrf, solves A * X = B in-place.
+ * Given the RFP Cholesky factor from curfpSpftrf, solves A * X = B in-place.
  *   uplo=L:  (L * L^T) * X = B
  *   uplo=U:  (U^T * U) * X = B
  *
  * Each of the 8 RFP storage variants (N parity × transr × uplo) requires
- * 4 DTRSM + 2 DGEMM calls, following LAPACK dpftrs.f exactly.
+ * 4 TRSM + 2 GEMM calls, following LAPACK spftrs.f / dpftrs.f exactly.
  * All pointer offsets are converted from 1-based Fortran to 0-based C.
  *
  * B is (n × nrhs) in column-major with leading dimension ldb.
@@ -16,17 +16,18 @@
  */
 
 #include "cuda/curfp/curfp_internal.h"
+#include "cuda/curfp/curfp_traits.h"
 
 /* -------------------------------------------------------------------------
  * Parameters for the 6 cuBLAS calls (4 TRSM + 2 GEMM) per case.
  *
- * Following LAPACK dpftrs.f structure:
- *   1. DTRSM: forward solve block 11        (b_off = b_fwd_off)
- *   2. DGEMM: off-diagonal update (forward) (A off-diag, result → other block)
- *   3. DTRSM: forward solve block 22        (b_off = b_bwd_off)
- *   4. DTRSM: backward solve block 22
- *   5. DGEMM: off-diagonal update (backward)
- *   6. DTRSM: backward solve block 11
+ * Following LAPACK spftrs.f / dpftrs.f structure:
+ *   1. TRSM: forward solve block 11        (b_off = b_fwd_off)
+ *   2. GEMM: off-diagonal update (forward) (A off-diag, result → other block)
+ *   3. TRSM: forward solve block 22        (b_off = b_bwd_off)
+ *   4. TRSM: backward solve block 22
+ *   5. GEMM: off-diagonal update (backward)
+ *   6. TRSM: backward solve block 11
  * ------------------------------------------------------------------------- */
 typedef struct {
     int dim_fwd, dim_bwd; /* sub-block sizes (nk/n1/n2) */
@@ -55,10 +56,10 @@ typedef struct {
     cublasOperation_t g5_op;
     long g5_a_off;
     /* (g5 uses same lda and off-diagonal as g2, just transposed op) */
-} dpftrs_params_t;
+} pftrs_params_t;
 
-static void get_dpftrs_params(
-    int nisodd, int normaltransr, int lower, int n, int n1, int n2, int nk, dpftrs_params_t *p
+static void get_spftrs_params(
+    int nisodd, int normaltransr, int lower, int n, int n1, int n2, int nk, pftrs_params_t *p
 ) {
     /* Convert LAPACK 1-based array indices to 0-based C offsets.
      * B(1) → B+0, B(N1+1) → B+N1, B(NK+1) → B+NK, etc.             */
@@ -68,12 +69,12 @@ static void get_dpftrs_params(
             /* lda_rfp = N */
             if (lower) {
                 /* Case 1: odd, TRANSR=N, UPLO=L
-                 * 1. DTRSM('L','L','N','N', N1,NRHS, 1, A(1),   N, B(1),    LDB)
-                 * 2. DGEMM('N','N', N2,NRHS,N1,-1,   A(N1+1),N, B(1),LDB, 1,B(N1+1),LDB)
-                 * 3. DTRSM('L','U','T','N', N2,NRHS, 1, A(N+1), N, B(N1+1), LDB)
-                 * 4. DTRSM('L','U','N','N', N2,NRHS, 1, A(N+1), N, B(N1+1), LDB)
-                 * 5. DGEMM('T','N', N1,NRHS,N2,-1,   A(N1+1),N, B(N1+1),LDB, 1,B(1),LDB)
-                 * 6. DTRSM('L','L','T','N', N1,NRHS, 1, A(1),   N, B(1),    LDB) */
+                 * 1. TRSM('L','L','N','N', N1,NRHS, 1, A(1),   N, B(1),    LDB)
+                 * 2. GEMM('N','N', N2,NRHS,N1,-1,   A(N1+1),N, B(1),LDB, 1,B(N1+1),LDB)
+                 * 3. TRSM('L','U','T','N', N2,NRHS, 1, A(N+1), N, B(N1+1), LDB)
+                 * 4. TRSM('L','U','N','N', N2,NRHS, 1, A(N+1), N, B(N1+1), LDB)
+                 * 5. GEMM('T','N', N1,NRHS,N2,-1,   A(N1+1),N, B(N1+1),LDB, 1,B(1),LDB)
+                 * 6. TRSM('L','L','T','N', N1,NRHS, 1, A(1),   N, B(1),    LDB) */
                 p->dim_fwd = n1;
                 p->dim_bwd = n2;
                 p->t16_fill = CUBLAS_FILL_MODE_LOWER;
@@ -96,13 +97,13 @@ static void get_dpftrs_params(
             } else {
                 /* Case 2: odd, TRANSR=N, UPLO=U
                  * From STFSM (.NOT.NOTRANS = TRANS='T', forward solve U^T*Y=B):
-                 * 1. DTRSM('L','L','N','N', N1,NRHS, 1, A(N2+1), N, B(1),    LDB)
-                 * 2. DGEMM('T','N', N2,NRHS,N1,-1,   A(1),N,      B(1),LDB, 1,B(N1+1),LDB)
-                 * 3. DTRSM('L','U','T','N', N2,NRHS, 1, A(N1+1),  N, B(N1+1), LDB)
+                 * 1. TRSM('L','L','N','N', N1,NRHS, 1, A(N2+1), N, B(1),    LDB)
+                 * 2. GEMM('T','N', N2,NRHS,N1,-1,   A(1),N,      B(1),LDB, 1,B(N1+1),LDB)
+                 * 3. TRSM('L','U','T','N', N2,NRHS, 1, A(N1+1),  N, B(N1+1), LDB)
                  * From STFSM (ELSE = TRANS='N', backward solve U*X=Y):
-                 * 4. DTRSM('L','U','N','N', N2,NRHS, 1, A(N1+1),  N, B(N1+1), LDB)
-                 * 5. DGEMM('N','N', N1,NRHS,N2,-1,   A(1),N,      B(N1+1),LDB, 1,B(1),LDB)
-                 * 6. DTRSM('L','L','T','N', N1,NRHS, 1, A(N2+1),  N, B(1),    LDB) */
+                 * 4. TRSM('L','U','N','N', N2,NRHS, 1, A(N1+1),  N, B(N1+1), LDB)
+                 * 5. GEMM('N','N', N1,NRHS,N2,-1,   A(1),N,      B(N1+1),LDB, 1,B(1),LDB)
+                 * 6. TRSM('L','L','T','N', N1,NRHS, 1, A(N2+1),  N, B(1),    LDB) */
                 p->dim_fwd = n1;
                 p->dim_bwd = n2;
                 p->t16_fill = CUBLAS_FILL_MODE_LOWER;
@@ -127,12 +128,12 @@ static void get_dpftrs_params(
             /* TRANSR=T */
             if (lower) {
                 /* Case 3: odd, TRANSR=T, UPLO=L, lda_rfp=N1
-                 * 1. DTRSM('L','U','T','N', N1,NRHS, 1, A(1),      N1, B(1),    LDB)
-                 * 2. DGEMM('T','N', N2,NRHS,N1,-1,   A(N1*N1+1),N1, B(1),LDB, 1,B(N1+1),LDB)
-                 * 3. DTRSM('L','L','N','N', N2,NRHS, 1, A(2),      N1, B(N1+1), LDB)
-                 * 4. DTRSM('L','L','T','N', N2,NRHS, 1, A(2),      N1, B(N1+1), LDB)
-                 * 5. DGEMM('N','N', N1,NRHS,N2,-1,   A(N1*N1+1),N1, B(N1+1),LDB, 1,B(1),LDB)
-                 * 6. DTRSM('L','U','N','N', N1,NRHS, 1, A(1),      N1, B(1),    LDB) */
+                 * 1. TRSM('L','U','T','N', N1,NRHS, 1, A(1),      N1, B(1),    LDB)
+                 * 2. GEMM('T','N', N2,NRHS,N1,-1,   A(N1*N1+1),N1, B(1),LDB, 1,B(N1+1),LDB)
+                 * 3. TRSM('L','L','N','N', N2,NRHS, 1, A(2),      N1, B(N1+1), LDB)
+                 * 4. TRSM('L','L','T','N', N2,NRHS, 1, A(2),      N1, B(N1+1), LDB)
+                 * 5. GEMM('N','N', N1,NRHS,N2,-1,   A(N1*N1+1),N1, B(N1+1),LDB, 1,B(1),LDB)
+                 * 6. TRSM('L','U','N','N', N1,NRHS, 1, A(1),      N1, B(1),    LDB) */
                 p->dim_fwd = n1;
                 p->dim_bwd = n2;
                 p->t16_fill = CUBLAS_FILL_MODE_UPPER;
@@ -155,13 +156,13 @@ static void get_dpftrs_params(
             } else {
                 /* Case 4: odd, TRANSR=T, UPLO=U, lda_rfp=N2
                  * From STFSM (.NOT.NOTRANS = TRANS='T', forward solve U^T*Y=B):
-                 * 1. DTRSM('L','U','T','N', N1,NRHS, 1, A(N2*N2+1), N2, B(1),    LDB)
-                 * 2. DGEMM('N','N', N2,NRHS,N1,-1,   A(1),N2,       B(1),LDB, 1,B(N1+1),LDB)
-                 * 3. DTRSM('L','L','N','N', N2,NRHS, 1, A(N1*N2+1), N2, B(N1+1), LDB)
+                 * 1. TRSM('L','U','T','N', N1,NRHS, 1, A(N2*N2+1), N2, B(1),    LDB)
+                 * 2. GEMM('N','N', N2,NRHS,N1,-1,   A(1),N2,       B(1),LDB, 1,B(N1+1),LDB)
+                 * 3. TRSM('L','L','N','N', N2,NRHS, 1, A(N1*N2+1), N2, B(N1+1), LDB)
                  * From STFSM (ELSE = TRANS='N', backward solve U*X=Y):
-                 * 4. DTRSM('L','L','T','N', N2,NRHS, 1, A(N1*N2+1), N2, B(N1+1), LDB)
-                 * 5. DGEMM('T','N', N1,NRHS,N2,-1,   A(1),N2,       B(N1+1),LDB, 1,B(1),LDB)
-                 * 6. DTRSM('L','U','N','N', N1,NRHS, 1, A(N2*N2+1), N2, B(1),    LDB) */
+                 * 4. TRSM('L','L','T','N', N2,NRHS, 1, A(N1*N2+1), N2, B(N1+1), LDB)
+                 * 5. GEMM('T','N', N1,NRHS,N2,-1,   A(1),N2,       B(N1+1),LDB, 1,B(1),LDB)
+                 * 6. TRSM('L','U','N','N', N1,NRHS, 1, A(N2*N2+1), N2, B(1),    LDB) */
                 p->dim_fwd = n1;
                 p->dim_bwd = n2;
                 p->t16_fill = CUBLAS_FILL_MODE_UPPER;
@@ -189,12 +190,12 @@ static void get_dpftrs_params(
             /* lda_rfp = N+1 */
             if (lower) {
                 /* Case 5: even, TRANSR=N, UPLO=L
-                 * 1. DTRSM('L','L','N','N', NK,NRHS, 1, A(2),    N+1, B(1),    LDB)
-                 * 2. DGEMM('N','N', NK,NRHS,NK,-1,   A(NK+2),N+1, B(1),LDB, 1,B(NK+1),LDB)
-                 * 3. DTRSM('L','U','T','N', NK,NRHS, 1, A(1),    N+1, B(NK+1), LDB)
-                 * 4. DTRSM('L','U','N','N', NK,NRHS, 1, A(1),    N+1, B(NK+1), LDB)
-                 * 5. DGEMM('T','N', NK,NRHS,NK,-1,   A(NK+2),N+1, B(NK+1),LDB, 1,B(1),LDB)
-                 * 6. DTRSM('L','L','T','N', NK,NRHS, 1, A(2),    N+1, B(1),    LDB) */
+                 * 1. TRSM('L','L','N','N', NK,NRHS, 1, A(2),    N+1, B(1),    LDB)
+                 * 2. GEMM('N','N', NK,NRHS,NK,-1,   A(NK+2),N+1, B(1),LDB, 1,B(NK+1),LDB)
+                 * 3. TRSM('L','U','T','N', NK,NRHS, 1, A(1),    N+1, B(NK+1), LDB)
+                 * 4. TRSM('L','U','N','N', NK,NRHS, 1, A(1),    N+1, B(NK+1), LDB)
+                 * 5. GEMM('T','N', NK,NRHS,NK,-1,   A(NK+2),N+1, B(NK+1),LDB, 1,B(1),LDB)
+                 * 6. TRSM('L','L','T','N', NK,NRHS, 1, A(2),    N+1, B(1),    LDB) */
                 p->dim_fwd = nk;
                 p->dim_bwd = nk;
                 p->t16_fill = CUBLAS_FILL_MODE_LOWER;
@@ -217,13 +218,13 @@ static void get_dpftrs_params(
             } else {
                 /* Case 6: even, TRANSR=N, UPLO=U
                  * From STFSM (.NOT.NOTRANS = TRANS='T', forward solve U^T*Y=B):
-                 * 1. DTRSM('L','L','N','N', NK,NRHS, 1, A(NK+2), N+1, B(1),    LDB)
-                 * 2. DGEMM('T','N', NK,NRHS,NK,-1,   A(1),N+1,   B(1),LDB, 1,B(NK+1),LDB)
-                 * 3. DTRSM('L','U','T','N', NK,NRHS, 1, A(NK+1), N+1, B(NK+1), LDB)
+                 * 1. TRSM('L','L','N','N', NK,NRHS, 1, A(NK+2), N+1, B(1),    LDB)
+                 * 2. GEMM('T','N', NK,NRHS,NK,-1,   A(1),N+1,   B(1),LDB, 1,B(NK+1),LDB)
+                 * 3. TRSM('L','U','T','N', NK,NRHS, 1, A(NK+1), N+1, B(NK+1), LDB)
                  * From STFSM (ELSE = TRANS='N', backward solve U*X=Y):
-                 * 4. DTRSM('L','U','N','N', NK,NRHS, 1, A(NK+1), N+1, B(NK+1), LDB)
-                 * 5. DGEMM('N','N', NK,NRHS,NK,-1,   A(1),N+1,   B(NK+1),LDB, 1,B(1),LDB)
-                 * 6. DTRSM('L','L','T','N', NK,NRHS, 1, A(NK+2), N+1, B(1),    LDB) */
+                 * 4. TRSM('L','U','N','N', NK,NRHS, 1, A(NK+1), N+1, B(NK+1), LDB)
+                 * 5. GEMM('N','N', NK,NRHS,NK,-1,   A(1),N+1,   B(NK+1),LDB, 1,B(1),LDB)
+                 * 6. TRSM('L','L','T','N', NK,NRHS, 1, A(NK+2), N+1, B(1),    LDB) */
                 p->dim_fwd = nk;
                 p->dim_bwd = nk;
                 p->t16_fill = CUBLAS_FILL_MODE_LOWER;
@@ -248,12 +249,12 @@ static void get_dpftrs_params(
             /* TRANSR=T, lda_rfp=NK */
             if (lower) {
                 /* Case 7: even, TRANSR=T, UPLO=L
-                 * 1. DTRSM('L','U','T','N', NK,NRHS, 1, A(NK+1),      NK, B(1),    LDB)
-                 * 2. DGEMM('T','N', NK,NRHS,NK,-1,   A(NK*(NK+1)+1),NK, B(1),LDB, 1,B(NK+1),LDB)
-                 * 3. DTRSM('L','L','N','N', NK,NRHS, 1, A(1),          NK, B(NK+1), LDB)
-                 * 4. DTRSM('L','L','T','N', NK,NRHS, 1, A(1),          NK, B(NK+1), LDB)
-                 * 5. DGEMM('N','N', NK,NRHS,NK,-1,   A(NK*(NK+1)+1),NK, B(NK+1),LDB, 1,B(1),LDB)
-                 * 6. DTRSM('L','U','N','N', NK,NRHS, 1, A(NK+1),      NK, B(1),    LDB) */
+                 * 1. TRSM('L','U','T','N', NK,NRHS, 1, A(NK+1),      NK, B(1),    LDB)
+                 * 2. GEMM('T','N', NK,NRHS,NK,-1,   A(NK*(NK+1)+1),NK, B(1),LDB, 1,B(NK+1),LDB)
+                 * 3. TRSM('L','L','N','N', NK,NRHS, 1, A(1),          NK, B(NK+1), LDB)
+                 * 4. TRSM('L','L','T','N', NK,NRHS, 1, A(1),          NK, B(NK+1), LDB)
+                 * 5. GEMM('N','N', NK,NRHS,NK,-1,   A(NK*(NK+1)+1),NK, B(NK+1),LDB, 1,B(1),LDB)
+                 * 6. TRSM('L','U','N','N', NK,NRHS, 1, A(NK+1),      NK, B(1),    LDB) */
                 p->dim_fwd = nk;
                 p->dim_bwd = nk;
                 p->t16_fill = CUBLAS_FILL_MODE_UPPER;
@@ -276,13 +277,13 @@ static void get_dpftrs_params(
             } else {
                 /* Case 8: even, TRANSR=T, UPLO=U  (optimal default case)
                  * From STFSM (TRANS='T', .NOT.NOTRANS=TRUE, forward solve U^T*Y=B):
-                 * 1. DTRSM('L','U','T','N', K, N, 1, A(K*(K+1)), K, B(0),   LDB)
-                 * 2. DGEMM('N','N', K,N,K, -1,       A(0),       K, B(0),   LDB, 1, B(K), LDB)
-                 * 3. DTRSM('L','L','N','N', K, N, 1, A(K*K),     K, B(K),   LDB)
+                 * 1. TRSM('L','U','T','N', K, N, 1, A(K*(K+1)), K, B(0),   LDB)
+                 * 2. GEMM('N','N', K,N,K, -1,       A(0),       K, B(0),   LDB, 1, B(K), LDB)
+                 * 3. TRSM('L','L','N','N', K, N, 1, A(K*K),     K, B(K),   LDB)
                  * From STFSM (TRANS='N', .NOT.NOTRANS=FALSE, backward solve U*X=Y):
-                 * 4. DTRSM('L','L','T','N', K, N, 1, A(K*K),     K, B(K),   LDB)
-                 * 5. DGEMM('T','N', K,N,K, -1,       A(0),       K, B(K),   LDB, 1, B(0), LDB)
-                 * 6. DTRSM('L','U','N','N', K, N, 1, A(K*(K+1)), K, B(0),   LDB) */
+                 * 4. TRSM('L','L','T','N', K, N, 1, A(K*K),     K, B(K),   LDB)
+                 * 5. GEMM('T','N', K,N,K, -1,       A(0),       K, B(K),   LDB, 1, B(0), LDB)
+                 * 6. TRSM('L','U','N','N', K, N, 1, A(K*(K+1)), K, B(0),   LDB) */
                 p->dim_fwd = nk;
                 p->dim_bwd = nk;
                 p->t16_fill = CUBLAS_FILL_MODE_UPPER;
@@ -307,9 +308,10 @@ static void get_dpftrs_params(
     }
 }
 
-curfpStatus_t curfpDpftrs(
+template <typename T>
+static curfpStatus_t pftrs_impl(
     curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, int nrhs,
-    const double *A, double *B, int ldb
+    const T *A, T *B, int ldb
 ) {
     CURFP_CHECK_HANDLE(handle);
     if (n < 0 || nrhs < 0 || ldb < 1) return CURFP_STATUS_INVALID_VALUE;
@@ -336,22 +338,22 @@ curfpStatus_t curfpDpftrs(
         n2 = nk;
     }
 
-    dpftrs_params_t p;
-    get_dpftrs_params(nisodd, normaltransr, lower, n, n1, n2, nk, &p);
+    pftrs_params_t p;
+    get_spftrs_params(nisodd, normaltransr, lower, n, n1, n2, nk, &p);
 
-    const double one = 1.0;
-    const double mone = -1.0;
+    const T one = T(1);
+    const T mone = T(-1);
 
     /* Pointers into B for the two row-blocks (column-major, stride ldb per column) */
-    double *Bfwd = B + p.t16_b_off; /* B block for trsm 1&6 */
-    double *Bbwd = B + p.t34_b_off; /* B block for trsm 3&4 */
+    T *Bfwd = B + p.t16_b_off; /* B block for trsm 1&6 */
+    T *Bbwd = B + p.t34_b_off; /* B block for trsm 3&4 */
 
     /* GEMM output goes to the OTHER block */
-    double *Bg2 = B + p.t34_b_off; /* gemm2 writes to the bwd block */
-    double *Bg5 = B + p.t16_b_off; /* gemm5 writes to the fwd block */
+    T *Bg2 = B + p.t34_b_off; /* gemm2 writes to the bwd block */
+    T *Bg5 = B + p.t16_b_off; /* gemm5 writes to the fwd block */
 
     /* 1. Forward solve: block 11 */
-    CURFP_CHECK_CUBLAS(cublasDtrsm(
+    CURFP_CHECK_CUBLAS(CurfpBlas<T>::trsm(
         cb,
         CUBLAS_SIDE_LEFT,
         p.t16_fill,
@@ -367,7 +369,7 @@ curfpStatus_t curfpDpftrs(
     ));
 
     /* 2. GEMM: off-diagonal update (forward) → update bwd block */
-    CURFP_CHECK_CUBLAS(cublasDgemm(
+    CURFP_CHECK_CUBLAS(CurfpBlas<T>::gemm(
         cb,
         p.g2_op,
         CUBLAS_OP_N,
@@ -385,7 +387,7 @@ curfpStatus_t curfpDpftrs(
     ));
 
     /* 3. Forward solve: block 22 */
-    CURFP_CHECK_CUBLAS(cublasDtrsm(
+    CURFP_CHECK_CUBLAS(CurfpBlas<T>::trsm(
         cb,
         CUBLAS_SIDE_LEFT,
         p.t34_fill,
@@ -401,7 +403,7 @@ curfpStatus_t curfpDpftrs(
     ));
 
     /* 4. Backward solve: block 22 */
-    CURFP_CHECK_CUBLAS(cublasDtrsm(
+    CURFP_CHECK_CUBLAS(CurfpBlas<T>::trsm(
         cb,
         CUBLAS_SIDE_LEFT,
         p.t34_fill,
@@ -417,7 +419,7 @@ curfpStatus_t curfpDpftrs(
     ));
 
     /* 5. GEMM: off-diagonal update (backward) → update fwd block */
-    CURFP_CHECK_CUBLAS(cublasDgemm(
+    CURFP_CHECK_CUBLAS(CurfpBlas<T>::gemm(
         cb,
         p.g5_op,
         CUBLAS_OP_N,
@@ -435,7 +437,7 @@ curfpStatus_t curfpDpftrs(
     ));
 
     /* 6. Backward solve: block 11 */
-    CURFP_CHECK_CUBLAS(cublasDtrsm(
+    CURFP_CHECK_CUBLAS(CurfpBlas<T>::trsm(
         cb,
         CUBLAS_SIDE_LEFT,
         p.t16_fill,
@@ -451,4 +453,18 @@ curfpStatus_t curfpDpftrs(
     ));
 
     return CURFP_STATUS_SUCCESS;
+}
+
+curfpStatus_t curfpSpftrs(
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, int nrhs,
+    const float *A, float *B, int ldb
+) {
+    return pftrs_impl<float>(handle, transr, uplo, n, nrhs, A, B, ldb);
+}
+
+curfpStatus_t curfpDpftrs(
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, int nrhs,
+    const double *A, double *B, int ldb
+) {
+    return pftrs_impl<double>(handle, transr, uplo, n, nrhs, A, B, ldb);
 }

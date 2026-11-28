@@ -6,6 +6,7 @@
 
 // Project headers
 #include "common/blas_int.hpp"
+#include "common/rfp_index.hpp"
 
 namespace kf {
 namespace linalg {
@@ -114,21 +115,10 @@ void solve_cholesky(double *K, const double *y, blas_int n, double *alpha, doubl
     }
 }
 
-// Diagonal index for TRANSR='N', UPLO='U' (0-based j)
-static inline std::size_t rfp_diag_index_upper_N(blas_int n, blas_int j0) {
-    const blas_int k = n / 2;
-    const blas_int stride = (n % 2 == 0) ? (n + 1) : n;
-    if (j0 >= k) {  // strict >
-        return (std::size_t)(j0 - k) * (std::size_t)stride + (std::size_t)j0;
-    } else {
-        return (std::size_t)j0 * (std::size_t)stride + (std::size_t)(j0 + k + 1);
-    }
-}
-
 // Map to lower via 180° rotation
 static inline std::size_t rfp_diag_index_lower_N(blas_int n, blas_int j0) {
     const blas_int ju = n - 1 - j0;
-    return rfp_diag_index_upper_N(n, ju);
+    return static_cast<std::size_t>(kf::rfp_index_upper(n, ju, ju));
 }
 
 void solve_cholesky_rfp(
@@ -155,8 +145,9 @@ void solve_cholesky_rfp(
     // (cho_solve_rfp_py always does this; solve_cholesky_rfp_L documents the overwrite).
     if (regularize != 0.0) {
         for (blas_int j = 0; j < n; ++j) {
-            const std::size_t idx =
-                (uplo == 'U') ? rfp_diag_index_upper_N(n, j) : rfp_diag_index_lower_N(n, j);
+            const std::size_t idx = (uplo == 'U')
+                                        ? static_cast<std::size_t>(kf::rfp_index_upper(n, j, j))
+                                        : rfp_diag_index_lower_N(n, j);
             K_arf[idx] += regularize;
         }
     }

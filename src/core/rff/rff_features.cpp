@@ -72,7 +72,8 @@ void rff_gradient(
 
     // --- Step 1: Compute Z (D, N): z values for all molecules ---
     // Z[d, i] = b[d] + (W^T @ X^T)[d, i]
-    double *Z = aligned_alloc_64(D * N);
+    kf::AlignedBuffer Z_buf(D * N);
+    double *Z = Z_buf.data();
 
     // Initialize Z with broadcast b: Z[d, i] = b[d] for all i
 #pragma omp parallel for schedule(static)
@@ -135,8 +136,6 @@ void rff_gradient(
             row[d] *= std::sin(Z[d * N + i]) * normalization;
         }
     }
-
-    aligned_free_64(Z);
 }
 
 void rff_gramian_symm(
@@ -158,7 +157,8 @@ void rff_gramian_symm(
         const std::size_t ce = std::min(cs + chunk_size, N);
         const std::size_t nc = ce - cs;
 
-        double *Z = aligned_alloc_64(nc * D);
+        kf::AlignedBuffer Z_buf(nc * D);
+        double *Z = Z_buf.data();
 
         // zero accum on first chunk, then sum
         double clear_or_sum = (ci == 0) ? 0.0 : 1.0;
@@ -195,8 +195,6 @@ void rff_gramian_symm(
             ZtY,
             1
         );
-
-        aligned_free_64(Z);
     }
 
     // Symmetrize: copy upper triangle to lower
@@ -231,7 +229,8 @@ void rff_full_gramian_symm(
             const std::size_t ce = std::min(cs + energy_chunk, N);
             const std::size_t nc = ce - cs;
 
-            double *Z = aligned_alloc_64(nc * D);
+            kf::AlignedBuffer Z_buf(nc * D);
+            double *Z = Z_buf.data();
 
             // zero accum on first chunk, then sum
             double clear_or_sum = (ci == 0) ? 0.0 : 1.0;
@@ -268,8 +267,6 @@ void rff_full_gramian_symm(
                 ZtY,
                 1
             );
-
-            aligned_free_64(Z);
         }
     }
 
@@ -281,7 +278,8 @@ void rff_full_gramian_symm(
         const std::size_t nc = ce - cs;
         const std::size_t ngrads_chunk = nc * ncoords;
 
-        double *G = aligned_alloc_64(ngrads_chunk * D);
+        kf::AlignedBuffer G_buf(ngrads_chunk * D);
+        double *G = G_buf.data();
 
         rff_gradient(
             X + cs * rep_size,
@@ -326,8 +324,6 @@ void rff_full_gramian_symm(
             ZtY,
             1
         );
-
-        aligned_free_64(G);
     }
 
     // Symmetrize: copy upper triangle to lower
@@ -387,7 +383,8 @@ void rff_gradient_gramian_symm(
         const std::size_t ngrads_chunk = nc * ncoords;
 
         // G is (ngrads_chunk, D) row-major
-        double *G = aligned_alloc_64(ngrads_chunk * D);
+        kf::AlignedBuffer G_buf(ngrads_chunk * D);
+        double *G = G_buf.data();
 
         // zero accum on first chunk, then sum
         double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
@@ -435,8 +432,6 @@ void rff_gradient_gramian_symm(
             GtF,
             1
         );
-
-        aligned_free_64(G);
     }
 
     // Symmetrize: copy upper triangle to lower
@@ -466,7 +461,8 @@ void rff_gramian_symm_rfp(
         const std::size_t ce = std::min(cs + chunk_size, N);
         const std::size_t nc = ce - cs;
 
-        double *Z = aligned_alloc_64(nc * D);
+        kf::AlignedBuffer Z_buf(nc * D);
+        double *Z = Z_buf.data();
 
         // zero accum on first chunk, then sum
         double clear_or_sum = (ci == 0) ? 0.0 : 1.0;
@@ -502,8 +498,6 @@ void rff_gramian_symm_rfp(
             ZtY,
             1
         );
-
-        aligned_free_64(Z);
     }
 }
 
@@ -527,7 +521,8 @@ void rff_gradient_gramian_symm_rfp(
         const std::size_t nc = ce - cs;
         const std::size_t ngrads_chunk = nc * ncoords;
 
-        double *G = aligned_alloc_64(ngrads_chunk * D);
+        kf::AlignedBuffer G_buf(ngrads_chunk * D);
+        double *G = G_buf.data();
 
         // zero accum on first chunk, then sum
         double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
@@ -576,8 +571,6 @@ void rff_gradient_gramian_symm_rfp(
             GtF,
             1
         );
-
-        aligned_free_64(G);
     }
 }
 
@@ -604,7 +597,8 @@ void rff_full_gramian_symm_rfp(
             const std::size_t ce = std::min(cs + energy_chunk, N);
             const std::size_t nc = ce - cs;
 
-            double *Z = aligned_alloc_64(nc * D);
+            kf::AlignedBuffer Z_buf(nc * D);
+            double *Z = Z_buf.data();
 
             // zero accum on first chunk, then sum
             double clear_or_sum = (ci == 0) ? 0.0 : 1.0;
@@ -640,8 +634,6 @@ void rff_full_gramian_symm_rfp(
                 ZtY,
                 1
             );
-
-            aligned_free_64(Z);
         }
     }
 
@@ -652,7 +644,8 @@ void rff_full_gramian_symm_rfp(
         const std::size_t nc = ce - cs;
         const std::size_t ngrads_chunk = nc * ncoords;
 
-        double *G = aligned_alloc_64(ngrads_chunk * D);
+        kf::AlignedBuffer G_buf(ngrads_chunk * D);
+        double *G = G_buf.data();
 
         rff_gradient(
             X + cs * rep_size,
@@ -696,8 +689,6 @@ void rff_full_gramian_symm_rfp(
             ZtY,
             1
         );
-
-        aligned_free_64(G);
     }
 }
 

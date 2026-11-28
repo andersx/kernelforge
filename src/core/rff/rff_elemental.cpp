@@ -61,7 +61,8 @@ void rff_features_elemental(
         if (total_e == 0) continue;
 
         // --- Step 2: Gather Xsort (total_e, rep_size) — OMP over molecules ---
-        double *Xsort = aligned_alloc_64(total_e * rep_size);
+        kf::AlignedBuffer Xsort_buf(total_e * rep_size);
+        double *Xsort = Xsort_buf.data();
 
 #pragma omp parallel for schedule(dynamic)
         for (std::size_t i = 0; i < nmol; ++i) {
@@ -81,7 +82,8 @@ void rff_features_elemental(
         }
 
         // --- Step 3: Ze = Xsort @ W[e]  (main thread, let BLAS use its own threads) ---
-        double *Ze = aligned_alloc_64(total_e * D);
+        kf::AlignedBuffer Ze_buf(total_e * D);
+        double *Ze = Ze_buf.data();
         const double *We = W + e * rep_size * D;
         const double *be = b + e * D;
 
@@ -101,8 +103,6 @@ void rff_features_elemental(
             Ze,
             static_cast<int>(D)
         );
-
-        aligned_free_64(Xsort);
 
 // --- Step 4: Ze[row,d] = cos(Ze[row,d] + be[d]) * norm — OMP over rows ---
 #pragma omp parallel for schedule(static)
@@ -128,8 +128,6 @@ void rff_features_elemental(
                 }
             }
         }
-
-        aligned_free_64(Ze);
     }
 }
 
@@ -149,7 +147,8 @@ void rff_gramian_elemental(
         const std::size_t chunk_end = std::min(chunk_start + chunk_size, nmol);
         const std::size_t this_chunk = chunk_end - chunk_start;
 
-        double *LZ = aligned_alloc_64(this_chunk * D);
+        kf::AlignedBuffer LZ_buf(this_chunk * D);
+        double *LZ = LZ_buf.data();
 
         // zero accum on first chunk, then sum
         double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
@@ -198,8 +197,6 @@ void rff_gramian_elemental(
             ZtY,
             1
         );
-
-        aligned_free_64(LZ);
     }
 
 // Symmetrize: copy upper triangle to lower
@@ -230,7 +227,8 @@ void rff_full_gramian_elemental(
             const std::size_t ce = std::min(cs + energy_chunk, nmol);
             const std::size_t nc = ce - cs;
 
-            double *LZ = aligned_alloc_64(nc * D);
+            kf::AlignedBuffer LZ_buf(nc * D);
+            double *LZ = LZ_buf.data();
 
             // zero accum on first chunk, then sum
             double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
@@ -277,8 +275,6 @@ void rff_full_gramian_elemental(
                 ZtY,
                 1
             );
-
-            aligned_free_64(LZ);
         }
     }
 
@@ -299,7 +295,8 @@ void rff_full_gramian_elemental(
             ngrads_chunk += 3 * static_cast<std::size_t>(sizes[i]);
         if (ngrads_chunk == 0) continue;
 
-        double *G = aligned_alloc_64(D * ngrads_chunk);
+        kf::AlignedBuffer G_buf(D * ngrads_chunk);
+        double *G = G_buf.data();
 
         rff_gradient_elemental(
             X + cs * max_atoms * rep_size,
@@ -347,8 +344,6 @@ void rff_full_gramian_elemental(
             ZtY,
             1
         );
-
-        aligned_free_64(G);
     }
 
 // Symmetrize
@@ -411,13 +406,14 @@ void rff_gradient_elemental(
     //
     // Serialise BLAS inside the OMP region to prevent thread oversubscription.
     // MKL does this automatically; OpenBLAS requires an explicit API call.
-    const int blas_nt = kf_blas_get_num_threads();
-    kf_blas_set_num_threads(1);
+    kf::BlasThreadGuard blas_nt(1);
 #pragma omp parallel
     {
         std::vector<double> dZ(D);
-        double *G_tmp = aligned_alloc_64(D * max_ncols);
-        double *dX_atom = aligned_alloc_64(rep_size * max_ncols);
+        kf::AlignedBuffer G_tmp_buf(D * max_ncols);
+        double *G_tmp = G_tmp_buf.data();
+        kf::AlignedBuffer dX_atom_buf(rep_size * max_ncols);
+        double *dX_atom = dX_atom_buf.data();
 
 #pragma omp for schedule(dynamic)
         for (std::size_t i = 0; i < nmol; ++i) {
@@ -493,10 +489,8 @@ void rff_gradient_elemental(
             }
         }
 
-        aligned_free_64(dX_atom);
-        aligned_free_64(G_tmp);
     }  // end omp parallel
-    kf_blas_set_num_threads(blas_nt);
+    blas_nt.restore();
 }
 
 void rff_full_elemental(
@@ -513,7 +507,8 @@ void rff_full_elemental(
     rff_features_elemental(X, Q, sizes, W, b, nmol, max_atoms, rep_size, nelements, D, Z_full);
 
     // Bottom half: G^T where G is (D, ngrads)
-    double *G = aligned_alloc_64(D * ngrads);
+    kf::AlignedBuffer G_buf(D * ngrads);
+    double *G = G_buf.data();
     rff_gradient_elemental(
         X,
         dX,
@@ -539,8 +534,6 @@ void rff_full_elemental(
             row[d] = G[d * ngrads + g];
         }
     }
-
-    aligned_free_64(G);
 }
 
 void rff_gradient_gramian_elemental(
@@ -573,7 +566,8 @@ void rff_gradient_gramian_elemental(
             ngrads_chunk += 3 * static_cast<std::size_t>(sizes[i]);
         if (ngrads_chunk == 0) continue;
 
-        double *G = aligned_alloc_64(D * ngrads_chunk);
+        kf::AlignedBuffer G_buf(D * ngrads_chunk);
+        double *G = G_buf.data();
 
         // zero accum on first non-empty chunk, then sum
         double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
@@ -625,7 +619,6 @@ void rff_gradient_gramian_elemental(
             1
         );
 
-        aligned_free_64(G);
         ++chunk_idx;
     }
 
@@ -656,7 +649,8 @@ void rff_gramian_elemental_rfp(
         const std::size_t ce = std::min(cs + chunk_size, nmol);
         const std::size_t nc = ce - cs;
 
-        double *LZ = aligned_alloc_64(nc * D);
+        kf::AlignedBuffer LZ_buf(nc * D);
+        double *LZ = LZ_buf.data();
 
         // zero accum on first chunk, then sum
         double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
@@ -704,8 +698,6 @@ void rff_gramian_elemental_rfp(
             ZtY,
             1
         );
-
-        aligned_free_64(LZ);
     }
 }
 
@@ -740,7 +732,8 @@ void rff_gradient_gramian_elemental_rfp(
             ngrads_chunk += 3 * static_cast<std::size_t>(sizes[i]);
         if (ngrads_chunk == 0) continue;
 
-        double *G = aligned_alloc_64(D * ngrads_chunk);
+        kf::AlignedBuffer G_buf(D * ngrads_chunk);
+        double *G = G_buf.data();
 
         // zero accum on first non-empty chunk, then sum
         double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
@@ -791,7 +784,6 @@ void rff_gradient_gramian_elemental_rfp(
             1
         );
 
-        aligned_free_64(G);
         ++chunk_idx;
     }
 }
@@ -817,7 +809,8 @@ void rff_full_gramian_elemental_rfp(
             const std::size_t ce = std::min(cs + energy_chunk, nmol);
             const std::size_t nc = ce - cs;
 
-            double *LZ = aligned_alloc_64(nc * D);
+            kf::AlignedBuffer LZ_buf(nc * D);
+            double *LZ = LZ_buf.data();
 
             // zero accum on first chunk, then sum
             double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
@@ -863,8 +856,6 @@ void rff_full_gramian_elemental_rfp(
                 ZtY,
                 1
             );
-
-            aligned_free_64(LZ);
         }
     }
 
@@ -884,7 +875,8 @@ void rff_full_gramian_elemental_rfp(
             ngrads_chunk += 3 * static_cast<std::size_t>(sizes[i]);
         if (ngrads_chunk == 0) continue;
 
-        double *G = aligned_alloc_64(D * ngrads_chunk);
+        kf::AlignedBuffer G_buf(D * ngrads_chunk);
+        double *G = G_buf.data();
 
         rff_gradient_elemental(
             X + cs * max_atoms * rep_size,
@@ -929,8 +921,6 @@ void rff_full_gramian_elemental_rfp(
             ZtY,
             1
         );
-
-        aligned_free_64(G);
     }
 }
 

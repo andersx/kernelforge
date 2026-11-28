@@ -1,6 +1,7 @@
 #include "cuda/kernels/fchl18_kernel.hpp"
 
 #include "bindings/cuda/binding_utils.hpp"
+#include "common/rfp_index.hpp"
 
 #include <torch/extension.h>
 
@@ -2068,7 +2069,7 @@ Compute the symmetric FCHL18 Gaussian kernel in RFP packed format on GPU.
 
 Only upper-triangle molecule pairs (a <= b) are evaluated. Output uses
 TRANSR='N', UPLO='U' (same layout as CPU fchl18_kernel.kernel_gaussian_symm_rfp
-and kf::rfp_index_upper_N). Compatible with kernelmath.cho_solve_rfp.
+and kf::rfp_index_upper). Compatible with kernelmath.cho_solve_rfp.
 
 Unpack with: kernelmath.rfp_to_full(K_rfp, nm, uplo='L', transr='N')
 (C-order UPLO swap in kernelmath; LAPACK storage is UPLO='U').

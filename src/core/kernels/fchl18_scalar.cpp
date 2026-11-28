@@ -1,4 +1,5 @@
 // FCHL18 scalar kernels (energy-energy): kernel, kernel_symm, kernel_symm_rfp.
+#include "common/rfp_index.hpp"
 #include "core/kernels/fchl18_kernel_detail.hpp"
 
 namespace kf {
@@ -22,7 +23,7 @@ void hess_phase_report(const char *tag) {
     const double m = g_hess_phase.pair_mismatch.load();
     std::fprintf(
         stderr,
-        "[KF_HESS_PHASE %s] cache=%.4fs  grad=%.4fs  cross=%.4fs  accum=%.4fs  "
+        "[KF_PROFILE hessian %s] cache=%.4fs  grad=%.4fs  cross=%.4fs  accum=%.4fs  "
         "mismatch=%.4fs  matched_pairs=%lld  mismatch_pairs=%lld  sum=%.4fs\n",
         tag ? tag : "",
         c,
@@ -978,7 +979,7 @@ void kernel_gaussian_symm_rfp_core(
         alchemy_group_width,
         [&](int a, int b, double kab) {
             rfp_out
-                [rfp_index_upper_N(N, static_cast<std::size_t>(a), static_cast<std::size_t>(b))] =
+                [kf::rfp_index_upper(N, static_cast<std::size_t>(a), static_cast<std::size_t>(b))] =
                     kab;
         }
     );

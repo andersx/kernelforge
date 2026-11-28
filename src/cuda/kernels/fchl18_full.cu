@@ -4,6 +4,7 @@
 // jacobian_t, and hessian CUDA entry points. Symmetric variants evaluate the
 // Hessian lower triangle once and mirror (no 2x FF cost).
 
+#include "common/rfp_index.hpp"
 #include "cuda/kernels/fchl18_kernel.hpp"
 
 #include <cuda_runtime.h>
@@ -40,16 +41,7 @@ FullScratch<T> &full_scratch() {
     return s;
 }
 
-// Device RFP index — matches kf::rfp_index_upper_N (TRANSR='N', UPLO='U').
-__device__ inline long long full_rfp_index_upper_N(int n, int i, int j) {
-    const int k = n / 2;
-    const int stride = (n % 2 == 0) ? (n + 1) : n;
-    if (j >= k) {
-        return static_cast<long long>(j - k) * stride + i;
-    }
-    return static_cast<long long>(i) * stride + (j + k + 1);
-}
-
+// Device RFP index — matches kf::rfp_index_upper (TRANSR='N', UPLO='U').
 template <typename T>
 __global__ void full_scatter_block_kernel(
     const T *src, T *dst, int src_rows, int src_cols, int dst_ld, int dst_row0, int dst_col0
@@ -96,7 +88,7 @@ __global__ void full_pack_scalar_rfp_kernel(const T *K_scalar, T *rfp, int nm, i
         ++a;
     }
     const int b = static_cast<int>(tid) - a * (a + 1) / 2;
-    rfp[full_rfp_index_upper_N(BIG, b, a)] = K_scalar[a * nm + b];
+    rfp[kf::rfp_index_upper(BIG, b, a)] = K_scalar[a * nm + b];
 }
 
 template <typename T>
@@ -111,7 +103,7 @@ __global__ void full_pack_jac_rfp_kernel(const T *J, T *rfp, int D, int nm, int 
     const int jac_row = nm + flat;
     // Pack (row=jac_row, col=j) with col <= row into RFP (jac and jac_t share slot).
     if (j <= jac_row) {
-        rfp[full_rfp_index_upper_N(BIG, j, jac_row)] = J[tid];
+        rfp[kf::rfp_index_upper(BIG, j, jac_row)] = J[tid];
     }
 }
 
@@ -134,7 +126,7 @@ __global__ void full_pack_hess_rfp_kernel(const T *H, T *rfp, int D, int nm, int
     const int col = static_cast<int>(tid) - row * (row + 1) / 2;
     const int big_row = nm + row;
     const int big_col = nm + col;
-    rfp[full_rfp_index_upper_N(BIG, big_col, big_row)] = H[static_cast<long long>(row) * D + col];
+    rfp[kf::rfp_index_upper(BIG, big_col, big_row)] = H[static_cast<long long>(row) * D + col];
 }
 
 template <typename T>

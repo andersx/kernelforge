@@ -15,6 +15,7 @@
 // counterparts (which are file-local there); the two translation units stay
 // independent.
 
+#include "common/rfp_index.hpp"
 #include "cuda/kernels/fchl18_kernel.hpp"
 
 #include <cuda_runtime.h>
@@ -2314,16 +2315,7 @@ namespace {
 
 constexpr int kHessRfpPackBlock = 256;
 
-// Device RFP index — matches kf::rfp_index_upper_N (TRANSR='N', UPLO='U').
-__device__ inline long long hess_rfp_index_upper_N(int n, int i, int j) {
-    const int k = n / 2;
-    const int stride = (n % 2 == 0) ? (n + 1) : n;
-    if (j >= k) {
-        return static_cast<long long>(j - k) * stride + i;
-    }
-    return static_cast<long long>(i) * stride + (j + k + 1);
-}
-
+// Device RFP index — matches kf::rfp_index_upper (TRANSR='N', UPLO='U').
 template <typename T>
 __global__ void hess_pack_rfp_kernel(const T *H, T *rfp, int D) {
     const long long n = static_cast<long long>(D) * (D + 1) / 2;
@@ -2340,7 +2332,7 @@ __global__ void hess_pack_rfp_kernel(const T *H, T *rfp, int D) {
         ++row;
     }
     const int col = static_cast<int>(tid) - row * (row + 1) / 2;
-    rfp[hess_rfp_index_upper_N(D, col, row)] = H[static_cast<long long>(row) * D + col];
+    rfp[kf::rfp_index_upper(D, col, row)] = H[static_cast<long long>(row) * D + col];
 }
 
 }  // namespace

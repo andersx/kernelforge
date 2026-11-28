@@ -1105,7 +1105,7 @@ void gradient_one_A_against_B(
     if (B.pmax == 0) return;
 
     static const bool kProfile = [] {
-        const char *e = std::getenv("KF_FCHL18_PROFILE");
+        const char *e = std::getenv("KF_PROFILE");
         return e != nullptr && e[0] == '1';
     }();
     using clock = std::chrono::steady_clock;

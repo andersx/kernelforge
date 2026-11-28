@@ -14,7 +14,7 @@
 #endif
 
 #include "bindings/cpu/fchl18_common.hpp"
-#include "common/rfp_utils.hpp"
+#include "common/rfp_index.hpp"
 #include "core/kernels/fchl18_kernel.hpp"
 #include "core/representations/fchl18_repr.hpp"
 

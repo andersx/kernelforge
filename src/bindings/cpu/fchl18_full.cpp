@@ -28,7 +28,7 @@
 #endif
 
 #include "bindings/cpu/fchl18_common.hpp"
-#include "common/rfp_utils.hpp"
+#include "common/rfp_index.hpp"
 #include "core/kernels/fchl18_kernel.hpp"
 #include "core/representations/fchl18_repr.hpp"
 
@@ -518,7 +518,7 @@ py::array_t<double> kernel_gaussian_full_symm_rfp_py(
         double *rfp = K_rfp.mutable_data();
 
         // ---- Scalar block: K[a, b] with a >= b (lower triangle, col <= row) ----
-        // Only upper triangle RFP: rfp_index_upper_N(BIG, col=b, row=a) with b <= a.
+        // Only upper triangle RFP: kf::rfp_index_upper(BIG, col=b, row=a) with b <= a.
         std::vector<double> K_scalar(nm * nm, 0.0);
         kf::fchl18::kernel_gaussian_symm(
             x_all.data(),
@@ -546,7 +546,7 @@ py::array_t<double> kernel_gaussian_full_symm_rfp_py(
         for (std::size_t a = 0; a < static_cast<std::size_t>(nm); ++a) {
             for (std::size_t b = 0; b <= a; ++b) {
                 // col=b, row=a, b <= a
-                rfp[kf::rfp_index_upper_N(BIG, b, a)] = K_scalar[a * nm + b];
+                rfp[kf::rfp_index_upper(BIG, b, a)] = K_scalar[a * nm + b];
             }
         }
 
@@ -588,7 +588,7 @@ py::array_t<double> kernel_gaussian_full_symm_rfp_py(
                 for (int j = 0; j < nm; ++j) {
                     const double v = J[static_cast<std::size_t>(flat) * nm + j];
                     // jac (row=jac_row, col=j) and jac_t (row=j, col=jac_row) share one RFP slot
-                    rfp[kf::rfp_index_upper_N(BIG, static_cast<std::size_t>(j), jac_row)] = v;
+                    rfp[kf::rfp_index_upper(BIG, static_cast<std::size_t>(j), jac_row)] = v;
                 }
             }
         }
@@ -627,7 +627,7 @@ py::array_t<double> kernel_gaussian_full_symm_rfp_py(
                 const std::size_t big_row = static_cast<std::size_t>(nm + row);
                 for (int col = 0; col <= row; ++col) {
                     const std::size_t big_col = static_cast<std::size_t>(nm + col);
-                    rfp[kf::rfp_index_upper_N(BIG, big_col, big_row)] =
+                    rfp[kf::rfp_index_upper(BIG, big_col, big_row)] =
                         H[static_cast<std::size_t>(row) * D + col];
                 }
             }

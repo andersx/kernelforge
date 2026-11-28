@@ -17,6 +17,7 @@
 //       Avoids materialising the full test×train kernel matrix.
 //       Analogue of kf::kernel_gaussian_full_matvec on CPU.
 
+#include "common/rfp_index.hpp"
 #include "cuda/curfp/curfp.h"
 #include "cuda/kernels/global_kernels.hpp"
 
@@ -176,23 +177,6 @@ __global__ static void assemble_row_kernel(
 // Odd n (n1 = ceil(n/2), column stride = n):
 //   j < n1  →  i + j*n
 //   j >= n1 →  n + (j-n1) + (i-n1)*n
-__device__ static long long rfp_index_lower_N(int n, int row, int col) {
-    int i = row, j = col; /* lower triangle: i >= j */
-    if (n & 1) {
-        int n1 = (n + 1) / 2;
-        if (j < n1)
-            return (long long)i + (long long)j * n;
-        else
-            return (long long)n + (j - n1) + (long long)(i - n1) * n;
-    } else {
-        int nk = n / 2;
-        if (j < nk)
-            return 1LL + i + (long long)j * (n + 1);
-        else
-            return (long long)(j - nk) + (long long)(i - nk) * (n + 1);
-    }
-}
-
 // assemble_rfp_row_kernel
 //
 // Like assemble_row_kernel but writes elements directly into the RFP
@@ -212,7 +196,7 @@ __global__ static void assemble_rfp_row_kernel(
     float c4 = C4[a + (long long)b * N];
 
     /* K_EE[a, b]: a >= b always → lower triangle */
-    if (threadIdx.x == 0) K_rfp[rfp_index_lower_N(BIG, a, b)] = c * sigma2;
+    if (threadIdx.x == 0) K_rfp[kf::rfp_index_lower(BIG, a, b)] = c * sigma2;
 
     for (int tid = (int)threadIdx.x; tid < DD; tid += (int)blockDim.x) {
         int d1 = tid / D;
@@ -226,13 +210,13 @@ __global__ static void assemble_rfp_row_kernel(
         float g = G_row[d1 + (long long)(b * D + d2) * G_lda];
 
         /* K_FE[N+g1, b]: always lower triangle (N+g1 >= N > b) */
-        if (d2 == 0) K_rfp[rfp_index_lower_N(BIG, N + g1, b)] = c * p;
+        if (d2 == 0) K_rfp[kf::rfp_index_lower(BIG, N + g1, b)] = c * p;
 
         /* K_FE[N+g2, a]: lower triangle, only when a > b */
-        if (a > b && d1 == 0) K_rfp[rfp_index_lower_N(BIG, N + g2, a)] = c * q;
+        if (a > b && d1 == 0) K_rfp[kf::rfp_index_lower(BIG, N + g2, a)] = c * q;
 
         /* K_FF lower triangle: g1 >= g2 */
-        if (a > b || g1 >= g2) K_rfp[rfp_index_lower_N(BIG, N + g1, N + g2)] = c * g + c4 * p * q;
+        if (a > b || g1 >= g2) K_rfp[kf::rfp_index_lower(BIG, N + g1, N + g2)] = c * g + c4 * p * q;
     }
 }
 
@@ -359,7 +343,7 @@ __global__ static void add_l2_diag_rfp_kernel(T *K_rfp, T l2, int N) {
 }
 
 // add_l2_diag_rfp_upper_kernel
-// TRANSR=N, UPLO=U diagonal indices (matches kf::rfp_index_upper_N / math.cpp).
+// TRANSR=N, UPLO=U diagonal indices (matches kf::rfp_index_upper / math.cpp).
 template <typename T>
 __global__ static void add_l2_diag_rfp_upper_kernel(T *K_rfp, T l2, int N) {
     int j = blockIdx.x * blockDim.x + threadIdx.x;
