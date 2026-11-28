@@ -267,7 +267,7 @@ class TestLocalKRRModelFastPath:
         z_te: list,
     ) -> tuple[np.ndarray, np.ndarray]:
         """force_only prediction via full K_hess / K_j matrix build."""
-        from kernelforge._ext import local_kernels
+        from kernelforge.kernels import local as local_kernels
         from kernelforge.models.representations import compute_fchl19
 
         X_te, dX_te, Q_te, _, N_te = compute_fchl19(
@@ -278,28 +278,28 @@ class TestLocalKRRModelFastPath:
         assert dX_tr is not None
         alpha = model._alpha
 
-        K_hess = local_kernels.kernel_gaussian_hessian(
+        K_hess = local_kernels.kernel_hessian(
             X_te,
             dX_te,
+            Q_te,
+            N_te,
             X_tr,
             dX_tr,
-            Q_te,
             Q_tr,
-            N_te,
             N_tr,
-            model.sigma,  # type: ignore[arg-type]
+            sigma=model.sigma,
         )
         F_slow: np.ndarray = K_hess @ alpha
 
-        K_j = local_kernels.kernel_gaussian_jacobian(
+        K_j = local_kernels.kernel_jacobian_t(
             X_te,
+            Q_te,
+            N_te,
             X_tr,
             dX_tr,
-            Q_te,
             Q_tr,
-            N_te,
             N_tr,
-            model.sigma,  # type: ignore[arg-type]
+            sigma=model.sigma,
         )
         E_slow: np.ndarray = -(K_j @ alpha)
         return E_slow, F_slow
@@ -311,7 +311,7 @@ class TestLocalKRRModelFastPath:
         z_te: list,
     ) -> tuple[np.ndarray, np.ndarray]:
         """energy_and_force prediction via full K_full matrix build."""
-        from kernelforge._ext import local_kernels
+        from kernelforge.kernels import local as local_kernels
         from kernelforge.models.representations import compute_fchl19
 
         X_te, dX_te, Q_te, _, N_te = compute_fchl19(
@@ -323,16 +323,16 @@ class TestLocalKRRModelFastPath:
         assert dX_tr is not None
         alpha = model._alpha
 
-        K_full = local_kernels.kernel_gaussian_full(
+        K_full = local_kernels.kernel_full(
             X_te,
             dX_te,
+            Q_te,
+            N_te,
             X_tr,
             dX_tr,
-            Q_te,
             Q_tr,
-            N_te,
             N_tr,
-            model.sigma,  # type: ignore[arg-type]
+            sigma=model.sigma,
         )
         y_pred = K_full @ alpha
         E_slow: np.ndarray = y_pred[:n_test]

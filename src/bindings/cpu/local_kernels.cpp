@@ -27,10 +27,10 @@ static inline void check_shape(const py::array &arr, std::initializer_list<py::s
 
 static py::array_t<double> flocal_kernel_py(
     py::array_t<double, py::array::c_style | py::array::forcecast> x1,
-    py::array_t<double, py::array::c_style | py::array::forcecast> x2,
     py::array_t<int, py::array::c_style | py::array::forcecast> q1,
-    py::array_t<int, py::array::c_style | py::array::forcecast> q2,
     py::array_t<int, py::array::c_style | py::array::forcecast> n1,
+    py::array_t<double, py::array::c_style | py::array::forcecast> x2,
+    py::array_t<int, py::array::c_style | py::array::forcecast> q2,
     py::array_t<int, py::array::c_style | py::array::forcecast> n2, double sigma
 ) {
     if (x1.ndim() != 3 || x2.ndim() != 3 || q1.ndim() != 2 || q2.ndim() != 2 || n1.ndim() != 1 ||
@@ -73,21 +73,24 @@ static py::array_t<double> flocal_kernel_py(
         capsule
     );
 
-    kf::local::kernel_gaussian(
-        x1.data(),
-        x2.data(),
-        q1.data(),
-        q2.data(),
-        n1.data(),
-        n2.data(),
-        nm1,
-        nm2,
-        max_atoms1,
-        max_atoms2,
-        rep_size,
-        sigma,
-        Kptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::local::kernel_gaussian(
+            x1.data(),
+            x2.data(),
+            q1.data(),
+            q2.data(),
+            n1.data(),
+            n2.data(),
+            nm1,
+            nm2,
+            max_atoms1,
+            max_atoms2,
+            rep_size,
+            sigma,
+            Kptr
+        );
+    }
 
     return K;
 }
@@ -126,30 +129,39 @@ static py::array_t<double> flocal_kernel_symm_py(
         capsule
     );
 
-    kf::local::kernel_gaussian_symm(
-        x1.data(),
-        q1.data(),
-        n1.data(),
-        nm1,
-        max_atoms1,
-        rep_size,
-        sigma,
-        Kptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::local::kernel_gaussian_symm(
+            x1.data(),
+            q1.data(),
+            n1.data(),
+            nm1,
+            max_atoms1,
+            rep_size,
+            sigma,
+            Kptr
+        );
+    }
 
     return K;
 }
 
 // Python wrapper
 static py::array_t<double> fatomic_local_gradient_kernel_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> x1,  // (nm1, max_atoms1, rep)
-    py::array_t<double, py::array::c_style | py::array::forcecast> x2,  // (nm2, max_atoms2, rep)
-    py::array_t<double, py::array::c_style | py::array::forcecast>
-        dX2,  // (nm2, max_atoms2, rep, 3*max_atoms2)
-    py::array_t<int, py::array::c_style | py::array::forcecast> q1,  // (nm1, max_atoms1)
-    py::array_t<int, py::array::c_style | py::array::forcecast> q2,  // (nm2, max_atoms2)
-    py::array_t<int, py::array::c_style | py::array::forcecast> n1,  // (nm1,)
-    py::array_t<int, py::array::c_style | py::array::forcecast> n2,  // (nm2,)
+    py::array_t<double, py::array::c_style | py::array::forcecast> x1,
+    // (nm2, max_atoms2, rep, 3*max_atoms2)
+    py::array_t<int, py::array::c_style | py::array::forcecast> q1,
+    // (nm2, max_atoms2)
+    py::array_t<int, py::array::c_style | py::array::forcecast> n1,
+    // (nm1, max_atoms1, rep)
+    py::array_t<double, py::array::c_style | py::array::forcecast> x2,
+    // (nm2, max_atoms2, rep)
+    py::array_t<double, py::array::c_style | py::array::forcecast> dX2,
+    // (nm1, max_atoms1)
+    py::array_t<int, py::array::c_style | py::array::forcecast> q2,
+    // (nm1,)
+    py::array_t<int, py::array::c_style | py::array::forcecast> n2,
+    // (nm2,)
     double sigma
 ) {
     // --- shape checks ---
@@ -244,14 +256,20 @@ static py::array_t<double> fatomic_local_gradient_kernel_py(
 }
 
 static py::array_t<double> fatomic_local_gradient_kernel_t_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> x1,  // (nm1, max_atoms1, rep)
-    py::array_t<double, py::array::c_style | py::array::forcecast>
-        dX1,  // (nm1, max_atoms1, rep, 3*max_atoms1)
-    py::array_t<double, py::array::c_style | py::array::forcecast> x2,  // (nm2, max_atoms2, rep)
-    py::array_t<int, py::array::c_style | py::array::forcecast> q1,     // (nm1, max_atoms1)
-    py::array_t<int, py::array::c_style | py::array::forcecast> q2,     // (nm2, max_atoms2)
-    py::array_t<int, py::array::c_style | py::array::forcecast> n1,     // (nm1,)
-    py::array_t<int, py::array::c_style | py::array::forcecast> n2,     // (nm2,)
+    py::array_t<double, py::array::c_style | py::array::forcecast> x1,
+    // (nm1, max_atoms1, rep)
+    py::array_t<double, py::array::c_style | py::array::forcecast> dX1,
+    // (nm2, max_atoms2, rep)
+    py::array_t<int, py::array::c_style | py::array::forcecast> q1,
+    // (nm2, max_atoms2)
+    py::array_t<int, py::array::c_style | py::array::forcecast> n1,
+    // (nm1, max_atoms1, rep, 3*max_atoms1)
+    py::array_t<double, py::array::c_style | py::array::forcecast> x2,
+    // (nm1, max_atoms1)
+    py::array_t<int, py::array::c_style | py::array::forcecast> q2,
+    // (nm1,)
+    py::array_t<int, py::array::c_style | py::array::forcecast> n2,
+    // (nm2,)
     double sigma
 ) {
     // --- shape checks ---
@@ -348,16 +366,22 @@ static py::array_t<double> fatomic_local_gradient_kernel_t_py(
 }
 
 static py::array_t<double> fgdml_kernel_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> x1,  // (nm1, max_atoms1, rep)
-    py::array_t<double, py::array::c_style | py::array::forcecast>
-        dx1,  // (nm1, max_atoms1, rep, 3*max_atoms1)
-    py::array_t<double, py::array::c_style | py::array::forcecast> x2,  // (nm2, max_atoms2, rep)
-    py::array_t<double, py::array::c_style | py::array::forcecast>
-        dx2,  // (nm2, max_atoms2, rep, 3*max_atoms2)
-    py::array_t<int, py::array::c_style | py::array::forcecast> q1,  // (nm1, max_atoms1)
-    py::array_t<int, py::array::c_style | py::array::forcecast> q2,  // (nm2, max_atoms2)
-    py::array_t<int, py::array::c_style | py::array::forcecast> n1,  // (nm1,)
-    py::array_t<int, py::array::c_style | py::array::forcecast> n2,  // (nm2,)
+    py::array_t<double, py::array::c_style | py::array::forcecast> x1,
+    // (nm1, max_atoms1, rep)
+    py::array_t<double, py::array::c_style | py::array::forcecast> dx1,
+    // (nm2, max_atoms2, rep, 3*max_atoms2)
+    py::array_t<int, py::array::c_style | py::array::forcecast> q1,
+    // (nm2, max_atoms2)
+    py::array_t<int, py::array::c_style | py::array::forcecast> n1,
+    // (nm1, max_atoms1, rep, 3*max_atoms1)
+    py::array_t<double, py::array::c_style | py::array::forcecast> x2,
+    // (nm2, max_atoms2, rep)
+    py::array_t<double, py::array::c_style | py::array::forcecast> dx2,
+    // (nm1, max_atoms1)
+    py::array_t<int, py::array::c_style | py::array::forcecast> q2,
+    // (nm1,)
+    py::array_t<int, py::array::c_style | py::array::forcecast> n2,
+    // (nm2,)
     double sigma
 ) {
     // ---- shape checks ----
@@ -474,11 +498,14 @@ static py::array_t<double> fgdml_kernel_py(
 }
 
 static py::array_t<double> fgdml_kernel_symm_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> x1,  // (nm1, max_atoms1, rep)
-    py::array_t<double, py::array::c_style | py::array::forcecast>
-        dx1,  // (nm1, max_atoms1, rep, 3*max_atoms1)
-    py::array_t<int, py::array::c_style | py::array::forcecast> q1,  // (nm1, max_atoms1)
-    py::array_t<int, py::array::c_style | py::array::forcecast> n1,  // (nm1,)
+    py::array_t<double, py::array::c_style | py::array::forcecast> x1,
+    // (nm1, max_atoms1, rep)
+    py::array_t<double, py::array::c_style | py::array::forcecast> dx1,
+    // (nm1, max_atoms1, rep, 3*max_atoms1)
+    py::array_t<int, py::array::c_style | py::array::forcecast> q1,
+    // (nm1, max_atoms1)
+    py::array_t<int, py::array::c_style | py::array::forcecast> n1,
+    // (nm1,)
     double sigma
 ) {
     // ---- shape checks ----
@@ -595,16 +622,19 @@ static py::array_t<double> flocal_kernel_symm_rfp_py(
     auto capsule = py::capsule(arf_ptr, [](void *p) { aligned_free_64(p); });
 
     // Call kernel (fills arf_ptr in TRANSR='N', UPLO='U')
-    kf::local::kernel_gaussian_symm_rfp(
-        x1.data(),
-        q1.data(),
-        n1.data(),
-        nm,
-        max_atoms,
-        rep_size,
-        sigma,
-        arf_ptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::local::kernel_gaussian_symm_rfp(
+            x1.data(),
+            q1.data(),
+            n1.data(),
+            nm,
+            max_atoms,
+            rep_size,
+            sigma,
+            arf_ptr
+        );
+    }
 
     // Return as 1-D C-contiguous array without extra copies
     return py::array_t<double>({(py::ssize_t)nt}, {(py::ssize_t)sizeof(double)}, arf_ptr, capsule);
@@ -612,11 +642,14 @@ static py::array_t<double> flocal_kernel_symm_rfp_py(
 
 // RFP-output symmetric hessian kernel: returns 1-D array of length naq*(naq+1)/2
 static py::array_t<double> fgdml_kernel_symm_rfp_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> x1,  // (nm, max_atoms, rep)
-    py::array_t<double, py::array::c_style | py::array::forcecast>
-        dx1,  // (nm, max_atoms, rep, 3*max_atoms)
-    py::array_t<int, py::array::c_style | py::array::forcecast> q1,  // (nm, max_atoms)
-    py::array_t<int, py::array::c_style | py::array::forcecast> n1,  // (nm,)
+    py::array_t<double, py::array::c_style | py::array::forcecast> x1,
+    // (nm, max_atoms, rep)
+    py::array_t<double, py::array::c_style | py::array::forcecast> dx1,
+    // (nm, max_atoms, rep, 3*max_atoms)
+    py::array_t<int, py::array::c_style | py::array::forcecast> q1,
+    // (nm, max_atoms)
+    py::array_t<int, py::array::c_style | py::array::forcecast> n1,
+    // (nm,)
     double sigma
 ) {
     // ---- shape checks ----
@@ -692,188 +725,286 @@ PYBIND11_MODULE(local_kernels, m) {
     m.doc() = "Local (atom-pair-wise) kernels for FCHL19";
 
     m.def(
-        "kernel_gaussian_hessian_symm",
+        "kernel_hessian_symm",
         &fgdml_kernel_symm_py,
         py::arg("X"),
         py::arg("dX"),
-        py::arg("Q"),
+        py::arg("Z"),
         py::arg("N"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"(Compute the Gaussian GDML/Hessian kernel (symmetric).
+        R"pbdoc(
+Symmetric force-force kernel of one set.
 
-Args:
-  X:  (nm, max_atoms, rep)
-  dX: (nm, max_atoms, rep, 3*max_atoms)
-  Q:  (nm, max_atoms)
-  N:  (nm,)
-  sigma: positive float
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
 
-Returns:
-  K: (naq, naq) row-major, where naq = 3 * sum(N)
-)"
+Parameters
+----------
+X : ndarray, shape (n, max_atoms, rep_size)
+Z : ndarray, shape (n, max_atoms), int32
+N : ndarray, shape (n,), int32
+dX : ndarray, shape (n, max_atoms, rep_size, 3 max_atoms)
+sigma : float
+
+Returns
+-------
+H : ndarray, shape (3 sum(N), 3 sum(N))
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_hessian",
+        "kernel_hessian",
         &fgdml_kernel_py,
         py::arg("X1"),
         py::arg("dX1"),
+        py::arg("Z1"),
+        py::arg("N1"),
         py::arg("X2"),
         py::arg("dX2"),
-        py::arg("Q1"),
-        py::arg("Q2"),
-        py::arg("N1"),
+        py::arg("Z2"),
         py::arg("N2"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"(Compute the Gaussian GDML/Hessian kernel.
+        R"pbdoc(
+Force-force (second derivative) kernel between two sets.
 
-Args:
-  X1:  (nm1, max_atoms1, rep)
-  dX1: (nm1, max_atoms1, rep, 3*max_atoms1)
-  X2:  (nm2, max_atoms2, rep)
-  dX2: (nm2, max_atoms2, rep, 3*max_atoms2)
-  Q1:  (nm1, max_atoms1)
-  Q2:  (nm2, max_atoms2)
-  N1:  (nm1,)
-  N2:  (nm2,)
-  sigma: positive float
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
 
-Returns:
-  K: (naq2, naq1) row-major, where
-     naq1 = 3 * sum(N1), naq2 = 3 * sum(N2)
-)"
+Parameters
+----------
+X1 : ndarray, shape (n1, max_atoms1, rep_size)
+Z1 : ndarray, shape (n1, max_atoms1), int32
+    Atomic numbers (0 for padding).
+N1 : ndarray, shape (n1,), int32
+    Atoms per molecule.
+dX1 : ndarray, shape (n1, max_atoms1, rep_size, 3 max_atoms1)
+X2 : ndarray, shape (n2, max_atoms2, rep_size)
+Z2 : ndarray, shape (n2, max_atoms2), int32
+    Atomic numbers (0 for padding).
+N2 : ndarray, shape (n2,), int32
+    Atoms per molecule.
+dX2 : ndarray, shape (n2, max_atoms2, rep_size, 3 max_atoms2)
+sigma : float
+
+Returns
+-------
+H : ndarray, shape (3 sum(N1), 3 sum(N2))
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_jacobian",
+        "kernel_jacobian_t",
         &fatomic_local_gradient_kernel_py,
         py::arg("X1"),
+        py::arg("Z1"),
+        py::arg("N1"),
         py::arg("X2"),
         py::arg("dX2"),
-        py::arg("Q1"),
-        py::arg("Q2"),
-        py::arg("N1"),
+        py::arg("Z2"),
         py::arg("N2"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"(Compute the Gaussian Jacobian kernel (gradient w.r.t. coordinates of set-2).
+        R"pbdoc(
+Kernel derivative with respect to the coordinates of set 2.
 
-Args:
-  X1:  (nm1, max_atoms1, rep)
-  X2:  (nm2, max_atoms2, rep)
-  dX2: (nm2, max_atoms2, rep, 3*max_atoms2)
-  Q1:  (nm1, max_atoms1)
-  Q2:  (nm2, max_atoms2)
-  N1:  (nm1,)
-  N2:  (nm2,)
-  sigma: positive float
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
 
-Returns:
-  K: (nm1, naq2) where naq2 = 3 * sum(N2)
-)"
+Parameters
+----------
+X1 : ndarray, shape (n1, max_atoms1, rep_size)
+Z1 : ndarray, shape (n1, max_atoms1), int32
+    Atomic numbers (0 for padding).
+N1 : ndarray, shape (n1,), int32
+    Atoms per molecule.
+X2 : ndarray, shape (n2, max_atoms2, rep_size)
+Z2 : ndarray, shape (n2, max_atoms2), int32
+    Atomic numbers (0 for padding).
+N2 : ndarray, shape (n2,), int32
+    Atoms per molecule.
+dX2 : ndarray, shape (n2, max_atoms2, rep_size, 3 max_atoms2)
+sigma : float
+
+Returns
+-------
+K : ndarray, shape (n1, 3 sum(N2))
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_jacobian_t",
+        "kernel_jacobian",
         &fatomic_local_gradient_kernel_t_py,
         py::arg("X1"),
         py::arg("dX1"),
-        py::arg("X2"),
-        py::arg("Q1"),
-        py::arg("Q2"),
+        py::arg("Z1"),
         py::arg("N1"),
+        py::arg("X2"),
+        py::arg("Z2"),
         py::arg("N2"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"(Compute the transposed Gaussian Jacobian kernel (gradient w.r.t. coordinates of set-1).
+        R"pbdoc(
+Kernel derivative with respect to the coordinates of set 1.
 
-Args:
-  X1:  (nm1, max_atoms1, rep)
-  dX1: (nm1, max_atoms1, rep, 3*max_atoms1)
-  X2:  (nm2, max_atoms2, rep)
-  Q1:  (nm1, max_atoms1)
-  Q2:  (nm2, max_atoms2)
-  N1:  (nm1,)
-  N2:  (nm2,)
-  sigma: positive float
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
 
-Returns:
-  K: (naq1, nm2) where naq1 = 3 * sum(N1)
+Parameters
+----------
+X1 : ndarray, shape (n1, max_atoms1, rep_size)
+Z1 : ndarray, shape (n1, max_atoms1), int32
+    Atomic numbers (0 for padding).
+N1 : ndarray, shape (n1,), int32
+    Atoms per molecule.
+dX1 : ndarray, shape (n1, max_atoms1, rep_size, 3 max_atoms1)
+X2 : ndarray, shape (n2, max_atoms2, rep_size)
+Z2 : ndarray, shape (n2, max_atoms2), int32
+    Atomic numbers (0 for padding).
+N2 : ndarray, shape (n2,), int32
+    Atoms per molecule.
+sigma : float
 
-Property:
-  kernel_gaussian_jacobian_t(X1, dX1, X2, Q1, Q2, N1, N2, sigma) ==
-      -kernel_gaussian_jacobian(X2, X1, dX1, Q2, Q1, N2, N1, sigma).T
-)"
+Returns
+-------
+K : ndarray, shape (3 sum(N1), n2)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian",
+        "kernel",
         &flocal_kernel_py,
         py::arg("X1"),
-        py::arg("X2"),
-        py::arg("Q1"),
-        py::arg("Q2"),
+        py::arg("Z1"),
         py::arg("N1"),
+        py::arg("X2"),
+        py::arg("Z2"),
         py::arg("N2"),
-        py::arg("sigma")
+        py::kw_only(),
+        py::arg("sigma"),
+        R"pbdoc(
+Local kernel matrix between two sets.
+
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
+
+Parameters
+----------
+X1 : ndarray, shape (n1, max_atoms1, rep_size)
+Z1 : ndarray, shape (n1, max_atoms1), int32
+    Atomic numbers (0 for padding).
+N1 : ndarray, shape (n1,), int32
+    Atoms per molecule.
+X2 : ndarray, shape (n2, max_atoms2, rep_size)
+Z2 : ndarray, shape (n2, max_atoms2), int32
+    Atomic numbers (0 for padding).
+N2 : ndarray, shape (n2,), int32
+    Atoms per molecule.
+sigma : float
+
+Returns
+-------
+K : ndarray, shape (n1, n2)
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_symm",
+        "kernel_symm",
         &flocal_kernel_symm_py,
         py::arg("X"),
-        py::arg("Q"),
+        py::arg("Z"),
         py::arg("N"),
-        py::arg("sigma")
+        py::kw_only(),
+        py::arg("sigma"),
+        R"pbdoc(
+Symmetric local kernel matrix of one set.
+
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
+
+Parameters
+----------
+X : ndarray, shape (n, max_atoms, rep_size)
+Z : ndarray, shape (n, max_atoms), int32
+N : ndarray, shape (n,), int32
+sigma : float
+
+Returns
+-------
+K : ndarray, shape (n, n)
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_symm_rfp",
+        "kernel_symm_rfp",
         &flocal_kernel_symm_rfp_py,
         py::arg("X"),
-        py::arg("Q"),
+        py::arg("Z"),
         py::arg("N"),
+        py::kw_only(),
         py::arg("sigma"),
-        "Symmetric Gaussian kernel with RFP (TRANSR='N', UPLO='U') output.\n"
-        "Inputs: X(nm,max_atoms,rep), Q(nm,max_atoms), N(nm).\n"
-        "Returns: 1-D RFP array of length nm*(nm+1)/2."
+        R"pbdoc(
+Symmetric local kernel in RFP packed storage (TRANSR='N', UPLO='U').
+
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
+
+Parameters
+----------
+X : ndarray, shape (n, max_atoms, rep_size)
+Z : ndarray, shape (n, max_atoms), int32
+N : ndarray, shape (n,), int32
+sigma : float
+
+Returns
+-------
+K_rfp : ndarray, shape (n (n + 1) / 2,)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_hessian_symm_rfp",
+        "kernel_hessian_symm_rfp",
         &fgdml_kernel_symm_rfp_py,
         py::arg("X"),
         py::arg("dX"),
-        py::arg("Q"),
+        py::arg("Z"),
         py::arg("N"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"(Symmetric Hessian kernel in RFP (TRANSR='N', UPLO='U') format.
+        R"pbdoc(
+Symmetric force-force kernel in RFP packed storage.
 
-Args:
-  X:  (nm, max_atoms, rep)
-  dX: (nm, max_atoms, rep, 3*max_atoms)
-  Q:  (nm, max_atoms)
-  N:  (nm,)
-  sigma: positive float
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
 
-Returns:
-  arf: 1-D array of length naq*(naq+1)/2, where naq = 3 * sum(N).
-       Packed as RFP TRANSR='N', UPLO='U'.
-       Equivalent to: np.triu(kernel_gaussian_hessian_symm(...)) packed by dpftrs convention.
-)"
+Parameters
+----------
+X : ndarray, shape (n, max_atoms, rep_size)
+Z : ndarray, shape (n, max_atoms), int32
+N : ndarray, shape (n,), int32
+dX : ndarray, shape (n, max_atoms, rep_size, 3 max_atoms)
+sigma : float
+
+Returns
+-------
+H_rfp : ndarray, shape (D (D + 1) / 2,), D = 3 sum(N)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full",
+        "kernel_full",
         [](py::array_t<double, py::array::c_style | py::array::forcecast> x1,
            py::array_t<double, py::array::c_style | py::array::forcecast>
                dx1,
+           py::array_t<int, py::array::c_style | py::array::forcecast>
+               q1,
+           py::array_t<int, py::array::c_style | py::array::forcecast>
+               n1,
            py::array_t<double, py::array::c_style | py::array::forcecast>
                x2,
            py::array_t<double, py::array::c_style | py::array::forcecast>
                dx2,
            py::array_t<int, py::array::c_style | py::array::forcecast>
-               q1,
-           py::array_t<int, py::array::c_style | py::array::forcecast>
                q2,
-           py::array_t<int, py::array::c_style | py::array::forcecast>
-               n1,
            py::array_t<int, py::array::c_style | py::array::forcecast>
                n2,
            double sigma) -> py::array_t<double> {
@@ -936,27 +1067,45 @@ Returns:
         },
         py::arg("X1"),
         py::arg("dX1"),
+        py::arg("Z1"),
+        py::arg("N1"),
         py::arg("X2"),
         py::arg("dX2"),
-        py::arg("Q1"),
-        py::arg("Q2"),
-        py::arg("N1"),
+        py::arg("Z2"),
         py::arg("N2"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"(Full combined energy+force kernel (asymmetric).
+        R"pbdoc(
+Combined energy + force kernel ``[[K, J_t], [J, H]]``.
 
-Output shape: (nm1+naq1, nm2+naq2) where naq1=3*sum(N1), naq2=3*sum(N2).
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
 
-Block layout:
-  K[0:nm1,   0:nm2]   = scalar kernel
-  K[0:nm1,   nm2:]    = jacobian    (dX2-side / dK/dR_2, shape nm1 x naq2)
-  K[nm1:,    0:nm2]   = jacobian_t  (dX1-side / dK/dR_1, shape naq1 x nm2)
-  K[nm1:,    nm2:]    = hessian     (shape naq1 x naq2)
-)"
+Parameters
+----------
+X1 : ndarray, shape (n1, max_atoms1, rep_size)
+Z1 : ndarray, shape (n1, max_atoms1), int32
+    Atomic numbers (0 for padding).
+N1 : ndarray, shape (n1,), int32
+    Atoms per molecule.
+dX1 : ndarray, shape (n1, max_atoms1, rep_size, 3 max_atoms1)
+X2 : ndarray, shape (n2, max_atoms2, rep_size)
+Z2 : ndarray, shape (n2, max_atoms2), int32
+    Atomic numbers (0 for padding).
+N2 : ndarray, shape (n2,), int32
+    Atoms per molecule.
+dX2 : ndarray, shape (n2, max_atoms2, rep_size, 3 max_atoms2)
+sigma : float
+
+Returns
+-------
+K : ndarray, shape (n1 + 3 sum(N1), n2 + 3 sum(N2))
+    Blocks: [:n1, :n2] kernel, [:n1, n2:] jacobian_t, [n1:, :n2] jacobian, [n1:, n2:] hessian.
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full_symm",
+        "kernel_full_symm",
         [](py::array_t<double, py::array::c_style | py::array::forcecast> x,
            py::array_t<double, py::array::c_style | py::array::forcecast>
                dx,
@@ -1009,23 +1158,32 @@ Block layout:
         },
         py::arg("X"),
         py::arg("dX"),
-        py::arg("Q"),
+        py::arg("Z"),
         py::arg("N"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"(Full combined energy+force kernel (symmetric).
+        R"pbdoc(
+Symmetric combined energy + force kernel of one set.
 
-Output shape: (nm+naq, nm+naq) where naq=3*sum(N).
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
 
-Block layout:
-  K[0:nm,  0:nm]  = scalar kernel      (fully filled, symmetric)
-  K[0:nm,  nm:]   = jacobian           (dK/dR_2 layout, nm x naq)
-  K[nm:,   0:nm]  = jacobian_t         (dK/dR_1 layout, naq x nm)
-  K[nm:,   nm:]   = hessian block      (naq x naq, lower triangle + diagonal filled)
-)"
+Parameters
+----------
+X : ndarray, shape (n, max_atoms, rep_size)
+Z : ndarray, shape (n, max_atoms), int32
+N : ndarray, shape (n,), int32
+dX : ndarray, shape (n, max_atoms, rep_size, 3 max_atoms)
+sigma : float
+
+Returns
+-------
+K : ndarray, shape (n + 3 sum(N), n + 3 sum(N))
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full_symm_rfp",
+        "kernel_full_symm_rfp",
         [](py::array_t<double, py::array::c_style | py::array::forcecast> x,
            py::array_t<double, py::array::c_style | py::array::forcecast>
                dx,
@@ -1079,18 +1237,32 @@ Block layout:
         },
         py::arg("X"),
         py::arg("dX"),
-        py::arg("Q"),
+        py::arg("Z"),
         py::arg("N"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"(Full combined energy+force kernel (symmetric, RFP packed).
+        R"pbdoc(
+Symmetric combined energy + force kernel in RFP packed storage.
 
-Output: 1-D array of length BIG*(BIG+1)/2 where BIG=nm+naq, naq=3*sum(N).
-Packed as RFP TRANSR='N', UPLO='U'.
-)"
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
+
+Parameters
+----------
+X : ndarray, shape (n, max_atoms, rep_size)
+Z : ndarray, shape (n, max_atoms), int32
+N : ndarray, shape (n,), int32
+dX : ndarray, shape (n, max_atoms, rep_size, 3 max_atoms)
+sigma : float
+
+Returns
+-------
+K_rfp : ndarray, shape (D (D + 1) / 2,), D = n + 3 sum(N)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_local_compute_alpha_desc",
+        "compute_alpha_desc",
         [](py::array_t<double, py::array::c_style | py::array::forcecast> dx2,
            py::array_t<int, py::array::c_style | py::array::forcecast>
                q2,
@@ -1136,42 +1308,44 @@ Packed as RFP TRANSR='N', UPLO='U'.
                 capsule
             );
         },
-        py::arg("dX2"),
-        py::arg("Q2"),
-        py::arg("N2"),
+        py::arg("dX"),
+        py::arg("Z"),
+        py::arg("N"),
         py::arg("alpha"),
-        R"(Pre-compute descriptor-space force coefficients for J^T*alpha trick.
+        R"pbdoc(
+Project force weights into descriptor space for the ``*_matvec`` predictors.
 
-Shapes:
-  dX2:   (nm2, max_atoms2, rep_size, 3*max_atoms2), training Jacobians
-  Q2:    (nm2, max_atoms2), atomic labels
-  N2:    (nm2,), active atom counts
-  alpha: (naq2,) where naq2 = 3*sum(N2), force coefficients in Cartesian space
+Parameters
+----------
+dX : ndarray, shape (n, max_atoms, rep_size, 3 max_atoms)
+Z : ndarray, shape (n, max_atoms), int32
+N : ndarray, shape (n,), int32
+alpha : ndarray, shape (3 sum(N),)
+    Force weights.
 
-Returns:
-  alpha_desc: (nm2, max_atoms2, rep_size), descriptor-space coefficients
-
-Use with kernel_gaussian_local_hessian_matvec for efficient O(M) inference cost.
-)"
+Returns
+-------
+alpha_desc : ndarray, shape (n, max_atoms, rep_size)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_local_hessian_matvec",
+        "kernel_hessian_matvec",
         [](py::array_t<double, py::array::c_style | py::array::forcecast> x1,
            py::array_t<double, py::array::c_style | py::array::forcecast>
                dx1,
-           py::array_t<double, py::array::c_style | py::array::forcecast>
-               x2,
-           py::array_t<double, py::array::c_style | py::array::forcecast>
-               alpha_desc,
            py::array_t<int, py::array::c_style | py::array::forcecast>
                q1,
            py::array_t<int, py::array::c_style | py::array::forcecast>
+               n1,
+           py::array_t<double, py::array::c_style | py::array::forcecast>
+               x2,
+           py::array_t<int, py::array::c_style | py::array::forcecast>
                q2,
            py::array_t<int, py::array::c_style | py::array::forcecast>
-               n1,
-           py::array_t<int, py::array::c_style | py::array::forcecast>
                n2,
+           py::array_t<double, py::array::c_style | py::array::forcecast>
+               alpha_desc,
            double sigma) -> py::array_t<double> {
             if (x1.ndim() != 3 || dx1.ndim() != 4 || x2.ndim() != 3 || alpha_desc.ndim() != 3 ||
                 q1.ndim() != 2 || q2.ndim() != 2 || n1.ndim() != 1 || n2.ndim() != 1)
@@ -1239,47 +1413,58 @@ Use with kernel_gaussian_local_hessian_matvec for efficient O(M) inference cost.
         },
         py::arg("X1"),
         py::arg("dX1"),
-        py::arg("X2"),
-        py::arg("alpha_desc"),
-        py::arg("Q1"),
-        py::arg("Q2"),
+        py::arg("Z1"),
         py::arg("N1"),
+        py::arg("X2"),
+        py::arg("Z2"),
         py::arg("N2"),
+        py::arg("alpha_desc"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"(Predict forces via local Hessian kernel matvec using J^T*alpha trick.
+        R"pbdoc(
+Forces ``H(set1, set2) @ alpha_F`` without forming the Hessian kernel.
 
-Cost: O(nm1·naq2·rep + naq1) vs O(naq1·naq2·rep + naq1) for full matrix.
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
 
-Shapes:
-  X1:        (nm1, max_atoms1, rep_size), query descriptor vectors
-  dX1:       (nm1, max_atoms1, rep_size, 3*max_atoms1), query Jacobians
-  X2:        (nm2, max_atoms2, rep_size), training descriptor vectors
-  alpha_desc:(nm2, max_atoms2, rep_size), from
-             kernel_gaussian_local_compute_alpha_desc(dX2, Q2, N2, alpha)
-  Q1, Q2:    (nm1/nm2, max_atoms1/2), atomic labels (for matching)
-  N1, N2:    (nm1/nm2), active atom counts
-  sigma:     Gaussian width parameter
+Parameters
+----------
+X1 : ndarray, shape (n1, max_atoms1, rep_size)
+Z1 : ndarray, shape (n1, max_atoms1), int32
+    Atomic numbers (0 for padding).
+N1 : ndarray, shape (n1,), int32
+    Atoms per molecule.
+dX1 : ndarray, shape (n1, max_atoms1, rep_size, 3 max_atoms1)
+X2 : ndarray, shape (n2, max_atoms2, rep_size)
+Z2 : ndarray, shape (n2, max_atoms2), int32
+    Atomic numbers (0 for padding).
+N2 : ndarray, shape (n2,), int32
+    Atoms per molecule.
+alpha_desc : ndarray, shape (n2, max_atoms2, rep_size)
+    From ``compute_alpha_desc(dX2, Z2, N2, alpha_F)``.
+sigma : float
 
-Returns:
-  F: (naq1,) where naq1 = 3*sum(N1), forces in Cartesian coordinates
-)"
+Returns
+-------
+F : ndarray, shape (3 sum(N1),)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_local_matvec",
+        "kernel_matvec",
         [](py::array_t<double, py::array::c_style | py::array::forcecast> x1,
-           py::array_t<double, py::array::c_style | py::array::forcecast>
-               x2,
-           py::array_t<double, py::array::c_style | py::array::forcecast>
-               alpha_E,
            py::array_t<int, py::array::c_style | py::array::forcecast>
                q1,
            py::array_t<int, py::array::c_style | py::array::forcecast>
+               n1,
+           py::array_t<double, py::array::c_style | py::array::forcecast>
+               x2,
+           py::array_t<int, py::array::c_style | py::array::forcecast>
                q2,
            py::array_t<int, py::array::c_style | py::array::forcecast>
-               n1,
-           py::array_t<int, py::array::c_style | py::array::forcecast>
                n2,
+           py::array_t<double, py::array::c_style | py::array::forcecast>
+               alpha_E,
            double sigma) -> py::array_t<double> {
             if (x1.ndim() != 3 || x2.ndim() != 3 || alpha_E.ndim() != 1 || q1.ndim() != 2 ||
                 q2.ndim() != 2 || n1.ndim() != 1 || n2.ndim() != 1)
@@ -1303,62 +1488,79 @@ Returns:
             auto E = py::array_t<double>(nm1);
             {
                 auto Ev = E.mutable_unchecked<1>();
-                kf::local::kernel_gaussian_local_matvec(
-                    x1.data(),
-                    x2.data(),
-                    alpha_E.data(),
-                    q1.data(),
-                    q2.data(),
-                    n1.data(),
-                    n2.data(),
-                    nm1,
-                    nm2,
-                    max_atoms1,
-                    max_atoms2,
-                    rep_size,
-                    sigma,
-                    Ev.mutable_data(0)
-                );
+                {
+                    py::gil_scoped_release nogil;
+                    kf::local::kernel_gaussian_local_matvec(
+                        x1.data(),
+                        x2.data(),
+                        alpha_E.data(),
+                        q1.data(),
+                        q2.data(),
+                        n1.data(),
+                        n2.data(),
+                        nm1,
+                        nm2,
+                        max_atoms1,
+                        max_atoms2,
+                        rep_size,
+                        sigma,
+                        Ev.mutable_data(0)
+                    );
+                }
             }
             return E;
         },
         py::arg("X1"),
-        py::arg("X2"),
-        py::arg("alpha_E"),
-        py::arg("Q1"),
-        py::arg("Q2"),
+        py::arg("Z1"),
         py::arg("N1"),
+        py::arg("X2"),
+        py::arg("Z2"),
         py::arg("N2"),
+        py::arg("alpha"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"(Predict energies via local scalar kernel matvec (Kw) without forming K.
+        R"pbdoc(
+Energies ``K(set1, set2) @ alpha`` without forming the kernel.
 
-Shapes:
-  X1:      (nm1, max_atoms1, rep_size), query descriptors
-  X2:      (nm2, max_atoms2, rep_size), train descriptors
-  alpha_E: (nm2,), energy coefficients
-  Q1, Q2:  atomic labels; N1, N2: active atom counts
-  sigma:   Gaussian width
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
 
-Returns:
-  E: (nm1,) predicted energies
-)"
+Parameters
+----------
+X1 : ndarray, shape (n1, max_atoms1, rep_size)
+Z1 : ndarray, shape (n1, max_atoms1), int32
+    Atomic numbers (0 for padding).
+N1 : ndarray, shape (n1,), int32
+    Atoms per molecule.
+X2 : ndarray, shape (n2, max_atoms2, rep_size)
+Z2 : ndarray, shape (n2, max_atoms2), int32
+    Atomic numbers (0 for padding).
+N2 : ndarray, shape (n2,), int32
+    Atoms per molecule.
+alpha : ndarray, shape (n2,)
+sigma : float
+
+Returns
+-------
+E : ndarray, shape (n1,)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_local_jacobian_t_matvec",
+        "kernel_jacobian_t_matvec",
         [](py::array_t<double, py::array::c_style | py::array::forcecast> x1,
-           py::array_t<double, py::array::c_style | py::array::forcecast>
-               x2,
-           py::array_t<double, py::array::c_style | py::array::forcecast>
-               alpha_desc,
            py::array_t<int, py::array::c_style | py::array::forcecast>
                q1,
            py::array_t<int, py::array::c_style | py::array::forcecast>
+               n1,
+           py::array_t<double, py::array::c_style | py::array::forcecast>
+               x2,
+           py::array_t<int, py::array::c_style | py::array::forcecast>
                q2,
            py::array_t<int, py::array::c_style | py::array::forcecast>
-               n1,
-           py::array_t<int, py::array::c_style | py::array::forcecast>
                n2,
+           py::array_t<double, py::array::c_style | py::array::forcecast>
+               alpha_desc,
            double sigma) -> py::array_t<double> {
             if (x1.ndim() != 3 || x2.ndim() != 3 || alpha_desc.ndim() != 3 || q1.ndim() != 2 ||
                 q2.ndim() != 2 || n1.ndim() != 1 || n2.ndim() != 1)
@@ -1407,50 +1609,60 @@ Returns:
             return E;
         },
         py::arg("X1"),
-        py::arg("X2"),
-        py::arg("alpha_desc"),
-        py::arg("Q1"),
-        py::arg("Q2"),
+        py::arg("Z1"),
         py::arg("N1"),
+        py::arg("X2"),
+        py::arg("Z2"),
         py::arg("N2"),
+        py::arg("alpha_desc"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"(Predict energies via local Jacobian kernel matvec using J^T*alpha trick.
+        R"pbdoc(
+Energies ``J_t(set1, set2) @ alpha_F`` without forming the Jacobian kernel.
 
-Cost: O(nm1·naq2·rep) vs O(nm1·naq2·rep·3*na) for full matrix.
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
 
-Shapes:
-  X1:        (nm1, max_atoms1, rep_size), query descriptor vectors
-  X2:        (nm2, max_atoms2, rep_size), training descriptor vectors
-  alpha_desc:(nm2, max_atoms2, rep_size), from
-             kernel_gaussian_local_compute_alpha_desc(dX2, Q2, N2, alpha)
-  Q1, Q2:    (nm1/nm2, max_atoms1/2), atomic labels (for matching)
-  N1, N2:    (nm1/nm2), active atom counts
-  sigma:     Gaussian width parameter
+Parameters
+----------
+X1 : ndarray, shape (n1, max_atoms1, rep_size)
+Z1 : ndarray, shape (n1, max_atoms1), int32
+    Atomic numbers (0 for padding).
+N1 : ndarray, shape (n1,), int32
+    Atoms per molecule.
+X2 : ndarray, shape (n2, max_atoms2, rep_size)
+Z2 : ndarray, shape (n2, max_atoms2), int32
+    Atomic numbers (0 for padding).
+N2 : ndarray, shape (n2,), int32
+    Atoms per molecule.
+alpha_desc : ndarray, shape (n2, max_atoms2, rep_size)
+sigma : float
 
-Returns:
-  E: (nm1,) predicted energies per query molecule
-)"
+Returns
+-------
+E : ndarray, shape (n1,)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_local_full_matvec",
+        "kernel_full_matvec",
         [](py::array_t<double, py::array::c_style | py::array::forcecast> x1,
            py::array_t<double, py::array::c_style | py::array::forcecast>
                dx1,
-           py::array_t<double, py::array::c_style | py::array::forcecast>
-               x2,
-           py::array_t<double, py::array::c_style | py::array::forcecast>
-               alpha_desc_F,
-           py::array_t<double, py::array::c_style | py::array::forcecast>
-               alpha_E,
            py::array_t<int, py::array::c_style | py::array::forcecast>
                q1,
            py::array_t<int, py::array::c_style | py::array::forcecast>
+               n1,
+           py::array_t<double, py::array::c_style | py::array::forcecast>
+               x2,
+           py::array_t<int, py::array::c_style | py::array::forcecast>
                q2,
            py::array_t<int, py::array::c_style | py::array::forcecast>
-               n1,
-           py::array_t<int, py::array::c_style | py::array::forcecast>
                n2,
+           py::array_t<double, py::array::c_style | py::array::forcecast>
+               alpha_E,
+           py::array_t<double, py::array::c_style | py::array::forcecast>
+               alpha_desc_F,
            double sigma) -> py::tuple {
             if (x1.ndim() != 3 || dx1.ndim() != 4 || x2.ndim() != 3 || alpha_desc_F.ndim() != 3 ||
                 alpha_E.ndim() != 1 || q1.ndim() != 2 || q2.ndim() != 2 || n1.ndim() != 1 ||
@@ -1516,31 +1728,42 @@ Returns:
         },
         py::arg("X1"),
         py::arg("dX1"),
-        py::arg("X2"),
-        py::arg("alpha_desc_F"),
-        py::arg("alpha_E"),
-        py::arg("Q1"),
-        py::arg("Q2"),
+        py::arg("Z1"),
         py::arg("N1"),
+        py::arg("X2"),
+        py::arg("Z2"),
         py::arg("N2"),
+        py::arg("alpha_E"),
+        py::arg("alpha_desc"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"(Predict energies+forces via full local kernel matvec using J^T*alpha trick.
+        R"pbdoc(
+Energies and forces from the combined kernel without forming it.
 
-Cost: O(nm1·naq2·rep + naq1) vs O((nm1+naq1)·(nm2+naq2)·rep) for full matrix.
+Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
+``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
 
-Shapes:
-  X1:          (nm1, max_atoms1, rep_size), query descriptor vectors
-  dX1:         (nm1, max_atoms1, rep_size, 3*max_atoms1), query Jacobians
-  X2:          (nm2, max_atoms2, rep_size), training descriptor vectors
-  alpha_desc_F:(nm2, max_atoms2, rep_size), from
-               kernel_gaussian_local_compute_alpha_desc(dX2, Q2, N2, alpha_F)
-  alpha_E:     (nm2,), energy coefficients
-  Q1, Q2:      (nm1/nm2, max_atoms1/2), atomic labels (for matching)
-  N1, N2:      (nm1/nm2), active atom counts
-  sigma:       Gaussian width parameter
+Parameters
+----------
+X1 : ndarray, shape (n1, max_atoms1, rep_size)
+Z1 : ndarray, shape (n1, max_atoms1), int32
+    Atomic numbers (0 for padding).
+N1 : ndarray, shape (n1,), int32
+    Atoms per molecule.
+dX1 : ndarray, shape (n1, max_atoms1, rep_size, 3 max_atoms1)
+X2 : ndarray, shape (n2, max_atoms2, rep_size)
+Z2 : ndarray, shape (n2, max_atoms2), int32
+    Atomic numbers (0 for padding).
+N2 : ndarray, shape (n2,), int32
+    Atoms per molecule.
+alpha_E : ndarray, shape (n2,)
+alpha_desc : ndarray, shape (n2, max_atoms2, rep_size)
+sigma : float
 
-Returns:
-  (E, F): E=(nm1,) energies, F=(naq1,) forces where naq1=3*sum(N1)
-)"
+Returns
+-------
+E : ndarray, shape (n1,)
+F : ndarray, shape (3 sum(N1),)
+)pbdoc"
     );
 }

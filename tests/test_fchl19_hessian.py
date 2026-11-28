@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-import kernelforge._ext.local_kernels as fchl
+from kernelforge.kernels import local as fchl
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -59,8 +59,8 @@ def test_hessian_symm_rfp_matches_hessian_symm(seed: int) -> None:
     x, dx, q, n = _make_hessian_dataset(nm, max_atoms, rep_size, n_species, seed)
     naq = int(3 * np.sum(np.clip(n, 0, max_atoms)))
 
-    H_symm = fchl.kernel_gaussian_hessian_symm(x, dx, q, n, sigma)
-    arf = fchl.kernel_gaussian_hessian_symm_rfp(x, dx, q, n, sigma)
+    H_symm = fchl.kernel_hessian_symm(x, dx, q, n, sigma=sigma)
+    arf = fchl.kernel_hessian_symm_rfp(x, dx, q, n, sigma=sigma)
 
     assert arf.shape == (naq * (naq + 1) // 2,)
 
@@ -96,7 +96,7 @@ def test_hessian_symm_rfp_output_length(naq_check: int) -> None:
     n = rng.integers(1, max_atoms + 1, size=(nm,)).astype(np.int32)
 
     naq = int(3 * np.sum(np.clip(n, 0, max_atoms)))
-    arf = fchl.kernel_gaussian_hessian_symm_rfp(x, dx, q, n, sigma=1.0)
+    arf = fchl.kernel_hessian_symm_rfp(x, dx, q, n, sigma=1.0)
     assert arf.shape == (naq * (naq + 1) // 2,)
 
 
@@ -124,11 +124,11 @@ def test_hessian_symm_rfp_no_cross_molecule_matches() -> None:
     sigma = 1.0
 
     # Full result (nm=2)
-    arf_full = fchl.kernel_gaussian_hessian_symm_rfp(x, dx, q, n, sigma)
+    arf_full = fchl.kernel_hessian_symm_rfp(x, dx, q, n, sigma=sigma)
 
     # Single-molecule results
-    arf_m0 = fchl.kernel_gaussian_hessian_symm_rfp(x[0:1], dx[0:1], q[0:1], n[0:1], sigma)
-    arf_m1 = fchl.kernel_gaussian_hessian_symm_rfp(x[1:2], dx[1:2], q[1:2], n[1:2], sigma)
+    arf_m0 = fchl.kernel_hessian_symm_rfp(x[0:1], dx[0:1], q[0:1], n[0:1], sigma=sigma)
+    arf_m1 = fchl.kernel_hessian_symm_rfp(x[1:2], dx[1:2], q[1:2], n[1:2], sigma=sigma)
 
     # Unpack all three
     naq0 = int(3 * n[0])
@@ -158,9 +158,9 @@ def test_hessian_symm_rfp_sigma_validation() -> None:
     n = np.full((nm,), max_atoms, dtype=np.int32)
 
     with pytest.raises(Exception):
-        fchl.kernel_gaussian_hessian_symm_rfp(x, dx, q, n, sigma=0.0)
+        fchl.kernel_hessian_symm_rfp(x, dx, q, n, sigma=0.0)
     with pytest.raises(Exception):
-        fchl.kernel_gaussian_hessian_symm_rfp(x, dx, q, n, sigma=-1.0)
+        fchl.kernel_hessian_symm_rfp(x, dx, q, n, sigma=-1.0)
 
 
 @pytest.mark.parametrize("nm", [2, 3, 5, 7])
@@ -172,8 +172,8 @@ def test_hessian_symm_rfp_various_sizes(nm: int) -> None:
     x, dx, q, n = _make_hessian_dataset(nm, max_atoms, rep_size, n_species, nm * 13)
     naq = int(3 * np.sum(np.clip(n, 0, max_atoms)))
 
-    H_symm = fchl.kernel_gaussian_hessian_symm(x, dx, q, n, sigma)
-    arf = fchl.kernel_gaussian_hessian_symm_rfp(x, dx, q, n, sigma)
+    H_symm = fchl.kernel_hessian_symm(x, dx, q, n, sigma=sigma)
+    arf = fchl.kernel_hessian_symm_rfp(x, dx, q, n, sigma=sigma)
 
     H_unpack = _rfp_unpack(arf, naq)
     lower_mask = np.tril(np.ones((naq, naq), dtype=bool))
@@ -194,8 +194,8 @@ def test_hessian_symm_rfp_single_molecule() -> None:
     x, dx, q, n = _make_hessian_dataset(nm, max_atoms, rep_size, n_species, 99)
     naq = int(3 * np.sum(np.clip(n, 0, max_atoms)))
 
-    H_symm = fchl.kernel_gaussian_hessian_symm(x, dx, q, n, sigma)
-    arf = fchl.kernel_gaussian_hessian_symm_rfp(x, dx, q, n, sigma)
+    H_symm = fchl.kernel_hessian_symm(x, dx, q, n, sigma=sigma)
+    arf = fchl.kernel_hessian_symm_rfp(x, dx, q, n, sigma=sigma)
 
     assert arf.shape == (naq * (naq + 1) // 2,)
     H_unpack = _rfp_unpack(arf, naq)

@@ -31,24 +31,24 @@ from kernelforge._ext.kitchen_sinks import (
     rff_gramian_symm,
     rff_gramian_symm_rfp,
 )
-from kernelforge._ext.local_kernels import (
-    kernel_gaussian,
-    kernel_gaussian_full,
-    kernel_gaussian_full_symm,
-    kernel_gaussian_full_symm_rfp,
-    kernel_gaussian_hessian,
-    kernel_gaussian_hessian_symm,
-    kernel_gaussian_hessian_symm_rfp,
-    kernel_gaussian_jacobian,
-    kernel_gaussian_jacobian_t,
-    kernel_gaussian_local_compute_alpha_desc,
-    kernel_gaussian_local_full_matvec,
-    kernel_gaussian_local_hessian_matvec,
-    kernel_gaussian_local_jacobian_t_matvec,
-    kernel_gaussian_symm,
-    kernel_gaussian_symm_rfp,
-)
 from kernelforge.kernels import global_ as global_kernels
+from kernelforge.kernels.local import (
+    compute_alpha_desc,
+    kernel,
+    kernel_full,
+    kernel_full_matvec,
+    kernel_full_symm,
+    kernel_full_symm_rfp,
+    kernel_hessian,
+    kernel_hessian_matvec,
+    kernel_hessian_symm,
+    kernel_hessian_symm_rfp,
+    kernel_jacobian,
+    kernel_jacobian_t,
+    kernel_jacobian_t_matvec,
+    kernel_symm,
+    kernel_symm_rfp,
+)
 from kernelforge.linalg import blas_info
 from kernelforge.representations import fchl18 as fchl18_repr
 from kernelforge.representations import invdist as invdist_repr
@@ -725,7 +725,7 @@ def benchmark_local_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     sigma = 2.0
 
     start = time.perf_counter()
-    _ = kernel_gaussian_symm_rfp(X, Q, N, sigma)
+    _ = kernel_symm_rfp(X, Q, N, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_symm_rfp (Ethanol, N={n})"
@@ -741,7 +741,7 @@ def benchmark_local_kernel_gaussian_symm() -> tuple[float, str]:
     sigma = 2.0
 
     start = time.perf_counter()
-    _ = kernel_gaussian_symm(X, Q, N, sigma)
+    _ = kernel_symm(X, Q, N, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_symm (Ethanol, N={n})"
@@ -762,7 +762,7 @@ def benchmark_local_kernel_gaussian() -> tuple[float, str]:
     N_train, N_test = N, N
 
     start = time.perf_counter()
-    _ = kernel_gaussian(X_train, X_test, Q_train, Q_test, N_train, N_test, sigma)
+    _ = kernel(X_train, Q_train, N_train, X_test, Q_test, N_test, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian (Ethanol, N={n})"
@@ -778,7 +778,7 @@ def benchmark_local_kernel_gaussian_symm_qm7b() -> tuple[float, str]:
     sigma = 2.0
 
     start = time.perf_counter()
-    _ = kernel_gaussian_symm(X, Q, N, sigma)
+    _ = kernel_symm(X, Q, N, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_symm (QM7b, N={n})"
@@ -794,7 +794,7 @@ def benchmark_local_kernel_gaussian_symm_rfp_qm7b() -> tuple[float, str]:
     sigma = 2.0
 
     start = time.perf_counter()
-    _ = kernel_gaussian_symm_rfp(X, Q, N, sigma)
+    _ = kernel_symm_rfp(X, Q, N, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_symm_rfp (QM7b, N={n})"
@@ -873,7 +873,7 @@ def benchmark_local_kernel_gaussian_qm7b() -> tuple[float, str]:
     N_train, N_test = N, N
 
     start = time.perf_counter()
-    _ = kernel_gaussian(X_train, X_test, Q_train, Q_test, N_train, N_test, sigma)
+    _ = kernel(X_train, Q_train, N_train, X_test, Q_test, N_test, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian (QM7b, N={n})"
@@ -1319,7 +1319,7 @@ def benchmark_local_kernel_gaussian_jacobian() -> tuple[float, str]:
     N_train, N_test = N, N
 
     start = time.perf_counter()
-    _ = kernel_gaussian_jacobian(X_train, X_test, dX_test, Q_train, Q_test, N_train, N_test, sigma)
+    _ = kernel_jacobian_t(X_train, Q_train, N_train, X_test, dX_test, Q_test, N_test, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_jacobian (Ethanol, N={n})"
@@ -1342,8 +1342,15 @@ def benchmark_local_kernel_gaussian_jacobian_t() -> tuple[float, str]:
     N_train, N_test = N, N
 
     start = time.perf_counter()
-    _ = kernel_gaussian_jacobian_t(
-        X_train, dX_train, X_test, Q_train, Q_test, N_train, N_test, sigma
+    _ = kernel_jacobian(
+        X_train,
+        dX_train,
+        Q_train,
+        N_train,
+        X_test,
+        Q_test,
+        N_test,
+        sigma=sigma,
     )
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -1361,7 +1368,7 @@ def benchmark_local_kernel_gaussian_hessian_symm() -> tuple[float, str]:
     sigma = 2.5
 
     start = time.perf_counter()
-    _ = kernel_gaussian_hessian_symm(X, dX, Q, N, sigma)
+    _ = kernel_hessian_symm(X, dX, Q, N, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_hessian_symm (Ethanol, N={n})"
@@ -1384,8 +1391,16 @@ def benchmark_local_kernel_gaussian_hessian() -> tuple[float, str]:
     N_train, N_test = N, N
 
     start = time.perf_counter()
-    _ = kernel_gaussian_hessian(
-        X_train, dX_train, X_test, dX_test, Q_train, Q_test, N_train, N_test, sigma
+    _ = kernel_hessian(
+        X_train,
+        dX_train,
+        Q_train,
+        N_train,
+        X_test,
+        dX_test,
+        Q_test,
+        N_test,
+        sigma=sigma,
     )
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -1403,7 +1418,7 @@ def benchmark_local_kernel_gaussian_hessian_symm_rfp() -> tuple[float, str]:
     sigma = 2.5
 
     start = time.perf_counter()
-    _ = kernel_gaussian_hessian_symm_rfp(X, dX, Q, N, sigma)
+    _ = kernel_hessian_symm_rfp(X, dX, Q, N, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_hessian_symm_rfp (Ethanol, N={n})"
@@ -1420,7 +1435,7 @@ def benchmark_local_kernel_gaussian_full() -> tuple[float, str]:
     sigma = 2.5
 
     start = time.perf_counter()
-    _ = kernel_gaussian_full(X, dX, X, dX, Q, Q, N, N, sigma)
+    _ = kernel_full(X, dX, Q, N, X, dX, Q, N, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_full (Ethanol, N={n})"
@@ -1437,7 +1452,7 @@ def benchmark_local_kernel_gaussian_full_symm() -> tuple[float, str]:
     sigma = 2.5
 
     start = time.perf_counter()
-    _ = kernel_gaussian_full_symm(X, dX, Q, N, sigma)
+    _ = kernel_full_symm(X, dX, Q, N, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_full_symm (Ethanol, N={n})"
@@ -1454,7 +1469,7 @@ def benchmark_local_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     sigma = 2.5
 
     start = time.perf_counter()
-    _ = kernel_gaussian_full_symm_rfp(X, dX, Q, N, sigma)
+    _ = kernel_full_symm_rfp(X, dX, Q, N, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_full_symm_rfp (Ethanol, N={n})"
@@ -1472,7 +1487,7 @@ def benchmark_local_kernel_gaussian_compute_alpha_desc() -> tuple[float, str]:
     alpha = rng.standard_normal(naq)
 
     start = time.perf_counter()
-    _ = kernel_gaussian_local_compute_alpha_desc(dX, Q, N, alpha)
+    _ = compute_alpha_desc(dX, Q, N, alpha)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_local_compute_alpha_desc (Ethanol, N={n})"
@@ -1490,10 +1505,10 @@ def benchmark_local_kernel_gaussian_hessian_matvec() -> tuple[float, str]:
     naq = int(np.sum(N)) * 3
     rng = np.random.default_rng(42)
     alpha = rng.standard_normal(naq)
-    alpha_desc = kernel_gaussian_local_compute_alpha_desc(dX, Q, N, alpha)
+    alpha_desc = compute_alpha_desc(dX, Q, N, alpha)
 
     start = time.perf_counter()
-    _ = kernel_gaussian_local_hessian_matvec(X, dX, X, alpha_desc, Q, Q, N, N, sigma)
+    _ = kernel_hessian_matvec(X, dX, Q, N, X, Q, N, alpha_desc, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_local_hessian_matvec (Ethanol, N={n})"
@@ -1511,10 +1526,10 @@ def benchmark_local_kernel_gaussian_jacobian_t_matvec() -> tuple[float, str]:
     naq = int(np.sum(N)) * 3
     rng = np.random.default_rng(42)
     alpha = rng.standard_normal(naq)
-    alpha_desc = kernel_gaussian_local_compute_alpha_desc(dX, Q, N, alpha)
+    alpha_desc = compute_alpha_desc(dX, Q, N, alpha)
 
     start = time.perf_counter()
-    _ = kernel_gaussian_local_jacobian_t_matvec(X, X, alpha_desc, Q, Q, N, N, sigma)
+    _ = kernel_jacobian_t_matvec(X, Q, N, X, Q, N, alpha_desc, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_local_jacobian_t_matvec (Ethanol, N={n})"
@@ -1533,10 +1548,10 @@ def benchmark_local_kernel_gaussian_full_matvec() -> tuple[float, str]:
     rng = np.random.default_rng(42)
     alpha_E = rng.standard_normal(n)
     alpha_F = rng.standard_normal(naq)
-    alpha_desc_F = kernel_gaussian_local_compute_alpha_desc(dX, Q, N, alpha_F)
+    alpha_desc_F = compute_alpha_desc(dX, Q, N, alpha_F)
 
     start = time.perf_counter()
-    _ = kernel_gaussian_local_full_matvec(X, dX, X, alpha_desc_F, alpha_E, Q, Q, N, N, sigma)
+    _ = kernel_full_matvec(X, dX, Q, N, X, Q, N, alpha_E, alpha_desc_F, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_local_full_matvec (Ethanol, N={n})"

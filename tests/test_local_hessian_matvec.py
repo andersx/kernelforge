@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from kernelforge._ext import local_kernels as _kernels
+from kernelforge.kernels import local as _kernels
 
 
 def ref_alpha_desc(
@@ -50,7 +50,7 @@ def ref_hessian_matvec(
     sigma: float,
 ) -> NDArray[np.float64]:
     """Reference: build full local Hessian, multiply by alpha."""
-    H = _kernels.kernel_gaussian_hessian(x1, dx1, x2, dx2, q1, q2, n1, n2, sigma)
+    H = _kernels.kernel_hessian(x1, dx1, q1, n1, x2, dx2, q2, n2, sigma=sigma)
     result: NDArray[np.float64] = H @ alpha
     return result
 
@@ -81,7 +81,7 @@ class TestComputeAlphaDesc:
         alpha = rng.normal(size=(naq2,))
 
         # Compute via C++
-        result = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha)
+        result = _kernels.compute_alpha_desc(dx2, q2, n2, alpha)
 
         # Reference
         expected = ref_alpha_desc(dx2, q2, n2, alpha)
@@ -99,7 +99,7 @@ class TestComputeAlphaDesc:
         naq2 = 3 * 2 + 3 * 3
         alpha = rng.normal(size=(naq2,))
 
-        result = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha)
+        result = _kernels.compute_alpha_desc(dx2, q2, n2, alpha)
         assert result.dtype == np.float64
 
     def test_single_molecule(self) -> None:
@@ -112,7 +112,7 @@ class TestComputeAlphaDesc:
         naq2 = 9
         alpha = rng.normal(size=(naq2,))
 
-        result = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha)
+        result = _kernels.compute_alpha_desc(dx2, q2, n2, alpha)
         expected = ref_alpha_desc(dx2, q2, n2, alpha)
 
         assert result.shape == (1, 4, 5)
@@ -157,14 +157,22 @@ class TestHessianMatvec:
         alpha = rng.normal(size=(naq2,))
 
         # Pre-compute alpha_desc
-        alpha_desc = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha)
+        alpha_desc = _kernels.compute_alpha_desc(dx2, q2, n2, alpha)
 
         # Reference via full Hessian
         F_ref = ref_hessian_matvec(x1, dx1, x2, dx2, q1, q2, n1, n2, alpha, sigma)
 
         # Fast matvec
-        F_fast = _kernels.kernel_gaussian_local_hessian_matvec(
-            x1, dx1, x2, alpha_desc, q1, q2, n1, n2, sigma
+        F_fast = _kernels.kernel_hessian_matvec(
+            x1,
+            dx1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_desc,
+            sigma=sigma,
         )
 
         assert F_fast.shape == (naq1,)
@@ -191,10 +199,18 @@ class TestHessianMatvec:
         naq2 = sum(3 * min(max(n2[b], 0), max_atoms2) for b in range(nm2))
         alpha = rng.normal(size=(naq2,))
 
-        alpha_desc = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha)
+        alpha_desc = _kernels.compute_alpha_desc(dx2, q2, n2, alpha)
         F_ref = ref_hessian_matvec(x1, dx1, x2, dx2, q1, q2, n1, n2, alpha, sigma)
-        F_fast = _kernels.kernel_gaussian_local_hessian_matvec(
-            x1, dx1, x2, alpha_desc, q1, q2, n1, n2, sigma
+        F_fast = _kernels.kernel_hessian_matvec(
+            x1,
+            dx1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_desc,
+            sigma=sigma,
         )
 
         np.testing.assert_allclose(F_fast, F_ref, rtol=1e-10, atol=1e-12)
@@ -220,10 +236,18 @@ class TestHessianMatvec:
         alpha = rng.normal(size=(naq2,))
 
         for sigma in [0.2, 0.5, 1.0, 2.0, 5.0]:
-            alpha_desc = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha)
+            alpha_desc = _kernels.compute_alpha_desc(dx2, q2, n2, alpha)
             F_ref = ref_hessian_matvec(x1, dx1, x2, dx2, q1, q2, n1, n2, alpha, sigma)
-            F_fast = _kernels.kernel_gaussian_local_hessian_matvec(
-                x1, dx1, x2, alpha_desc, q1, q2, n1, n2, sigma
+            F_fast = _kernels.kernel_hessian_matvec(
+                x1,
+                dx1,
+                q1,
+                n1,
+                x2,
+                q2,
+                n2,
+                alpha_desc,
+                sigma=sigma,
             )
             np.testing.assert_allclose(
                 F_fast,
@@ -250,8 +274,16 @@ class TestHessianMatvec:
         x2 = rng.normal(size=(nm2, max_atoms2, rep_size))
         alpha_desc = rng.normal(size=(nm2, max_atoms2, rep_size))
 
-        F = _kernels.kernel_gaussian_local_hessian_matvec(
-            x1, dx1, x2, alpha_desc, q1, q2, n1, n2, 1.0
+        F = _kernels.kernel_hessian_matvec(
+            x1,
+            dx1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_desc,
+            sigma=1.0,
         )
 
         naq1 = 3 * 3 + 3 * 2
@@ -278,8 +310,16 @@ class TestHessianMatvec:
         alpha_desc = rng.normal(size=(nm2, max_atoms2, rep_size))
 
         # Should return zero forces (no contributions)
-        F = _kernels.kernel_gaussian_local_hessian_matvec(
-            x1, dx1, x2, alpha_desc, q1, q2, n1, n2, 1.0
+        F = _kernels.kernel_hessian_matvec(
+            x1,
+            dx1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_desc,
+            sigma=1.0,
         )
 
         naq1 = 3 * 3
@@ -305,15 +345,23 @@ class TestHessianMatvec:
         naq2 = sum(3 * min(max(n2[b], 0), max_atoms2) for b in range(nm2))
         alpha = np.zeros(naq2)
 
-        alpha_desc = _kernels.kernel_gaussian_local_compute_alpha_desc(
+        alpha_desc = _kernels.compute_alpha_desc(
             np.random.default_rng().normal(size=(nm2, max_atoms2, rep_size, 3 * max_atoms2)),
             q2,
             n2,
             alpha,
         )
 
-        F = _kernels.kernel_gaussian_local_hessian_matvec(
-            x1, dx1, x2, alpha_desc, q1, q2, n1, n2, 1.0
+        F = _kernels.kernel_hessian_matvec(
+            x1,
+            dx1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_desc,
+            sigma=1.0,
         )
 
         naq1 = sum(3 * min(max(n1[a], 0), max_atoms1) for a in range(nm1))

@@ -9,7 +9,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from kernelforge import linalg
-from kernelforge._ext import local_kernels
+from kernelforge.kernels import local as local_kernels
 
 from .base import BaseModel, TrainingMode
 from .representations import compute_fchl19
@@ -112,7 +112,7 @@ class LocalKRRModel(BaseModel):
             if energies is None:
                 msg = "energies must be provided for energy_only mode"
                 raise ValueError(msg)
-            K_rfp = local_kernels.kernel_gaussian_symm_rfp(X, Q_krr, N, self.sigma)
+            K_rfp = local_kernels.kernel_symm_rfp(X, Q_krr, N, sigma=self.sigma)
             self._y_train = energies
             self._alpha = linalg.solve_cholesky_rfp(K_rfp, energies, l2=self.l2)
             # J^T alpha trick not applicable: alpha has shape (n_train,), not (naq,)
@@ -126,13 +126,16 @@ class LocalKRRModel(BaseModel):
                 msg = "dX is None in force_only mode — internal error"
                 raise RuntimeError(msg)
             F_flat = forces.ravel()
-            K_rfp = local_kernels.kernel_gaussian_hessian_symm_rfp(X, dX, Q_krr, N, self.sigma)
+            K_rfp = local_kernels.kernel_hessian_symm_rfp(X, dX, Q_krr, N, sigma=self.sigma)
             self._y_train = F_flat
             self._alpha = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=self.l2)
             # Precompute descriptor-space force coefficients for fast inference.
             # alpha has shape (naq_tr,) — Cartesian force coefficients.
-            self._alpha_desc = local_kernels.kernel_gaussian_local_compute_alpha_desc(
-                dX, Q_krr, N, self._alpha
+            self._alpha_desc = local_kernels.compute_alpha_desc(
+                dX,
+                Q_krr,
+                N,
+                self._alpha,
             )
 
         else:  # energy_and_force
@@ -156,7 +159,7 @@ class LocalKRRModel(BaseModel):
             # so we pass -F (= +dE/dR) as training labels.
             F_neg = -forces  # (n_train, n_atoms*3)  dE/dR = -F
             y_tr = np.concatenate([energies, F_neg.ravel()])
-            K_rfp = local_kernels.kernel_gaussian_full_symm_rfp(X, dX, Q_krr, N, self.sigma)
+            K_rfp = local_kernels.kernel_full_symm_rfp(X, dX, Q_krr, N, sigma=self.sigma)
             t0 = _t("Step 2  kernel_gaussian_full_symm_rfp (CPU)", t0)
             self._y_train = y_tr
             self._alpha = linalg.solve_cholesky_rfp(K_rfp, y_tr, l2=self.l2)
@@ -164,8 +167,11 @@ class LocalKRRModel(BaseModel):
             # Precompute descriptor-space force coefficients for fast inference.
             # alpha[n_train:] are the Cartesian force coefficients.
             alpha_F = self._alpha[self._n_train :]
-            self._alpha_desc = local_kernels.kernel_gaussian_local_compute_alpha_desc(
-                dX, Q_krr, N, alpha_F
+            self._alpha_desc = local_kernels.compute_alpha_desc(
+                dX,
+                Q_krr,
+                N,
+                alpha_F,
             )
             _t("Step 4  compute_alpha_desc (CPU)", t0)
 
@@ -202,14 +208,21 @@ class LocalKRRModel(BaseModel):
 
         if mode == "energy_only":
             if compute_energy:
-                K_e = local_kernels.kernel_gaussian(X_te, X_tr, Q_te, Q_tr, N_te, N_tr, self.sigma)
+                K_e = local_kernels.kernel(X_te, Q_te, N_te, X_tr, Q_tr, N_tr, sigma=self.sigma)
                 E_pred = K_e @ alpha
             if compute_forces:
                 if dX_te is None:
                     msg = "dX_te is None in energy_only predict — internal error"
                     raise RuntimeError(msg)
-                K_jt = local_kernels.kernel_gaussian_jacobian_t(
-                    X_te, dX_te, X_tr, Q_te, Q_tr, N_te, N_tr, self.sigma
+                K_jt = local_kernels.kernel_jacobian(
+                    X_te,
+                    dX_te,
+                    Q_te,
+                    N_te,
+                    X_tr,
+                    Q_tr,
+                    N_tr,
+                    sigma=self.sigma,
                 )
                 F_pred = K_jt @ alpha
 
@@ -219,25 +232,55 @@ class LocalKRRModel(BaseModel):
                 raise RuntimeError(msg)
             if self._alpha_desc is not None:
                 if compute_forces:
-                    F_pred = local_kernels.kernel_gaussian_local_hessian_matvec(
-                        X_te, dX_te, X_tr, self._alpha_desc, Q_te, Q_tr, N_te, N_tr, self.sigma
+                    F_pred = local_kernels.kernel_hessian_matvec(
+                        X_te,
+                        dX_te,
+                        Q_te,
+                        N_te,
+                        X_tr,
+                        Q_tr,
+                        N_tr,
+                        self._alpha_desc,
+                        sigma=self.sigma,
                     )
                 if compute_energy:
-                    E_pred = -local_kernels.kernel_gaussian_local_jacobian_t_matvec(
-                        X_te, X_tr, self._alpha_desc, Q_te, Q_tr, N_te, N_tr, self.sigma
+                    E_pred = -local_kernels.kernel_jacobian_t_matvec(
+                        X_te,
+                        Q_te,
+                        N_te,
+                        X_tr,
+                        Q_tr,
+                        N_tr,
+                        self._alpha_desc,
+                        sigma=self.sigma,
                     )
             else:
                 if dX_tr is None:
                     msg = "dX_tr is None in force_only fallback — internal error"
                     raise RuntimeError(msg)
                 if compute_forces:
-                    K_hess = local_kernels.kernel_gaussian_hessian(
-                        X_te, dX_te, X_tr, dX_tr, Q_te, Q_tr, N_te, N_tr, self.sigma
+                    K_hess = local_kernels.kernel_hessian(
+                        X_te,
+                        dX_te,
+                        Q_te,
+                        N_te,
+                        X_tr,
+                        dX_tr,
+                        Q_tr,
+                        N_tr,
+                        sigma=self.sigma,
                     )
                     F_pred = K_hess @ alpha
                 if compute_energy:
-                    K_j = local_kernels.kernel_gaussian_jacobian(
-                        X_te, X_tr, dX_tr, Q_te, Q_tr, N_te, N_tr, self.sigma
+                    K_j = local_kernels.kernel_jacobian_t(
+                        X_te,
+                        Q_te,
+                        N_te,
+                        X_tr,
+                        dX_tr,
+                        Q_tr,
+                        N_tr,
+                        sigma=self.sigma,
                     )
                     E_pred = -(K_j @ alpha)
 
@@ -248,17 +291,17 @@ class LocalKRRModel(BaseModel):
             if compute_forces:
                 if self._alpha_desc is not None:
                     alpha_E = alpha[: self._n_train]
-                    E_block, F_raw = local_kernels.kernel_gaussian_local_full_matvec(
+                    E_block, F_raw = local_kernels.kernel_full_matvec(
                         X_te,
                         dX_te,
-                        X_tr,
-                        self._alpha_desc,
-                        alpha_E,
                         Q_te,
-                        Q_tr,
                         N_te,
+                        X_tr,
+                        Q_tr,
                         N_tr,
-                        self.sigma,
+                        alpha_E,
+                        self._alpha_desc,
+                        sigma=self.sigma,
                     )
                     F_pred = -F_raw
                     if compute_energy:
@@ -267,8 +310,16 @@ class LocalKRRModel(BaseModel):
                     if dX_tr is None:
                         msg = "dX_tr is None in energy_and_force fallback — internal error"
                         raise RuntimeError(msg)
-                    K_full = local_kernels.kernel_gaussian_full(
-                        X_te, dX_te, X_tr, dX_tr, Q_te, Q_tr, N_te, N_tr, self.sigma
+                    K_full = local_kernels.kernel_full(
+                        X_te,
+                        dX_te,
+                        Q_te,
+                        N_te,
+                        X_tr,
+                        dX_tr,
+                        Q_tr,
+                        N_tr,
+                        sigma=self.sigma,
                     )
                     y_pred = K_full @ alpha
                     if compute_energy:
@@ -277,19 +328,40 @@ class LocalKRRModel(BaseModel):
             elif compute_energy:
                 alpha_E = alpha[: self._n_train]
                 if self._alpha_desc is not None:
-                    K_e = local_kernels.kernel_gaussian(
-                        X_te, X_tr, Q_te, Q_tr, N_te, N_tr, self.sigma
+                    K_e = local_kernels.kernel(
+                        X_te,
+                        Q_te,
+                        N_te,
+                        X_tr,
+                        Q_tr,
+                        N_tr,
+                        sigma=self.sigma,
                     )
                     # Match full_matvec: add jac_T(alpha_desc) when forces are skipped.
-                    E_pred = K_e @ alpha_E + local_kernels.kernel_gaussian_local_jacobian_t_matvec(
-                        X_te, X_tr, self._alpha_desc, Q_te, Q_tr, N_te, N_tr, self.sigma
+                    E_pred = K_e @ alpha_E + local_kernels.kernel_jacobian_t_matvec(
+                        X_te,
+                        Q_te,
+                        N_te,
+                        X_tr,
+                        Q_tr,
+                        N_tr,
+                        self._alpha_desc,
+                        sigma=self.sigma,
                     )
                 else:
                     if dX_te is None or dX_tr is None:
                         msg = "dX missing in energy_and_force energy-only fallback"
                         raise RuntimeError(msg)
-                    K_full = local_kernels.kernel_gaussian_full(
-                        X_te, dX_te, X_tr, dX_tr, Q_te, Q_tr, N_te, N_tr, self.sigma
+                    K_full = local_kernels.kernel_full(
+                        X_te,
+                        dX_te,
+                        Q_te,
+                        N_te,
+                        X_tr,
+                        dX_tr,
+                        Q_tr,
+                        N_tr,
+                        sigma=self.sigma,
                     )
                     E_pred = (K_full @ alpha)[:n_test]
 

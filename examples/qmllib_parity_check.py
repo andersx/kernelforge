@@ -28,7 +28,7 @@ from qmllib.kernels.gradient_kernels import (
 )
 from qmllib.representations import generate_fchl19
 
-import kernelforge._ext.local_kernels as kf_lk
+from kernelforge.kernels import local as kf_lk
 from kernelforge.representations.fchl19 import generate, generate_with_gradients
 from kernelforge.linalg import rfp_to_full
 
@@ -204,7 +204,7 @@ def check_scalar_kernels():
     ok = True
 
     for sigma in [1.0, 5.0, 21.0]:
-        K_kf = kf_lk.kernel_gaussian_symm(d["X_kf"], d["Q_kf"], d["N_kf"], sigma)
+        K_kf = kf_lk.kernel_symm(d["X_kf"], d["Q_kf"], d["N_kf"], sigma=sigma)
         K_qml = get_local_symmetric_kernel(d["X_qml"], d["charges_qml"], sigma)
         ok &= _check(
             f"kernel_gaussian_symm sigma={sigma}", K_kf, K_qml, rtol=KERN_RTOL, atol=KERN_ATOL
@@ -213,14 +213,14 @@ def check_scalar_kernels():
     nm = d["nm"]
     nm1, nm2 = nm // 2, nm - nm // 2
     for sigma in [1.0, 5.0, 21.0]:
-        K_kf = kf_lk.kernel_gaussian(
+        K_kf = kf_lk.kernel(
             d["X_kf"][:nm1],
-            d["X_kf"][nm1:],
             d["Q_kf"][:nm1],
-            d["Q_kf"][nm1:],
             d["N_kf"][:nm1],
+            d["X_kf"][nm1:],
+            d["Q_kf"][nm1:],
             d["N_kf"][nm1:],
-            sigma,
+            sigma=sigma,
         )
         K_qml = get_local_kernel(
             d["X_qml"][:nm1],
@@ -233,8 +233,8 @@ def check_scalar_kernels():
             f"kernel_gaussian_asymm sigma={sigma}", K_kf, K_qml.T, rtol=KERN_RTOL, atol=KERN_ATOL
         )
 
-    K_symm = kf_lk.kernel_gaussian_symm(d["X_kf"], d["Q_kf"], d["N_kf"], SIGMA)
-    K_rfp = kf_lk.kernel_gaussian_symm_rfp(d["X_kf"], d["Q_kf"], d["N_kf"], SIGMA)
+    K_symm = kf_lk.kernel_symm(d["X_kf"], d["Q_kf"], d["N_kf"], sigma=SIGMA)
+    K_rfp = kf_lk.kernel_symm_rfp(d["X_kf"], d["Q_kf"], d["N_kf"], sigma=SIGMA)
     K_rfp_full = rfp_to_full(K_rfp, nm, uplo="L")
     ok &= _check("kernel_gaussian_symm_rfp", K_rfp_full, K_symm, rtol=KERN_RTOL, atol=KERN_ATOL)
 
@@ -249,15 +249,15 @@ def check_jacobian_kernels():
     nm1, nm2 = nm // 2, nm - nm // 2
     ok = True
 
-    K_kf = kf_lk.kernel_gaussian_jacobian(
+    K_kf = kf_lk.kernel_jacobian_t(
         d["X_kf"][:nm1],
+        d["Q_kf"][:nm1],
+        d["N_kf"][:nm1],
         d["X_kf"][nm1:],
         d["dX_kf"][nm1:],
-        d["Q_kf"][:nm1],
         d["Q_kf"][nm1:],
-        d["N_kf"][:nm1],
         d["N_kf"][nm1:],
-        SIGMA,
+        sigma=SIGMA,
     )
     K_qml = get_local_gradient_kernel(
         d["X_qml"][:nm1],
@@ -271,26 +271,26 @@ def check_jacobian_kernels():
     # standalone jacobian has opposite sign to qmllib's get_local_gradient_kernel.
     ok &= _check("kernel_gaussian_jacobian", K_kf, -K_qml.T, rtol=KERN_RTOL, atol=KERN_ATOL)
 
-    K_jact = kf_lk.kernel_gaussian_jacobian_t(
+    K_jact = kf_lk.kernel_jacobian(
         d["X_kf"][:nm1],
         d["dX_kf"][:nm1],
-        d["X_kf"][nm1:],
         d["Q_kf"][:nm1],
-        d["Q_kf"][nm1:],
         d["N_kf"][:nm1],
+        d["X_kf"][nm1:],
+        d["Q_kf"][nm1:],
         d["N_kf"][nm1:],
-        SIGMA,
+        sigma=SIGMA,
     )
-    K_full = kf_lk.kernel_gaussian_full(
+    K_full = kf_lk.kernel_full(
         d["X_kf"][:nm1],
         d["dX_kf"][:nm1],
+        d["Q_kf"][:nm1],
+        d["N_kf"][:nm1],
         d["X_kf"][nm1:],
         d["dX_kf"][nm1:],
-        d["Q_kf"][:nm1],
         d["Q_kf"][nm1:],
-        d["N_kf"][:nm1],
         d["N_kf"][nm1:],
-        SIGMA,
+        sigma=SIGMA,
     )
     # FE block = K_full[nm1:, :nm2] == -K_jact  (kernelforge sign convention for K_jact)
     ok &= _check(
@@ -313,21 +313,21 @@ def check_hessian_kernels():
     naq = int(np.sum(d["N_kf"]) * 3)
     ok = True
 
-    K_kf = kf_lk.kernel_gaussian_hessian_symm(d["X_kf"], d["dX_kf"], d["Q_kf"], d["N_kf"], SIGMA)
+    K_kf = kf_lk.kernel_hessian_symm(d["X_kf"], d["dX_kf"], d["Q_kf"], d["N_kf"], sigma=SIGMA)
     K_qml = get_symmetric_gdml_kernel(d["X_qml"], d["dX_qml"], d["charges_qml"], SIGMA)
     K_kf_full = np.tril(K_kf) + np.tril(K_kf, -1).T
     ok &= _check("kernel_gaussian_hessian_symm", K_kf_full, K_qml, rtol=KERN_RTOL, atol=KERN_ATOL)
 
-    K_kf = kf_lk.kernel_gaussian_hessian(
+    K_kf = kf_lk.kernel_hessian(
         d["X_kf"][:nm1],
         d["dX_kf"][:nm1],
+        d["Q_kf"][:nm1],
+        d["N_kf"][:nm1],
         d["X_kf"][nm1:],
         d["dX_kf"][nm1:],
-        d["Q_kf"][:nm1],
         d["Q_kf"][nm1:],
-        d["N_kf"][:nm1],
         d["N_kf"][nm1:],
-        SIGMA,
+        sigma=SIGMA,
     )
     K_qml = get_gdml_kernel(
         d["X_qml"][:nm1],
@@ -340,9 +340,13 @@ def check_hessian_kernels():
     )
     ok &= _check("kernel_gaussian_hessian_asymm", K_kf, K_qml.T, rtol=KERN_RTOL, atol=KERN_ATOL)
 
-    K_symm = kf_lk.kernel_gaussian_hessian_symm(d["X_kf"], d["dX_kf"], d["Q_kf"], d["N_kf"], SIGMA)
-    K_rfp = kf_lk.kernel_gaussian_hessian_symm_rfp(
-        d["X_kf"], d["dX_kf"], d["Q_kf"], d["N_kf"], SIGMA
+    K_symm = kf_lk.kernel_hessian_symm(d["X_kf"], d["dX_kf"], d["Q_kf"], d["N_kf"], sigma=SIGMA)
+    K_rfp = kf_lk.kernel_hessian_symm_rfp(
+        d["X_kf"],
+        d["dX_kf"],
+        d["Q_kf"],
+        d["N_kf"],
+        sigma=SIGMA,
     )
     K_rfp_full = rfp_to_full(K_rfp, naq, uplo="L")
     K_symm_full = np.tril(K_symm) + np.tril(K_symm, -1).T
@@ -362,7 +366,7 @@ def check_gp_kernels():
     naq = int(np.sum(d["N_kf"]) * 3)
     ok = True
 
-    K_kf = kf_lk.kernel_gaussian_full_symm(d["X_kf"], d["dX_kf"], d["Q_kf"], d["N_kf"], SIGMA)
+    K_kf = kf_lk.kernel_full_symm(d["X_kf"], d["dX_kf"], d["Q_kf"], d["N_kf"], sigma=SIGMA)
     K_qml = get_symmetric_gp_kernel(d["X_qml"], d["dX_qml"], d["charges_qml"], SIGMA)
     K_kf_FF = K_kf[nm:, nm:]
     K_kf_FF_full = np.tril(K_kf_FF) + np.tril(K_kf_FF, -1).T
@@ -382,16 +386,16 @@ def check_gp_kernels():
 
     naq1 = int(np.sum(d["N_kf"][:nm1]) * 3)
     naq2 = int(np.sum(d["N_kf"][nm1:]) * 3)
-    K_kf = kf_lk.kernel_gaussian_full(
+    K_kf = kf_lk.kernel_full(
         d["X_kf"][:nm1],
         d["dX_kf"][:nm1],
+        d["Q_kf"][:nm1],
+        d["N_kf"][:nm1],
         d["X_kf"][nm1:],
         d["dX_kf"][nm1:],
-        d["Q_kf"][:nm1],
         d["Q_kf"][nm1:],
-        d["N_kf"][:nm1],
         d["N_kf"][nm1:],
-        SIGMA,
+        sigma=SIGMA,
     )
     K_qml = get_gp_kernel(
         d["X_qml"][:nm1],
@@ -424,8 +428,8 @@ def check_gp_kernels():
     )
 
     big = nm + naq
-    K_symm = kf_lk.kernel_gaussian_full_symm(d["X_kf"], d["dX_kf"], d["Q_kf"], d["N_kf"], SIGMA)
-    K_rfp = kf_lk.kernel_gaussian_full_symm_rfp(d["X_kf"], d["dX_kf"], d["Q_kf"], d["N_kf"], SIGMA)
+    K_symm = kf_lk.kernel_full_symm(d["X_kf"], d["dX_kf"], d["Q_kf"], d["N_kf"], sigma=SIGMA)
+    K_rfp = kf_lk.kernel_full_symm_rfp(d["X_kf"], d["dX_kf"], d["Q_kf"], d["N_kf"], sigma=SIGMA)
     K_rfp_full = rfp_to_full(K_rfp, big, uplo="L")
     K_symm_full = np.tril(K_symm) + np.tril(K_symm, -1).T
     ok &= _check("full_gp_symm_rfp", K_rfp_full, K_symm_full, rtol=KERN_RTOL, atol=KERN_ATOL)

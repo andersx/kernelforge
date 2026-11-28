@@ -203,6 +203,57 @@ V2_MAP: dict[str, V2] = {
         "kernelforge.kernels.global_.kernel_full_matvec",
         {"X_q": "X1", "dX_q": "dX1", "X_t": "X2", "alpha_desc_F": "alpha_desc"},
     ),
+    # --- local kernels (args grouped per set; local jacobian/jacobian_t names swapped) ---
+    "local_kernels.kernel_gaussian_symm": V2(
+        "kernelforge.kernels.local.kernel_symm", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
+    ),
+    "local_kernels.kernel_gaussian_symm_rfp": V2(
+        "kernelforge.kernels.local.kernel_symm_rfp", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
+    ),
+    "local_kernels.kernel_gaussian": V2(
+        "kernelforge.kernels.local.kernel", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
+    ),
+    "local_kernels.kernel_gaussian_jacobian_t": V2(
+        "kernelforge.kernels.local.kernel_jacobian", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
+    ),
+    "local_kernels.kernel_gaussian_jacobian": V2(
+        "kernelforge.kernels.local.kernel_jacobian_t", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
+    ),
+    "local_kernels.kernel_gaussian_hessian": V2(
+        "kernelforge.kernels.local.kernel_hessian", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
+    ),
+    "local_kernels.kernel_gaussian_hessian_symm": V2(
+        "kernelforge.kernels.local.kernel_hessian_symm", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
+    ),
+    "local_kernels.kernel_gaussian_hessian_symm_rfp": V2(
+        "kernelforge.kernels.local.kernel_hessian_symm_rfp", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
+    ),
+    "local_kernels.kernel_gaussian_full": V2(
+        "kernelforge.kernels.local.kernel_full", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
+    ),
+    "local_kernels.kernel_gaussian_full_symm": V2(
+        "kernelforge.kernels.local.kernel_full_symm", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
+    ),
+    "local_kernels.kernel_gaussian_full_symm_rfp": V2(
+        "kernelforge.kernels.local.kernel_full_symm_rfp", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
+    ),
+    "local_kernels.kernel_gaussian_local_compute_alpha_desc": V2(
+        "kernelforge.kernels.local.compute_alpha_desc", {"dX2": "dX", "Q2": "Z", "N2": "N"}
+    ),
+    "local_kernels.kernel_gaussian_local_hessian_matvec": V2(
+        "kernelforge.kernels.local.kernel_hessian_matvec", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
+    ),
+    "local_kernels.kernel_gaussian_local_matvec": V2(
+        "kernelforge.kernels.local.kernel_matvec",
+        {"Q": "Z", "Q1": "Z1", "Q2": "Z2", "alpha_E": "alpha"},
+    ),
+    "local_kernels.kernel_gaussian_local_jacobian_t_matvec": V2(
+        "kernelforge.kernels.local.kernel_jacobian_t_matvec", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
+    ),
+    "local_kernels.kernel_gaussian_local_full_matvec": V2(
+        "kernelforge.kernels.local.kernel_full_matvec",
+        {"Q": "Z", "Q1": "Z1", "Q2": "Z2", "alpha_desc_F": "alpha_desc"},
+    ),
 }
 
 

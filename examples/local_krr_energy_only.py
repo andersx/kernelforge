@@ -37,12 +37,7 @@ def linfit(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
 
 from kernelforge.cli import load_ethanol_raw_data
 from kernelforge.representations.fchl19 import generate_with_gradients
-from kernelforge._ext.local_kernels import (
-    kernel_gaussian,
-    kernel_gaussian_jacobian_t,
-    kernel_gaussian_symm,
-    kernel_gaussian_symm_rfp,
-)
+from kernelforge.kernels.local import kernel, kernel_jacobian, kernel_symm, kernel_symm_rfp
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -133,7 +128,7 @@ def main():
     # 2. Build training kernel  —  scalar, symmetric, RFP packed
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_rfp = kernel_gaussian_symm_rfp(X_tr, Q_tr, N_tr, SIGMA)
+    K_rfp = kernel_symm_rfp(X_tr, Q_tr, N_tr, sigma=SIGMA)
     print(f"\n[2] Training kernel (scalar, RFP) built in {time.perf_counter() - t0:.3f}s")
     print(f"    length={len(K_rfp)}  ({len(K_rfp) * 8 / 1024:.1f} KB)")
     assert len(K_rfp) == N_TRAIN * (N_TRAIN + 1) // 2
@@ -149,7 +144,7 @@ def main():
     # ------------------------------------------------------------------
     # 4. Training error  —  full symmetric scalar kernel
     # ------------------------------------------------------------------
-    K_tr_full = kernel_gaussian_symm(X_tr, Q_tr, N_tr, SIGMA)  # (N_train, N_train)
+    K_tr_full = kernel_symm(X_tr, Q_tr, N_tr, sigma=SIGMA)  # (N_train, N_train)
     E_tr_pred = K_tr_full @ alpha
     train_mae = np.mean(np.abs(E_tr_pred - E_tr))
     slope_E_tr, intercept_E_tr = linfit(E_tr, E_tr_pred)
@@ -162,7 +157,7 @@ def main():
     # 5. Test prediction — energies
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_te_scalar = kernel_gaussian(X_te, X_tr, Q_te, Q_tr, N_te, N_tr, SIGMA)  # (N_test, N_train)
+    K_te_scalar = kernel(X_te, Q_te, N_te, X_tr, Q_tr, N_tr, sigma=SIGMA)  # (N_test, N_train)
     E_te_pred = K_te_scalar @ alpha  # (N_test,)
     print(f"\n[5] Energy prediction kernel built in {time.perf_counter() - t0:.4f}s")
 
@@ -172,8 +167,16 @@ def main():
     #    K_jact returns +dK/dR;  forces = -dE/dR = -(K_jact @ alpha)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_te_jac = kernel_gaussian_jacobian_t(  # (N_test*naq, N_train)
-        X_te, dX_te, X_tr, Q_te, Q_tr, N_te, N_tr, SIGMA
+    K_te_jac = kernel_jacobian(
+        # (N_test*naq, N_train)
+        X_te,
+        dX_te,
+        Q_te,
+        N_te,
+        X_tr,
+        Q_tr,
+        N_tr,
+        sigma=SIGMA,
     )
     F_te_pred = (K_te_jac @ alpha).reshape(N_TEST, naq)
     print(f"    Force  prediction kernel built in {time.perf_counter() - t0:.4f}s")

@@ -27,7 +27,7 @@ from typing import Any, Literal, cast
 import numpy as np
 import pytest
 
-import kernelforge._ext.local_kernels as local_kernels
+from kernelforge.kernels import local as local_kernels
 from kernelforge.representations.fchl19 import generate as cpu_generate_fchl_acsf
 from kernelforge.representations.fchl19 import (
     generate_with_gradients as cpu_generate_fchl_acsf_and_gradients,
@@ -537,7 +537,7 @@ def test_kernel_gaussian_full_symm_matches_cpu_small_case() -> None:
             dX[m, na:, :, :] = 0.0
             dX[m, :, :, 3 * na :] = 0.0
 
-    K_cpu = local_kernels.kernel_gaussian_full_symm(X, dX, Q, N, sigma)
+    K_cpu = local_kernels.kernel_full_symm(X, dX, Q, N, sigma=sigma)
 
     X_cuda = torch.from_numpy(X.astype(np.float32)).cuda()
     dX_cuda = torch.from_numpy(dX.astype(np.float32)).cuda()
@@ -599,7 +599,7 @@ def test_kernel_gaussian_symm_matches_cpu_on_repeated_labels() -> None:
         dtype=np.int32,
     )
 
-    K_cpu = local_kernels.kernel_gaussian_symm(X, Q, N, sigma)
+    K_cpu = local_kernels.kernel_symm(X, Q, N, sigma=sigma)
 
     X_cuda = torch.from_numpy(X.astype(np.float32)).cuda()
     Q_cuda = torch.from_numpy(Q.astype(np.int32)).cuda()
@@ -683,7 +683,7 @@ def test_kernel_gaussian_full_symm_rfp_vs_cpu() -> None:
     unpacks each RFP buffer to a dense (BIG, BIG) matrix, and compares.
 
     Convention reminder:
-      - CPU local_kernels.kernel_gaussian_full_symm_rfp uses TRANSR='N', UPLO='L'
+      - CPU local_kernels.kernel_full_symm_rfp uses TRANSR='N', UPLO='L'
         (unpack with linalg.rfp_to_full(...)).
       - GPU cuda_local_kernels.kernel_gaussian_full_symm_rfp uses TRANSR='N',
         UPLO='L' on the device but is unpacked with uplo='U', transr='N'
@@ -703,12 +703,12 @@ def test_kernel_gaussian_full_symm_rfp_vs_cpu() -> None:
     sigma = 5.0
 
     # CPU reference (f64)
-    K_rfp_cpu = local_kernels.kernel_gaussian_full_symm_rfp(
+    K_rfp_cpu = local_kernels.kernel_full_symm_rfp(
         np.asarray(X_np, dtype=np.float64),
         np.asarray(dX_np, dtype=np.float64),
         np.asarray(Q_np, dtype=np.int32),
         np.asarray(N_np, dtype=np.int32),
-        sigma,
+        sigma=sigma,
     )
     K_dense_cpu = linalg.rfp_to_full(K_rfp_cpu, BIG)
 

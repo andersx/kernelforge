@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from kernelforge._ext import local_kernels as _kernels
+from kernelforge.kernels import local as _kernels
 
 
 def make_test_data(
@@ -51,7 +51,7 @@ def ref_jacobian_t_matvec_local(
     sigma: float,
 ) -> NDArray[np.float64]:
     """Reference: build full K_jac (nm1, naq2), multiply by alpha_F to get E."""
-    K_jac = _kernels.kernel_gaussian_jacobian(x1, x2, dx2, q1, q2, n1, n2, sigma)
+    K_jac = _kernels.kernel_jacobian_t(x1, q1, n1, x2, dx2, q2, n2, sigma=sigma)
     result: NDArray[np.float64] = K_jac @ alpha_f
     return result
 
@@ -71,7 +71,7 @@ def ref_full_matvec_local(
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Reference: build full K_full block matrix, multiply by [alpha_E; alpha_F]."""
     nm1 = x1.shape[0]
-    K_full = _kernels.kernel_gaussian_full(x1, dx1, x2, dx2, q1, q2, n1, n2, sigma)
+    K_full = _kernels.kernel_full(x1, dx1, q1, n1, x2, dx2, q2, n2, sigma=sigma)
     alpha = np.concatenate([alpha_e.ravel(), alpha_f.ravel()])
     pred = K_full @ alpha
     e_ref: NDArray[np.float64] = pred[:nm1]
@@ -101,10 +101,17 @@ class TestLocalJacobianTMatvec:
         alpha_f = rng.normal(size=(naq2,))
         sigma = 1.0
 
-        alpha_desc = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha_f)
+        alpha_desc = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
         e_ref = ref_jacobian_t_matvec_local(x1, x2, dx2, q1, q2, n1, n2, alpha_f, sigma)
-        e_fast = _kernels.kernel_gaussian_local_jacobian_t_matvec(
-            x1, x2, alpha_desc, q1, q2, n1, n2, sigma
+        e_fast = _kernels.kernel_jacobian_t_matvec(
+            x1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_desc,
+            sigma=sigma,
         )
 
         assert e_fast.shape == (nm1,)
@@ -119,10 +126,17 @@ class TestLocalJacobianTMatvec:
         alpha_f = rng.normal(size=(naq2,))
         sigma = 1.5
 
-        alpha_desc = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha_f)
+        alpha_desc = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
         e_ref = ref_jacobian_t_matvec_local(x1, x2, dx2, q1, q2, n1, n2, alpha_f, sigma)
-        e_fast = _kernels.kernel_gaussian_local_jacobian_t_matvec(
-            x1, x2, alpha_desc, q1, q2, n1, n2, sigma
+        e_fast = _kernels.kernel_jacobian_t_matvec(
+            x1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_desc,
+            sigma=sigma,
         )
         np.testing.assert_allclose(e_fast, e_ref, rtol=1e-10, atol=1e-12)
 
@@ -135,10 +149,17 @@ class TestLocalJacobianTMatvec:
         alpha_f = rng.normal(size=(naq2,))
 
         for sigma in [0.1, 0.5, 1.0, 5.0]:
-            alpha_desc = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha_f)
+            alpha_desc = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
             e_ref = ref_jacobian_t_matvec_local(x1, x2, dx2, q1, q2, n1, n2, alpha_f, sigma)
-            e_fast = _kernels.kernel_gaussian_local_jacobian_t_matvec(
-                x1, x2, alpha_desc, q1, q2, n1, n2, sigma
+            e_fast = _kernels.kernel_jacobian_t_matvec(
+                x1,
+                q1,
+                n1,
+                x2,
+                q2,
+                n2,
+                alpha_desc,
+                sigma=sigma,
             )
             np.testing.assert_allclose(
                 e_fast, e_ref, rtol=1e-9, atol=1e-11, err_msg=f"sigma={sigma}"
@@ -151,9 +172,16 @@ class TestLocalJacobianTMatvec:
             nm1, nm2, max_atoms, rep_size, rng
         )
         alpha_f = np.zeros(naq2)
-        alpha_desc = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha_f)
-        e_out = _kernels.kernel_gaussian_local_jacobian_t_matvec(
-            x1, x2, alpha_desc, q1, q2, n1, n2, 1.0
+        alpha_desc = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
+        e_out = _kernels.kernel_jacobian_t_matvec(
+            x1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_desc,
+            sigma=1.0,
         )
         np.testing.assert_allclose(e_out, 0.0, atol=1e-15)
 
@@ -164,8 +192,15 @@ class TestLocalJacobianTMatvec:
             nm1, nm2, max_atoms, rep_size, rng
         )
         alpha_desc = rng.normal(size=(nm2, max_atoms, rep_size))
-        e_out = _kernels.kernel_gaussian_local_jacobian_t_matvec(
-            x1, x2, alpha_desc, q1, q2, n1, n2, 1.0
+        e_out = _kernels.kernel_jacobian_t_matvec(
+            x1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_desc,
+            sigma=1.0,
         )
         assert e_out.shape == (nm1,)
         assert e_out.dtype == np.float64
@@ -195,12 +230,21 @@ class TestLocalFullMatvec:
         alpha_f = rng.normal(size=(naq2,))
         sigma = 1.0
 
-        alpha_desc_f = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha_f)
+        alpha_desc_f = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
         e_ref, f_ref = ref_full_matvec_local(
             x1, dx1, x2, dx2, q1, q2, n1, n2, alpha_e, alpha_f, sigma
         )
-        e_fast, f_fast = _kernels.kernel_gaussian_local_full_matvec(
-            x1, dx1, x2, alpha_desc_f, alpha_e, q1, q2, n1, n2, sigma
+        e_fast, f_fast = _kernels.kernel_full_matvec(
+            x1,
+            dx1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_e,
+            alpha_desc_f,
+            sigma=sigma,
         )
 
         assert e_fast.shape == (nm1,)
@@ -218,12 +262,21 @@ class TestLocalFullMatvec:
         alpha_f = rng.normal(size=(naq2,))
         sigma = 1.2
 
-        alpha_desc_f = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha_f)
+        alpha_desc_f = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
         e_ref, f_ref = ref_full_matvec_local(
             x1, dx1, x2, dx2, q1, q2, n1, n2, alpha_e, alpha_f, sigma
         )
-        e_fast, f_fast = _kernels.kernel_gaussian_local_full_matvec(
-            x1, dx1, x2, alpha_desc_f, alpha_e, q1, q2, n1, n2, sigma
+        e_fast, f_fast = _kernels.kernel_full_matvec(
+            x1,
+            dx1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_e,
+            alpha_desc_f,
+            sigma=sigma,
         )
         np.testing.assert_allclose(e_fast, e_ref, rtol=1e-8, atol=1e-10)
         np.testing.assert_allclose(f_fast, f_ref, rtol=1e-8, atol=1e-10)
@@ -239,15 +292,39 @@ class TestLocalFullMatvec:
         alpha_f = rng.normal(size=(naq2,))
         sigma = 1.0
 
-        alpha_desc_f = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha_f)
-        e_full, f_full = _kernels.kernel_gaussian_local_full_matvec(
-            x1, dx1, x2, alpha_desc_f, alpha_e, q1, q2, n1, n2, sigma
+        alpha_desc_f = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
+        e_full, f_full = _kernels.kernel_full_matvec(
+            x1,
+            dx1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_e,
+            alpha_desc_f,
+            sigma=sigma,
         )
-        e_jt = _kernels.kernel_gaussian_local_jacobian_t_matvec(
-            x1, x2, alpha_desc_f, q1, q2, n1, n2, sigma
+        e_jt = _kernels.kernel_jacobian_t_matvec(
+            x1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_desc_f,
+            sigma=sigma,
         )
-        f_hess = _kernels.kernel_gaussian_local_hessian_matvec(
-            x1, dx1, x2, alpha_desc_f, q1, q2, n1, n2, sigma
+        f_hess = _kernels.kernel_hessian_matvec(
+            x1,
+            dx1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_desc_f,
+            sigma=sigma,
         )
         np.testing.assert_allclose(e_full, e_jt, rtol=1e-10, atol=1e-12)
         np.testing.assert_allclose(f_full, f_hess, rtol=1e-10, atol=1e-12)
@@ -263,9 +340,18 @@ class TestLocalFullMatvec:
         alpha_f = np.zeros(naq2)
         sigma = 1.0
 
-        alpha_desc_f = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha_f)
-        e_full, f_full = _kernels.kernel_gaussian_local_full_matvec(
-            x1, dx1, x2, alpha_desc_f, alpha_e, q1, q2, n1, n2, sigma
+        alpha_desc_f = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
+        e_full, f_full = _kernels.kernel_full_matvec(
+            x1,
+            dx1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_e,
+            alpha_desc_f,
+            sigma=sigma,
         )
         e_ref, f_ref = ref_full_matvec_local(
             x1, dx1, x2, dx2, q1, q2, n1, n2, alpha_e, alpha_f, sigma
@@ -283,12 +369,21 @@ class TestLocalFullMatvec:
         alpha_f = rng.normal(size=(naq2,))
 
         for sigma in [0.1, 0.5, 1.0, 5.0]:
-            alpha_desc_f = _kernels.kernel_gaussian_local_compute_alpha_desc(dx2, q2, n2, alpha_f)
+            alpha_desc_f = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
             e_ref, f_ref = ref_full_matvec_local(
                 x1, dx1, x2, dx2, q1, q2, n1, n2, alpha_e, alpha_f, sigma
             )
-            e_fast, f_fast = _kernels.kernel_gaussian_local_full_matvec(
-                x1, dx1, x2, alpha_desc_f, alpha_e, q1, q2, n1, n2, sigma
+            e_fast, f_fast = _kernels.kernel_full_matvec(
+                x1,
+                dx1,
+                q1,
+                n1,
+                x2,
+                q2,
+                n2,
+                alpha_e,
+                alpha_desc_f,
+                sigma=sigma,
             )
             np.testing.assert_allclose(
                 e_fast, e_ref, rtol=1e-8, atol=1e-10, err_msg=f"E sigma={sigma}"
@@ -305,8 +400,17 @@ class TestLocalFullMatvec:
         )
         alpha_e = rng.normal(size=(nm2,))
         alpha_desc_f = rng.normal(size=(nm2, max_atoms, rep_size))
-        e_out, f_out = _kernels.kernel_gaussian_local_full_matvec(
-            x1, dx1, x2, alpha_desc_f, alpha_e, q1, q2, n1, n2, 1.0
+        e_out, f_out = _kernels.kernel_full_matvec(
+            x1,
+            dx1,
+            q1,
+            n1,
+            x2,
+            q2,
+            n2,
+            alpha_e,
+            alpha_desc_f,
+            sigma=1.0,
         )
         assert e_out.shape == (nm1,)
         assert f_out.shape == (naq1,)

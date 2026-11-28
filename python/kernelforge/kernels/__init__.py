@@ -13,6 +13,6 @@ Every module uses the same names (see docs/conventions.md)::
     *_matvec                                          predictions without forming the kernel
 """
 
-from kernelforge.kernels import global_
+from kernelforge.kernels import global_, local
 
-__all__ = ["global_"]
+__all__ = ["global_", "local"]

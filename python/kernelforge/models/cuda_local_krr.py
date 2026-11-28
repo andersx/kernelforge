@@ -541,7 +541,7 @@ class CudaLocalKRRModel(BaseModel):
         # Matches LocalKRRModel / CudaGlobalKRRModel force_only numerically.
         if mode == "force_only":
             from kernelforge import linalg
-            from kernelforge._ext import local_kernels as _cpu_lk
+            from kernelforge.kernels import local as _cpu_lk
 
             from .representations import compute_fchl19
 
@@ -572,12 +572,19 @@ class CudaLocalKRRModel(BaseModel):
             self._naq_train = naq
 
             F_flat = forces.ravel()
-            K_rfp = _cpu_lk.kernel_gaussian_hessian_symm_rfp(
-                X_cpu, dX_cpu, Q_krr, N, float(self.sigma)
+            K_rfp = _cpu_lk.kernel_hessian_symm_rfp(
+                X_cpu,
+                dX_cpu,
+                Q_krr,
+                N,
+                sigma=float(self.sigma),
             )
             alpha_np = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=float(self.l2))
-            alpha_desc = _cpu_lk.kernel_gaussian_local_compute_alpha_desc(
-                dX_cpu, Q_krr, N, alpha_np
+            alpha_desc = _cpu_lk.compute_alpha_desc(
+                dX_cpu,
+                Q_krr,
+                N,
+                alpha_np,
             )
             t0 = _t("Step 2  hessian_symm_rfp + cho_solve (CPU)", t0)
 
@@ -634,7 +641,7 @@ class CudaLocalKRRModel(BaseModel):
             # Cholesky (rfp_potrf / rfp_potrs).  Training predictions are
             # recovered as y_pred = energies - l2 * alpha, which follows from
             # (K + l2*I) @ alpha = energies => K @ alpha = energies - l2*alpha.
-            from kernelforge._ext import cuda_global_kernels as _gext  # rfp_potrf / rfp_potrs
+            from kernelforge._ext import cuda_global_kernels as _gext
 
             assert energies is not None  # noqa: S101
             K_rfp = _ext.kernel_gaussian_symm_rfp(  # type: ignore[union-attr]
@@ -663,10 +670,10 @@ class CudaLocalKRRModel(BaseModel):
                     "falling back to CPU float64"
                 )
                 from kernelforge import linalg
-                from kernelforge._ext import local_kernels as _cpu_lk
+                from kernelforge.kernels import local as _cpu_lk
 
                 X_cpu = X_cuda.cpu().numpy().astype(np.float64)
-                K_rfp_cpu = _cpu_lk.kernel_gaussian_symm_rfp(X_cpu, Q_krr, N, float(self.sigma))
+                K_rfp_cpu = _cpu_lk.kernel_symm_rfp(X_cpu, Q_krr, N, sigma=float(self.sigma))
                 del X_cpu
                 alpha_np = linalg.solve_cholesky_rfp(K_rfp_cpu, energies, l2=float(self.l2))
                 del K_rfp_cpu
@@ -708,7 +715,7 @@ class CudaLocalKRRModel(BaseModel):
             # to the energy_only branch).  The ``solver`` constructor argument
             # is ignored in this RFP path; failure of rfp_potrf raises.
             assert forces is not None  # noqa: S101
-            from kernelforge._ext import cuda_global_kernels as _gext  # rfp_potrf / rfp_potrs
+            from kernelforge._ext import cuda_global_kernels as _gext
 
             K_rfp = _ext.kernel_gaussian_full_symm_rfp(  # type: ignore[union-attr]
                 X_cuda, dX_cuda, Q_cuda, N_cuda, float(self.sigma)
@@ -979,7 +986,7 @@ class CudaLocalKRRModel(BaseModel):
         need_gradients = compute_forces and mode in ("force_only", "energy_and_force")
 
         if mode == "force_only":
-            from kernelforge._ext import local_kernels as _cpu_lk
+            from kernelforge.kernels import local as _cpu_lk
 
             from .representations import compute_fchl19
 
@@ -999,27 +1006,27 @@ class CudaLocalKRRModel(BaseModel):
                 if dX_te is None:
                     msg = "dX_te is None in force_only predict — internal error"
                     raise RuntimeError(msg)
-                F_pred = _cpu_lk.kernel_gaussian_local_hessian_matvec(
+                F_pred = _cpu_lk.kernel_hessian_matvec(
                     X_te,
                     dX_te,
-                    self._X_tr_f64,
-                    self._alpha_desc_f64,
                     Q_te,
-                    self._Q_train_np,
                     N_te,
+                    self._X_tr_f64,
+                    self._Q_train_np,
                     self._N_train_np,
-                    float(self.sigma),
+                    self._alpha_desc_f64,
+                    sigma=float(self.sigma),
                 )
             if compute_energy:
-                E_pred = -_cpu_lk.kernel_gaussian_local_jacobian_t_matvec(
+                E_pred = -_cpu_lk.kernel_jacobian_t_matvec(
                     X_te,
-                    self._X_tr_f64,
-                    self._alpha_desc_f64,
                     Q_te,
-                    self._Q_train_np,
                     N_te,
+                    self._X_tr_f64,
+                    self._Q_train_np,
                     self._N_train_np,
-                    float(self.sigma),
+                    self._alpha_desc_f64,
+                    sigma=float(self.sigma),
                 )
             else:
                 E_pred = np.zeros(n_test, dtype=np.float64)
@@ -1028,7 +1035,7 @@ class CudaLocalKRRModel(BaseModel):
 
         if mode == "energy_and_force" and compute_energy and not compute_forces:
             # Skip Hessian/full matvec: scalar + jac_T match the full_matvec energy.
-            from kernelforge._ext import local_kernels as _cpu_lk
+            from kernelforge.kernels import local as _cpu_lk
 
             from .representations import compute_fchl19
 
@@ -1044,18 +1051,25 @@ class CudaLocalKRRModel(BaseModel):
             N_tr = self._N_train_np
             alpha_E = self._alpha_E_np.astype(np.float64, copy=False)
             alpha_desc = self._alpha_desc_F_np.astype(np.float64, copy=False)
-            E_pred = _cpu_lk.kernel_gaussian_local_matvec(
-                X_te, X_tr, alpha_E, Q_te, Q_tr, N_te, N_tr, float(self.sigma)
-            )
-            E_pred = E_pred + _cpu_lk.kernel_gaussian_local_jacobian_t_matvec(
+            E_pred = _cpu_lk.kernel_matvec(
                 X_te,
-                X_tr,
-                alpha_desc,
                 Q_te,
-                Q_tr,
                 N_te,
+                X_tr,
+                Q_tr,
                 N_tr,
-                float(self.sigma),
+                alpha_E,
+                sigma=float(self.sigma),
+            )
+            E_pred = E_pred + _cpu_lk.kernel_jacobian_t_matvec(
+                X_te,
+                Q_te,
+                N_te,
+                X_tr,
+                Q_tr,
+                N_tr,
+                alpha_desc,
+                sigma=float(self.sigma),
             )
             t0 = _tp("EF energy-only (CPU scalar + jac_T)", t0)
             return E_pred, np.empty(0, dtype=np.float64)

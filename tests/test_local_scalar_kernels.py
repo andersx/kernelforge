@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-import kernelforge._ext.local_kernels as lk
+from kernelforge.kernels import local as lk
 
 # ---------------------------------------------------------------------------
 # Reference (naive) implementations
@@ -163,7 +163,7 @@ def test_kernel_gaussian_matches_reference(seed: int) -> None:
     x1, x2, q1, q2, n1, n2 = _make_dataset(nm1, nm2, max_atoms, rep_size, n_species, seed)
 
     K_ref = _ref_kernel_gaussian(x1, x2, q1, q2, n1, n2, sigma)
-    K_cpp = lk.kernel_gaussian(x1, x2, q1, q2, n1, n2, sigma)
+    K_cpp = lk.kernel(x1, q1, n1, x2, q2, n2, sigma=sigma)
 
     assert K_cpp.shape == (nm1, nm2)
     np.testing.assert_allclose(K_cpp, K_ref, rtol=1e-12, atol=1e-13)
@@ -174,7 +174,7 @@ def test_kernel_gaussian_shape() -> None:
     nm1, nm2 = 3, 7
     max_atoms, rep_size = 4, 5
     x1, x2, q1, q2, n1, n2 = _make_dataset(nm1, nm2, max_atoms, rep_size, 2, 0)
-    K = lk.kernel_gaussian(x1, x2, q1, q2, n1, n2, 1.0)
+    K = lk.kernel(x1, q1, n1, x2, q2, n2, sigma=1.0)
     assert K.shape == (nm1, nm2)
 
 
@@ -183,7 +183,7 @@ def test_kernel_gaussian_nonneg() -> None:
     nm1, nm2 = 5, 5
     max_atoms, rep_size = 5, 10
     x1, x2, q1, q2, n1, n2 = _make_dataset(nm1, nm2, max_atoms, rep_size, 3, 7)
-    K = lk.kernel_gaussian(x1, x2, q1, q2, n1, n2, 1.0)
+    K = lk.kernel(x1, q1, n1, x2, q2, n2, sigma=1.0)
     assert np.all(K >= 0.0)
 
 
@@ -199,7 +199,7 @@ def test_kernel_gaussian_zero_if_no_shared_species() -> None:
     # set 1: species 1,2   set 2: species 5,6  — no overlap
     q1 = np.ones((nm, max_atoms), dtype=np.int32)
     q2 = np.full((nm, max_atoms), 5, dtype=np.int32)
-    K = lk.kernel_gaussian(x1, x2, q1, q2, n1, n2, 1.0)
+    K = lk.kernel(x1, q1, n1, x2, q2, n2, sigma=1.0)
     np.testing.assert_array_equal(K, 0.0)
 
 
@@ -208,8 +208,8 @@ def test_kernel_gaussian_sigma_scaling() -> None:
     nm1, nm2 = 3, 3
     max_atoms, rep_size = 4, 6
     x1, x2, q1, q2, n1, n2 = _make_dataset(nm1, nm2, max_atoms, rep_size, 2, 5)
-    K_small = lk.kernel_gaussian(x1, x2, q1, q2, n1, n2, sigma=0.5)
-    K_large = lk.kernel_gaussian(x1, x2, q1, q2, n1, n2, sigma=10.0)
+    K_small = lk.kernel(x1, q1, n1, x2, q2, n2, sigma=0.5)
+    K_large = lk.kernel(x1, q1, n1, x2, q2, n2, sigma=10.0)
     # With large sigma, exp term is closer to 1, so K_large >= K_small
     assert np.all(K_large >= K_small - 1e-12)
 
@@ -219,7 +219,7 @@ def test_kernel_gaussian_edge_sizes(nm1: int, nm2: int) -> None:
     """Test with small/edge case molecule counts."""
     max_atoms, rep_size = 3, 5
     x1, x2, q1, q2, n1, n2 = _make_dataset(nm1, nm2, max_atoms, rep_size, 2, 0)
-    K = lk.kernel_gaussian(x1, x2, q1, q2, n1, n2, 1.0)
+    K = lk.kernel(x1, q1, n1, x2, q2, n2, sigma=1.0)
     assert K.shape == (nm1, nm2)
     assert np.all(np.isfinite(K))
 
@@ -231,8 +231,8 @@ def test_kernel_gaussian_consistent_with_symm_diagonal() -> None:
     x, q, n = _make_symm_dataset(nm, max_atoms, rep_size, 3, 17)
     sigma = 1.5
 
-    K_asym = lk.kernel_gaussian(x, x, q, q, n, n, sigma)
-    K_sym = lk.kernel_gaussian_symm(x, q, n, sigma)
+    K_asym = lk.kernel(x, q, n, x, q, n, sigma=sigma)
+    K_sym = lk.kernel_symm(x, q, n, sigma=sigma)
 
     np.testing.assert_allclose(np.diag(K_asym), np.diag(K_sym), rtol=1e-12, atol=1e-13)
 
@@ -252,7 +252,7 @@ def test_kernel_gaussian_symm_matches_reference(seed: int) -> None:
     x, q, n = _make_symm_dataset(nm, max_atoms, rep_size, n_species, seed)
 
     K_ref = _ref_kernel_gaussian_symm(x, q, n, sigma)
-    K_cpp = lk.kernel_gaussian_symm(x, q, n, sigma)
+    K_cpp = lk.kernel_symm(x, q, n, sigma=sigma)
 
     assert K_cpp.shape == (nm, nm)
     np.testing.assert_allclose(K_cpp, K_ref, rtol=1e-12, atol=1e-13)
@@ -263,7 +263,7 @@ def test_kernel_gaussian_symm_is_symmetric() -> None:
     nm = 8
     max_atoms, rep_size = 5, 7
     x, q, n = _make_symm_dataset(nm, max_atoms, rep_size, 3, 42)
-    K = lk.kernel_gaussian_symm(x, q, n, 2.0)
+    K = lk.kernel_symm(x, q, n, sigma=2.0)
     np.testing.assert_allclose(K, K.T, atol=1e-13)
 
 
@@ -272,7 +272,7 @@ def test_kernel_gaussian_symm_positive_semidefinite() -> None:
     nm = 10
     max_atoms, rep_size = 4, 6
     x, q, n = _make_symm_dataset(nm, max_atoms, rep_size, 2, 55)
-    K = lk.kernel_gaussian_symm(x, q, n, 1.0)
+    K = lk.kernel_symm(x, q, n, sigma=1.0)
     eigvals = np.linalg.eigvalsh(K)
     assert np.all(eigvals >= -1e-10), f"Min eigenvalue {np.min(eigvals):.3e} < -1e-10"
 
@@ -284,8 +284,8 @@ def test_kernel_gaussian_symm_matches_asym_self() -> None:
     x, q, n = _make_symm_dataset(nm, max_atoms, rep_size, 3, 99)
     sigma = 3.0
 
-    K_sym = lk.kernel_gaussian_symm(x, q, n, sigma)
-    K_asym = lk.kernel_gaussian(x, x, q, q, n, n, sigma)
+    K_sym = lk.kernel_symm(x, q, n, sigma=sigma)
+    K_asym = lk.kernel(x, q, n, x, q, n, sigma=sigma)
 
     np.testing.assert_allclose(K_sym, K_asym, rtol=1e-12, atol=1e-13)
 
@@ -294,7 +294,7 @@ def test_kernel_gaussian_symm_shape() -> None:
     """Output shape must be (nm, nm)."""
     nm = 4
     x, q, n = _make_symm_dataset(nm, 3, 5, 2, 0)
-    K = lk.kernel_gaussian_symm(x, q, n, 1.0)
+    K = lk.kernel_symm(x, q, n, sigma=1.0)
     assert K.shape == (nm, nm)
 
 
@@ -313,7 +313,7 @@ def test_kernel_gaussian_symm_rfp_matches_reference(seed: int) -> None:
     x, q, n = _make_symm_dataset(nm, max_atoms, rep_size, n_species, seed)
 
     arf_ref = _ref_kernel_gaussian_symm_rfp(x, q, n, sigma)
-    arf_cpp = lk.kernel_gaussian_symm_rfp(x, q, n, sigma)
+    arf_cpp = lk.kernel_symm_rfp(x, q, n, sigma=sigma)
 
     assert arf_cpp.shape == (nm * (nm + 1) // 2,)
     np.testing.assert_allclose(arf_cpp, arf_ref, rtol=1e-12, atol=1e-13)
@@ -324,7 +324,7 @@ def test_kernel_gaussian_symm_rfp_shape(nm: int) -> None:
     """RFP output length must be nm*(nm+1)/2 for various nm (even and odd)."""
     max_atoms, rep_size = 3, 5
     x, q, n = _make_symm_dataset(nm, max_atoms, rep_size, 2, nm)
-    arf = lk.kernel_gaussian_symm_rfp(x, q, n, 1.0)
+    arf = lk.kernel_symm_rfp(x, q, n, sigma=1.0)
     assert arf.shape == (nm * (nm + 1) // 2,)
 
 
@@ -335,8 +335,8 @@ def test_kernel_gaussian_symm_rfp_consistent_with_symm() -> None:
     x, q, n = _make_symm_dataset(nm, max_atoms, rep_size, 3, 2024)
     sigma = 2.0
 
-    K_sym = lk.kernel_gaussian_symm(x, q, n, sigma)
-    arf = lk.kernel_gaussian_symm_rfp(x, q, n, sigma)
+    K_sym = lk.kernel_symm(x, q, n, sigma=sigma)
+    arf = lk.kernel_symm_rfp(x, q, n, sigma=sigma)
 
     # Unpack RFP using the reference logic
     K_unpack = np.zeros((nm, nm), dtype=np.float64)
@@ -358,7 +358,7 @@ def test_kernel_gaussian_symm_rfp_nonneg() -> None:
     """All RFP entries are kernel values and must be non-negative."""
     nm = 5
     x, q, n = _make_symm_dataset(nm, 4, 6, 2, 31)
-    arf = lk.kernel_gaussian_symm_rfp(x, q, n, 1.0)
+    arf = lk.kernel_symm_rfp(x, q, n, sigma=1.0)
     assert np.all(arf >= 0.0)
 
 
@@ -374,9 +374,9 @@ def test_all_three_kernels_agree(nm: int) -> None:
     sigma = 1.5
     x, q, n = _make_symm_dataset(nm, max_atoms, rep_size, n_species, nm * 7)
 
-    K_asym = lk.kernel_gaussian(x, x, q, q, n, n, sigma)
-    K_sym = lk.kernel_gaussian_symm(x, q, n, sigma)
-    arf = lk.kernel_gaussian_symm_rfp(x, q, n, sigma)
+    K_asym = lk.kernel(x, q, n, x, q, n, sigma=sigma)
+    K_sym = lk.kernel_symm(x, q, n, sigma=sigma)
+    arf = lk.kernel_symm_rfp(x, q, n, sigma=sigma)
 
     # Unpack RFP to full matrix
     k = nm // 2
@@ -416,25 +416,25 @@ def test_kernel_gaussian_invalid_sigma_zero() -> None:
     nm = 2
     x1, x2, q1, q2, n1, n2 = _make_dataset(nm, nm, 3, 4, 2, 0)
     with pytest.raises(Exception):
-        lk.kernel_gaussian(x1, x2, q1, q2, n1, n2, sigma=0.0)
+        lk.kernel(x1, q1, n1, x2, q2, n2, sigma=0.0)
 
 
 def test_kernel_gaussian_invalid_sigma_negative() -> None:
     nm = 2
     x1, x2, q1, q2, n1, n2 = _make_dataset(nm, nm, 3, 4, 2, 0)
     with pytest.raises(Exception):
-        lk.kernel_gaussian(x1, x2, q1, q2, n1, n2, sigma=-1.0)
+        lk.kernel(x1, q1, n1, x2, q2, n2, sigma=-1.0)
 
 
 def test_kernel_gaussian_symm_invalid_sigma() -> None:
     nm = 2
     x, q, n = _make_symm_dataset(nm, 3, 4, 2, 0)
     with pytest.raises(Exception):
-        lk.kernel_gaussian_symm(x, q, n, sigma=0.0)
+        lk.kernel_symm(x, q, n, sigma=0.0)
 
 
 def test_kernel_gaussian_symm_rfp_invalid_sigma() -> None:
     nm = 2
     x, q, n = _make_symm_dataset(nm, 3, 4, 2, 0)
     with pytest.raises(Exception):
-        lk.kernel_gaussian_symm_rfp(x, q, n, sigma=0.0)
+        lk.kernel_symm_rfp(x, q, n, sigma=0.0)

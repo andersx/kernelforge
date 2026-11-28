@@ -35,11 +35,7 @@ def linfit(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
 
 from kernelforge.cli import load_ethanol_raw_data
 from kernelforge.representations.fchl19 import generate_with_gradients
-from kernelforge._ext.local_kernels import (
-    kernel_gaussian_hessian,
-    kernel_gaussian_hessian_symm_rfp,
-    kernel_gaussian_jacobian,
-)
+from kernelforge.kernels.local import kernel_hessian, kernel_hessian_symm_rfp, kernel_jacobian_t
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -133,7 +129,7 @@ def main():
     # 2. Build training kernel  —  Hessian, symmetric, RFP packed
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_rfp = kernel_gaussian_hessian_symm_rfp(X_tr, dX_tr, Q_tr, N_tr, SIGMA)
+    K_rfp = kernel_hessian_symm_rfp(X_tr, dX_tr, Q_tr, N_tr, sigma=SIGMA)
     print(f"\n[2] Training kernel (hessian, RFP) built in {time.perf_counter() - t0:.3f}s")
     print(f"    K_rfp length={len(K_rfp)}  ({len(K_rfp) * 8 / 1024**2:.1f} MB)")
     assert len(K_rfp) == ND * (ND + 1) // 2
@@ -165,8 +161,17 @@ def main():
     #    K_hess shape: (N_test*naq, N_train*naq)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_te_hess = kernel_gaussian_hessian(  # (N_test*naq, N_train*naq)
-        X_te, dX_te, X_tr, dX_tr, Q_te, Q_tr, N_te, N_tr, SIGMA
+    K_te_hess = kernel_hessian(
+        # (N_test*naq, N_train*naq)
+        X_te,
+        dX_te,
+        Q_te,
+        N_te,
+        X_tr,
+        dX_tr,
+        Q_tr,
+        N_tr,
+        sigma=SIGMA,
     )
     F_te_pred = (K_te_hess @ alpha).reshape(N_TEST, naq)
     del K_te_hess
@@ -178,8 +183,16 @@ def main():
     #    E_pred[i] = sum_{j,d} K_jt[i, j*naq+d] * alpha[j*naq+d]
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_te_jt = kernel_gaussian_jacobian(  # (N_test, N_train*naq)
-        X_te, X_tr, dX_tr, Q_te, Q_tr, N_te, N_tr, SIGMA
+    K_te_jt = kernel_jacobian_t(
+        # (N_test, N_train*naq)
+        X_te,
+        Q_te,
+        N_te,
+        X_tr,
+        dX_tr,
+        Q_tr,
+        N_tr,
+        sigma=SIGMA,
     )
     E_te_pred = -(
         K_te_jt @ alpha

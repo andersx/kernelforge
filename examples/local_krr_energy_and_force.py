@@ -32,7 +32,7 @@ import numpy as np
 from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
 from kernelforge.representations.fchl19 import generate_with_gradients
-from kernelforge._ext.local_kernels import kernel_gaussian_full, kernel_gaussian_full_symm_rfp
+from kernelforge.kernels.local import kernel_full, kernel_full_symm_rfp
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -142,8 +142,8 @@ def main():
     # 2. Build training kernel  --  full combined, dense square matrix
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    # K_tr = kernel_gaussian_full(X_tr, dX_tr, X_tr, dX_tr, Q_tr, Q_tr, N_tr, N_tr, SIGMA)
-    K_tr = kernel_gaussian_full_symm_rfp(X_tr, dX_tr, Q_tr, N_tr, SIGMA)
+    # K_tr = kernel_full(X_tr, dX_tr, Q_tr, N_tr, X_tr, dX_tr, Q_tr, N_tr, sigma=SIGMA)
+    K_tr = kernel_full_symm_rfp(X_tr, dX_tr, Q_tr, N_tr, sigma=SIGMA)
     print(f"\n[2] Training kernel (full dense) built in {time.perf_counter() - t0:.3f}s")
     print(f"    K_tr shape={K_tr.shape}  ({K_tr.nbytes / 1024**2:.1f} MB)")
 
@@ -182,8 +182,17 @@ def main():
     #    K_pred shape: (BIG_te, BIG_tr)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_pred = kernel_gaussian_full(  # (BIG_te, BIG_tr)
-        X_te, dX_te, X_tr, dX_tr, Q_te, Q_tr, N_te, N_tr, SIGMA
+    K_pred = kernel_full(
+        # (BIG_te, BIG_tr)
+        X_te,
+        dX_te,
+        Q_te,
+        N_te,
+        X_tr,
+        dX_tr,
+        Q_tr,
+        N_tr,
+        sigma=SIGMA,
     )
     y_te_pred = K_pred @ alpha  # (BIG_te,)
     del K_pred
