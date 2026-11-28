@@ -20,7 +20,7 @@ except ImportError:
 _CUDA_RFF_AVAILABLE = False
 try:
     from kernelforge import linalg
-    from kernelforge._ext import cuda_rff_features as _rff_ext
+    from kernelforge._ext import cuda_rff as _rff_ext
 
     _CUDA_RFF_AVAILABLE = True
 except ImportError:
@@ -87,11 +87,15 @@ def _compute_invdist_cuda(
             coords_np[i] = c.astype(np.float32)
         coords_cuda = torch.from_numpy(coords_np).cuda()
         if with_gradients:
-            return _cuda_invdist.inverse_distance_upper_and_jacobian(  # type: ignore[union-attr]
-                coords_cuda, n_atoms, float(eps)
+            return _cuda_invdist.generate_with_gradients(
+                coords_cuda,
+                n_atoms,
+                eps=float(eps),
             )
-        return _cuda_invdist.inverse_distance_upper(  # type: ignore[union-attr]
-            coords_cuda, n_atoms, float(eps)
+        return _cuda_invdist.generate(
+            coords_cuda,
+            n_atoms,
+            eps=float(eps),
         )
 
     X_np, dX_np = _build_repr(coords_list, eps, with_gradients=with_gradients)
@@ -218,8 +222,13 @@ class CudaGlobalRFFModel(BaseModel):
             t0 = _t("Step 4  cho_solve_rfp (CPU) + H2D weights", t0)
             self._y_train = np.array([], dtype=np.float64)
             self._y_pred_train = np.array([], dtype=np.float64)
-            f_pred_cuda = _rff_ext.rff_predict_force(  # type: ignore[union-attr]
-                X_cuda, dX_cuda, W_cuda, b_cuda, weights_cuda, int(self.chunk_size)
+            f_pred_cuda = _rff_ext.predict_force(
+                X_cuda,
+                dX_cuda,
+                W_cuda,
+                b_cuda,
+                weights_cuda,
+                chunk_size=int(self.chunk_size),
             )
             self._f_train = F_flat
             self._f_pred_train = f_pred_cuda.cpu().numpy().astype(np.float64)
@@ -229,20 +238,20 @@ class CudaGlobalRFFModel(BaseModel):
                 msg = "F_flat/Y missing in energy_and_force fit — internal error"
                 raise RuntimeError(msg)
             F_cuda = _to_cuda(F_flat.astype(np.float32))
-            ZtZ_rfp, ZtY = _rff_ext.rff_full_gramian_symm_rfp(  # type: ignore[union-attr]
+            ZtZ_rfp, ZtY = _rff_ext.full_gramian_rfp(
                 X_cuda,
                 dX_cuda,
                 W_cuda,
                 b_cuda,
                 Y_cuda,
                 F_cuda,
-                int(self.chunk_size),
-                int(self.chunk_size),
+                energy_chunk=int(self.chunk_size),
+                force_chunk=int(self.chunk_size),
             )
             t0 = _t("Step 3  rff_full_gramian_symm_rfp (GPU, RFP)", t0)
             rhs = ZtY.unsqueeze(-1)
             t0 = _t("Step 4a build RHS view", t0)
-            info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), float(self.l2))  # type: ignore[union-attr]
+            info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
             if info != 0:
                 msg = (
                     f"rfp_potrf (CudaGlobalRFFModel {mode}): Cholesky factorization failed "
@@ -252,12 +261,21 @@ class CudaGlobalRFFModel(BaseModel):
             _kern_ext.rfp_potrs(ZtZ_rfp, rhs)  # type: ignore[union-attr]
             t0 = _t("Step 4b rfp_potrf + rfp_potrs (GPU)", t0)
             weights_cuda = rhs.squeeze(-1).contiguous()
-            y_pred_cuda = _rff_ext.rff_predict_energy(  # type: ignore[union-attr]
-                X_cuda, W_cuda, b_cuda, weights_cuda, int(self.chunk_size)
+            y_pred_cuda = _rff_ext.predict_energy(
+                X_cuda,
+                W_cuda,
+                b_cuda,
+                weights_cuda,
+                chunk_size=int(self.chunk_size),
             )
             t0 = _t("Step 5a train energy prediction (GPU)", t0)
-            f_pred_cuda = _rff_ext.rff_predict_force(  # type: ignore[union-attr]
-                X_cuda, dX_cuda, W_cuda, b_cuda, weights_cuda, int(self.chunk_size)
+            f_pred_cuda = _rff_ext.predict_force(
+                X_cuda,
+                dX_cuda,
+                W_cuda,
+                b_cuda,
+                weights_cuda,
+                chunk_size=int(self.chunk_size),
             )
             self._f_train = F_flat
             self._f_pred_train = f_pred_cuda.cpu().numpy().astype(np.float64)
@@ -270,13 +288,17 @@ class CudaGlobalRFFModel(BaseModel):
             if Y_cuda is None:
                 msg = "Y_cuda is None in energy_only fit — internal error"
                 raise RuntimeError(msg)
-            ZtZ_rfp, ZtY = _rff_ext.rff_gramian_symm_rfp(  # type: ignore[union-attr]
-                X_cuda, W_cuda, b_cuda, Y_cuda, int(self.chunk_size)
+            ZtZ_rfp, ZtY = _rff_ext.gramian_rfp(
+                X_cuda,
+                W_cuda,
+                b_cuda,
+                Y_cuda,
+                chunk_size=int(self.chunk_size),
             )
             t0 = _t("Step 3  rff_gramian_symm_rfp (GPU, RFP)", t0)
             rhs = ZtY.unsqueeze(-1)
             t0 = _t("Step 4a build RHS view", t0)
-            info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), float(self.l2))  # type: ignore[union-attr]
+            info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
             if info != 0:
                 msg = (
                     f"rfp_potrf (CudaGlobalRFFModel {mode}): Cholesky factorization failed "
@@ -286,8 +308,12 @@ class CudaGlobalRFFModel(BaseModel):
             _kern_ext.rfp_potrs(ZtZ_rfp, rhs)  # type: ignore[union-attr]
             t0 = _t("Step 4b rfp_potrf + rfp_potrs (GPU)", t0)
             weights_cuda = rhs.squeeze(-1).contiguous()
-            y_pred_cuda = _rff_ext.rff_predict_energy(  # type: ignore[union-attr]
-                X_cuda, W_cuda, b_cuda, weights_cuda, int(self.chunk_size)
+            y_pred_cuda = _rff_ext.predict_energy(
+                X_cuda,
+                W_cuda,
+                b_cuda,
+                weights_cuda,
+                chunk_size=int(self.chunk_size),
             )
             t0 = _t("Step 5a train energy prediction (GPU)", t0)
             assert energies is not None  # noqa: S101
@@ -357,21 +383,25 @@ class CudaGlobalRFFModel(BaseModel):
             dX_cuda = None
             t0 = _tp("build invdist repr (GPU)", t0)
         if compute_energy:
-            E_cuda = _rff_ext.rff_predict_energy(  # type: ignore[union-attr]
-                X_cuda, self._W_cuda, self._b_cuda, self._weights_cuda, int(self.chunk_size)
+            E_cuda = _rff_ext.predict_energy(
+                X_cuda,
+                self._W_cuda,
+                self._b_cuda,
+                self._weights_cuda,
+                chunk_size=int(self.chunk_size),
             )
             t0 = _tp("rff_predict_energy (GPU)", t0)
             E_pred: NDArray[np.float64] = E_cuda.cpu().numpy().astype(np.float64)
         else:
             E_pred = np.zeros(len(coords_list), dtype=np.float64)
         if need_gradients:
-            F_cuda = _rff_ext.rff_predict_force(  # type: ignore[union-attr]
+            F_cuda = _rff_ext.predict_force(
                 X_cuda,
                 dX_cuda,
                 self._W_cuda,
                 self._b_cuda,
                 self._weights_cuda,
-                int(self.chunk_size),
+                chunk_size=int(self.chunk_size),
             )
             t0 = _tp("rff_predict_force (GPU)", t0)
             F_pred = F_cuda.cpu().numpy().astype(np.float64)

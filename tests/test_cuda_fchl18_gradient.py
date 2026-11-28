@@ -1,4 +1,4 @@
-"""Tests for cuda_fchl18_kernel.kernel_gaussian_gradient."""
+"""Tests for cuda_fchl18_kernel.kernel_gradient."""
 
 from __future__ import annotations
 
@@ -108,15 +108,15 @@ def test_gradient_matches_cpu_and_jacobian() -> None:
     z1[0, :3] = WATER_Z
 
     G_gpu = (
-        cuda_fchl18_kernel.kernel_gaussian_gradient(
+        cuda_fchl18_kernel.kernel_gradient(
             _to_cuda(x1, torch.float64),
-            _to_cuda(x2, torch.float64),
             _to_i32(n1),
-            _to_i32(n2),
             _to_i32(nn1),
-            _to_i32(nn2),
             _to_cuda(coords1, torch.float64),
             _to_i32(z1),
+            _to_cuda(x2, torch.float64),
+            _to_i32(n2),
+            _to_i32(nn2),
             sigma=SIGMA,
             **KERNEL_ARGS,
         )
@@ -133,15 +133,15 @@ def test_gradient_matches_cpu_and_jacobian() -> None:
         **KERNEL_ARGS,
     )
     J_gpu = (
-        cuda_fchl18_kernel.kernel_gaussian_jacobian(
+        cuda_fchl18_kernel.kernel_jacobian(
             _to_cuda(x1, torch.float64),
-            _to_cuda(x2, torch.float64),
             _to_i32(n1),
-            _to_i32(n2),
             _to_i32(nn1),
-            _to_i32(nn2),
             _to_cuda(coords1, torch.float64),
             _to_i32(z1),
+            _to_cuda(x2, torch.float64),
+            _to_i32(n2),
+            _to_i32(nn2),
             sigma=SIGMA,
             **KERNEL_ARGS,
         )

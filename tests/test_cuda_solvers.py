@@ -1,5 +1,5 @@
-# tests/test_cuda_solvers.py — correctness tests for cuda_solve_svd, cuda_solve_qr,
-# and cuda_solve_gels.
+# tests/test_cuda_solvers.py — correctness tests for the CUDA least-squares solvers
+# (solve_svd, solve_svdr, solve_qr, solve_gels).
 #
 # Compares each solver against numpy.linalg.lstsq for various problem sizes,
 # rank-deficient matrices, and rcond values.
@@ -15,7 +15,7 @@ pytestmark = pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA not 
 
 def _import_solver():
     try:
-        from kernelforge._ext import cuda_solvers
+        from kernelforge._ext import cuda_linalg as cuda_solvers
 
         return cuda_solvers
     except ImportError:
@@ -32,7 +32,7 @@ def _solve_cuda(Z: np.ndarray, y: np.ndarray, rcond: float) -> np.ndarray:
     cs = _import_solver()
     Z_t = torch.from_numpy(Z.astype(np.float32)).clone()
     y_t = torch.from_numpy(y.astype(np.float32))
-    w = cs.cuda_solve_svd(Z_t, y_t, rcond)
+    w = cs.solve_svd(Z_t, y_t, rcond=rcond)
     return w.numpy()
 
 
@@ -138,7 +138,7 @@ class TestTorchTensorInput:
         # Pass tensors already on GPU
         Z_t = torch.from_numpy(Z_np.copy()).cuda()
         y_t = torch.from_numpy(y_np.copy()).cuda()
-        w_gpu = cs.cuda_solve_svd(Z_t, y_t, 0.0).numpy()
+        w_gpu = cs.solve_svd(Z_t, y_t, rcond=0.0).numpy()
 
         w_ref = _solve_np(Z_np.copy(), y_np.copy(), rcond=-1)
         np.testing.assert_allclose(w_gpu, w_ref, rtol=1e-3, atol=1e-4)
@@ -153,7 +153,7 @@ class TestTorchTensorInput:
         # Pass CPU tensors — should be moved to GPU internally
         Z_t = torch.from_numpy(Z_np.copy())
         y_t = torch.from_numpy(y_np.copy())
-        w_gpu = cs.cuda_solve_svd(Z_t, y_t, 0.0).numpy()
+        w_gpu = cs.solve_svd(Z_t, y_t, rcond=0.0).numpy()
 
         w_ref = _solve_np(Z_np.copy(), y_np.copy(), rcond=-1)
         np.testing.assert_allclose(w_gpu, w_ref, rtol=1e-3, atol=1e-4)
@@ -176,7 +176,7 @@ class TestLargeSize:
 
         Z_t = torch.from_numpy(Z_np.copy())
         y_t = torch.from_numpy(y_np.copy())
-        w_gpu = cs.cuda_solve_svd(Z_t, y_t, rcond=1e-6).numpy()
+        w_gpu = cs.solve_svd(Z_t, y_t, rcond=1e-6).numpy()
 
         # Just check shape and no NaNs
         assert w_gpu.shape == (n,)
@@ -195,7 +195,7 @@ def _solve_cuda_qr(Z: np.ndarray, y: np.ndarray) -> np.ndarray:
     cs = _import_solver()
     Z_t = torch.from_numpy(Z.astype(np.float32)).clone()
     y_t = torch.from_numpy(y.astype(np.float32))
-    w = cs.cuda_solve_qr(Z_t, y_t)
+    w = cs.solve_qr(Z_t, y_t)
     return w.numpy()
 
 
@@ -243,7 +243,7 @@ class TestQRSolver:
 
         Z_t = torch.from_numpy(Z_np.copy()).cuda()
         y_t = torch.from_numpy(y_np.copy()).cuda()
-        w_gpu = cs.cuda_solve_qr(Z_t, y_t).numpy()
+        w_gpu = cs.solve_qr(Z_t, y_t).numpy()
 
         w_ref = _solve_np(Z_np.copy(), y_np.copy(), rcond=-1)
         np.testing.assert_allclose(w_gpu, w_ref, rtol=1e-3, atol=1e-4)
@@ -259,7 +259,7 @@ class TestQRSolver:
 
         Z_t = torch.from_numpy(Z_np.copy())
         y_t = torch.from_numpy(y_np.copy())
-        w_gpu = cs.cuda_solve_qr(Z_t, y_t).numpy()
+        w_gpu = cs.solve_qr(Z_t, y_t).numpy()
 
         assert w_gpu.shape == (n,)
         assert not np.any(np.isnan(w_gpu))
@@ -276,7 +276,7 @@ def _solve_cuda_gels(Z: np.ndarray, y: np.ndarray) -> np.ndarray:
     cs = _import_solver()
     Z_t = torch.from_numpy(Z.astype(np.float32)).clone()
     y_t = torch.from_numpy(y.astype(np.float32))
-    w = cs.cuda_solve_gels(Z_t, y_t)
+    w = cs.solve_gels(Z_t, y_t)
     return w.numpy()
 
 
@@ -324,7 +324,7 @@ class TestGelsSolver:
 
         Z_t = torch.from_numpy(Z_np.copy()).cuda()
         y_t = torch.from_numpy(y_np.copy()).cuda()
-        w_gpu = cs.cuda_solve_gels(Z_t, y_t).numpy()
+        w_gpu = cs.solve_gels(Z_t, y_t).numpy()
 
         w_ref = _solve_np(Z_np.copy(), y_np.copy(), rcond=-1)
         np.testing.assert_allclose(w_gpu, w_ref, rtol=1e-3, atol=1e-4)
@@ -340,7 +340,7 @@ class TestGelsSolver:
         # Simulate col-major layout: transpose to (n, m) and pass z_col_major=True.
         Z_col = torch.from_numpy(Z_np.T.copy())
         y_t = torch.from_numpy(y_np.copy())
-        w_gpu = cs.cuda_solve_gels(Z_col, y_t, z_col_major=True).numpy()
+        w_gpu = cs.solve_gels(Z_col, y_t, col_major=True).numpy()
 
         w_ref = _solve_np(Z_np.copy(), y_np.copy(), rcond=-1)
         np.testing.assert_allclose(w_gpu, w_ref, rtol=1e-3, atol=1e-4)
@@ -356,7 +356,7 @@ class TestGelsSolver:
 
         Z_t = torch.from_numpy(Z_np.copy())
         y_t = torch.from_numpy(y_np.copy())
-        w_gpu = cs.cuda_solve_gels(Z_t, y_t).numpy()
+        w_gpu = cs.solve_gels(Z_t, y_t).numpy()
 
         assert w_gpu.shape == (n,)
         assert not np.any(np.isnan(w_gpu))
@@ -375,7 +375,7 @@ def _solve_cuda_svdr(
     cs = _import_solver()
     Z_t = torch.from_numpy(Z.astype(np.float32)).clone()
     y_t = torch.from_numpy(y.astype(np.float32))
-    w = cs.cuda_solve_svdr(Z_t, y_t, rcond, k, p, niters)
+    w = cs.solve_svdr(Z_t, y_t, rcond=rcond, k=k, p=p, niters=niters)
     return w.numpy()
 
 
@@ -424,12 +424,20 @@ class TestSvdrSolver:
 
         k, p = 40, 10
 
-        w_row = cs.cuda_solve_svdr(
-            torch.from_numpy(Z_np.copy()), torch.from_numpy(y_np.copy()), 0.0, k, p, 2, False
+        w_row = cs.solve_svdr(
+            torch.from_numpy(Z_np.copy()),
+            torch.from_numpy(y_np.copy()),
+            rcond=0.0,
+            k=k,
+            p=p,
+            niters=2,
+            col_major=False,
         ).numpy()
 
         Z_col = torch.from_numpy(Z_np.T.copy())
-        w_col = cs.cuda_solve_svdr(Z_col, torch.from_numpy(y_np.copy()), 0.0, k, p, 2, True).numpy()
+        w_col = cs.solve_svdr(
+            Z_col, torch.from_numpy(y_np.copy()), rcond=0.0, k=k, p=p, niters=2, col_major=True
+        ).numpy()
 
         np.testing.assert_allclose(w_row, w_col, rtol=1e-5, atol=1e-5)
 
@@ -458,7 +466,7 @@ class TestSvdrSolver:
         Z_t = torch.from_numpy(rng.standard_normal((m, n)).astype(np.float32))
         y_t = torch.from_numpy(rng.standard_normal(m).astype(np.float32))
         with pytest.raises(Exception):
-            cs.cuda_solve_svdr(Z_t, y_t, 0.0, n + 1, 0, 0)
+            cs.solve_svdr(Z_t, y_t, rcond=0.0, k=n + 1, p=0, niters=0)
 
     def test_invalid_k_plus_p(self) -> None:
         """k+p > n should raise."""
@@ -468,7 +476,7 @@ class TestSvdrSolver:
         Z_t = torch.from_numpy(rng.standard_normal((m, n)).astype(np.float32))
         y_t = torch.from_numpy(rng.standard_normal(m).astype(np.float32))
         with pytest.raises(Exception):
-            cs.cuda_solve_svdr(Z_t, y_t, 0.0, 45, 10, 0)  # 45+10=55 > 50
+            cs.solve_svdr(Z_t, y_t, rcond=0.0, k=45, p=10, niters=0)  # 45+10=55 > 50
 
     def test_output_shape(self) -> None:
         """Output shape must be (n,)."""
@@ -496,7 +504,7 @@ class TestSvdrSolver:
 
         Z_t = torch.from_numpy(Z_np.copy())
         y_t = torch.from_numpy(y_np.copy())
-        w = cs.cuda_solve_svdr(Z_t, y_t, 0.0, k, p, 2).numpy()
+        w = cs.solve_svdr(Z_t, y_t, rcond=0.0, k=k, p=p, niters=2).numpy()
 
         assert w.shape == (n,)
         assert not np.any(np.isnan(w))

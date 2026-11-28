@@ -11,7 +11,7 @@ Run with:
 Architecture notes
 ------------------
 CudaGlobalKRRModel trains using:
-  - GPU float32 kernel assembly  (cuda_global_kernels.kernel_gaussian_full_symm)
+  - GPU float32 kernel assembly  (cuda_global_kernels.kernel_full_symm)
   - CPU float64 Cholesky solve   (linalg.solve_cholesky)
   - GPU float32 contracted matvec for inference
 
@@ -411,8 +411,10 @@ def test_predict_torch() -> None:
     n_atoms = te[0].shape[0]
     coords_np = np.stack([c.astype(np.float32) for c in te], axis=0)  # (N_test, n_atoms, 3)
     coords_cuda = torch.from_numpy(np.ascontiguousarray(coords_np)).cuda()
-    X_cuda, dX_cuda = cuda_invdist_repr.inverse_distance_upper_and_jacobian(
-        coords_cuda, n_atoms, model.eps
+    X_cuda, dX_cuda = cuda_invdist_repr.generate_with_gradients(
+        coords_cuda,
+        n_atoms,
+        eps=model.eps,
     )
 
     E_t, F_t = model.predict_torch(X_cuda, dX_cuda)
@@ -471,7 +473,7 @@ def test_kernel_gaussian_full_symm_shape() -> None:
     X = torch.randn(N, M).cuda().float()
     dX = torch.randn(N, D, M).cuda().float()
 
-    K = cuda_global_kernels.kernel_gaussian_full_symm(X, dX, 2.0)
+    K = cuda_global_kernels.kernel_full_symm(X, dX, sigma=2.0)
 
     full = N * (1 + D)
     assert K.shape == (full, full)
@@ -500,8 +502,13 @@ def test_kernel_gaussian_full_matvec_shape() -> None:
     alpha_E = torch.randn(N_t).cuda().float()
     alpha_desc_F = torch.randn(N_t, M).cuda().float()
 
-    E, F = cuda_global_kernels.kernel_gaussian_full_matvec(
-        X_q, dX_q, X_t, alpha_E, alpha_desc_F, 2.0
+    E, F = cuda_global_kernels.kernel_full_matvec(
+        X_q,
+        dX_q,
+        X_t,
+        alpha_E,
+        alpha_desc_F,
+        sigma=2.0,
     )
 
     assert E.shape == (N_q,)
@@ -525,7 +532,7 @@ def test_kernel_gaussian_symm_rfp_cuda_vs_cpu(n: int, sigma: float, seed: int) -
     K[i,j] = exp(-||X_i - X_j||^2 / (2*sigma^2)) in float64, stored in RFP
     format (TRANSR='N', UPLO='U', the linalg default).
 
-    The CUDA function (cuda_global_kernels.kernel_gaussian_symm_rfp) must
+    The CUDA function (cuda_global_kernels.kernel_symm_rfp) must
     produce the same values in float32, stored in the same RFP convention.
 
     Both packed buffers are unpacked via linalg.rfp_to_full and symmetrised
@@ -545,7 +552,7 @@ def test_kernel_gaussian_symm_rfp_cuda_vs_cpu(n: int, sigma: float, seed: int) -
 
     # --- CUDA (float32) ---
     X_f32 = torch.tensor(X_f64, dtype=torch.float32).cuda()
-    K_rfp_cuda = cuda_global_kernels.kernel_gaussian_symm_rfp(X_f32, sigma)
+    K_rfp_cuda = cuda_global_kernels.kernel_symm_rfp(X_f32, sigma=sigma)
     assert K_rfp_cuda.shape == (n * (n + 1) // 2,)
     assert K_rfp_cuda.dtype == torch.float32
 
@@ -599,7 +606,7 @@ def test_kernel_gaussian_symm_rfp_norms_step(n: int) -> None:
     # Build X = first n columns of the n*n identity (each col has norm 1)
     X_f32 = torch.eye(n, dtype=torch.float32).cuda()  # shape (n, n)
 
-    K_rfp_cuda = cuda_global_kernels.kernel_gaussian_symm_rfp(X_f32, sigma)
+    K_rfp_cuda = cuda_global_kernels.kernel_symm_rfp(X_f32, sigma=sigma)
     K_rfp_np = K_rfp_cuda.cpu().numpy().astype(np.float64)
     K_tri = linalg.rfp_to_full(K_rfp_np, n)
     K = np.tril(K_tri) + np.tril(K_tri, -1).T
@@ -638,7 +645,7 @@ def test_kernel_gaussian_full_symm_rfp_shape(n: int, d: int, m: int) -> None:
     X = torch.tensor(rng.standard_normal((n, m)), dtype=torch.float32).cuda()
     dX = torch.tensor(rng.standard_normal((n, d, m)), dtype=torch.float32).cuda()
 
-    K_rfp = cuda_global_kernels.kernel_gaussian_full_symm_rfp(X, dX, sigma=1.0)
+    K_rfp = cuda_global_kernels.kernel_full_symm_rfp(X, dX, sigma=1.0)
 
     BIG = n * (1 + d)
     expected_len = BIG * (BIG + 1) // 2
@@ -675,11 +682,11 @@ def test_kernel_gaussian_full_symm_rfp_cuda_vs_dense(
     dX = torch.tensor(dX_np).cuda()
 
     # --- Dense reference (fully symmetric, both triangles) ---
-    K_dense = cuda_global_kernels.kernel_gaussian_full_symm(X, dX, sigma)
+    K_dense = cuda_global_kernels.kernel_full_symm(X, dX, sigma=sigma)
     K_dense_np = K_dense.cpu().numpy().astype(np.float64)
 
     # --- RFP result ---
-    K_rfp = cuda_global_kernels.kernel_gaussian_full_symm_rfp(X, dX, sigma)
+    K_rfp = cuda_global_kernels.kernel_full_symm_rfp(X, dX, sigma=sigma)
     K_rfp_np = K_rfp.cpu().numpy().astype(np.float64)
 
     BIG = n * (1 + d)

@@ -128,13 +128,17 @@ def _compute_invdist_cuda(
         coords_cuda = torch.from_numpy(coords_np).cuda()
 
         if with_gradients:
-            X_cuda, dX_cuda = _cuda_invdist.inverse_distance_upper_and_jacobian(  # type: ignore[union-attr]
-                coords_cuda, n_atoms, float(eps)
+            X_cuda, dX_cuda = _cuda_invdist.generate_with_gradients(
+                coords_cuda,
+                n_atoms,
+                eps=float(eps),
             )
             return X_cuda, dX_cuda
         else:
-            X_cuda = _cuda_invdist.inverse_distance_upper(  # type: ignore[union-attr]
-                coords_cuda, n_atoms, float(eps)
+            X_cuda = _cuda_invdist.generate(
+                coords_cuda,
+                n_atoms,
+                eps=float(eps),
             )
             return X_cuda, None
     else:
@@ -250,14 +254,15 @@ class CudaGlobalKRRModel(BaseModel):
             t0 = _t("Step 1  build invdist repr (GPU)", t0)
 
             # Step 2: RFP kernel on GPU (float32)
-            K_rfp = _ext.kernel_gaussian_symm_rfp(  # type: ignore[union-attr]
-                X_cuda, float(self.sigma)
+            K_rfp = _ext.kernel_symm_rfp(
+                X_cuda,
+                sigma=float(self.sigma),
             )
             del X_cuda
             t0 = _t("Step 2  kernel_gaussian_symm_rfp (GPU)", t0)
 
             # Step 3: in-place Cholesky + triangular solve (GPU float32)
-            info = _ext.rfp_potrf(K_rfp, N, float(self.l2))  # type: ignore[union-attr]
+            info = _ext.rfp_potrf(K_rfp, N, l2=float(self.l2))  # type: ignore[union-attr]
             if info != 0:
                 # Float32 factorisation failed — fall back to CPU float64
                 del K_rfp
@@ -356,13 +361,15 @@ class CudaGlobalKRRModel(BaseModel):
 
         # ---- Step 2: build K_full RFP on GPU (float32) ----
         BIG = N * (1 + D)
-        K_rfp = _ext.kernel_gaussian_full_symm_rfp(  # type: ignore[union-attr]
-            X_cuda, dX_cuda, float(self.sigma)
+        K_rfp = _ext.kernel_full_symm_rfp(
+            X_cuda,
+            dX_cuda,
+            sigma=float(self.sigma),
         )
         t0 = _t("Step 2  kernel_gaussian_full_symm_rfp (GPU)", t0)
 
         # ---- Step 3: GPU RFP Cholesky solve (float32) ----
-        info = _ext.rfp_potrf(K_rfp, BIG, float(self.l2))  # type: ignore[union-attr]
+        info = _ext.rfp_potrf(K_rfp, BIG, l2=float(self.l2))  # type: ignore[union-attr]
         if info != 0:
             del K_rfp
             raise RuntimeError(
@@ -546,13 +553,13 @@ class CudaGlobalKRRModel(BaseModel):
                 raise RuntimeError(msg)
             t0 = _tp("build invdist repr (GPU)", t0)
 
-            E_cuda, F_cuda = _ext.kernel_gaussian_full_matvec(  # type: ignore[union-attr]
+            E_cuda, F_cuda = _ext.kernel_full_matvec(
                 X_te_cuda,
                 dX_te_cuda,
                 self._X_train_cuda,
                 self._alpha_E_cuda,
                 self._alpha_desc_F_cuda,
-                float(self.sigma),
+                sigma=float(self.sigma),
             )
             t0 = _tp("kernel_gaussian_full_matvec (GPU)", t0)
 
@@ -620,13 +627,13 @@ class CudaGlobalKRRModel(BaseModel):
             )
             raise RuntimeError(msg)
 
-        return _ext.kernel_gaussian_full_matvec(  # type: ignore[union-attr]
+        return _ext.kernel_full_matvec(
             X_te,
             dX_te,
             self._X_train_cuda,
             self._alpha_E_cuda,
             self._alpha_desc_F_cuda,
-            float(self.sigma),
+            sigma=float(self.sigma),
         )
 
     # ------------------------------------------------------------------

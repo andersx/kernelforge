@@ -145,25 +145,25 @@ def _compute_fchl19_cuda(
 
     if with_gradients:
         fchl19_grad_fn = (
-            _cuda_fchl19.generate_fchl_acsf_and_gradients_md_single
+            _cuda_fchl19._generate_with_gradients_md_single
             if nm == 1 and not deterministic
-            else _cuda_fchl19.generate_fchl_acsf_and_gradients
+            else _cuda_fchl19.generate_with_gradients
         )
         X_cuda, dX5_cuda = fchl19_grad_fn(
             coords_cuda,
             Q_idx_cuda,
             N_cuda,
-            nelements=len(elements),
+            n_elements=len(elements),
             deterministic=deterministic,
             **repr_params,
         )
         dX_cuda = dX5_cuda.reshape(nm, max_atoms, X_cuda.shape[2], max_atoms * 3).contiguous()
     else:
-        X_cuda = _cuda_fchl19.generate_fchl_acsf(
+        X_cuda = _cuda_fchl19.generate(
             coords_cuda,
             Q_idx_cuda,
             N_cuda,
-            nelements=len(elements),
+            len(elements),
             deterministic=deterministic,
             **repr_params,
         )
@@ -639,15 +639,18 @@ class CudaLocalKRRModel(BaseModel):
             from kernelforge._ext import cuda_global_kernels as _gext
 
             assert energies is not None  # noqa: S101
-            K_rfp = _ext.kernel_gaussian_symm_rfp(  # type: ignore[union-attr]
-                X_cuda, Q_cuda, N_cuda, float(self.sigma)
+            K_rfp = _ext.kernel_symm_rfp(
+                X_cuda,
+                Q_cuda,
+                N_cuda,
+                sigma=float(self.sigma),
             )
             t0 = _t("Step 3  kernel_gaussian_symm_rfp (GPU, RFP)", t0)
 
             rhs_gpu = torch.from_numpy(energies.astype(np.float32)).cuda().unsqueeze(-1)
             t0 = _t("Step 4a build RHS + H2D", t0)
 
-            info = _gext.rfp_potrf(K_rfp, nm, float(self.l2))
+            info = _gext.rfp_potrf(K_rfp, nm, l2=float(self.l2))
             if info == 0:
                 # In-place triangular solve: rhs_gpu ← L⁻ᵀ L⁻¹ rhs_gpu
                 _gext.rfp_potrs(K_rfp, rhs_gpu)
@@ -712,8 +715,12 @@ class CudaLocalKRRModel(BaseModel):
             assert forces is not None  # noqa: S101
             from kernelforge._ext import cuda_global_kernels as _gext
 
-            K_rfp = _ext.kernel_gaussian_full_symm_rfp(  # type: ignore[union-attr]
-                X_cuda, dX_cuda, Q_cuda, N_cuda, float(self.sigma)
+            K_rfp = _ext.kernel_full_symm_rfp(
+                X_cuda,
+                dX_cuda,
+                Q_cuda,
+                N_cuda,
+                sigma=float(self.sigma),
             )
             t0 = _t("Step 3  kernel_gaussian_full_symm_rfp (GPU, RFP)", t0)
 
@@ -723,7 +730,7 @@ class CudaLocalKRRModel(BaseModel):
             rhs_gpu = torch.from_numpy(rhs_f32).cuda().unsqueeze(-1)
             t0 = _t("Step 4a build RHS + H2D", t0)
 
-            info = _gext.rfp_potrf(K_rfp, BIG, float(self.l2))
+            info = _gext.rfp_potrf(K_rfp, BIG, l2=float(self.l2))
             if info != 0:
                 raise RuntimeError(
                     f"GPU float32 RFP Cholesky failed (info={info}); "
@@ -740,8 +747,10 @@ class CudaLocalKRRModel(BaseModel):
             t0 = _t("Step 4b rfp_potrf + rfp_potrs (GPU)", t0)
 
             alpha_F_cuda = alpha_f32_gpu[nm:]
-            alpha_desc_F_cuda = _ext.compute_alpha_desc(  # type: ignore[union-attr]
-                dX_cuda, N_cuda, alpha_F_cuda
+            alpha_desc_F_cuda = _ext.compute_alpha_desc(
+                dX_cuda,
+                N_cuda,
+                alpha_F_cuda,
             )
             t0 = _t("Step 5  compute_alpha_desc (GPU)", t0)
 
@@ -785,7 +794,7 @@ class CudaLocalKRRModel(BaseModel):
             return
         import torch  # noqa: F401 — ensure torch is available
 
-        norms_t, S_adF, alpha_E_t, combined_t = _ext.precompute_train(  # type: ignore[union-attr]
+        norms_t, S_adF, alpha_E_t, combined_t = _ext._precompute_train(
             self._X_train_cuda,
             self._Q_train_cuda,
             self._N_train_cuda,
@@ -885,7 +894,7 @@ class CudaLocalKRRModel(BaseModel):
         dX_buf.copy_(dX_q)
         Q_buf.copy_(Q_q)
 
-        _ext.kernel_gaussian_full_matvec_cached_graph_with_offsets(  # type: ignore[union-attr]
+        _ext._kernel_full_matvec_cached_graph_with_offsets(
             X_buf,
             dX_buf,
             Q_buf,
@@ -910,7 +919,7 @@ class CudaLocalKRRModel(BaseModel):
         torch.cuda.synchronize()
         graph = torch.cuda.CUDAGraph()
         with torch.cuda.graph(graph):
-            _ext.kernel_gaussian_full_matvec_cached_graph_with_offsets(  # type: ignore[union-attr]
+            _ext._kernel_full_matvec_cached_graph_with_offsets(
                 X_buf,
                 dX_buf,
                 Q_buf,
@@ -1084,14 +1093,14 @@ class CudaLocalKRRModel(BaseModel):
         if mode == "energy_only":
             # Fast energy-only predict: K_EE_test @ alpha (no dX, no matvec)
             if compute_energy:
-                K_EE_test = _ext.kernel_gaussian_rect(  # type: ignore[union-attr]
+                K_EE_test = _ext.kernel(
                     X_te_cuda,
                     Q_te_cuda,
                     N_te_cuda,
                     self._X_train_cuda,
                     self._Q_train_cuda,
                     self._N_train_cuda,
-                    float(self.sigma),
+                    sigma=float(self.sigma),
                 )
                 E_cuda = K_EE_test @ self._alpha_E_cuda
                 t0 = _tp("kernel_gaussian_rect + E = K@alpha (GPU)", t0)
@@ -1116,7 +1125,7 @@ class CudaLocalKRRModel(BaseModel):
                 E_cuda = graph_state["E_buf"]
                 F_cuda = graph_state["F_buf"]
             else:
-                E_cuda, F_cuda = _ext.kernel_gaussian_full_matvec_cached(  # type: ignore[union-attr]
+                E_cuda, F_cuda = _ext._kernel_full_matvec_cached(
                     X_te_cuda,
                     dX_te_cuda,
                     Q_te_cuda,

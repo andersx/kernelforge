@@ -123,8 +123,12 @@ def _gpu_rep_grad(
     coords: NDArray[np.float64], z: NDArray[np.int32], elements: list[int], device: Any
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     coords_gpu, Q_gpu, N_gpu = _build_gpu_batch([coords], [z], elements, device)
-    rep, grad = cuda_fchl19_repr.generate_fchl_acsf_and_gradients(
-        coords_gpu, Q_gpu, N_gpu, nelements=len(elements), **_DEFAULTS
+    rep, grad = cuda_fchl19_repr.generate_with_gradients(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
+        **_DEFAULTS,
     )
     return rep[0].cpu().numpy().astype(np.float64), grad[
         0, : len(z), :, : len(z), :
@@ -135,8 +139,12 @@ def _gpu_rep_grad_md_single(
     coords: NDArray[np.float64], z: NDArray[np.int32], elements: list[int], device: Any
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     coords_gpu, Q_gpu, N_gpu = _build_gpu_batch([coords], [z], elements, device)
-    rep, grad = cuda_fchl19_repr.generate_fchl_acsf_and_gradients_md_single(
-        coords_gpu, Q_gpu, N_gpu, nelements=len(elements), **_DEFAULTS
+    rep, grad = cuda_fchl19_repr._generate_with_gradients_md_single(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
+        **_DEFAULTS,
     )
     return rep[0].cpu().numpy().astype(np.float64), grad[
         0, : len(z), :, : len(z), :
@@ -148,8 +156,12 @@ def test_grad_output_shape_single_molecule(gpu_device: Any) -> None:
     elements = [1, 8]
     coords_gpu, Q_gpu, N_gpu = _build_gpu_batch([coords], [z], elements, gpu_device)
 
-    rep, grad = cuda_fchl19_repr.generate_fchl_acsf_and_gradients(
-        coords_gpu, Q_gpu, N_gpu, nelements=len(elements), **_DEFAULTS
+    rep, grad = cuda_fchl19_repr.generate_with_gradients(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
+        **_DEFAULTS,
     )
 
     assert rep.shape == (1, 3, 168)
@@ -208,8 +220,12 @@ def test_grad_padded_slots_zeroed(gpu_device: Any) -> None:
     elements = [1, 6, 8]
     coords_gpu, Q_gpu, N_gpu = _build_gpu_batch([c1, c2], [z1, z2], elements, gpu_device)
 
-    rep, grad = cuda_fchl19_repr.generate_fchl_acsf_and_gradients(
-        coords_gpu, Q_gpu, N_gpu, nelements=len(elements), **_DEFAULTS
+    rep, grad = cuda_fchl19_repr.generate_with_gradients(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
+        **_DEFAULTS,
     )
     rep_cpu = rep.cpu().numpy()
     grad_cpu = grad.cpu().numpy()
@@ -227,8 +243,12 @@ def test_grad_correctness_small_mols_mini(gpu_device: Any) -> None:
     elements = [1, 6, 7, 8]
     coords_gpu, Q_gpu, N_gpu = _build_gpu_batch(coords_list, z_list, elements, gpu_device)
 
-    got_rep_batch, got_grad_batch = cuda_fchl19_repr.generate_fchl_acsf_and_gradients(
-        coords_gpu, Q_gpu, N_gpu, nelements=len(elements), **_DEFAULTS
+    got_rep_batch, got_grad_batch = cuda_fchl19_repr.generate_with_gradients(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
+        **_DEFAULTS,
     )
     got_rep_batch_np = got_rep_batch.cpu().numpy().astype(np.float64)
     got_grad_batch_np = got_grad_batch.cpu().numpy().astype(np.float64)

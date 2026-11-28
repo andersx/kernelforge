@@ -11,10 +11,10 @@ Run with:
 Architecture notes
 ------------------
 CudaLocalKRRModel trains using:
-  - GPU float32 local kernel assembly  (cuda_local_kernels.kernel_gaussian_full_symm)
+  - GPU float32 local kernel assembly  (cuda_local_kernels.kernel_full_symm)
   - GPU float64 Cholesky solve         (torch.linalg.cholesky)
   - GPU float32 alpha_desc             (cuda_local_kernels.compute_alpha_desc)
-  - GPU float32 contracted matvec      (cuda_local_kernels.kernel_gaussian_full_matvec)
+  - GPU float32 contracted matvec      (cuda_local_kernels.kernel_full_matvec)
 """
 
 from __future__ import annotations
@@ -497,7 +497,7 @@ def test_kernel_gaussian_full_symm_shape() -> None:
     Q_cuda = torch.from_numpy(_Q_krr.astype(np.int32)).cuda()
     N_cuda = torch.from_numpy(N.astype(np.int32)).cuda()
 
-    K = cuda_local_kernels.kernel_gaussian_full_symm(X_cuda, dX_cuda, Q_cuda, N_cuda, 2.0)
+    K = cuda_local_kernels.kernel_full_symm(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma=2.0)
 
     assert K.shape == (BIG, BIG), f"Expected ({BIG},{BIG}), got {K.shape}"
     assert K.device.type == "cuda"
@@ -544,7 +544,7 @@ def test_kernel_gaussian_full_symm_matches_cpu_small_case() -> None:
     Q_cuda = torch.from_numpy(Q.astype(np.int32)).cuda()
     N_cuda = torch.from_numpy(N.astype(np.int32)).cuda()
 
-    K_cuda = cuda_local_kernels.kernel_gaussian_full_symm(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma)
+    K_cuda = cuda_local_kernels.kernel_full_symm(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma=sigma)
     K_cuda_np = K_cuda.cpu().numpy().astype(np.float64)
 
     np.testing.assert_allclose(K_cuda_np, K_cpu, rtol=2e-5, atol=3e-6)
@@ -605,7 +605,7 @@ def test_kernel_gaussian_symm_matches_cpu_on_repeated_labels() -> None:
     Q_cuda = torch.from_numpy(Q.astype(np.int32)).cuda()
     N_cuda = torch.from_numpy(N.astype(np.int32)).cuda()
 
-    K_cuda = cuda_local_kernels.kernel_gaussian_symm(X_cuda, Q_cuda, N_cuda, sigma)
+    K_cuda = cuda_local_kernels.kernel_symm(X_cuda, Q_cuda, N_cuda, sigma=sigma)
     K_cuda_np = K_cuda.cpu().numpy().astype(np.float64)
 
     np.testing.assert_allclose(K_cuda_np, K_cpu, rtol=1e-5, atol=1e-5)
@@ -646,11 +646,11 @@ def test_kernel_gaussian_symm_rfp_vs_dense(nm: int, max_atoms: int, rep: int, si
     N_cuda = torch.from_numpy(N).cuda()
 
     # --- Dense reference ---
-    K_dense = cuda_local_kernels.kernel_gaussian_symm(X_cuda, Q_cuda, N_cuda, sigma)
+    K_dense = cuda_local_kernels.kernel_symm(X_cuda, Q_cuda, N_cuda, sigma=sigma)
     K_dense_np = K_dense.cpu().numpy().astype(np.float64)
 
     # --- RFP ---
-    K_rfp = cuda_local_kernels.kernel_gaussian_symm_rfp(X_cuda, Q_cuda, N_cuda, sigma)
+    K_rfp = cuda_local_kernels.kernel_symm_rfp(X_cuda, Q_cuda, N_cuda, sigma=sigma)
     assert K_rfp.shape == (nm * (nm + 1) // 2,), (
         f"Expected shape ({nm * (nm + 1) // 2},), got {K_rfp.shape}"
     )
@@ -685,7 +685,7 @@ def test_kernel_gaussian_full_symm_rfp_vs_cpu() -> None:
     Convention reminder:
       - CPU local_kernels.kernel_full_symm_rfp uses TRANSR='N', UPLO='L'
         (unpack with linalg.rfp_to_full(...)).
-      - GPU cuda_local_kernels.kernel_gaussian_full_symm_rfp uses TRANSR='N',
+      - GPU cuda_local_kernels.kernel_full_symm_rfp uses TRANSR='N',
         UPLO='L' on the device but is unpacked with uplo='U', transr='N'
         (matches the convention used elsewhere in the test suite).
     """
@@ -719,8 +719,12 @@ def test_kernel_gaussian_full_symm_rfp_vs_cpu() -> None:
     Q_cuda = torch.from_numpy(Q_np.astype(np.int32)).cuda()
     N_cuda = torch.from_numpy(N_np.astype(np.int32)).cuda()
 
-    K_rfp_gpu = cuda_local_kernels.kernel_gaussian_full_symm_rfp(
-        X_cuda, dX_cuda, Q_cuda, N_cuda, sigma
+    K_rfp_gpu = cuda_local_kernels.kernel_full_symm_rfp(
+        X_cuda,
+        dX_cuda,
+        Q_cuda,
+        N_cuda,
+        sigma=sigma,
     )
     assert K_rfp_gpu.shape == (BIG * (BIG + 1) // 2,)
     assert K_rfp_gpu.dtype == torch.float32
@@ -775,7 +779,7 @@ def test_kernel_gaussian_full_matvec_shape() -> None:
     alpha_E = torch.randn(nm_t, dtype=torch.float32, device="cuda")
     alpha_desc_F = torch.randn(nm_t, X.shape[1], X.shape[2], dtype=torch.float32, device="cuda")
 
-    E, F = cuda_local_kernels.kernel_gaussian_full_matvec(
+    E, F = cuda_local_kernels.kernel_full_matvec(
         X_q,
         dX_q,
         Q_q,
@@ -785,7 +789,7 @@ def test_kernel_gaussian_full_matvec_shape() -> None:
         N_t,
         alpha_E,
         alpha_desc_F,
-        2.0,
+        sigma=2.0,
     )
 
     assert E.shape == (nm_q,), f"Expected ({nm_q},), got {E.shape}"

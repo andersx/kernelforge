@@ -146,15 +146,15 @@ def _gpu_full(coords_A, z_A, coords_B, z_B, dtype):
     x1, n1, nn1, c1, z1, d_a = _prep_side(coords_A, z_A, dtype)
     x2, n2, nn2, c2, z2, d_b = _prep_side(coords_B, z_B, dtype)
     return (
-        cuda_fchl18_kernel.kernel_gaussian_full(
+        cuda_fchl18_kernel.kernel_full(
             x1,
-            x2,
             n1,
-            n2,
             nn1,
-            nn2,
             c1,
             z1,
+            x2,
+            n2,
+            nn2,
             c2,
             z2,
             sigma=SIGMA,
@@ -198,8 +198,19 @@ def test_full_matches_cpu_f64_atm() -> None:
 
     x1, n1, nn1, c1, z1, d_a = _prep_side(coords_A, z_A, torch.float64)
     x2, n2, nn2, c2, z2, d_b = _prep_side(coords_B, z_B, torch.float64)
-    K_gpu = cuda_fchl18_kernel.kernel_gaussian_full(
-        x1, x2, n1, n2, nn1, nn2, c1, z1, c2, z2, sigma=SIGMA, **args
+    K_gpu = cuda_fchl18_kernel.kernel_full(
+        x1,
+        n1,
+        nn1,
+        c1,
+        z1,
+        x2,
+        n2,
+        nn2,
+        c2,
+        z2,
+        sigma=SIGMA,
+        **args,
     )
     K_cpu = cpu_kernel.kernel_full(coords_A, z_A, coords_B, z_B, sigma=SIGMA, **args)
 
@@ -220,27 +231,56 @@ def test_full_blocks_match_standalone() -> None:
     x2, n2, nn2, c2, z2, _ = _prep_side(coords_B, z_B, torch.float64)
 
     EE = (
-        cuda_fchl18_kernel.kernel_gaussian(x1, x2, n1, n2, nn1, nn2, sigma=SIGMA, **KERNEL_ARGS)
+        cuda_fchl18_kernel.kernel(x1, n1, nn1, x2, n2, nn2, sigma=SIGMA, **KERNEL_ARGS)
         .cpu()
         .numpy()
     )
     FE = (
-        cuda_fchl18_kernel.kernel_gaussian_jacobian(
-            x1, x2, n1, n2, nn1, nn2, c1, z1, sigma=SIGMA, **KERNEL_ARGS
+        cuda_fchl18_kernel.kernel_jacobian(
+            x1,
+            n1,
+            nn1,
+            c1,
+            z1,
+            x2,
+            n2,
+            nn2,
+            sigma=SIGMA,
+            **KERNEL_ARGS,
         )
         .cpu()
         .numpy()
     )
     EF = (
-        cuda_fchl18_kernel.kernel_gaussian_jacobian_t(
-            x2, x1, n2, n1, nn2, nn1, c2, z2, sigma=SIGMA, **KERNEL_ARGS
+        cuda_fchl18_kernel.kernel_jacobian_t(
+            x1,
+            n1,
+            nn1,
+            x2,
+            n2,
+            nn2,
+            c2,
+            z2,
+            sigma=SIGMA,
+            **KERNEL_ARGS,
         )
         .cpu()
         .numpy()
     )
     FF = (
-        cuda_fchl18_kernel.kernel_gaussian_hessian(
-            x1, x2, n1, n2, nn1, nn2, c1, z1, c2, z2, sigma=SIGMA, **KERNEL_ARGS
+        cuda_fchl18_kernel.kernel_hessian(
+            x1,
+            n1,
+            nn1,
+            c1,
+            z1,
+            x2,
+            n2,
+            nn2,
+            c2,
+            z2,
+            sigma=SIGMA,
+            **KERNEL_ARGS,
         )
         .cpu()
         .numpy()
@@ -263,7 +303,7 @@ def test_full_symm_matches_cpu_and_asym() -> None:
     nm = len(coords)
 
     K_symm = (
-        cuda_fchl18_kernel.kernel_gaussian_full_symm(x, n, nn, c, z, sigma=SIGMA, **KERNEL_ARGS)
+        cuda_fchl18_kernel.kernel_full_symm(x, n, nn, c, z, sigma=SIGMA, **KERNEL_ARGS)
         .cpu()
         .numpy()
     )
@@ -285,12 +325,12 @@ def test_full_symm_rfp_unpacks() -> None:
     BIG = nm + D
 
     K_symm = (
-        cuda_fchl18_kernel.kernel_gaussian_full_symm(x, n, nn, c, z, sigma=SIGMA, **KERNEL_ARGS)
+        cuda_fchl18_kernel.kernel_full_symm(x, n, nn, c, z, sigma=SIGMA, **KERNEL_ARGS)
         .cpu()
         .numpy()
     )
     rfp = (
-        cuda_fchl18_kernel.kernel_gaussian_full_symm_rfp(x, n, nn, c, z, sigma=SIGMA, **KERNEL_ARGS)
+        cuda_fchl18_kernel.kernel_full_symm_rfp(x, n, nn, c, z, sigma=SIGMA, **KERNEL_ARGS)
         .cpu()
         .numpy()
     )

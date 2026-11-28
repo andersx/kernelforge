@@ -744,148 +744,153 @@ void kernel_gaussian_full_matvec_cached_graph_with_offsets_local(
 // ---------------------------------------------------------------------------
 
 PYBIND11_MODULE(cuda_local_kernels, m) {
-    m.doc() = R"doc(
-CUDA-accelerated Gaussian kernel functions for local (FCHL19) molecular descriptors.
-
-Mirrors the CPU ``local_kernels`` module but operates on CUDA (GPU) tensors.
-All functions accept and return ``torch.Tensor`` objects on the same CUDA device.
-
-Functions
----------
-kernel_gaussian_full_symm(X, dX, Q, N, sigma)
-    Build the symmetric (nm+naq)² energy+force kernel matrix for training.
-
-compute_alpha_desc(dX, N, alpha_F)
-    Precompute descriptor-space force weights for the J^T·alpha trick.
-
-kernel_gaussian_full_matvec(X_q, dX_q, Q_q, N_q, X_t, Q_t, N_t, alpha_E, alpha_desc_F, sigma)
-    Contracted E+F inference using the J^T·alpha trick (no K_test_train materialisation).
-)doc";
+    m.doc() = "CUDA Gaussian kernels for local descriptors (private; use "
+              "kernelforge.cuda.kernels.local).";
+    m.attr("__torch_build_version__") = KF_TORCH_BUILD_VERSION;
 
     m.def(
-        "kernel_gaussian_full_symm",
+        "kernel_full_symm",
         kf::cuda::bindings::entry(&kernel_gaussian_full_symm_local),
         py::arg("X"),
         py::arg("dX"),
-        py::arg("Q"),
+        py::arg("Z"),
         py::arg("N"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"doc(
-Build the symmetric energy+force kernel matrix for local FCHL19 training.
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Symmetric local energy + force kernel.
+
+All tensors on one CUDA device (float32).
 
 Parameters
 ----------
-X : torch.Tensor, shape (nm, max_atoms, rep), float32, CUDA
-    Training atom descriptors (padded).
-dX : torch.Tensor, shape (nm, max_atoms, rep, 3*max_atoms), float32, CUDA
-    Training Jacobians (padded).
-Q : torch.Tensor, shape (nm, max_atoms), int32, CUDA
-    Atomic labels (nuclear charges).
-N : torch.Tensor, shape (nm,), int32, CUDA
-    Active atom counts per molecule.
+X : torch.Tensor, shape (n, max_atoms, rep_size)
+Z : torch.Tensor, shape (n, max_atoms), int32
+N : torch.Tensor, shape (n,), int32
+dX : torch.Tensor, shape (n, max_atoms, rep_size, 3 max_atoms)
 sigma : float
-    Gaussian length-scale.
 
 Returns
 -------
-K_full : torch.Tensor, shape (nm+naq, nm+naq), float32, CUDA
-    Fully symmetric kernel matrix.  naq = 3*sum(N).
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+K : torch.Tensor
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full_symm_rfp",
+        "kernel_full_symm_rfp",
         kf::cuda::bindings::entry(&kernel_gaussian_full_symm_rfp_local),
         py::arg("X"),
         py::arg("dX"),
-        py::arg("Q"),
+        py::arg("Z"),
         py::arg("N"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"doc(
-Build the symmetric energy+force kernel matrix in RFP packed format.
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Symmetric local energy + force kernel in RFP storage (TRANSR='N', UPLO='U').
 
-Convention: TRANSR=N, UPLO=U.  BIG = nm + naq, naq = 3*sum(N).
-Unpack with: kernelmath.rfp_to_full(K_rfp, BIG, uplo='U', transr='N')
+All tensors on one CUDA device (float32).
 
 Parameters
 ----------
-X : torch.Tensor, shape (nm, max_atoms, rep), float32, CUDA
-dX : torch.Tensor, shape (nm, max_atoms, rep, 3*max_atoms), float32, CUDA
-Q : torch.Tensor, shape (nm, max_atoms), int32, CUDA
-N : torch.Tensor, shape (nm,), int32, CUDA
+X : torch.Tensor, shape (n, max_atoms, rep_size)
+Z : torch.Tensor, shape (n, max_atoms), int32
+N : torch.Tensor, shape (n,), int32
+dX : torch.Tensor
 sigma : float
 
 Returns
 -------
-K_rfp : torch.Tensor, shape (BIG*(BIG+1)//2,), float32, CUDA
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+K_rfp : torch.Tensor
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_symm",
+        "kernel_symm",
         kf::cuda::bindings::entry(&kernel_gaussian_symm_local),
         py::arg("X"),
-        py::arg("Q"),
+        py::arg("Z"),
         py::arg("N"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"doc(
-Build the symmetric energy-only kernel matrix K_EE (nm × nm).
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Symmetric local kernel.
+
+All tensors on one CUDA device (float32).
 
 Parameters
 ----------
-X : torch.Tensor, shape (nm, max_atoms, rep), float32, CUDA
-Q : torch.Tensor, shape (nm, max_atoms), int32, CUDA
-N : torch.Tensor, shape (nm,), int32, CUDA
+X : torch.Tensor, shape (n, max_atoms, rep_size)
+Z : torch.Tensor, shape (n, max_atoms), int32
+N : torch.Tensor, shape (n,), int32
 sigma : float
 
 Returns
 -------
-K_EE : torch.Tensor, shape (nm, nm), float32, CUDA
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+K : torch.Tensor, shape (n, n)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_symm_rfp",
+        "kernel_symm_rfp",
         kf::cuda::bindings::entry(&kernel_gaussian_symm_rfp_local),
         py::arg("X"),
-        py::arg("Q"),
+        py::arg("Z"),
         py::arg("N"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"doc(
-Build the symmetric energy-only kernel matrix K_EE in RFP packed format.
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Symmetric local kernel in RFP storage (TRANSR='N', UPLO='U').
 
-Convention: TRANSR=N, UPLO=U.
-Unpack with: kernelmath.rfp_to_full(K_rfp, nm, uplo='U', transr='N')
+All tensors on one CUDA device (float32).
 
 Parameters
 ----------
-X : torch.Tensor, shape (nm, max_atoms, rep), float32, CUDA
-Q : torch.Tensor, shape (nm, max_atoms), int32, CUDA
-N : torch.Tensor, shape (nm,), int32, CUDA
+X : torch.Tensor, shape (n, max_atoms, rep_size)
+Z : torch.Tensor, shape (n, max_atoms), int32
+N : torch.Tensor, shape (n,), int32
 sigma : float
 
 Returns
 -------
-K_rfp : torch.Tensor, shape (nm*(nm+1)//2,), float32, CUDA
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+K_rfp : torch.Tensor, shape (n (n + 1) / 2,)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_rect",
+        "kernel",
         kf::cuda::bindings::entry(&kernel_gaussian_rect_local),
-        py::arg("X_q"),
-        py::arg("Q_q"),
-        py::arg("N_q"),
-        py::arg("X_t"),
-        py::arg("Q_t"),
-        py::arg("N_t"),
+        py::arg("X1"),
+        py::arg("Z1"),
+        py::arg("N1"),
+        py::arg("X2"),
+        py::arg("Z2"),
+        py::arg("N2"),
+        py::kw_only(),
         py::arg("sigma"),
-        "Build rectangular energy-only kernel K_EE (nm_q × nm_t).",
-        py::call_guard<py::gil_scoped_release>()
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Local kernel between two sets.
+
+All tensors on one CUDA device (float32).
+
+Parameters
+----------
+X1 : torch.Tensor, shape (n1, max_atoms, rep_size)
+Z1 : torch.Tensor, shape (n1, max_atoms), int32
+N1 : torch.Tensor, shape (n1,), int32
+X2 : torch.Tensor, shape (n2, max_atoms, rep_size)
+Z2 : torch.Tensor, shape (n2, max_atoms), int32
+N2 : torch.Tensor, shape (n2,), int32
+sigma : float
+
+Returns
+-------
+K : torch.Tensor, shape (n1, n2)
+)pbdoc"
     );
 
     m.def(
@@ -893,70 +898,67 @@ K_rfp : torch.Tensor, shape (nm*(nm+1)//2,), float32, CUDA
         kf::cuda::bindings::entry(&compute_alpha_desc_local),
         py::arg("dX"),
         py::arg("N"),
-        py::arg("alpha_F"),
-        R"doc(
-Precompute descriptor-space force weights (J^T·alpha trick).
+        py::arg("alpha"),
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Project force weights into descriptor space for ``kernel_full_matvec``.
 
-alpha_desc[b, i2, k] = sum_{c=0}^{3*N[b]-1} dX[b,i2,k,c] * alpha_F[offs[b]+c]
-
-Call once after the KRR solve.  The result is passed to
-``kernel_gaussian_full_matvec`` as ``alpha_desc_F`` at inference time.
+All tensors on one CUDA device (float32).
 
 Parameters
 ----------
-dX : torch.Tensor, shape (nm, max_atoms, rep, 3*max_atoms), float32, CUDA
-N : torch.Tensor, shape (nm,), int32, CUDA
-alpha_F : torch.Tensor, shape (naq,), float32, CUDA
-    Force coefficients from the KRR solve (alpha[nm:]).
+dX : torch.Tensor
+N : torch.Tensor, int32
+alpha : torch.Tensor, shape (3 sum(N),)
 
 Returns
 -------
-alpha_desc : torch.Tensor, shape (nm, max_atoms, rep), float32, CUDA
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+alpha_desc : torch.Tensor, shape (n, max_atoms, rep_size)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full_matvec",
+        "kernel_full_matvec",
         kf::cuda::bindings::entry(&kernel_gaussian_full_matvec_local),
-        py::arg("X_q"),
-        py::arg("dX_q"),
-        py::arg("Q_q"),
-        py::arg("N_q"),
-        py::arg("X_t"),
-        py::arg("Q_t"),
-        py::arg("N_t"),
+        py::arg("X1"),
+        py::arg("dX1"),
+        py::arg("Z1"),
+        py::arg("N1"),
+        py::arg("X2"),
+        py::arg("Z2"),
+        py::arg("N2"),
         py::arg("alpha_E"),
-        py::arg("alpha_desc_F"),
+        py::arg("alpha_desc"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"doc(
-Contracted energy+force inference using the J^T·alpha trick (local version).
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Energies and forces from the combined local kernel without forming it.
 
-Does not materialise the full test-train kernel matrix.
+All tensors on one CUDA device (float32).
 
 Parameters
 ----------
-X_q : torch.Tensor, shape (nm_q, max_atoms_q, rep), float32, CUDA
-dX_q : torch.Tensor, shape (nm_q, max_atoms_q, rep, 3*max_atoms_q), float32, CUDA
-Q_q : torch.Tensor, shape (nm_q, max_atoms_q), int32, CUDA
-N_q : torch.Tensor, shape (nm_q,), int32, CUDA
-X_t : torch.Tensor, shape (nm_t, max_atoms_t, rep), float32, CUDA
-Q_t : torch.Tensor, shape (nm_t, max_atoms_t), int32, CUDA
-N_t : torch.Tensor, shape (nm_t,), int32, CUDA
-alpha_E : torch.Tensor, shape (nm_t,), float32, CUDA
-alpha_desc_F : torch.Tensor, shape (nm_t, max_atoms_t, rep), float32, CUDA
+X1 : torch.Tensor, shape (n1, max_atoms, rep_size)
+Z1 : torch.Tensor, shape (n1, max_atoms), int32
+N1 : torch.Tensor, shape (n1,), int32
+dX1 : torch.Tensor
+X2 : torch.Tensor, shape (n2, max_atoms, rep_size)
+Z2 : torch.Tensor, shape (n2, max_atoms), int32
+N2 : torch.Tensor, shape (n2,), int32
+alpha_E : torch.Tensor, shape (n2,)
+alpha_desc : torch.Tensor
 sigma : float
 
 Returns
 -------
-E_pred : torch.Tensor, shape (nm_q,), float32, CUDA
-F_pred : torch.Tensor, shape (naq_q,), float32, CUDA  (flat Cartesian forces)
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+E : torch.Tensor, shape (n1,)
+F : torch.Tensor, shape (3 sum(N1),)
+)pbdoc"
     );
 
     m.def(
-        "precompute_train",
+        "_precompute_train",
         kf::cuda::bindings::entry(&precompute_train_local),
         py::arg("X_t"),
         py::arg("Q_t"),
@@ -993,7 +995,7 @@ combined_t : torch.Tensor, shape (nm_t * max_atoms_t, rep), float32, CUDA
     );
 
     m.def(
-        "kernel_gaussian_full_matvec_cached",
+        "_kernel_full_matvec_cached",
         kf::cuda::bindings::entry(&kernel_gaussian_full_matvec_cached_local),
         py::arg("X_q"),
         py::arg("dX_q"),
@@ -1042,7 +1044,7 @@ F_pred : torch.Tensor, shape (naq_q,), float32, CUDA  (flat Cartesian forces)
     );
 
     m.def(
-        "kernel_gaussian_full_matvec_cached_graph",
+        "_kernel_full_matvec_cached_graph",
         kf::cuda::bindings::entry(&kernel_gaussian_full_matvec_cached_graph_local),
         py::arg("X_q"),
         py::arg("dX_q"),
@@ -1073,7 +1075,7 @@ be captured inside a CUDA graph for repeated fixed-shape inference.
     );
 
     m.def(
-        "kernel_gaussian_full_matvec_cached_graph_with_offsets",
+        "_kernel_full_matvec_cached_graph_with_offsets",
         kf::cuda::bindings::entry(&kernel_gaussian_full_matvec_cached_graph_with_offsets_local),
         py::arg("X_q"),
         py::arg("dX_q"),

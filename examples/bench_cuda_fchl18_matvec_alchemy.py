@@ -16,7 +16,7 @@ from typing import Any
 import numpy as np
 import torch
 
-import kernelforge._ext.cuda_fchl18_kernel as ck
+from kernelforge._ext import cuda_fchl18_kernel as ck
 from kernelforge.representations import fchl18 as repr_mod
 
 N_TRAIN = 40
@@ -74,9 +74,22 @@ def sl(s: dict[str, Any], i: int, j: int) -> dict[str, Any]:
 def call(
     q: dict[str, Any], t: dict[str, Any], aE: torch.Tensor, aF: torch.Tensor, **kw: Any
 ) -> Any:
-    return ck.kernel_gaussian_full_matvec(
-        q["x"], t["x"], q["n"], t["n"], q["nn"], t["nn"], q["c"], q["z"], t["c"], t["z"],
-        aE, aF, sigma=SIGMA, **KP, **kw,
+    return ck.kernel_full_matvec(
+        q["x"],
+        q["n"],
+        q["nn"],
+        q["c"],
+        q["z"],
+        t["x"],
+        t["n"],
+        t["nn"],
+        t["c"],
+        t["z"],
+        aE,
+        aF,
+        sigma=SIGMA,
+        **KP,
+        **kw,
     )  # fmt: skip
 
 

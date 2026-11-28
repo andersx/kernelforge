@@ -818,11 +818,11 @@ def benchmark_cuda_local_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     N_cuda = torch.from_numpy(N).cuda()
 
     # warm-up
-    _ = _cuda_lk.kernel_gaussian_symm_rfp(X_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cuda_lk.kernel_symm_rfp(X_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cuda_lk.kernel_gaussian_symm_rfp(X_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cuda_lk.kernel_symm_rfp(X_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -847,11 +847,11 @@ def benchmark_cuda_local_kernel_gaussian_symm_rfp_qm7b() -> tuple[float, str]:
     N_cuda = torch.from_numpy(N).cuda()
 
     # warm-up
-    _ = _cuda_lk.kernel_gaussian_symm_rfp(X_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cuda_lk.kernel_symm_rfp(X_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cuda_lk.kernel_gaussian_symm_rfp(X_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cuda_lk.kernel_symm_rfp(X_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -898,11 +898,11 @@ def benchmark_cuda_global_kernel_gaussian_symm_rfp() -> tuple[float, str]:
 
     X_cuda = torch.from_numpy(X).cuda()
     # warm-up
-    _ = _cg.kernel_gaussian_symm_rfp(X_cuda, sigma)
+    _ = _cg.kernel_symm_rfp(X_cuda, sigma=sigma)
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cg.kernel_gaussian_symm_rfp(X_cuda, sigma)
+    _ = _cg.kernel_symm_rfp(X_cuda, sigma=sigma)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -933,11 +933,11 @@ def benchmark_cuda_global_kernel_gaussian_full_symm() -> tuple[float, str]:
     X_cuda = torch.from_numpy(X).cuda()
     dX_cuda = torch.from_numpy(dX).cuda()
     # warm-up
-    _ = _cg.kernel_gaussian_full_symm(X_cuda, dX_cuda, sigma)
+    _ = _cg.kernel_full_symm(X_cuda, dX_cuda, sigma=sigma)
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cg.kernel_gaussian_full_symm(X_cuda, dX_cuda, sigma)
+    _ = _cg.kernel_full_symm(X_cuda, dX_cuda, sigma=sigma)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -972,11 +972,11 @@ def benchmark_cuda_global_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     X_cuda = torch.from_numpy(X).cuda()
     dX_cuda = torch.from_numpy(dX).cuda()
     # warm-up
-    _ = _cg.kernel_gaussian_full_symm_rfp(X_cuda, dX_cuda, sigma)
+    _ = _cg.kernel_full_symm_rfp(X_cuda, dX_cuda, sigma=sigma)
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cg.kernel_gaussian_full_symm_rfp(X_cuda, dX_cuda, sigma)
+    _ = _cg.kernel_full_symm_rfp(X_cuda, dX_cuda, sigma=sigma)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -1018,11 +1018,11 @@ def benchmark_cuda_global_kernel_gaussian_full_matvec() -> tuple[float, str]:
     alpha_desc_F = torch.from_numpy(rng.standard_normal((N, M)).astype(np.float32)).cuda()
 
     # warm-up
-    _ = _cg.kernel_gaussian_full_matvec(X_cuda, dX_cuda, X_cuda, alpha_E, alpha_desc_F, sigma)
+    _ = _cg.kernel_full_matvec(X_cuda, dX_cuda, X_cuda, alpha_E, alpha_desc_F, sigma=sigma)
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cg.kernel_gaussian_full_matvec(X_cuda, dX_cuda, X_cuda, alpha_E, alpha_desc_F, sigma)
+    _ = _cg.kernel_full_matvec(X_cuda, dX_cuda, X_cuda, alpha_E, alpha_desc_F, sigma=sigma)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -1052,11 +1052,11 @@ def benchmark_cuda_local_kernel_gaussian() -> tuple[float, str]:
     N_cuda = torch.from_numpy(N).cuda()
 
     # warm-up
-    _ = _cl.kernel_gaussian_rect(X_cuda, Q_cuda, N_cuda, X_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cl.kernel(X_cuda, Q_cuda, N_cuda, X_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cl.kernel_gaussian_rect(X_cuda, Q_cuda, N_cuda, X_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cl.kernel(X_cuda, Q_cuda, N_cuda, X_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -1081,11 +1081,11 @@ def benchmark_cuda_local_kernel_gaussian_qm7b() -> tuple[float, str]:
     N_cuda = torch.from_numpy(N).cuda()
 
     # warm-up
-    _ = _cl.kernel_gaussian_rect(X_cuda, Q_cuda, N_cuda, X_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cl.kernel(X_cuda, Q_cuda, N_cuda, X_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cl.kernel_gaussian_rect(X_cuda, Q_cuda, N_cuda, X_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cl.kernel(X_cuda, Q_cuda, N_cuda, X_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -1110,11 +1110,11 @@ def benchmark_cuda_local_kernel_gaussian_symm() -> tuple[float, str]:
     N_cuda = torch.from_numpy(N).cuda()
 
     # warm-up
-    _ = _cl.kernel_gaussian_symm(X_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cl.kernel_symm(X_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cl.kernel_gaussian_symm(X_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cl.kernel_symm(X_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -1139,11 +1139,11 @@ def benchmark_cuda_local_kernel_gaussian_symm_qm7b() -> tuple[float, str]:
     N_cuda = torch.from_numpy(N).cuda()
 
     # warm-up
-    _ = _cl.kernel_gaussian_symm(X_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cl.kernel_symm(X_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cl.kernel_gaussian_symm(X_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cl.kernel_symm(X_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -1170,11 +1170,11 @@ def benchmark_cuda_local_kernel_gaussian_full_symm() -> tuple[float, str]:
     N_cuda = torch.from_numpy(N).cuda()
 
     # warm-up
-    _ = _cl.kernel_gaussian_full_symm(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cl.kernel_full_symm(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cl.kernel_gaussian_full_symm(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cl.kernel_full_symm(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -1206,11 +1206,11 @@ def benchmark_cuda_local_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     N_cuda = torch.from_numpy(N).cuda()
 
     # warm-up
-    _ = _cl.kernel_gaussian_full_symm_rfp(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cl.kernel_full_symm_rfp(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cl.kernel_gaussian_full_symm_rfp(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma)
+    _ = _cl.kernel_full_symm_rfp(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma=sigma)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -1283,14 +1283,32 @@ def benchmark_cuda_local_kernel_gaussian_full_matvec() -> tuple[float, str]:
     N_cuda = torch.from_numpy(N_arr).cuda()
 
     # warm-up
-    _ = _cl.kernel_gaussian_full_matvec(
-        X_cuda, dX_cuda, Q_cuda, N_cuda, X_cuda, Q_cuda, N_cuda, alpha_E, alpha_desc_F, sigma
+    _ = _cl.kernel_full_matvec(
+        X_cuda,
+        dX_cuda,
+        Q_cuda,
+        N_cuda,
+        X_cuda,
+        Q_cuda,
+        N_cuda,
+        alpha_E,
+        alpha_desc_F,
+        sigma=sigma,
     )
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cl.kernel_gaussian_full_matvec(
-        X_cuda, dX_cuda, Q_cuda, N_cuda, X_cuda, Q_cuda, N_cuda, alpha_E, alpha_desc_F, sigma
+    _ = _cl.kernel_full_matvec(
+        X_cuda,
+        dX_cuda,
+        Q_cuda,
+        N_cuda,
+        X_cuda,
+        Q_cuda,
+        N_cuda,
+        alpha_E,
+        alpha_desc_F,
+        sigma=sigma,
     )
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
@@ -2315,14 +2333,28 @@ def benchmark_cuda_fchl18_kernel_gaussian_qm7b() -> tuple[float, str]:
 
     n = 1000
     t = _cuda_fchl18_tensors(n)
-    _ = _cf.kernel_gaussian(
-        t["x"], t["x"], t["na"], t["na"], t["nn"], t["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = _cf.kernel(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian(
-        t["x"], t["x"], t["na"], t["na"], t["nn"], t["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = _cf.kernel(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
@@ -2338,11 +2370,11 @@ def benchmark_cuda_fchl18_kernel_gaussian_symm_qm7b() -> tuple[float, str]:
 
     n = 1000
     t = _cuda_fchl18_tensors(n)
-    _ = _cf.kernel_gaussian_symm(t["x"], t["na"], t["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS)
+    _ = _cf.kernel_symm(t["x"], t["na"], t["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS)
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian_symm(t["x"], t["na"], t["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS)
+    _ = _cf.kernel_symm(t["x"], t["na"], t["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2357,11 +2389,11 @@ def benchmark_cuda_fchl18_kernel_gaussian_symm_rfp_qm7b() -> tuple[float, str]:
 
     n = 1000
     t = _cuda_fchl18_tensors(n)
-    _ = _cf.kernel_gaussian_symm_rfp(t["x"], t["na"], t["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS)
+    _ = _cf.kernel_symm_rfp(t["x"], t["na"], t["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS)
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian_symm_rfp(t["x"], t["na"], t["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS)
+    _ = _cf.kernel_symm_rfp(t["x"], t["na"], t["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS)
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2382,14 +2414,32 @@ def benchmark_cuda_fchl18_kernel_gaussian_gradient_qm7b() -> tuple[float, str]:
     c1 = t["coords"][:1]
     z1 = t["z"][:1]
 
-    _ = _cf.kernel_gaussian_gradient(
-        x1, t["x"], n1, t["na"], nn1, t["nn"], c1, z1, sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = _cf.kernel_gradient(
+        x1,
+        n1,
+        nn1,
+        c1,
+        z1,
+        t["x"],
+        t["na"],
+        t["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian_gradient(
-        x1, t["x"], n1, t["na"], nn1, t["nn"], c1, z1, sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = _cf.kernel_gradient(
+        x1,
+        n1,
+        nn1,
+        c1,
+        z1,
+        t["x"],
+        t["na"],
+        t["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
@@ -2405,30 +2455,30 @@ def benchmark_cuda_fchl18_kernel_gaussian_jacobian_qm7b() -> tuple[float, str]:
 
     n = 700
     t = _cuda_fchl18_tensors(n)
-    _ = _cf.kernel_gaussian_jacobian(
-        t["x"],
+    _ = _cf.kernel_jacobian(
         t["x"],
         t["na"],
-        t["na"],
-        t["nn"],
         t["nn"],
         t["coords"],
         t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
         sigma=2.5,
         **_FCHL18_KERNEL_ARGS,
     )
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian_jacobian(
-        t["x"],
+    _ = _cf.kernel_jacobian(
         t["x"],
         t["na"],
-        t["na"],
-        t["nn"],
         t["nn"],
         t["coords"],
         t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
         sigma=2.5,
         **_FCHL18_KERNEL_ARGS,
     )
@@ -2446,12 +2496,12 @@ def benchmark_cuda_fchl18_kernel_gaussian_jacobian_t_qm7b() -> tuple[float, str]
 
     n = 700
     t = _cuda_fchl18_tensors(n)
-    _ = _cf.kernel_gaussian_jacobian_t(
+    _ = _cf.kernel_jacobian_t(
         t["x"],
-        t["x"],
-        t["na"],
         t["na"],
         t["nn"],
+        t["x"],
+        t["na"],
         t["nn"],
         t["coords"],
         t["z"],
@@ -2461,12 +2511,12 @@ def benchmark_cuda_fchl18_kernel_gaussian_jacobian_t_qm7b() -> tuple[float, str]
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian_jacobian_t(
+    _ = _cf.kernel_jacobian_t(
         t["x"],
-        t["x"],
-        t["na"],
         t["na"],
         t["nn"],
+        t["x"],
+        t["na"],
         t["nn"],
         t["coords"],
         t["z"],
@@ -2487,15 +2537,15 @@ def benchmark_cuda_fchl18_kernel_gaussian_hessian_qm7b() -> tuple[float, str]:
 
     n = 220
     t = _cuda_fchl18_tensors(n)
-    _ = _cf.kernel_gaussian_hessian(
-        t["x"],
+    _ = _cf.kernel_hessian(
         t["x"],
         t["na"],
-        t["na"],
-        t["nn"],
         t["nn"],
         t["coords"],
         t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
         t["coords"],
         t["z"],
         sigma=2.5,
@@ -2504,15 +2554,15 @@ def benchmark_cuda_fchl18_kernel_gaussian_hessian_qm7b() -> tuple[float, str]:
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian_hessian(
-        t["x"],
+    _ = _cf.kernel_hessian(
         t["x"],
         t["na"],
-        t["na"],
-        t["nn"],
         t["nn"],
         t["coords"],
         t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
         t["coords"],
         t["z"],
         sigma=2.5,
@@ -2532,14 +2582,26 @@ def benchmark_cuda_fchl18_kernel_gaussian_hessian_symm_qm7b() -> tuple[float, st
 
     n = 250
     t = _cuda_fchl18_tensors(n)
-    _ = _cf.kernel_gaussian_hessian_symm(
-        t["x"], t["na"], t["nn"], t["coords"], t["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = _cf.kernel_hessian_symm(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian_hessian_symm(
-        t["x"], t["na"], t["nn"], t["coords"], t["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = _cf.kernel_hessian_symm(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
@@ -2555,14 +2617,26 @@ def benchmark_cuda_fchl18_kernel_gaussian_hessian_symm_rfp_qm7b() -> tuple[float
 
     n = 250
     t = _cuda_fchl18_tensors(n)
-    _ = _cf.kernel_gaussian_hessian_symm_rfp(
-        t["x"], t["na"], t["nn"], t["coords"], t["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = _cf.kernel_hessian_symm_rfp(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian_hessian_symm_rfp(
-        t["x"], t["na"], t["nn"], t["coords"], t["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = _cf.kernel_hessian_symm_rfp(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
@@ -2578,15 +2652,15 @@ def benchmark_cuda_fchl18_kernel_gaussian_full_qm7b() -> tuple[float, str]:
 
     n = 220
     t = _cuda_fchl18_tensors(n)
-    _ = _cf.kernel_gaussian_full(
-        t["x"],
+    _ = _cf.kernel_full(
         t["x"],
         t["na"],
-        t["na"],
-        t["nn"],
         t["nn"],
         t["coords"],
         t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
         t["coords"],
         t["z"],
         sigma=2.5,
@@ -2595,15 +2669,15 @@ def benchmark_cuda_fchl18_kernel_gaussian_full_qm7b() -> tuple[float, str]:
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian_full(
-        t["x"],
+    _ = _cf.kernel_full(
         t["x"],
         t["na"],
-        t["na"],
-        t["nn"],
         t["nn"],
         t["coords"],
         t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
         t["coords"],
         t["z"],
         sigma=2.5,
@@ -2623,14 +2697,26 @@ def benchmark_cuda_fchl18_kernel_gaussian_full_symm_qm7b() -> tuple[float, str]:
 
     n = 240
     t = _cuda_fchl18_tensors(n)
-    _ = _cf.kernel_gaussian_full_symm(
-        t["x"], t["na"], t["nn"], t["coords"], t["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = _cf.kernel_full_symm(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian_full_symm(
-        t["x"], t["na"], t["nn"], t["coords"], t["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = _cf.kernel_full_symm(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
@@ -2646,14 +2732,26 @@ def benchmark_cuda_fchl18_kernel_gaussian_full_symm_rfp_qm7b() -> tuple[float, s
 
     n = 240
     t = _cuda_fchl18_tensors(n)
-    _ = _cf.kernel_gaussian_full_symm_rfp(
-        t["x"], t["na"], t["nn"], t["coords"], t["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = _cf.kernel_full_symm_rfp(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian_full_symm_rfp(
-        t["x"], t["na"], t["nn"], t["coords"], t["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = _cf.kernel_full_symm_rfp(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
@@ -2674,15 +2772,15 @@ def benchmark_cuda_fchl18_kernel_gaussian_hessian_matvec_qm7b() -> tuple[float, 
         np.random.default_rng(42).standard_normal(d_total).astype(np.float32)
     ).cuda()
 
-    _ = _cf.kernel_gaussian_hessian_matvec(
-        t["x"],
+    _ = _cf.kernel_hessian_matvec(
         t["x"],
         t["na"],
-        t["na"],
-        t["nn"],
         t["nn"],
         t["coords"],
         t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
         t["coords"],
         t["z"],
         alpha_F,
@@ -2692,15 +2790,15 @@ def benchmark_cuda_fchl18_kernel_gaussian_hessian_matvec_qm7b() -> tuple[float, 
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian_hessian_matvec(
-        t["x"],
+    _ = _cf.kernel_hessian_matvec(
         t["x"],
         t["na"],
-        t["na"],
-        t["nn"],
         t["nn"],
         t["coords"],
         t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
         t["coords"],
         t["z"],
         alpha_F,
@@ -2726,12 +2824,12 @@ def benchmark_cuda_fchl18_kernel_gaussian_jacobian_t_matvec_qm7b() -> tuple[floa
         np.random.default_rng(42).standard_normal(d_total).astype(np.float32)
     ).cuda()
 
-    _ = _cf.kernel_gaussian_jacobian_t_matvec(
+    _ = _cf.kernel_jacobian_t_matvec(
         t["x"],
-        t["x"],
-        t["na"],
         t["na"],
         t["nn"],
+        t["x"],
+        t["na"],
         t["nn"],
         t["coords"],
         t["z"],
@@ -2742,12 +2840,12 @@ def benchmark_cuda_fchl18_kernel_gaussian_jacobian_t_matvec_qm7b() -> tuple[floa
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian_jacobian_t_matvec(
+    _ = _cf.kernel_jacobian_t_matvec(
         t["x"],
-        t["x"],
-        t["na"],
         t["na"],
         t["nn"],
+        t["x"],
+        t["na"],
         t["nn"],
         t["coords"],
         t["z"],
@@ -2774,15 +2872,15 @@ def benchmark_cuda_fchl18_kernel_gaussian_full_matvec_qm7b() -> tuple[float, str
     alpha_E = torch.from_numpy(rng.standard_normal(n).astype(np.float32)).cuda()
     alpha_F = torch.from_numpy(rng.standard_normal(d_total).astype(np.float32)).cuda()
 
-    _ = _cf.kernel_gaussian_full_matvec(
-        t["x"],
+    _ = _cf.kernel_full_matvec(
         t["x"],
         t["na"],
-        t["na"],
-        t["nn"],
         t["nn"],
         t["coords"],
         t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
         t["coords"],
         t["z"],
         alpha_E,
@@ -2793,15 +2891,15 @@ def benchmark_cuda_fchl18_kernel_gaussian_full_matvec_qm7b() -> tuple[float, str
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cf.kernel_gaussian_full_matvec(
-        t["x"],
+    _ = _cf.kernel_full_matvec(
         t["x"],
         t["na"],
-        t["na"],
-        t["nn"],
         t["nn"],
         t["coords"],
         t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
         t["coords"],
         t["z"],
         alpha_E,
@@ -2850,11 +2948,11 @@ def benchmark_cuda_fchl19_repr_qm7b() -> tuple[float, str]:
     N_gpu = torch.from_numpy(N_np).to(device)
 
     # warm-up
-    _ = _cuda_repr.generate_fchl_acsf(coords_gpu, Q_gpu, N_gpu, nelements=len(elements))
+    _ = _cuda_repr.generate(coords_gpu, Q_gpu, N_gpu, len(elements))
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cuda_repr.generate_fchl_acsf(coords_gpu, Q_gpu, N_gpu, nelements=len(elements))
+    _ = _cuda_repr.generate(coords_gpu, Q_gpu, N_gpu, len(elements))
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2889,11 +2987,11 @@ def benchmark_cuda_fchl19_repr_qm7b_n200() -> tuple[float, str]:
     N_gpu = torch.from_numpy(N_np).to(device)
 
     # warm-up
-    _ = _cuda_repr.generate_fchl_acsf(coords_gpu, Q_gpu, N_gpu, nelements=len(elements))
+    _ = _cuda_repr.generate(coords_gpu, Q_gpu, N_gpu, len(elements))
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cuda_repr.generate_fchl_acsf(coords_gpu, Q_gpu, N_gpu, nelements=len(elements))
+    _ = _cuda_repr.generate(coords_gpu, Q_gpu, N_gpu, len(elements))
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2943,14 +3041,20 @@ def benchmark_cuda_fchl19_grad_ethanol_n1000() -> tuple[float, str]:
 
     coords_gpu, Q_gpu, N_gpu, _ = _cuda_fchl19_batch(coords_list, z_list, elements)
 
-    _ = _cuda_repr.generate_fchl_acsf_and_gradients(
-        coords_gpu, Q_gpu, N_gpu, nelements=len(elements)
+    _ = _cuda_repr.generate_with_gradients(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
     )
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cuda_repr.generate_fchl_acsf_and_gradients(
-        coords_gpu, Q_gpu, N_gpu, nelements=len(elements)
+    _ = _cuda_repr.generate_with_gradients(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
     )
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000
@@ -3029,14 +3133,20 @@ def benchmark_cuda_fchl19_grad_azobenzene_n1000() -> tuple[float, str]:
 
     coords_gpu, Q_gpu, N_gpu, _ = _cuda_fchl19_batch(coords_list, z_list, elements)
 
-    _ = _cuda_repr.generate_fchl_acsf_and_gradients(
-        coords_gpu, Q_gpu, N_gpu, nelements=len(elements)
+    _ = _cuda_repr.generate_with_gradients(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
     )
     torch.cuda.synchronize()
 
     start = time.perf_counter()
-    _ = _cuda_repr.generate_fchl_acsf_and_gradients(
-        coords_gpu, Q_gpu, N_gpu, nelements=len(elements)
+    _ = _cuda_repr.generate_with_gradients(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
     )
     torch.cuda.synchronize()
     elapsed = (time.perf_counter() - start) * 1000

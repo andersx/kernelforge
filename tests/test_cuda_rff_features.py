@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 
 cuda_rff_features = pytest.importorskip(
-    "kernelforge._ext.cuda_rff_features",
-    reason="cuda_rff_features not built (requires CUDA + PyTorch)",
+    "kernelforge._ext.cuda_rff",
+    reason="cuda_rff not built (requires CUDA + PyTorch)",
 )
 torch = pytest.importorskip("torch", reason="PyTorch not installed")
 
@@ -75,7 +75,7 @@ def test_rff_features_vs_cpu() -> None:
     b = rng.uniform(0, 2 * np.pi, size=(17,)).astype(np.float64)
 
     Z_cpu = rff_features(X, W, b)
-    Z_gpu = cuda_rff_features.rff_features(_to_cuda(X), _to_cuda(W), _to_cuda(b)).cpu().numpy()
+    Z_gpu = cuda_rff_features.features(_to_cuda(X), _to_cuda(W), _to_cuda(b)).cpu().numpy()
 
     np.testing.assert_allclose(Z_gpu.astype(np.float64), Z_cpu, rtol=2e-6, atol=2e-6)
 
@@ -92,8 +92,12 @@ def test_rff_gramian_symm_rfp_vs_cpu(chunk_size: int) -> None:
     gram_ref = Z.T @ Z
     proj_ref = Z.T @ Y
 
-    gram_rfp, proj = cuda_rff_features.rff_gramian_symm_rfp(
-        _to_cuda(X), _to_cuda(W), _to_cuda(b), _to_cuda(Y), chunk_size
+    gram_rfp, proj = cuda_rff_features.gramian_rfp(
+        _to_cuda(X),
+        _to_cuda(W),
+        _to_cuda(b),
+        _to_cuda(Y),
+        chunk_size=chunk_size,
     )
     gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), W.shape[1])
 
@@ -111,8 +115,12 @@ def test_rff_predict_energy_vs_cpu() -> None:
     weights = rng.normal(size=(12,)).astype(np.float64)
 
     pred_ref = rff_features(X, W, b) @ weights
-    pred = cuda_rff_features.rff_predict_energy(
-        _to_cuda(X), _to_cuda(W), _to_cuda(b), _to_cuda(weights), 3
+    pred = cuda_rff_features.predict_energy(
+        _to_cuda(X),
+        _to_cuda(W),
+        _to_cuda(b),
+        _to_cuda(weights),
+        chunk_size=3,
     )
 
     np.testing.assert_allclose(
@@ -132,15 +140,15 @@ def test_rff_full_gramian_symm_rfp_vs_cpu(energy_chunk: int, force_chunk: int) -
     F = rng.normal(size=(N * ncoords,)).astype(np.float64)
 
     gram_ref, proj_ref = rff_full_gramian_symm(X, dX, W, b, Y, F, energy_chunk=3, force_chunk=2)
-    gram_rfp, proj = cuda_rff_features.rff_full_gramian_symm_rfp(
+    gram_rfp, proj = cuda_rff_features.full_gramian_rfp(
         _to_cuda(X),
         _to_cuda(dX),
         _to_cuda(W),
         _to_cuda(b),
         _to_cuda(Y),
         _to_cuda(F),
-        energy_chunk,
-        force_chunk,
+        energy_chunk=energy_chunk,
+        force_chunk=force_chunk,
     )
     gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), D)
 
@@ -160,8 +168,13 @@ def test_rff_predict_force_vs_cpu() -> None:
     weights = rng.normal(size=(D,)).astype(np.float64)
 
     pred_ref = rff_gradient(X, dX, W, b).T @ weights
-    pred = cuda_rff_features.rff_predict_force(
-        _to_cuda(X), _to_cuda(dX), _to_cuda(W), _to_cuda(b), _to_cuda(weights), 3
+    pred = cuda_rff_features.predict_force(
+        _to_cuda(X),
+        _to_cuda(dX),
+        _to_cuda(W),
+        _to_cuda(b),
+        _to_cuda(weights),
+        chunk_size=3,
     )
 
     np.testing.assert_allclose(
@@ -182,8 +195,12 @@ def test_rff_features_elemental_vs_cpu() -> None:
     b = rng.uniform(0, 2 * np.pi, size=(nel, D)).astype(np.float64)
 
     ref = rff_features_elemental(X, _q_list_from_padded(Q, N), W, b)
-    got = cuda_rff_features.rff_features_elemental(
-        _to_cuda(X), _to_cuda_i32(Q), _to_cuda_i32(N), _to_cuda(W), _to_cuda(b)
+    got = cuda_rff_features.features_elemental(
+        _to_cuda(X),
+        _to_cuda_i32(Q),
+        _to_cuda_i32(N),
+        _to_cuda(W),
+        _to_cuda(b),
     )
     np.testing.assert_allclose(got.cpu().numpy().astype(np.float64), ref, rtol=5e-5, atol=5e-5)
 
@@ -205,14 +222,14 @@ def test_rff_gramian_elemental_rfp_vs_cpu(chunk_size: int) -> None:
     LZ = rff_features_elemental(X, _q_list_from_padded(Q, N), W, b)
     gram_ref = LZ.T @ LZ
     proj_ref = LZ.T @ Y
-    gram_rfp, proj = cuda_rff_features.rff_gramian_elemental_rfp(
+    gram_rfp, proj = cuda_rff_features.gramian_elemental_rfp(
         _to_cuda(X),
         _to_cuda_i32(Q),
         _to_cuda_i32(N),
         _to_cuda(W),
         _to_cuda(b),
         _to_cuda(Y),
-        chunk_size,
+        chunk_size=chunk_size,
     )
     gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), D)
     np.testing.assert_allclose(gram, gram_ref, rtol=2e-4, atol=2e-4)
@@ -235,14 +252,14 @@ def test_rff_predict_energy_elemental_vs_cpu() -> None:
     weights = rng.normal(size=(D,)).astype(np.float64)
 
     ref = rff_features_elemental(X, _q_list_from_padded(Q, N), W, b) @ weights
-    got = cuda_rff_features.rff_predict_energy_elemental(
+    got = cuda_rff_features.predict_energy_elemental(
         _to_cuda(X),
         _to_cuda_i32(Q),
         _to_cuda_i32(N),
         _to_cuda(W),
         _to_cuda(b),
         _to_cuda(weights),
-        2,
+        chunk_size=2,
     )
     np.testing.assert_allclose(got.cpu().numpy().astype(np.float64), ref, rtol=5e-5, atol=5e-5)
 
@@ -271,7 +288,7 @@ def test_rff_full_gramian_elemental_rfp_vs_cpu(energy_chunk: int, force_chunk: i
     gram_ref, proj_ref = rff_full_gramian_elemental(
         X, dX, _q_list_from_padded(Q, N), W, b, Y, F, energy_chunk=2, force_chunk=2
     )
-    gram_rfp, proj = cuda_rff_features.rff_full_gramian_elemental_rfp(
+    gram_rfp, proj = cuda_rff_features.full_gramian_elemental_rfp(
         _to_cuda(X),
         _to_cuda(dX),
         _to_cuda_i32(Q),
@@ -280,8 +297,8 @@ def test_rff_full_gramian_elemental_rfp_vs_cpu(energy_chunk: int, force_chunk: i
         _to_cuda(b),
         _to_cuda(Y),
         _to_cuda(F),
-        energy_chunk,
-        force_chunk,
+        energy_chunk=energy_chunk,
+        force_chunk=force_chunk,
     )
     gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), D)
     np.testing.assert_allclose(gram, gram_ref, rtol=5e-4, atol=5e-4)
@@ -307,7 +324,7 @@ def test_rff_predict_force_elemental_vs_cpu() -> None:
     weights = rng.normal(size=(D,)).astype(np.float64)
 
     ref = rff_gradient_elemental(X, dX, _q_list_from_padded(Q, N), W, b).T @ weights
-    got = cuda_rff_features.rff_predict_force_elemental(
+    got = cuda_rff_features.predict_force_elemental(
         _to_cuda(X),
         _to_cuda(dX),
         _to_cuda_i32(Q),
@@ -315,7 +332,7 @@ def test_rff_predict_force_elemental_vs_cpu() -> None:
         _to_cuda(W),
         _to_cuda(b),
         _to_cuda(weights),
-        2,
+        chunk_size=2,
     )
     np.testing.assert_allclose(got.cpu().numpy().astype(np.float64), ref, rtol=2e-4, atol=2e-4)
 
@@ -368,7 +385,7 @@ def test_rff_predict_force_elemental_cached_topology_matches_default() -> None:
         atom_maps.append(torch.from_numpy(atom_map_np).to(device="cuda", dtype=torch.int32))
         row_meta.append(torch.from_numpy(row_meta_np).to(device="cuda", dtype=torch.int32))
 
-    got_default = cuda_rff_features.rff_predict_force_elemental(
+    got_default = cuda_rff_features.predict_force_elemental(
         _to_cuda(X),
         _to_cuda(dX),
         _to_cuda_i32(Q),
@@ -376,9 +393,9 @@ def test_rff_predict_force_elemental_cached_topology_matches_default() -> None:
         _to_cuda(W),
         _to_cuda(b),
         _to_cuda(weights),
-        2,
+        chunk_size=2,
     )
-    got_cached = cuda_rff_features.rff_predict_force_elemental_cached_topology(
+    got_cached = cuda_rff_features._predict_force_elemental_cached_topology(
         _to_cuda(X),
         _to_cuda(dX),
         _to_cuda_i32(Q),
@@ -391,7 +408,7 @@ def test_rff_predict_force_elemental_cached_topology_matches_default() -> None:
         row_meta,
         total_rows.tolist(),
         int(offsets[-1]),
-        2,
+        chunk_size=2,
     )
     np.testing.assert_allclose(
         got_cached.cpu().numpy().astype(np.float64),
@@ -421,8 +438,8 @@ def test_rff_features_elemental_col_major_matches_row_major() -> None:
         _to_cuda(W),
         _to_cuda(b),
     )
-    Z_row = cuda_rff_features.rff_features_elemental(X_c, Q_c, N_c, W_c, b_c)
-    Z_col = cuda_rff_features.rff_features_elemental_col_major(X_c, Q_c, N_c, W_c, b_c)
+    Z_row = cuda_rff_features.features_elemental(X_c, Q_c, N_c, W_c, b_c)
+    Z_col = cuda_rff_features._features_elemental_col_major(X_c, Q_c, N_c, W_c, b_c)
 
     assert Z_row.shape == (nmol, D), f"row-major shape wrong: {Z_row.shape}"
     assert Z_col.shape == (D, nmol), f"col-major shape wrong: {Z_col.shape}"
@@ -451,8 +468,10 @@ def test_rff_gradient_elemental_col_major_matches_row_major() -> None:
     dX_c = _to_cuda(dX)
     Q_c, N_c, W_c, b_c = _to_cuda_i32(Q), _to_cuda_i32(N), _to_cuda(W), _to_cuda(b)
 
-    G_row = cuda_rff_features.rff_gradient_elemental(X_c, dX_c, Q_c, N_c, W_c, b_c, 2)
-    G_col = cuda_rff_features.rff_gradient_elemental_col_major(X_c, dX_c, Q_c, N_c, W_c, b_c, 2)
+    G_row = cuda_rff_features.gradient_elemental(X_c, dX_c, Q_c, N_c, W_c, b_c, chunk_size=2)
+    G_col = cuda_rff_features._gradient_elemental_col_major(
+        X_c, dX_c, Q_c, N_c, W_c, b_c, chunk_size=2
+    )
 
     total_naq = int(3 * N.sum())
     assert G_row.shape == (total_naq, D), f"row-major shape wrong: {G_row.shape}"
@@ -492,14 +511,14 @@ def test_rff_gradient_elemental_multi_tile_matches_cpu() -> None:
         X, dX, _q_list_from_padded(Q, N), W, b
     ).T  # → (total_naq, D) float64
 
-    got = cuda_rff_features.rff_gradient_elemental(
+    got = cuda_rff_features.gradient_elemental(
         _to_cuda(X),
         _to_cuda(dX),
         _to_cuda_i32(Q),
         _to_cuda_i32(N),
         _to_cuda(W),
         _to_cuda(b),
-        3,
+        chunk_size=3,
     )
     np.testing.assert_allclose(
         got.cpu().numpy().astype(np.float64),

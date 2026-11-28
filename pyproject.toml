@@ -127,6 +127,10 @@ ignore = [
     "F841",   # Unused variables fine in tests
 ]
 
+"python/kernelforge/_ext/*.pyi" = [
+    "RUF002", # generated from pybind11 docstrings (Greek letters, x signs)
+    "E501",
+]
 "python/kernelforge/cli.py" = [
     "T201",   # Print statements (CLI tool)
 ]

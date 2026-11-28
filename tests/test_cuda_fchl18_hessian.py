@@ -1,4 +1,4 @@
-"""Tests for cuda_fchl18_kernel.kernel_gaussian_hessian.
+"""Tests for cuda_fchl18_kernel.kernel_hessian.
 
 These tests are skipped when:
   - cuda_fchl18_kernel was not built (no CUDA + PyTorch at build time)
@@ -154,15 +154,15 @@ def _gpu_hessian(coords1, z1, coords2, z2, dtype, kernel_args: _KernelArgs | Non
     coords1_pad, z1_pad = _pad_coords_z(coords1, z1, max_size1)
     coords2_pad, z2_pad = _pad_coords_z(coords2, z2, max_size2)
 
-    return cuda_fchl18_kernel.kernel_gaussian_hessian(
+    return cuda_fchl18_kernel.kernel_hessian(
         _to_cuda(x1, dtype),
-        _to_cuda(x2, dtype),
         _to_cuda_i32(n1),
-        _to_cuda_i32(n2),
         _to_cuda_i32(nn1),
-        _to_cuda_i32(nn2),
         _to_cuda(coords1_pad, dtype),
         _to_cuda_i32(z1_pad),
+        _to_cuda(x2, dtype),
+        _to_cuda_i32(n2),
+        _to_cuda_i32(nn2),
         _to_cuda(coords2_pad, dtype),
         _to_cuda_i32(z2_pad),
         sigma=SIGMA,
@@ -319,15 +319,15 @@ def test_hessian_fourier_order_cache_invalidation() -> None:
         args = args_base.copy()
         args["fourier_order"] = fo
         H_gpu = (
-            cuda_fchl18_kernel.kernel_gaussian_hessian(
+            cuda_fchl18_kernel.kernel_hessian(
                 x1_c,
-                x2_c,
                 n1_c,
-                n2_c,
                 nn1_c,
-                nn2_c,
                 c1_c,
                 z1_c,
+                x2_c,
+                n2_c,
+                nn2_c,
                 c2_c,
                 z2_c,
                 sigma=SIGMA,
@@ -368,15 +368,15 @@ def test_hessian_matches_numerical_jacobian_derivative() -> None:
         x1, n1, nn1 = repr_mod.generate(coords1, z1, max_size=3, cut_distance=1e6)
         coords1_pad, z1_pad = _pad_coords_z(coords1, z1, 3)
         return (
-            cuda_fchl18_kernel.kernel_gaussian_jacobian(
+            cuda_fchl18_kernel.kernel_jacobian(
                 _to_cuda(x1, torch.float64),
-                _to_cuda(x2, torch.float64),
                 _to_cuda_i32(n1),
-                _to_cuda_i32(n2),
                 _to_cuda_i32(nn1),
-                _to_cuda_i32(nn2),
                 _to_cuda(coords1_pad, torch.float64),
                 _to_cuda_i32(z1_pad),
+                _to_cuda(x2, torch.float64),
+                _to_cuda_i32(n2),
+                _to_cuda_i32(nn2),
                 sigma=SIGMA,
                 **KERNEL_ARGS,
             )
@@ -407,7 +407,7 @@ def test_hessian_symm_matches_cpu_and_rect() -> None:
     coords_pad, z_pad = _pad_coords_z(coords, z, max_size)
 
     H_symm = (
-        cuda_fchl18_kernel.kernel_gaussian_hessian_symm(
+        cuda_fchl18_kernel.kernel_hessian_symm(
             _to_cuda(x, torch.float64),
             _to_cuda_i32(n),
             _to_cuda_i32(nn),
@@ -437,7 +437,7 @@ def test_hessian_symm_rfp_unpacks() -> None:
     D = int(3 * n.sum())
 
     H_rfp = (
-        cuda_fchl18_kernel.kernel_gaussian_hessian_symm_rfp(
+        cuda_fchl18_kernel.kernel_hessian_symm_rfp(
             _to_cuda(x, torch.float64),
             _to_cuda_i32(n),
             _to_cuda_i32(nn),
@@ -450,7 +450,7 @@ def test_hessian_symm_rfp_unpacks() -> None:
         .numpy()
     )
     H_dense = (
-        cuda_fchl18_kernel.kernel_gaussian_hessian_symm(
+        cuda_fchl18_kernel.kernel_hessian_symm(
             _to_cuda(x, torch.float64),
             _to_cuda_i32(n),
             _to_cuda_i32(nn),

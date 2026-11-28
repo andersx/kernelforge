@@ -871,7 +871,7 @@ def _validate(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None
         from kernelforge._cuda_hints import CUDA_EXT_HINT
 
         def _need(mod: str, why: str) -> None:
-            if importlib.util.find_spec(f"kernelforge.{mod}") is None:
+            if importlib.util.find_spec(f"kernelforge._ext.{mod}") is None:
                 parser.error(f"{why} requires {mod} (not built).\n{CUDA_EXT_HINT}")
 
         # Check that the appropriate CUDA extension is built
@@ -879,7 +879,7 @@ def _validate(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None
             _need("cuda_global_kernels", "--cuda with --representation invdist")
             if args.regressor == "rff":
                 _need(
-                    "cuda_rff_features",
+                    "cuda_rff",
                     "--cuda --regressor rff with --representation invdist",
                 )
         elif args.representation == "fchl19":
@@ -887,7 +887,7 @@ def _validate(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None
             _need("cuda_fchl19_repr", "--cuda with --representation fchl19")
             if args.regressor == "rff":
                 _need(
-                    "cuda_rff_features",
+                    "cuda_rff",
                     "--cuda --regressor rff with --representation fchl19",
                 )
         elif args.representation == "fchl18":

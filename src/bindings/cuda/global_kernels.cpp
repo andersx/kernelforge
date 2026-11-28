@@ -325,194 +325,143 @@ void rfp_potrs(torch::Tensor L_rfp, torch::Tensor B, const std::string &uplo) {
 // ---------------------------------------------------------------------------
 
 PYBIND11_MODULE(cuda_global_kernels, m) {
-    m.doc() = R"doc(
-CUDA-accelerated Gaussian kernel functions for global molecular descriptors.
-
-Mirrors the CPU ``global_kernels`` module but operates on CUDA (GPU) tensors.
-All functions accept and return ``torch.Tensor`` objects on the same CUDA device.
-
-Functions
----------
-kernel_gaussian_full_symm(X, dX, sigma)
-    Build the symmetric (N*(1+D))² energy+force kernel matrix for training.
-
-kernel_gaussian_full_symm_rfp(X, dX, sigma)
-    Build the energy+force kernel matrix directly in RFP packed format
-    (TRANSR=N, UPLO=U).  No dense BIG×BIG intermediate is allocated.
-
-kernel_gaussian_full_matvec(X_q, dX_q, X_t, alpha_E, alpha_desc_F, sigma)
-    Contracted E+F inference using the J^T·alpha trick (no full K_test_train
-    materialisation).
-
-kernel_gaussian_symm_rfp(X, sigma)
-    Build the energy-only N×N Gaussian kernel matrix in RFP packed format.
-
-rfp_potrf(K_rfp, N, l2)
-    Cholesky factorisation of an RFP matrix (with optional diagonal shift l2).
-    Returns *info* (0 = success).
-
-rfp_potrs(L_rfp, B)
-    Triangular solve with Cholesky factor from rfp_potrf.  B is overwritten
-    with the solution X.
-)doc";
+    m.doc() = "CUDA Gaussian kernels for global descriptors (private; use "
+              "kernelforge.cuda.kernels.global_).";
+    m.attr("__torch_build_version__") = KF_TORCH_BUILD_VERSION;
 
     m.def(
-        "kernel_gaussian_full_symm",
+        "kernel_full_symm",
         kf::cuda::bindings::entry(&kernel_gaussian_full_symm),
         py::arg("X"),
         py::arg("dX"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"doc(
-Build the symmetric energy+force kernel matrix for training.
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Symmetric energy + force kernel (global descriptors).
+
+All tensors on one CUDA device (float32).
 
 Parameters
 ----------
-X : torch.Tensor, shape (N, M), float32, CUDA
-    Training descriptors.
-dX : torch.Tensor, shape (N, D, M), float32, CUDA
-    Training Jacobians.
+X : torch.Tensor, shape (n, M)
+dX : torch.Tensor, shape (n, D, M)
 sigma : float
-    Gaussian length-scale.
 
 Returns
 -------
-K_full : torch.Tensor, shape (N*(1+D), N*(1+D)), float32, CUDA
-    Fully symmetric kernel matrix (both triangles filled).
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+K : torch.Tensor, shape (n (1 + D), n (1 + D))
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full_symm_rfp",
+        "kernel_full_symm_rfp",
         kf::cuda::bindings::entry(&kernel_gaussian_full_symm_rfp),
         py::arg("X"),
         py::arg("dX"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"doc(
-Build the energy+force kernel matrix directly in RFP packed format.
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Symmetric energy + force kernel in RFP storage (TRANSR='N', UPLO='U').
 
-Like kernel_gaussian_full_symm but stores the result as a 1-D RFP packed
-buffer (TRANSR=N, UPLO=U) instead of a dense BIG×BIG matrix.  Each
-lower-triangle element is written once; no dense intermediate is allocated
-and no mirror step is performed.
+All tensors on one CUDA device (float32).
 
 Parameters
 ----------
-X : torch.Tensor, shape (N, M), float32, CUDA
-    Training descriptors.
-dX : torch.Tensor, shape (N, D, M), float32, CUDA
-    Training Jacobians.
+X : torch.Tensor, shape (n, M)
+dX : torch.Tensor, shape (n, D, M)
 sigma : float
-    Gaussian length-scale.
 
 Returns
 -------
-K_rfp : torch.Tensor, shape (BIG*(BIG+1)//2,), float32, CUDA
-    Lower-triangular RFP packed kernel matrix (TRANSR=N, UPLO=U),
-    where BIG = N*(1+D).
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+K_rfp : torch.Tensor
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full_matvec",
+        "kernel_full_matvec",
         kf::cuda::bindings::entry(&kernel_gaussian_full_matvec),
-        py::arg("X_q"),
-        py::arg("dX_q"),
-        py::arg("X_t"),
+        py::arg("X1"),
+        py::arg("dX1"),
+        py::arg("X2"),
         py::arg("alpha_E"),
-        py::arg("alpha_desc_F"),
+        py::arg("alpha_desc"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"doc(
-Contracted energy+force inference (J^T·alpha trick).
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Energies and forces from the combined kernel without forming it.
 
-Computes E and F predictions without materialising the full test-train kernel
-matrix.  Requires alpha_desc_F = einsum('ndm,nd->nm', dX_train, alpha_F),
-precomputed once after training.
+All tensors on one CUDA device (float32).
 
 Parameters
 ----------
-X_q : torch.Tensor, shape (N_q, M), float32, CUDA
-    Query descriptors.
-dX_q : torch.Tensor, shape (N_q, D, M), float32, CUDA
-    Query Jacobians.
-X_t : torch.Tensor, shape (N_t, M), float32, CUDA
-    Training descriptors.
-alpha_E : torch.Tensor, shape (N_t,), float32, CUDA
-    Energy dual coefficients.
-alpha_desc_F : torch.Tensor, shape (N_t, M), float32, CUDA
-    Contracted force weights: Σ_d J_train[m,d,:] * alpha_F[m,d].
+X1 : torch.Tensor, shape (n1, M)
+dX1 : torch.Tensor, shape (n1, D, M)
+X2 : torch.Tensor, shape (n2, M)
+alpha_E : torch.Tensor, shape (n2,)
+alpha_desc : torch.Tensor, shape (n2, M)
 sigma : float
-    Gaussian length-scale.
 
 Returns
 -------
-E_pred : torch.Tensor, shape (N_q,), float32, CUDA
-F_pred : torch.Tensor, shape (N_q, D), float32, CUDA
-    Physical forces F = -dE/dR.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+E : torch.Tensor, shape (n1,)
+F : torch.Tensor, shape (n1, D)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_symm_rfp",
+        "kernel_symm_rfp",
         kf::cuda::bindings::entry(&kernel_gaussian_symm_rfp),
         py::arg("X"),
+        py::kw_only(),
         py::arg("sigma"),
-        R"doc(
-Build the energy-only N×N Gaussian kernel matrix in RFP packed format.
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Symmetric Gaussian kernel in RFP storage (TRANSR='N', UPLO='U').
 
-Uses TRANSR=N, UPLO=U convention throughout.  The packed buffer has
-N*(N+1)/2 elements and can be passed directly to rfp_potrf / rfp_potrs.
+All tensors on one CUDA device (float32).
 
 Parameters
 ----------
-X : torch.Tensor, shape (N, M), float32, CUDA
-    Training descriptors.
+X : torch.Tensor, shape (n, M)
 sigma : float
-    Gaussian length-scale.
 
 Returns
 -------
-K_rfp : torch.Tensor, shape (N*(N+1)//2,), float32, CUDA
-    Lower-triangular RFP packed kernel matrix (TRANSR=N, UPLO=U).
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+K_rfp : torch.Tensor, shape (n (n + 1) / 2,)
+)pbdoc"
     );
 
     m.def(
         "rfp_potrf",
         kf::cuda::bindings::entry(&rfp_potrf),
         py::arg("K_rfp"),
-        py::arg("N"),
+        py::arg("n"),
+        py::kw_only(),
         py::arg("l2") = 0.0,
         py::arg("uplo") = "U",
-        R"doc(
-Cholesky factorisation of an RFP-packed symmetric positive definite matrix.
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+In-place Cholesky factorisation of ``K + l2 I`` in RFP storage.
 
-Optionally adds l2 to the diagonal before factorising (Tikhonov
-regularisation).  The input buffer is overwritten with the Cholesky factor.
-
-Convention: TRANSR=N; uplo selects UPLO=U (default, layout of every KernelForge RFP kernel) or UPLO=L.
+All tensors on one CUDA device (float32 or float64).
 
 Parameters
 ----------
-K_rfp : torch.Tensor, shape (N*(N+1)//2,), float32, CUDA
-    RFP-packed matrix.  Modified in-place.
-N : int
-    Matrix dimension.
-l2 : float, default 0.0
-    Diagonal regularisation added before factorisation.
-uplo : str, default "U"
-    Triangle stored in K_rfp: "L" or "U".
+K_rfp : torch.Tensor, shape (n (n + 1) / 2,), float32 or float64
+    Overwritten by the factor.
+n : int
+l2 : float
+uplo : {'U', 'L'}, default 'U'
+    LAPACK flag; 'U' is the layout of every KernelForge RFP kernel.
 
 Returns
 -------
 info : int
-    0 on success; positive value k means the k-th leading minor is not
-    positive definite.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+    0 on success, > 0 if not positive definite.
+)pbdoc"
     );
 
     m.def(
@@ -520,22 +469,23 @@ info : int
         kf::cuda::bindings::entry(&rfp_potrs),
         py::arg("L_rfp"),
         py::arg("B"),
+        py::kw_only(),
         py::arg("uplo") = "U",
-        R"doc(
-Triangular solve using a Cholesky factor produced by rfp_potrf.
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Solve with a factor from ``rfp_potrf``; ``B`` is overwritten by the solution.
 
-UPLO=L: solves (L * L^T) * X = B; UPLO=U: solves (U^T * U) * X = B.
-Overwrites B with the solution X. Convention: TRANSR=N.
+All tensors on one CUDA device (float32 or float64).
 
 Parameters
 ----------
-L_rfp : torch.Tensor, shape (N*(N+1)//2,), float32, CUDA
-    Cholesky factor in RFP format (from rfp_potrf).
-B : torch.Tensor, shape (N, nrhs), float32, CUDA
-    Right-hand side matrix.  Modified in-place; on exit holds the solution.
-uplo : str, default "U"
-    Must match the uplo used in rfp_potrf.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+L_rfp : torch.Tensor
+B : torch.Tensor, shape (n, nrhs)
+uplo : {'U', 'L'}, default 'U'
+
+Returns
+-------
+None
+)pbdoc"
     );
 }

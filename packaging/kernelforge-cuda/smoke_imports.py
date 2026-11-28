@@ -13,9 +13,9 @@ MODS = [
     "cuda_fchl18_kernel",
     "cuda_fchl18_repr",
     "cuda_fchl19_repr",
-    "cuda_rff_features",
+    "cuda_rff",
     "cuda_invdist_repr",
-    "cuda_solvers",
+    "cuda_linalg",
 ]
 
 

@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-pytest.importorskip("kernelforge._ext.cuda_rff_features", reason="cuda_rff_features not built")
+pytest.importorskip("kernelforge._ext.cuda_rff", reason="cuda_rff not built")
 pytest.importorskip("kernelforge._ext.cuda_global_kernels", reason="cuda_global_kernels not built")
 pytest.importorskip("kernelforge._ext.cuda_invdist_repr", reason="cuda_invdist_repr not built")
 pytest.importorskip("torch", reason="PyTorch not installed")

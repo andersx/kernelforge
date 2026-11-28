@@ -2,6 +2,7 @@
 
 #include "bindings/cuda/binding_utils.hpp"
 #include "common/rfp_index.hpp"
+#include "core/kernels/fchl18_params.hpp"
 
 #include <torch/extension.h>
 
@@ -26,7 +27,7 @@ void check_cuda_floating(const torch::Tensor &t, const char *name) {
 }
 
 torch::Tensor kernel_gaussian(
-    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
+    torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor x2, torch::Tensor n2,
     torch::Tensor nn2, double sigma, double two_body_scaling, double two_body_width,
     double two_body_power, double three_body_scaling, double three_body_width,
     double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
@@ -125,7 +126,7 @@ torch::Tensor kernel_gaussian(
 }
 
 torch::Tensor kernel_gaussian_matvec(
-    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
+    torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor x2, torch::Tensor n2,
     torch::Tensor nn2, torch::Tensor alpha, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
@@ -384,12 +385,12 @@ torch::Tensor kernel_gaussian_symm_rfp(
 }
 
 torch::Tensor kernel_gaussian_jacobian(
-    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
-    torch::Tensor nn2, torch::Tensor coords1, torch::Tensor z1, double sigma,
-    double two_body_scaling, double two_body_width, double two_body_power,
-    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
-    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
-    double alchemy_period_width, double alchemy_group_width
+    torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor coords1, torch::Tensor z1,
+    torch::Tensor x2, torch::Tensor n2, torch::Tensor nn2, double sigma, double two_body_scaling,
+    double two_body_width, double two_body_power, double three_body_scaling,
+    double three_body_width, double three_body_power, double cut_start, double cut_distance,
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
+    double alchemy_group_width
 ) {
     check_cuda_floating(x1, "X1");
     check_cuda_floating(x2, "X2");
@@ -512,8 +513,8 @@ torch::Tensor kernel_gaussian_jacobian(
 }
 
 torch::Tensor kernel_gaussian_jacobian_t(
-    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
-    torch::Tensor nn2, torch::Tensor coords1, torch::Tensor z1, double sigma,
+    torch::Tensor x2, torch::Tensor n2, torch::Tensor nn2, torch::Tensor x1, torch::Tensor n1,
+    torch::Tensor nn1, torch::Tensor coords1, torch::Tensor z1, double sigma,
     double two_body_scaling, double two_body_width, double two_body_power,
     double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
     double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
@@ -640,12 +641,12 @@ torch::Tensor kernel_gaussian_jacobian_t(
 }
 
 torch::Tensor kernel_gaussian_hessian(
-    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
-    torch::Tensor nn2, torch::Tensor coords1, torch::Tensor z1, torch::Tensor coords2,
-    torch::Tensor z2, double sigma, double two_body_scaling, double two_body_width,
-    double two_body_power, double three_body_scaling, double three_body_width,
-    double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
-    bool use_alchemy, double alchemy_period_width, double alchemy_group_width
+    torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor coords1, torch::Tensor z1,
+    torch::Tensor x2, torch::Tensor n2, torch::Tensor nn2, torch::Tensor coords2, torch::Tensor z2,
+    double sigma, double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     check_cuda_floating(x1, "X1");
     check_cuda_floating(x2, "X2");
@@ -794,12 +795,12 @@ torch::Tensor kernel_gaussian_hessian(
 }
 
 torch::Tensor kernel_gaussian_full(
-    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
-    torch::Tensor nn2, torch::Tensor coords1, torch::Tensor z1, torch::Tensor coords2,
-    torch::Tensor z2, double sigma, double two_body_scaling, double two_body_width,
-    double two_body_power, double three_body_scaling, double three_body_width,
-    double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
-    bool use_alchemy, double alchemy_period_width, double alchemy_group_width
+    torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor coords1, torch::Tensor z1,
+    torch::Tensor x2, torch::Tensor n2, torch::Tensor nn2, torch::Tensor coords2, torch::Tensor z2,
+    double sigma, double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     check_cuda_floating(x1, "X1");
     check_cuda_floating(x2, "X2");
@@ -941,12 +942,12 @@ static long long fchl18_sum_d(torch::Tensor n, int nm, int max_size) {
 }
 
 std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
-    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
-    torch::Tensor nn2, torch::Tensor coords1, torch::Tensor z1, torch::Tensor coords2,
-    torch::Tensor z2, torch::Tensor alpha_E, torch::Tensor alpha_F, double sigma,
-    double two_body_scaling, double two_body_width, double two_body_power,
-    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
-    double cut_distance, int fourier_order, bool use_atm, bool compute_energy, bool use_alchemy,
+    torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor coords1, torch::Tensor z1,
+    torch::Tensor x2, torch::Tensor n2, torch::Tensor nn2, torch::Tensor coords2, torch::Tensor z2,
+    torch::Tensor alpha_E, torch::Tensor alpha_F, double sigma, double two_body_scaling,
+    double two_body_width, double two_body_power, double three_body_scaling,
+    double three_body_width, double three_body_power, double cut_start, double cut_distance,
+    int fourier_order, bool use_atm, bool compute_energy, bool use_alchemy,
     double alchemy_period_width, double alchemy_group_width
 ) {
     const int nm1 = static_cast<int>(x1.size(0));
@@ -1256,13 +1257,12 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
 }
 
 torch::Tensor kernel_gaussian_hessian_matvec(
-    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
-    torch::Tensor nn2, torch::Tensor coords1, torch::Tensor z1, torch::Tensor coords2,
-    torch::Tensor z2, torch::Tensor alpha_F, double sigma, double two_body_scaling,
-    double two_body_width, double two_body_power, double three_body_scaling,
-    double three_body_width, double three_body_power, double cut_start, double cut_distance,
-    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
-    double alchemy_group_width
+    torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor coords1, torch::Tensor z1,
+    torch::Tensor x2, torch::Tensor n2, torch::Tensor nn2, torch::Tensor coords2, torch::Tensor z2,
+    torch::Tensor alpha_F, double sigma, double two_body_scaling, double two_body_width,
+    double two_body_power, double three_body_scaling, double three_body_width,
+    double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
+    bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
     const int nm1 = static_cast<int>(x1.size(0));
     const int nm2 = static_cast<int>(x2.size(0));
@@ -1352,8 +1352,8 @@ torch::Tensor kernel_gaussian_hessian_matvec(
 }
 
 torch::Tensor kernel_gaussian_jacobian_t_matvec(
-    torch::Tensor x_train, torch::Tensor x_test, torch::Tensor n_train, torch::Tensor n_test,
-    torch::Tensor nn_train, torch::Tensor nn_test, torch::Tensor coords_train,
+    torch::Tensor x_test, torch::Tensor n_test, torch::Tensor nn_test, torch::Tensor x_train,
+    torch::Tensor n_train, torch::Tensor nn_train, torch::Tensor coords_train,
     torch::Tensor z_train, torch::Tensor alpha_F, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
@@ -1629,12 +1629,12 @@ torch::Tensor kernel_gaussian_full_symm_rfp(
 }
 
 torch::Tensor kernel_gaussian_gradient(
-    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
-    torch::Tensor nn2, torch::Tensor coords1, torch::Tensor z1, double sigma,
-    double two_body_scaling, double two_body_width, double two_body_power,
-    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
-    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
-    double alchemy_period_width, double alchemy_group_width
+    torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor coords1, torch::Tensor z1,
+    torch::Tensor x2, torch::Tensor n2, torch::Tensor nn2, double sigma, double two_body_scaling,
+    double two_body_width, double two_body_power, double three_body_scaling,
+    double three_body_width, double three_body_power, double cut_start, double cut_distance,
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
+    double alchemy_group_width
 ) {
     // Single-query convenience wrapper around jacobian with CPU gradient layout
     // G[alpha, mu, b] = dK[A,b]/dR_A[alpha, mu].
@@ -1647,13 +1647,13 @@ torch::Tensor kernel_gaussian_gradient(
 
     auto J = kernel_gaussian_jacobian(
         x1,
-        x2,
         n1,
-        n2,
         nn1,
-        nn2,
         coords1,
         z1,
+        x2,
+        n2,
+        nn2,
         sigma,
         two_body_scaling,
         two_body_width,
@@ -1863,25 +1863,11 @@ torch::Tensor kernel_gaussian_hessian_symm_rfp(
 }  // namespace
 
 PYBIND11_MODULE(cuda_fchl18_kernel, m) {
-    m.doc() = R"doc(
-CUDA-accelerated FCHL18 scalar kernels.
-
-Current scope:
-- fp32 and fp64
-- rectangular energy-only kernel_gaussian
-- symmetric energy-only kernel_gaussian_symm (upper triangle + mirror)
-- symmetric RFP kernel_gaussian_symm_rfp (TRANSR='N', UPLO='U')
-- Jacobian kernel_gaussian_jacobian (dK/dR of the query molecules)
-- Jacobian-T kernel_gaussian_jacobian_t (transposed store layout)
-- Gradient kernel_gaussian_gradient (single-query, CPU G layout)
-- Hessian kernel_gaussian_hessian (d2K/dR_A dR_B)
-- Symmetric Hessian kernel_gaussian_hessian_symm / _symm_rfp
-- Full combined kernel_gaussian_full / _symm / _symm_rfp
-- operates on precomputed FCHL18 representations already resident on GPU
-)doc";
+    m.doc() = "CUDA FCHL18 kernels (private; use kernelforge.cuda.kernels.fchl18).";
+    m.attr("__torch_build_version__") = KF_TORCH_BUILD_VERSION;
 
     m.def(
-        "set_three_body_weight_mode",
+        "_set_three_body_weight_mode",
         kf::cuda::bindings::entry([](int mode) {
             kf::cuda::fchl18::set_fchl18_three_body_weight_mode(mode);
         }),
@@ -1901,7 +1887,7 @@ Applies to subsequent CUDA FCHL18 kernel / Jacobian / Hessian / full calls.
         py::call_guard<py::gil_scoped_release>()
     );
     m.def(
-        "get_three_body_weight_mode",
+        "_get_three_body_weight_mode",
         kf::cuda::bindings::entry([]() {
             return kf::cuda::fchl18::get_fchl18_three_body_weight_mode();
         }),
@@ -1910,657 +1896,784 @@ Applies to subsequent CUDA FCHL18 kernel / Jacobian / Hessian / full calls.
     );
 
     m.def(
-        "kernel_gaussian",
+        "kernel",
         kf::cuda::bindings::entry(&kernel_gaussian),
         py::arg("X1"),
-        py::arg("X2"),
         py::arg("N1"),
-        py::arg("N2"),
         py::arg("NN1"),
+        py::arg("X2"),
+        py::arg("N2"),
         py::arg("NN2"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 0.5,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Compute the rectangular FCHL18 Gaussian kernel matrix on GPU.
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+FCHL18 kernel between two sets.
+
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
 
 Parameters
 ----------
-X1, X2 : torch.Tensor, shape (nm, max_size, 5, max_size), float32 or float64, CUDA
-    Precomputed FCHL18 representations. Dtypes must match.
-N1, N2 : torch.Tensor, shape (nm,), int32, CUDA
-    Number of real atoms per molecule.
-NN1, NN2 : torch.Tensor, shape (nm, max_size), int32, CUDA
-    Number of neighbors per atom.
-sigma : float
-    Gaussian kernel length-scale.
+X1, N1, NN1 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+X2, N2, NN2 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
 
 Returns
 -------
-torch.Tensor, shape (nm1, nm2), same dtype as X1, CUDA
-    Rectangular energy-only kernel matrix.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+K : torch.Tensor, shape (n1, n2)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_matvec",
+        "kernel_matvec",
         kf::cuda::bindings::entry(&kernel_gaussian_matvec),
         py::arg("X1"),
-        py::arg("X2"),
         py::arg("N1"),
-        py::arg("N2"),
         py::arg("NN1"),
+        py::arg("X2"),
+        py::arg("N2"),
         py::arg("NN2"),
         py::arg("alpha"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 0.5,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Fused energy-only matvec: E = K(X1, X2) @ alpha without forming K.
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Energies ``K(set1, set2) @ alpha`` without forming the kernel.
+
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
 
 Parameters
 ----------
-X1, X2 : torch.Tensor, shape (nm, max_size, 5, max_size), float32 or float64, CUDA
-    Query and train FCHL18 representations.
-N1, N2, NN1, NN2 : int32 CUDA tensors
-    Atom / neighbor counts matching X1 / X2.
-alpha : torch.Tensor, shape (nm2,), same dtype as X1, CUDA
-    Dual coefficients for the train set.
-sigma : float
-    Gaussian kernel length-scale.
+X1, N1, NN1 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+X2, N2, NN2 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+alpha : torch.Tensor, shape (n2,)
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
 
 Returns
 -------
-torch.Tensor, shape (nm1,), same dtype as X1, CUDA
-    Predicted energies E[a] = sum_b K[a,b] * alpha[b].
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+E : torch.Tensor, shape (n1,)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_symm",
+        "kernel_symm",
         kf::cuda::bindings::entry(&kernel_gaussian_symm),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 0.5,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Compute the symmetric FCHL18 Gaussian kernel matrix on GPU.
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Symmetric FCHL18 kernel of one set.
 
-Only upper-triangle molecule pairs (a <= b) are evaluated; K[b,a] is mirrored.
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
 
 Parameters
 ----------
-X : torch.Tensor, shape (nm, max_size, 5, max_size), float32 or float64, CUDA
-    Precomputed FCHL18 representations.
-N : torch.Tensor, shape (nm,), int32, CUDA
-    Number of real atoms per molecule.
-NN : torch.Tensor, shape (nm, max_size), int32, CUDA
-    Number of neighbors per atom.
-sigma : float
-    Gaussian kernel length-scale.
+X, N, NN : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
 
 Returns
 -------
-torch.Tensor, shape (nm, nm), same dtype as X, CUDA
-    Symmetric energy-only kernel matrix.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+K : torch.Tensor, shape (n, n)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_symm_rfp",
+        "kernel_symm_rfp",
         kf::cuda::bindings::entry(&kernel_gaussian_symm_rfp),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 0.5,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Compute the symmetric FCHL18 Gaussian kernel in RFP packed format on GPU.
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Symmetric FCHL18 kernel in RFP storage (TRANSR='N', UPLO='U').
 
-Only upper-triangle molecule pairs (a <= b) are evaluated. Output uses
-TRANSR='N', UPLO='U' (same layout as CPU fchl18_kernel.kernel_gaussian_symm_rfp
-and kf::rfp_index_upper). Compatible with kernelmath.cho_solve_rfp.
-
-Unpack with: kernelmath.rfp_to_full(K_rfp, nm, uplo='L', transr='N')
-(C-order UPLO swap in kernelmath; LAPACK storage is UPLO='U').
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
 
 Parameters
 ----------
-X : torch.Tensor, shape (nm, max_size, 5, max_size), float32 or float64, CUDA
-    Precomputed FCHL18 representations.
-N : torch.Tensor, shape (nm,), int32, CUDA
-    Number of real atoms per molecule.
-NN : torch.Tensor, shape (nm, max_size), int32, CUDA
-    Number of neighbors per atom.
-sigma : float
-    Gaussian kernel length-scale.
+X, N, NN : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
 
 Returns
 -------
-torch.Tensor, shape (nm*(nm+1)//2,), same dtype as X, CUDA
-    Upper-triangle RFP-packed energy-only kernel.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+K_rfp : torch.Tensor, shape (n (n + 1) / 2,)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_jacobian",
+        "kernel_jacobian",
         kf::cuda::bindings::entry(&kernel_gaussian_jacobian),
         py::arg("X1"),
-        py::arg("X2"),
         py::arg("N1"),
-        py::arg("N2"),
         py::arg("NN1"),
-        py::arg("NN2"),
-        py::arg("coords1"),
+        py::arg("R1"),
         py::arg("Z1"),
+        py::arg("X2"),
+        py::arg("N2"),
+        py::arg("NN2"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 0.5,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Compute the FCHL18 Jacobian kernel dK/dR_A on GPU.
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Kernel derivative with respect to the coordinates of set 1.
 
-J[row, b] = dK(A_a, B_b) / dR_{A_a}[alpha, mu]
-with row = row_offset[a] + alpha*3 + mu and row_offset[a] = 3 * sum_{a' < a} N1[a'].
-Matches CPU kernelforge.fchl18_kernel.kernel_gaussian_jacobian.
-
-Unlike the CPU function, which takes raw coordinate lists and builds the query
-representation internally, this takes a precomputed X1 (as kernel_gaussian does)
-plus coords1/Z1. The coordinates are needed to map each neighbour slot of the
-representation back to an atom index for the chain rule; they must be the same
-padded coordinates the representation was generated from.
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
 
 Parameters
 ----------
-X1, X2 : torch.Tensor, shape (nm, max_size, 5, max_size), float32 or float64, CUDA
-    Precomputed FCHL18 representations. Dtypes must match.
-N1, N2 : torch.Tensor, shape (nm,), int32, CUDA
-    Number of real atoms per molecule.
-NN1, NN2 : torch.Tensor, shape (nm, max_size), int32, CUDA
-    Number of neighbors per atom.
-coords1 : torch.Tensor, shape (nm1, max_size1, 3), same dtype as X1, CUDA
-    Padded Cartesian coordinates of the query molecules.
-Z1 : torch.Tensor, shape (nm1, max_size1), int32, CUDA
-    Padded nuclear charges of the query molecules.
-sigma : float
-    Gaussian kernel length-scale.
+X1, N1, NN1 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R1 : torch.Tensor, shape (n1, max_size1, 3)
+Z1 : torch.Tensor, shape (n1, max_size1), int32
+X2, N2, NN2 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
 
 Returns
 -------
-torch.Tensor, shape (3 * sum(N1), nm2), same dtype as X1, CUDA
-    Jacobian of the energy kernel with respect to the query coordinates.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+K : torch.Tensor, shape (3 sum(N1), n2)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_jacobian_t",
+        "kernel_jacobian_t",
         kf::cuda::bindings::entry(&kernel_gaussian_jacobian_t),
         py::arg("X1"),
-        py::arg("X2"),
         py::arg("N1"),
-        py::arg("N2"),
         py::arg("NN1"),
-        py::arg("NN2"),
-        py::arg("coords1"),
-        py::arg("Z1"),
-        py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 0.5,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Compute the FCHL18 Jacobian-T kernel on GPU.
-
-Same computation as kernel_gaussian_jacobian, but stores
-Jt[b, row] = dK(A_a, B_b) / dR_{A_a}[...] with shape (nm2, 3*sum(N1)).
-
-Numerically comparable to CPU fchl18_kernel.kernel_gaussian_jacobian_t after
-argument remapping; the CUDA keyword surface uses X1/X2/N1/N2/NN1/NN2/coords1/Z1
-rather than the CPU train/test list API.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
-    );
-
-    m.def(
-        "kernel_gaussian_gradient",
-        kf::cuda::bindings::entry(&kernel_gaussian_gradient),
-        py::arg("X1"),
         py::arg("X2"),
-        py::arg("N1"),
         py::arg("N2"),
-        py::arg("NN1"),
         py::arg("NN2"),
-        py::arg("coords1"),
-        py::arg("Z1"),
-        py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 0.5,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Compute the FCHL18 gradient kernel for a single query molecule on GPU.
-
-Requires nm1 == 1. Returns G with shape (n_atoms_A, 3, nm2) matching CPU
-kernelforge.fchl18_kernel.kernel_gaussian_gradient. Implemented as a reshape of
-kernel_gaussian_jacobian.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
-    );
-
-    m.def(
-        "kernel_gaussian_hessian",
-        kf::cuda::bindings::entry(&kernel_gaussian_hessian),
-        py::arg("X1"),
-        py::arg("X2"),
-        py::arg("N1"),
-        py::arg("N2"),
-        py::arg("NN1"),
-        py::arg("NN2"),
-        py::arg("coords1"),
-        py::arg("Z1"),
-        py::arg("coords2"),
+        py::arg("R2"),
         py::arg("Z2"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Compute the FCHL18 Hessian kernel d2K/dR_A dR_B on GPU.
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Kernel derivative with respect to the coordinates of set 2.
 
-H[row, col] = d2K(A_a, B_b) / dR_{A_a}[alpha, mu] dR_{B_b}[beta, nu]
-with row = row_offset[a] + alpha*3 + mu, col = col_offset[b] + beta*3 + nu,
-row_offset[a] = 3 * sum_{a' < a} N1[a'] and col_offset[b] = 3 * sum_{b' < b} N2[b'].
-Matches CPU kernelforge.fchl18_kernel.kernel_gaussian_hessian.
-
-Like kernel_gaussian_jacobian, both sides take a precomputed representation plus
-the padded coordinates and nuclear charges the representation was generated from;
-those are needed to map neighbour slots back to atom indices for the chain rule.
-
-The underlying cross-Hessian is only exact when the cutoff is inactive
-(cut_start >= 1 or cut_distance far beyond every interatomic distance) and
-use_atm is False, matching the CPU implementation.
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
 
 Parameters
 ----------
-X1, X2 : torch.Tensor, shape (nm, max_size, 5, max_size), float32 or float64, CUDA
-    Precomputed FCHL18 representations. Dtypes must match.
-N1, N2 : torch.Tensor, shape (nm,), int32, CUDA
-    Number of real atoms per molecule.
-NN1, NN2 : torch.Tensor, shape (nm, max_size), int32, CUDA
-    Number of neighbors per atom.
-coords1, coords2 : torch.Tensor, shape (nm, max_size, 3), same dtype as X1, CUDA
-    Padded Cartesian coordinates of each side's molecules.
-Z1, Z2 : torch.Tensor, shape (nm, max_size), int32, CUDA
-    Padded nuclear charges of each side's molecules.
-sigma : float
-    Gaussian kernel length-scale.
+X1, N1, NN1 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+X2, N2, NN2 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R2 : torch.Tensor, shape (n2, max_size2, 3)
+Z2 : torch.Tensor, shape (n2, max_size2), int32
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
 
 Returns
 -------
-torch.Tensor, shape (3 * sum(N1), 3 * sum(N2)), same dtype as X1, CUDA
-    Force-force block matrix, one dense (3*N1[a], 3*N2[b]) block per molecule pair.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+K : torch.Tensor, shape (n1, 3 sum(N2))
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_hessian_symm",
+        "kernel_gradient",
+        kf::cuda::bindings::entry(&kernel_gaussian_gradient),
+        py::arg("X1"),
+        py::arg("N1"),
+        py::arg("NN1"),
+        py::arg("R1"),
+        py::arg("Z1"),
+        py::arg("X2"),
+        py::arg("N2"),
+        py::arg("NN2"),
+        py::kw_only(),
+        py::arg("sigma"),
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Gradient for ONE query molecule (n1 == 1) against a set.
+
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
+
+Parameters
+----------
+X1, N1, NN1 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R1 : torch.Tensor, shape (n1, max_size1, 3)
+Z1 : torch.Tensor, shape (n1, max_size1), int32
+X2, N2, NN2 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
+
+Returns
+-------
+G : torch.Tensor, shape (n_atoms, 3, n2)
+)pbdoc"
+    );
+
+    m.def(
+        "kernel_hessian",
+        kf::cuda::bindings::entry(&kernel_gaussian_hessian),
+        py::arg("X1"),
+        py::arg("N1"),
+        py::arg("NN1"),
+        py::arg("R1"),
+        py::arg("Z1"),
+        py::arg("X2"),
+        py::arg("N2"),
+        py::arg("NN2"),
+        py::arg("R2"),
+        py::arg("Z2"),
+        py::kw_only(),
+        py::arg("sigma"),
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Force-force FCHL18 kernel between two sets.
+
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
+
+Parameters
+----------
+X1, N1, NN1 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R1 : torch.Tensor, shape (n1, max_size1, 3)
+Z1 : torch.Tensor, shape (n1, max_size1), int32
+X2, N2, NN2 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R2 : torch.Tensor, shape (n2, max_size2, 3)
+Z2 : torch.Tensor, shape (n2, max_size2), int32
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
+
+Returns
+-------
+H : torch.Tensor, shape (3 sum(N1), 3 sum(N2))
+)pbdoc"
+    );
+
+    m.def(
+        "kernel_hessian_symm",
         kf::cuda::bindings::entry(&kernel_gaussian_hessian_symm),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
-        py::arg("coords"),
+        py::arg("R"),
         py::arg("Z"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Compute the symmetric FCHL18 Hessian kernel on GPU.
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Symmetric force-force FCHL18 kernel.
 
-Evaluates lower-triangle molecule pairs once, mirrors off-diagonal blocks, and
-symmetrises diagonal blocks. Shape (D, D) with D = 3*sum(N).
-Matches CPU kernelforge.fchl18_kernel.kernel_gaussian_hessian_symm.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
+
+Parameters
+----------
+X, N, NN : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R : torch.Tensor, shape (n, max_size, 3)
+Z : torch.Tensor, shape (n, max_size), int32
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
+
+Returns
+-------
+H : torch.Tensor, shape (D, D), D = 3 sum(N)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_hessian_symm_rfp",
+        "kernel_hessian_symm_rfp",
         kf::cuda::bindings::entry(&kernel_gaussian_hessian_symm_rfp),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
-        py::arg("coords"),
+        py::arg("R"),
         py::arg("Z"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Compute the symmetric FCHL18 Hessian kernel in RFP format on GPU.
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Symmetric force-force FCHL18 kernel in RFP storage.
 
-TRANSR='N', UPLO='U'. Length D*(D+1)/2 with D = 3*sum(N).
-Unpack with: kernelmath.rfp_to_full(H_rfp, D, uplo='L', transr='N')
-Matches CPU kernelforge.fchl18_kernel.kernel_gaussian_hessian_symm_rfp.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
+
+Parameters
+----------
+X, N, NN : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R : torch.Tensor, shape (n, max_size, 3)
+Z : torch.Tensor, shape (n, max_size), int32
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
+
+Returns
+-------
+H_rfp : torch.Tensor, shape (D (D + 1) / 2,)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full",
+        "kernel_full",
         kf::cuda::bindings::entry(&kernel_gaussian_full),
         py::arg("X1"),
-        py::arg("X2"),
         py::arg("N1"),
-        py::arg("N2"),
         py::arg("NN1"),
-        py::arg("NN2"),
-        py::arg("coords1"),
+        py::arg("R1"),
         py::arg("Z1"),
-        py::arg("coords2"),
+        py::arg("X2"),
+        py::arg("N2"),
+        py::arg("NN2"),
+        py::arg("R2"),
         py::arg("Z2"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Compute the full FCHL18 energy+force kernel matrix on GPU.
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Combined energy + force FCHL18 kernel ``[[K, J_t], [J, H]]``.
 
-Block layout (N_A=nm1, N_B=nm2, D_A=3*sum(N1), D_B=3*sum(N2)):
-  K[0:N_A, 0:N_B]     scalar
-  K[0:N_A, N_B:]      jacobian_t (dK/dR_B)
-  K[N_A:,  0:N_B]     jacobian   (dK/dR_A)
-  K[N_A:,  N_B:]      hessian
-Matches CPU kernelforge.fchl18_kernel.kernel_gaussian_full.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
+
+Parameters
+----------
+X1, N1, NN1 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R1 : torch.Tensor, shape (n1, max_size1, 3)
+Z1 : torch.Tensor, shape (n1, max_size1), int32
+X2, N2, NN2 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R2 : torch.Tensor, shape (n2, max_size2, 3)
+Z2 : torch.Tensor, shape (n2, max_size2), int32
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
+
+Returns
+-------
+K : torch.Tensor, shape (n1 + 3 sum(N1), n2 + 3 sum(N2))
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full_symm",
+        "kernel_full_symm",
         kf::cuda::bindings::entry(&kernel_gaussian_full_symm),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
-        py::arg("coords"),
+        py::arg("R"),
         py::arg("Z"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Compute the symmetric full FCHL18 energy+force kernel on GPU.
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Symmetric combined energy + force FCHL18 kernel.
 
-Shape (N+D, N+D) with N=nm and D=3*sum(N). Hessian uses lower-triangle pairs
-only. Matches CPU kernelforge.fchl18_kernel.kernel_gaussian_full_symm.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
+
+Parameters
+----------
+X, N, NN : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R : torch.Tensor, shape (n, max_size, 3)
+Z : torch.Tensor, shape (n, max_size), int32
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
+
+Returns
+-------
+K : torch.Tensor
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full_symm_rfp",
+        "kernel_full_symm_rfp",
         kf::cuda::bindings::entry(&kernel_gaussian_full_symm_rfp),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
-        py::arg("coords"),
+        py::arg("R"),
         py::arg("Z"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Compute the symmetric full FCHL18 kernel in RFP packed format on GPU.
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Symmetric combined energy + force FCHL18 kernel in RFP storage.
 
-TRANSR='N', UPLO='U'. Unpack with kernelmath.rfp_to_full(..., uplo='L', transr='N').
-Matches CPU kernelforge.fchl18_kernel.kernel_gaussian_full_symm_rfp.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
+
+Parameters
+----------
+X, N, NN : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R : torch.Tensor, shape (n, max_size, 3)
+Z : torch.Tensor, shape (n, max_size), int32
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
+
+Returns
+-------
+K_rfp : torch.Tensor
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full_matvec",
+        "kernel_full_matvec",
         kf::cuda::bindings::entry(&kernel_gaussian_full_matvec),
         py::arg("X1"),
-        py::arg("X2"),
         py::arg("N1"),
-        py::arg("N2"),
         py::arg("NN1"),
-        py::arg("NN2"),
-        py::arg("coords1"),
+        py::arg("R1"),
         py::arg("Z1"),
-        py::arg("coords2"),
+        py::arg("X2"),
+        py::arg("N2"),
+        py::arg("NN2"),
+        py::arg("R2"),
         py::arg("Z2"),
         py::arg("alpha_E"),
         py::arg("alpha_F"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
         py::arg("compute_energy") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Contracted EF inference on GPU without materialising the full kernel matrix.
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Energies and forces from the combined kernel without forming it.
 
-Returns (E, F_block) with the same layout as CPU kernel_gaussian_full_matvec.
-``compute_energy`` precedes alchemy kwargs (CPU binding order) for positional compat.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
+
+Parameters
+----------
+X1, N1, NN1 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R1 : torch.Tensor, shape (n1, max_size1, 3)
+Z1 : torch.Tensor, shape (n1, max_size1), int32
+X2, N2, NN2 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R2 : torch.Tensor, shape (n2, max_size2, 3)
+Z2 : torch.Tensor, shape (n2, max_size2), int32
+alpha_E : torch.Tensor, shape (n2,)
+alpha_F : torch.Tensor, shape (3 sum(N2),)
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
+
+Returns
+-------
+E : torch.Tensor, shape (n1,)
+F : torch.Tensor, shape (3 sum(N1),)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_hessian_matvec",
+        "kernel_hessian_matvec",
         kf::cuda::bindings::entry(&kernel_gaussian_hessian_matvec),
         py::arg("X1"),
-        py::arg("X2"),
         py::arg("N1"),
-        py::arg("N2"),
         py::arg("NN1"),
-        py::arg("NN2"),
-        py::arg("coords1"),
+        py::arg("R1"),
         py::arg("Z1"),
-        py::arg("coords2"),
+        py::arg("X2"),
+        py::arg("N2"),
+        py::arg("NN2"),
+        py::arg("R2"),
         py::arg("Z2"),
         py::arg("alpha_F"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Compute F = H @ alpha_F on GPU without materialising the full combined kernel.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Forces ``H(set1, set2) @ alpha_F`` without forming the Hessian kernel.
+
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
+
+Parameters
+----------
+X1, N1, NN1 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R1 : torch.Tensor, shape (n1, max_size1, 3)
+Z1 : torch.Tensor, shape (n1, max_size1), int32
+X2, N2, NN2 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R2 : torch.Tensor, shape (n2, max_size2, 3)
+Z2 : torch.Tensor, shape (n2, max_size2), int32
+alpha_F : torch.Tensor, shape (3 sum(N2),)
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
+
+Returns
+-------
+F : torch.Tensor, shape (3 sum(N1),)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_jacobian_t_matvec",
+        "kernel_jacobian_t_matvec",
         kf::cuda::bindings::entry(&kernel_gaussian_jacobian_t_matvec),
-        py::arg("X_train"),
-        py::arg("X_test"),
-        py::arg("N_train"),
-        py::arg("N_test"),
-        py::arg("NN_train"),
-        py::arg("NN_test"),
-        py::arg("coords_train"),
-        py::arg("Z_train"),
+        py::arg("X1"),
+        py::arg("N1"),
+        py::arg("NN1"),
+        py::arg("X2"),
+        py::arg("N2"),
+        py::arg("NN2"),
+        py::arg("R2"),
+        py::arg("Z2"),
         py::arg("alpha_F"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        R"doc(
-Compute E = J^T @ alpha_F on GPU without materialising the full combined kernel.
-)doc",
-        py::call_guard<py::gil_scoped_release>()
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Energies ``J_t(set1, set2) @ alpha_F`` without forming the Jacobian kernel.
+
+All tensors on one CUDA device; float32 or float64 (one dtype throughout).
+
+Parameters
+----------
+X1, N1, NN1 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+X2, N2, NN2 : torch.Tensor
+    Representations from ``kernelforge.cuda.representations.fchl18.generate``.
+R2 : torch.Tensor, shape (n2, max_size2, 3)
+Z2 : torch.Tensor, shape (n2, max_size2), int32
+alpha_F : torch.Tensor, shape (3 sum(N2),)
+sigma, two_body_*, three_body_*, cut_start, cut_distance, fourier_order, use_atm,
+use_alchemy, alchemy_period_width, alchemy_group_width
+    As in kernelforge.kernels.fchl18 (same defaults).
+
+Returns
+-------
+E : torch.Tensor, shape (n1,)
+)pbdoc"
     );
 }

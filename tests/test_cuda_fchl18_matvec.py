@@ -119,21 +119,32 @@ def test_cuda_full_matvec_matches_dense():
     alpha_E = torch.randn(2, device=dev, dtype=dtype)
     alpha_F = torch.randn(D_B, device=dev, dtype=dtype)
 
-    K_full = cuda_fchl18_kernel.kernel_gaussian_full(
-        x1, x2, n1, n2, nn1, nn2, coords1, z1, coords2, z2, sigma=SIGMA, **KERNEL_ARGS
+    K_full = cuda_fchl18_kernel.kernel_full(
+        x1,
+        n1,
+        nn1,
+        coords1,
+        z1,
+        x2,
+        n2,
+        nn2,
+        coords2,
+        z2,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     alpha = torch.cat([alpha_E, alpha_F])
     y_ref = K_full @ alpha
 
-    E_mv, F_mv = cuda_fchl18_kernel.kernel_gaussian_full_matvec(
+    E_mv, F_mv = cuda_fchl18_kernel.kernel_full_matvec(
         x1,
-        x2,
         n1,
-        n2,
         nn1,
-        nn2,
         coords1,
         z1,
+        x2,
+        n2,
+        nn2,
         coords2,
         z2,
         alpha_E,
@@ -174,15 +185,15 @@ def test_cuda_full_matvec_matches_cpu():
     c_B, zB = _pad_batch(coords_B, z_B, max_size)
 
     dev = torch.device("cuda")
-    E_cuda, F_cuda = cuda_fchl18_kernel.kernel_gaussian_full_matvec(
+    E_cuda, F_cuda = cuda_fchl18_kernel.kernel_full_matvec(
         torch.from_numpy(x_A).cuda().double(),
-        torch.from_numpy(x_B).cuda().double(),
         torch.from_numpy(n_A).cuda(),
-        torch.from_numpy(n_B).cuda(),
         torch.from_numpy(nn_A).cuda(),
-        torch.from_numpy(nn_B).cuda(),
         torch.from_numpy(c_A).cuda().double(),
         torch.from_numpy(zA).cuda(),
+        torch.from_numpy(x_B).cuda().double(),
+        torch.from_numpy(n_B).cuda(),
+        torch.from_numpy(nn_B).cuda(),
         torch.from_numpy(c_B).cuda().double(),
         torch.from_numpy(zB).cuda(),
         torch.from_numpy(alpha_E).cuda().double(),
@@ -224,20 +235,31 @@ def test_cuda_full_matvec_fp32_matches_dense():
     alpha_E = torch.randn(2, device=dev, dtype=dtype)
     alpha_F = torch.randn(D_B, device=dev, dtype=dtype)
 
-    K_full = cuda_fchl18_kernel.kernel_gaussian_full(
-        x1, x2, n1, n2, nn1, nn2, coords1, z1, coords2, z2, sigma=SIGMA, **KERNEL_ARGS
+    K_full = cuda_fchl18_kernel.kernel_full(
+        x1,
+        n1,
+        nn1,
+        coords1,
+        z1,
+        x2,
+        n2,
+        nn2,
+        coords2,
+        z2,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     y_ref = K_full @ torch.cat([alpha_E, alpha_F])
 
-    E_mv, F_mv = cuda_fchl18_kernel.kernel_gaussian_full_matvec(
+    E_mv, F_mv = cuda_fchl18_kernel.kernel_full_matvec(
         x1,
-        x2,
         n1,
-        n2,
         nn1,
-        nn2,
         coords1,
         z1,
+        x2,
+        n2,
+        nn2,
         coords2,
         z2,
         alpha_E,

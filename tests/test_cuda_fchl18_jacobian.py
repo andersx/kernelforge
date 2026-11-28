@@ -1,4 +1,4 @@
-"""Tests for cuda_fchl18_kernel.kernel_gaussian_jacobian.
+"""Tests for cuda_fchl18_kernel.kernel_jacobian.
 
 These tests are skipped when:
   - cuda_fchl18_kernel was not built (no CUDA + PyTorch at build time)
@@ -138,15 +138,15 @@ def _gpu_jacobian(coords1, z1, coords2, z2, dtype):
     x2, n2, nn2 = repr_mod.generate(coords2, z2, max_size=max_size2, cut_distance=1e6)
     coords1_pad, z1_pad = _pad_coords_z(coords1, z1, max_size1)
 
-    return cuda_fchl18_kernel.kernel_gaussian_jacobian(
+    return cuda_fchl18_kernel.kernel_jacobian(
         _to_cuda(x1, dtype),
-        _to_cuda(x2, dtype),
         _to_cuda_i32(n1),
-        _to_cuda_i32(n2),
         _to_cuda_i32(nn1),
-        _to_cuda_i32(nn2),
         _to_cuda(coords1_pad, dtype),
         _to_cuda_i32(z1_pad),
+        _to_cuda(x2, dtype),
+        _to_cuda_i32(n2),
+        _to_cuda_i32(nn2),
         sigma=SIGMA,
         **KERNEL_ARGS,
     )
@@ -224,15 +224,15 @@ def test_jacobian_inplace_geometry_cache_invalidation() -> None:
     # behind a fresh allocation address (those pointers are part of the cache key).
     x2_c = _to_cuda(x2, torch.float64)
     J0 = (
-        cuda_fchl18_kernel.kernel_gaussian_jacobian(
+        cuda_fchl18_kernel.kernel_jacobian(
             x1_c,
-            x2_c,
             n1_c,
-            n2_c,
             nn1_c,
-            nn2_c,
             coords1_c,
             z1_c,
+            x2_c,
+            n2_c,
+            nn2_c,
             sigma=SIGMA,
             **KERNEL_ARGS,
         )
@@ -248,15 +248,15 @@ def test_jacobian_inplace_geometry_cache_invalidation() -> None:
     x2_c.copy_(torch.from_numpy(np.ascontiguousarray(x2_mut)).cuda())
 
     J1 = (
-        cuda_fchl18_kernel.kernel_gaussian_jacobian(
+        cuda_fchl18_kernel.kernel_jacobian(
             x1_c,
-            x2_c,
             n1_c,
-            n2_c,
             nn1_c,
-            nn2_c,
             coords1_c,
             z1_c,
+            x2_c,
+            n2_c,
+            nn2_c,
             sigma=SIGMA,
             **KERNEL_ARGS,
         )
@@ -307,15 +307,15 @@ def test_jacobian_fourier_order_cache_invalidation() -> None:
         args = KERNEL_ARGS.copy()
         args["fourier_order"] = fo
         J_gpu = (
-            cuda_fchl18_kernel.kernel_gaussian_jacobian(
+            cuda_fchl18_kernel.kernel_jacobian(
                 x1_c,
-                x2_c,
                 n1_c,
-                n2_c,
                 nn1_c,
-                nn2_c,
                 coords_c,
                 z_c,
+                x2_c,
+                n2_c,
+                nn2_c,
                 sigma=SIGMA,
                 **args,
             )
@@ -342,15 +342,15 @@ def test_jacobian_matches_cpu_f64_no_atm() -> None:
     coords1_pad, z1_pad = _pad_coords_z(coords1, z1, max_size1)
 
     J_gpu = (
-        cuda_fchl18_kernel.kernel_gaussian_jacobian(
+        cuda_fchl18_kernel.kernel_jacobian(
             _to_cuda(x1, torch.float64),
-            _to_cuda(x2, torch.float64),
             _to_cuda_i32(n1),
-            _to_cuda_i32(n2),
             _to_cuda_i32(nn1),
-            _to_cuda_i32(nn2),
             _to_cuda(coords1_pad, torch.float64),
             _to_cuda_i32(z1_pad),
+            _to_cuda(x2, torch.float64),
+            _to_cuda_i32(n2),
+            _to_cuda_i32(nn2),
             sigma=SIGMA,
             **args,
         )
@@ -401,12 +401,12 @@ def test_jacobian_matches_numerical_gradient() -> None:
                 c[alpha, mu] += sign * eps
                 xp, np_, nnp = repr_mod.generate([c], [WATER_Z], max_size=na, cut_distance=1e6)
                 ks.append(
-                    cuda_fchl18_kernel.kernel_gaussian(
+                    cuda_fchl18_kernel.kernel(
                         _to_cuda(xp, torch.float64),
-                        x2_c,
                         _to_cuda_i32(np_),
-                        n2_c,
                         _to_cuda_i32(nnp),
+                        x2_c,
+                        n2_c,
                         nn2_c,
                         sigma=SIGMA,
                         **KERNEL_ARGS,

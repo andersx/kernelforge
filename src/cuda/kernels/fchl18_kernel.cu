@@ -20,15 +20,20 @@ namespace fchl18 {
 
 namespace {
 
+// Per-thread so concurrent callers (the GIL is released) cannot affect each other;
+// the Python facade sets it for the duration of a single call.
 int &fchl18_three_body_weight_mode_storage() {
-    static int mode = kTbWeightProduct;
+    thread_local int mode = kTbWeightProduct;
     return mode;
 }
 
 void set_fchl18_three_body_weight_mode_impl(int mode) {
-    if (mode < kTbWeightProduct || mode > kTbWeightBondNormExpSum) {
-        mode = kTbWeightProduct;
-    }
+    TORCH_CHECK_VALUE(
+        mode >= kTbWeightProduct && mode <= kTbWeightBondNormExpSum,
+        "three_body_weight_mode must be 0 (product), 1 (bond_norm_product) or 2 "
+        "(bond_norm_exp_sum), got ",
+        mode
+    );
     fchl18_three_body_weight_mode_storage() = mode;
 }
 

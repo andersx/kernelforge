@@ -28,6 +28,9 @@ CC_BIN ?= gcc
 CXX_BIN ?= g++
 CLANG_FORMAT ?= uvx --from clang-format==19.1.6 clang-format
 CLANG_TIDY ?= uvx --from clang-tidy==19.1.0 clang-tidy
+# `uv run` would re-sync (and silently rebuild without CMAKE_ARGS, e.g. dropping CUDA)
+# after pyproject edits; run tools against the environment built by `make install`.
+UV_RUN ?= uv run --no-sync
 NPROC := $(shell nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || printf 1)
 
 CPP_SOURCES = $(shell find src \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \) -print)
@@ -118,32 +121,32 @@ demo-cuda-wheels: wheel-cpu wheel-cuda
 
 # ---- Tests ----------------------------------------------------------------------
 test:
-	uv run pytest
+	$(UV_RUN) pytest
 
 # Matches CI: no slow tests, no tests that need downloaded datasets.
 test-fast:
-	uv run pytest -m "not slow and not integration"
+	$(UV_RUN) pytest -m "not slow and not integration"
 
 test-cuda:
-	uv run pytest -m "cuda and not slow"
+	$(UV_RUN) pytest -m "cuda and not slow"
 
 # ---- Code quality ---------------------------------------------------------------
 check: format lint typecheck
 
 # Non-mutating variant used by CI.
 check-ci: format-check-cpp
-	uv run ruff format --check $(PY_PATHS)
-	uv run ruff check $(PY_PATHS)
-	uv run ty check python/ tests/
+	$(UV_RUN) ruff format --check $(PY_PATHS)
+	$(UV_RUN) ruff check $(PY_PATHS)
+	$(UV_RUN) ty check python/ tests/
 
 lint:
-	uv run ruff check $(PY_PATHS)
+	$(UV_RUN) ruff check $(PY_PATHS)
 
 format: format-python format-cpp
 
 format-python:
-	uv run ruff format $(PY_PATHS)
-	uv run ruff check --select I --fix $(PY_PATHS)
+	$(UV_RUN) ruff format $(PY_PATHS)
+	$(UV_RUN) ruff check --select I --fix $(PY_PATHS)
 
 format-cpp:
 	$(CLANG_FORMAT) -i $(CPP_SOURCES) $(CUDA_SOURCES)
@@ -157,7 +160,7 @@ tidy:
 	$(CLANG_TIDY) $(filter src/core/% src/bindings/cpu/%,$(filter %.cpp,$(CPP_SOURCES))) -- -std=c++17 -Isrc
 
 typecheck:
-	uv run ty check python/ tests/
+	$(UV_RUN) ty check python/ tests/
 
 clean:
 	rm -rf ./.venv/ ./.ruff_cache/ ./.pytest_cache/ ./build/ ./dist/ ./wheelhouse/

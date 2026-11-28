@@ -121,23 +121,17 @@ static std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients
 // ---------------------------------------------------------------------------
 
 PYBIND11_MODULE(cuda_fchl19_repr, m) {
-    m.doc() = R"doc(
-GPU-accelerated FCHL19 ACSF representation generator (FP32).
-
-Computes the FCHL19 representation for a batch of molecules in parallel on
-the GPU.  The input tensors must already reside on a CUDA device.
-
-The convention for Q (element indices), basis construction (Rs2/Rs3/Ts), and
-three_body_weight normalisation is identical to the CPU ``fchl19_repr`` module.
-)doc";
+    m.doc() = "CUDA FCHL19 descriptors (private; use kernelforge.cuda.representations.fchl19).";
+    m.attr("__torch_build_version__") = KF_TORCH_BUILD_VERSION;
 
     m.def(
-        "generate_fchl_acsf",
+        "generate",
         kf::cuda::bindings::entry(&generate_fchl_acsf_py),
-        py::arg("coords"),
-        py::arg("Q"),
+        py::arg("R"),
+        py::arg("element_idx"),
         py::arg("N"),
-        py::arg("nelements"),
+        py::arg("n_elements"),
+        py::kw_only(),
         py::arg("nRs2") = 24,
         py::arg("nRs3") = 20,
         py::arg("nFourier") = 1,
@@ -196,12 +190,13 @@ rep : torch.Tensor, shape (nm, max_atoms, rep_size), float32, CUDA
     );
 
     m.def(
-        "generate_fchl_acsf_and_gradients",
+        "generate_with_gradients",
         kf::cuda::bindings::entry(&generate_fchl_acsf_and_gradients_py),
-        py::arg("coords"),
-        py::arg("Q"),
+        py::arg("R"),
+        py::arg("element_idx"),
         py::arg("N"),
-        py::arg("nelements"),
+        py::arg("n_elements"),
+        py::kw_only(),
         py::arg("nRs2") = 24,
         py::arg("nRs3") = 20,
         py::arg("nFourier") = 1,
@@ -227,12 +222,13 @@ Returns
     );
 
     m.def(
-        "generate_fchl_acsf_and_gradients_md_single",
+        "_generate_with_gradients_md_single",
         kf::cuda::bindings::entry(&generate_fchl_acsf_and_gradients_md_single_py),
-        py::arg("coords"),
-        py::arg("Q"),
+        py::arg("R"),
+        py::arg("element_idx"),
         py::arg("N"),
-        py::arg("nelements"),
+        py::arg("n_elements"),
+        py::kw_only(),
         py::arg("nRs2") = 24,
         py::arg("nRs3") = 20,
         py::arg("nFourier") = 1,

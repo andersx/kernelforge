@@ -9,14 +9,17 @@
 namespace py = pybind11;
 
 PYBIND11_MODULE(cuda_invdist_repr, m) {
-    m.doc() = "GPU batched inverse-distance representation and Jacobian (FP32).";
+    m.doc() = "CUDA inverse-distance descriptors (private; use "
+              "kernelforge.cuda.representations.invdist).";
+    m.attr("__torch_build_version__") = KF_TORCH_BUILD_VERSION;
 
     m.def(
-        "inverse_distance_upper",
+        "generate",
         kf::cuda::bindings::entry(&kf::cuda::invdist::inverse_distance_upper_cuda),
-        py::arg("coords"),
+        py::arg("R"),
         py::arg("n_atoms"),
-        py::arg("eps") = 1e-6f,
+        py::kw_only(),
+        py::arg("eps") = 1e-12f,
         "Compute batched inverse-distance representation on GPU.\n\n"
         "Parameters\n"
         "----------\n"
@@ -34,11 +37,12 @@ PYBIND11_MODULE(cuda_invdist_repr, m) {
     );
 
     m.def(
-        "inverse_distance_upper_and_jacobian",
+        "generate_with_gradients",
         kf::cuda::bindings::entry(&kf::cuda::invdist::inverse_distance_upper_and_jacobian_cuda),
-        py::arg("coords"),
+        py::arg("R"),
         py::arg("n_atoms"),
-        py::arg("eps") = 1e-6f,
+        py::kw_only(),
+        py::arg("eps") = 1e-12f,
         "Compute batched inverse-distance representation and Jacobian on GPU.\n\n"
         "Parameters\n"
         "----------\n"

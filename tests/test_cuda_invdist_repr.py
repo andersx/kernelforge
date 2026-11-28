@@ -110,7 +110,7 @@ def test_forward_shape(nm: int, n_atoms: int) -> None:
     coords_np = _rand_coords(nm, n_atoms)
     coords_cuda = _to_cuda_f32(coords_np)
     M = n_atoms * (n_atoms - 1) // 2
-    X = cuda_invdist_repr.inverse_distance_upper(coords_cuda, n_atoms)
+    X = cuda_invdist_repr.generate(coords_cuda, n_atoms)
     assert X.shape == (nm, M), f"Expected ({nm}, {M}), got {X.shape}"
     assert X.dtype == torch.float32
     assert X.is_cuda
@@ -123,7 +123,7 @@ def test_jacobian_shape(nm: int, n_atoms: int) -> None:
     coords_cuda = _to_cuda_f32(coords_np)
     M = n_atoms * (n_atoms - 1) // 2
     D = 3 * n_atoms
-    X, dX = cuda_invdist_repr.inverse_distance_upper_and_jacobian(coords_cuda, n_atoms)
+    X, dX = cuda_invdist_repr.generate_with_gradients(coords_cuda, n_atoms)
     assert X.shape == (nm, M), f"X shape: expected ({nm},{M}), got {X.shape}"
     assert dX.shape == (nm, D, M), f"dX shape: expected ({nm},{D},{M}), got {dX.shape}"
     assert X.dtype == torch.float32
@@ -148,7 +148,7 @@ def test_forward_vs_cpu(n_atoms: int) -> None:
 
     coords_cuda = _to_cuda_f32(coords_np)
     X_gpu = (
-        cuda_invdist_repr.inverse_distance_upper(coords_cuda, n_atoms, eps).cpu().numpy()
+        cuda_invdist_repr.generate(coords_cuda, n_atoms, eps=eps).cpu().numpy()
     )  # (nm, M) float32
 
     np.testing.assert_allclose(
@@ -171,7 +171,7 @@ def test_jacobian_vs_cpu(n_atoms: int) -> None:
     X_cpu, dX_cpu = _cpu_jacobian_batch(coords_np, eps=eps)
 
     coords_cuda = _to_cuda_f32(coords_np)
-    X_gpu, dX_gpu = cuda_invdist_repr.inverse_distance_upper_and_jacobian(coords_cuda, n_atoms, eps)
+    X_gpu, dX_gpu = cuda_invdist_repr.generate_with_gradients(coords_cuda, n_atoms, eps=eps)
     X_gpu = X_gpu.cpu().numpy().astype(np.float64)
     dX_gpu = dX_gpu.cpu().numpy().astype(np.float64)
 
@@ -202,8 +202,8 @@ def test_forward_jacobian_x_consistent() -> None:
     coords_np = _rand_coords(nm, n_atoms)
     coords_cuda = _to_cuda_f32(coords_np)
 
-    X_fwd = cuda_invdist_repr.inverse_distance_upper(coords_cuda, n_atoms)
-    X_jac, _ = cuda_invdist_repr.inverse_distance_upper_and_jacobian(coords_cuda, n_atoms)
+    X_fwd = cuda_invdist_repr.generate(coords_cuda, n_atoms)
+    X_jac, _ = cuda_invdist_repr.generate_with_gradients(coords_cuda, n_atoms)
     np.testing.assert_allclose(
         X_fwd.cpu().numpy(),
         X_jac.cpu().numpy(),
@@ -226,14 +226,18 @@ def test_batch_vs_single() -> None:
     coords_np = _rand_coords(nm, n_atoms)
 
     coords_batch = _to_cuda_f32(coords_np)
-    X_batch, dX_batch = cuda_invdist_repr.inverse_distance_upper_and_jacobian(
-        coords_batch, n_atoms, eps
+    X_batch, dX_batch = cuda_invdist_repr.generate_with_gradients(
+        coords_batch,
+        n_atoms,
+        eps=eps,
     )
 
     for m in range(nm):
         coords_single = _to_cuda_f32(coords_np[m : m + 1])
-        X_single, dX_single = cuda_invdist_repr.inverse_distance_upper_and_jacobian(
-            coords_single, n_atoms, eps
+        X_single, dX_single = cuda_invdist_repr.generate_with_gradients(
+            coords_single,
+            n_atoms,
+            eps=eps,
         )
         np.testing.assert_allclose(
             X_batch[m].cpu().numpy(),
@@ -268,7 +272,7 @@ def test_numerical_jacobian() -> None:
 
     # Analytical Jacobian
     coords_cuda = _to_cuda_f32(coords_np)
-    _, dX_gpu = cuda_invdist_repr.inverse_distance_upper_and_jacobian(coords_cuda, n_atoms, eps)
+    _, dX_gpu = cuda_invdist_repr.generate_with_gradients(coords_cuda, n_atoms, eps=eps)
     dX_ana = dX_gpu[0].cpu().numpy()  # (D, M)
 
     D = 3 * n_atoms
@@ -282,13 +286,13 @@ def test_numerical_jacobian() -> None:
             c_p[0, a, d] += h
             c_m[0, a, d] -= h
             X_p = (
-                cuda_invdist_repr.inverse_distance_upper(_to_cuda_f32(c_p), n_atoms, eps)[0]
+                cuda_invdist_repr.generate(_to_cuda_f32(c_p), n_atoms, eps=eps)[0]
                 .cpu()
                 .numpy()
                 .astype(np.float64)
             )
             X_m = (
-                cuda_invdist_repr.inverse_distance_upper(_to_cuda_f32(c_m), n_atoms, eps)[0]
+                cuda_invdist_repr.generate(_to_cuda_f32(c_m), n_atoms, eps=eps)[0]
                 .cpu()
                 .numpy()
                 .astype(np.float64)

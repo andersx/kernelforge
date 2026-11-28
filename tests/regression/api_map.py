@@ -390,6 +390,206 @@ V2_MAP: dict[str, V2] = {
     "kitchen_sinks.rff_full_gramian_elemental_rfp": V2(
         "kernelforge._ext.rff.full_gramian_elemental_rfp", {"Q": "element_idx"}
     ),
+    # --- CUDA modules (private _ext names; public facades in kernelforge.cuda) ---
+    "cuda_fchl18_kernel.set_three_body_weight_mode": V2(
+        "kernelforge._ext.cuda_fchl18_kernel._set_three_body_weight_mode"
+    ),
+    "cuda_fchl18_kernel.get_three_body_weight_mode": V2(
+        "kernelforge._ext.cuda_fchl18_kernel._get_three_body_weight_mode"
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian": V2("kernelforge._ext.cuda_fchl18_kernel.kernel"),
+    "cuda_fchl18_kernel.kernel_gaussian_matvec": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_matvec"
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian_symm": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_symm"
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian_symm_rfp": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_symm_rfp"
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian_jacobian": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_jacobian", {"coords1": "R1", "coords2": "R2"}
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian_jacobian_t": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_jacobian_t",
+        {
+            "X1": "X2",
+            "X2": "X1",
+            "N1": "N2",
+            "N2": "N1",
+            "NN1": "NN2",
+            "NN2": "NN1",
+            "coords1": "R2",
+            "Z1": "Z2",
+        },
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian_gradient": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_gradient", {"coords1": "R1", "coords2": "R2"}
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian_hessian": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_hessian", {"coords1": "R1", "coords2": "R2"}
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian_hessian_symm": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_hessian_symm", {"coords": "R"}
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian_hessian_symm_rfp": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_hessian_symm_rfp", {"coords": "R"}
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian_full": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_full", {"coords1": "R1", "coords2": "R2"}
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian_full_symm": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_full_symm", {"coords": "R"}
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian_full_symm_rfp": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_full_symm_rfp", {"coords": "R"}
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian_full_matvec": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_full_matvec", {"coords1": "R1", "coords2": "R2"}
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian_hessian_matvec": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_hessian_matvec",
+        {"coords1": "R1", "coords2": "R2"},
+    ),
+    "cuda_fchl18_kernel.kernel_gaussian_jacobian_t_matvec": V2(
+        "kernelforge._ext.cuda_fchl18_kernel.kernel_jacobian_t_matvec",
+        {
+            "X_test": "X1",
+            "N_test": "N1",
+            "NN_test": "NN1",
+            "X_train": "X2",
+            "N_train": "N2",
+            "NN_train": "NN2",
+            "coords_train": "R2",
+            "Z_train": "Z2",
+        },
+    ),
+    "cuda_global_kernels.kernel_gaussian_full_symm": V2(
+        "kernelforge._ext.cuda_global_kernels.kernel_full_symm"
+    ),
+    "cuda_global_kernels.kernel_gaussian_full_symm_rfp": V2(
+        "kernelforge._ext.cuda_global_kernels.kernel_full_symm_rfp", out=_rfp_u_to_l
+    ),
+    "cuda_global_kernels.kernel_gaussian_full_matvec": V2(
+        "kernelforge._ext.cuda_global_kernels.kernel_full_matvec",
+        {"X_q": "X1", "dX_q": "dX1", "X_t": "X2", "alpha_desc_F": "alpha_desc"},
+    ),
+    "cuda_global_kernels.kernel_gaussian_symm_rfp": V2(
+        "kernelforge._ext.cuda_global_kernels.kernel_symm_rfp", out=_rfp_u_to_l
+    ),
+    "cuda_local_kernels.kernel_gaussian_full_symm": V2(
+        "kernelforge._ext.cuda_local_kernels.kernel_full_symm", {"Q": "Z"}
+    ),
+    "cuda_local_kernels.kernel_gaussian_full_symm_rfp": V2(
+        "kernelforge._ext.cuda_local_kernels.kernel_full_symm_rfp", {"Q": "Z"}, out=_rfp_u_to_l
+    ),
+    "cuda_local_kernels.kernel_gaussian_symm": V2(
+        "kernelforge._ext.cuda_local_kernels.kernel_symm", {"Q": "Z"}
+    ),
+    "cuda_local_kernels.kernel_gaussian_symm_rfp": V2(
+        "kernelforge._ext.cuda_local_kernels.kernel_symm_rfp", {"Q": "Z"}, out=_rfp_u_to_l
+    ),
+    "cuda_local_kernels.kernel_gaussian_rect": V2(
+        "kernelforge._ext.cuda_local_kernels.kernel",
+        {"X_q": "X1", "Q_q": "Z1", "N_q": "N1", "X_t": "X2", "Q_t": "Z2", "N_t": "N2"},
+    ),
+    "cuda_local_kernels.compute_alpha_desc": V2(
+        "kernelforge._ext.cuda_local_kernels.compute_alpha_desc", {"alpha_F": "alpha"}
+    ),
+    "cuda_local_kernels.kernel_gaussian_full_matvec": V2(
+        "kernelforge._ext.cuda_local_kernels.kernel_full_matvec",
+        {
+            "X_q": "X1",
+            "dX_q": "dX1",
+            "Q_q": "Z1",
+            "N_q": "N1",
+            "X_t": "X2",
+            "Q_t": "Z2",
+            "N_t": "N2",
+            "alpha_desc_F": "alpha_desc",
+        },
+    ),
+    "cuda_local_kernels.precompute_train": V2(
+        "kernelforge._ext.cuda_local_kernels._precompute_train"
+    ),
+    "cuda_local_kernels.kernel_gaussian_full_matvec_cached": V2(
+        "kernelforge._ext.cuda_local_kernels._kernel_full_matvec_cached"
+    ),
+    "cuda_local_kernels.kernel_gaussian_full_matvec_cached_graph": V2(
+        "kernelforge._ext.cuda_local_kernels._kernel_full_matvec_cached_graph"
+    ),
+    "cuda_local_kernels.kernel_gaussian_full_matvec_cached_graph_with_offsets": V2(
+        "kernelforge._ext.cuda_local_kernels._kernel_full_matvec_cached_graph_with_offsets"
+    ),
+    "cuda_fchl18_repr.generate": V2("kernelforge._ext.cuda_fchl18_repr.generate", {"coords": "R"}),
+    "cuda_fchl19_repr.generate_fchl_acsf": V2(
+        "kernelforge._ext.cuda_fchl19_repr.generate",
+        {"coords": "R", "Q": "element_idx", "nelements": "n_elements"},
+    ),
+    "cuda_fchl19_repr.generate_fchl_acsf_and_gradients": V2(
+        "kernelforge._ext.cuda_fchl19_repr.generate_with_gradients",
+        {"coords": "R", "Q": "element_idx", "nelements": "n_elements"},
+    ),
+    "cuda_fchl19_repr.generate_fchl_acsf_and_gradients_md_single": V2(
+        "kernelforge._ext.cuda_fchl19_repr._generate_with_gradients_md_single",
+        {"coords": "R", "Q": "element_idx", "nelements": "n_elements"},
+    ),
+    "cuda_invdist_repr.inverse_distance_upper": V2(
+        "kernelforge._ext.cuda_invdist_repr.generate", {"coords": "R"}
+    ),
+    "cuda_invdist_repr.inverse_distance_upper_and_jacobian": V2(
+        "kernelforge._ext.cuda_invdist_repr.generate_with_gradients", {"coords": "R"}
+    ),
+    "cuda_rff_features.rff_features": V2("kernelforge._ext.cuda_rff.features"),
+    "cuda_rff_features.rff_gramian_symm_rfp": V2(
+        "kernelforge._ext.cuda_rff.gramian_rfp", out=_rfp_u_to_l
+    ),
+    "cuda_rff_features.rff_full_gramian_symm_rfp": V2(
+        "kernelforge._ext.cuda_rff.full_gramian_rfp", out=_rfp_u_to_l
+    ),
+    "cuda_rff_features.rff_predict_energy": V2("kernelforge._ext.cuda_rff.predict_energy"),
+    "cuda_rff_features.rff_predict_force": V2("kernelforge._ext.cuda_rff.predict_force"),
+    "cuda_rff_features.rff_features_elemental": V2(
+        "kernelforge._ext.cuda_rff.features_elemental", {"Q": "element_idx"}
+    ),
+    "cuda_rff_features.rff_features_elemental_col_major": V2(
+        "kernelforge._ext.cuda_rff._features_elemental_col_major", {"Q": "element_idx"}
+    ),
+    "cuda_rff_features.rff_gradient_elemental": V2(
+        "kernelforge._ext.cuda_rff.gradient_elemental", {"Q": "element_idx"}
+    ),
+    "cuda_rff_features.rff_gradient_elemental_col_major": V2(
+        "kernelforge._ext.cuda_rff._gradient_elemental_col_major", {"Q": "element_idx"}
+    ),
+    "cuda_rff_features.rff_gramian_elemental_rfp": V2(
+        "kernelforge._ext.cuda_rff.gramian_elemental_rfp", {"Q": "element_idx"}, out=_rfp_u_to_l
+    ),
+    "cuda_rff_features.rff_predict_energy_elemental": V2(
+        "kernelforge._ext.cuda_rff.predict_energy_elemental", {"Q": "element_idx"}
+    ),
+    "cuda_rff_features.rff_full_gramian_elemental_rfp": V2(
+        "kernelforge._ext.cuda_rff.full_gramian_elemental_rfp",
+        {"Q": "element_idx"},
+        out=_rfp_u_to_l,
+    ),
+    "cuda_rff_features.rff_predict_force_elemental": V2(
+        "kernelforge._ext.cuda_rff.predict_force_elemental", {"Q": "element_idx"}
+    ),
+    "cuda_rff_features.rff_predict_force_elemental_cached_topology": V2(
+        "kernelforge._ext.cuda_rff._predict_force_elemental_cached_topology", {"Q": "element_idx"}
+    ),
+    "cuda_solvers.cuda_solve_svd": V2(
+        "kernelforge._ext.cuda_linalg.solve_svd", {"Z": "A", "z_col_major": "col_major"}
+    ),
+    "cuda_solvers.cuda_solve_svdr": V2(
+        "kernelforge._ext.cuda_linalg.solve_svdr", {"Z": "A", "z_col_major": "col_major"}
+    ),
+    "cuda_solvers.cuda_solve_qr": V2(
+        "kernelforge._ext.cuda_linalg.solve_qr", {"Z": "A", "z_col_major": "col_major"}
+    ),
+    "cuda_solvers.cuda_solve_gels": V2(
+        "kernelforge._ext.cuda_linalg.solve_gels", {"Z": "A", "z_col_major": "col_major"}
+    ),
 }
 
 
@@ -417,6 +617,4 @@ def resolve(
     entry = V2_MAP.get(f"{module}.{fn}")
     if entry is not None:
         return entry.thunk(kwargs), entry.out or _identity
-    if (module, fn) in _CUDA_RFP_LOWER_IN_V1:
-        return _v1_call(module, fn, kwargs), _rfp_u_to_l
     return _v1_call(module, fn, kwargs), _identity

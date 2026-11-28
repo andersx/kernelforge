@@ -108,8 +108,16 @@ B_Z = [HF_Z, AMMONIA_Z]
 def test_scalar_alchemy_matches_cpu(alch: dict[str, Any]) -> None:
     a = _side(A_COORDS, A_Z)
     b = _side(B_COORDS, B_Z)
-    k_gpu = cuda_kernel.kernel_gaussian(
-        a["x"], b["x"], a["n"], b["n"], a["nn"], b["nn"], sigma=SIGMA, **KP, **alch
+    k_gpu = cuda_kernel.kernel(
+        a["x"],
+        a["n"],
+        a["nn"],
+        b["x"],
+        b["n"],
+        b["nn"],
+        sigma=SIGMA,
+        **KP,
+        **alch,
     )
     k_cpu = cpu_kernel.kernel(
         a["x_np"],
@@ -138,9 +146,17 @@ def test_scalar_alchemy_matches_cpu(alch: dict[str, Any]) -> None:
 
 def test_scalar_symm_alchemy_matches_cpu() -> None:
     a = _side(A_COORDS, A_Z)
-    k_gpu = cuda_kernel.kernel_gaussian_symm(a["x"], a["n"], a["nn"], sigma=SIGMA, **KP, **ALCH)
-    k_rect = cuda_kernel.kernel_gaussian(
-        a["x"], a["x"], a["n"], a["n"], a["nn"], a["nn"], sigma=SIGMA, **KP, **ALCH
+    k_gpu = cuda_kernel.kernel_symm(a["x"], a["n"], a["nn"], sigma=SIGMA, **KP, **ALCH)
+    k_rect = cuda_kernel.kernel(
+        a["x"],
+        a["n"],
+        a["nn"],
+        a["x"],
+        a["n"],
+        a["nn"],
+        sigma=SIGMA,
+        **KP,
+        **ALCH,
     )
     k_cpu = cpu_kernel.kernel(
         a["x_np"],
@@ -160,27 +176,50 @@ def test_scalar_symm_alchemy_matches_cpu() -> None:
 def test_alchemy_off_cuda_is_default() -> None:
     a = _side(A_COORDS, A_Z)
     b = _side(B_COORDS, B_Z)
-    args = (a["x"], b["x"], a["n"], b["n"], a["nn"], b["nn"])
-    k0 = cuda_kernel.kernel_gaussian(*args, sigma=SIGMA, **KP).cpu().numpy()
-    k1 = cuda_kernel.kernel_gaussian(*args, sigma=SIGMA, **KP, use_alchemy=False).cpu().numpy()
+    args = (a["x"], a["n"], a["nn"], b["x"], b["n"], b["nn"])
+    k0 = cuda_kernel.kernel(*args, sigma=SIGMA, **KP).cpu().numpy()
+    k1 = cuda_kernel.kernel(*args, sigma=SIGMA, use_alchemy=False, **KP).cpu().numpy()
     assert np.array_equal(k0, k1)
-    h0 = cuda_kernel.kernel_gaussian_hessian_symm(
-        a["x"], a["n"], a["nn"], a["c"], a["z"], sigma=SIGMA, **KP
+    h0 = cuda_kernel.kernel_hessian_symm(
+        a["x"],
+        a["n"],
+        a["nn"],
+        a["c"],
+        a["z"],
+        sigma=SIGMA,
+        **KP,
     )
-    h1 = cuda_kernel.kernel_gaussian_hessian_symm(
-        a["x"], a["n"], a["nn"], a["c"], a["z"], sigma=SIGMA, **KP, use_alchemy=False
+    h1 = cuda_kernel.kernel_hessian_symm(
+        a["x"],
+        a["n"],
+        a["nn"],
+        a["c"],
+        a["z"],
+        sigma=SIGMA,
+        use_alchemy=False,
+        **KP,
     )
     np.testing.assert_allclose(h0.cpu().numpy(), h1.cpu().numpy(), rtol=1e-14, atol=1e-14)
     # Alchemy-on differs from alchemy-off.
-    k2 = cuda_kernel.kernel_gaussian(*args, sigma=SIGMA, **KP, **ALCH).cpu().numpy()
+    k2 = cuda_kernel.kernel(*args, sigma=SIGMA, **KP, **ALCH).cpu().numpy()
     assert not np.allclose(k0, k2)
 
 
 def test_gradient_alchemy_matches_cpu() -> None:
     b = _side(B_COORDS, B_Z)
     q = _side([WATER], [WATER_Z])
-    g_gpu = cuda_kernel.kernel_gaussian_gradient(
-        q["x"], b["x"], q["n"], b["n"], q["nn"], b["nn"], q["c"], q["z"], sigma=SIGMA, **KP, **ALCH
+    g_gpu = cuda_kernel.kernel_gradient(
+        q["x"],
+        q["n"],
+        q["nn"],
+        q["c"],
+        q["z"],
+        b["x"],
+        b["n"],
+        b["nn"],
+        sigma=SIGMA,
+        **KP,
+        **ALCH,
     )
     g_cpu = cpu_kernel.kernel_gradient(
         WATER,
@@ -198,8 +237,18 @@ def test_gradient_alchemy_matches_cpu() -> None:
 def test_jacobian_alchemy_matches_cpu() -> None:
     a = _side(A_COORDS, A_Z)
     b = _side(B_COORDS, B_Z)
-    j_gpu = cuda_kernel.kernel_gaussian_jacobian(
-        a["x"], b["x"], a["n"], b["n"], a["nn"], b["nn"], a["c"], a["z"], sigma=SIGMA, **KP, **ALCH
+    j_gpu = cuda_kernel.kernel_jacobian(
+        a["x"],
+        a["n"],
+        a["nn"],
+        a["c"],
+        a["z"],
+        b["x"],
+        b["n"],
+        b["nn"],
+        sigma=SIGMA,
+        **KP,
+        **ALCH,
     )
     j_cpu = cpu_kernel.kernel_jacobian(
         A_COORDS,
@@ -217,11 +266,31 @@ def test_jacobian_alchemy_matches_cpu() -> None:
 def test_jacobian_t_alchemy_is_transpose_of_jacobian() -> None:
     """CUDA alchemy: jacobian(A,A) == jacobian_t(A,A).T, and matches CPU."""
     a = _side(A_COORDS, A_Z)
-    j = cuda_kernel.kernel_gaussian_jacobian(
-        a["x"], a["x"], a["n"], a["n"], a["nn"], a["nn"], a["c"], a["z"], sigma=SIGMA, **KP, **ALCH
+    j = cuda_kernel.kernel_jacobian(
+        a["x"],
+        a["n"],
+        a["nn"],
+        a["c"],
+        a["z"],
+        a["x"],
+        a["n"],
+        a["nn"],
+        sigma=SIGMA,
+        **KP,
+        **ALCH,
     )
-    jt = cuda_kernel.kernel_gaussian_jacobian_t(
-        a["x"], a["x"], a["n"], a["n"], a["nn"], a["nn"], a["c"], a["z"], sigma=SIGMA, **KP, **ALCH
+    jt = cuda_kernel.kernel_jacobian_t(
+        a["x"],
+        a["n"],
+        a["nn"],
+        a["x"],
+        a["n"],
+        a["nn"],
+        a["c"],
+        a["z"],
+        sigma=SIGMA,
+        **KP,
+        **ALCH,
     )
     np.testing.assert_allclose(j.cpu().numpy(), jt.cpu().numpy().T, rtol=1e-10, atol=1e-12)
 
@@ -257,8 +326,8 @@ def test_rfp_alchemy_unpacks_to_dense() -> None:
     a = _side(coords, zs)
     nm = len(coords)
 
-    k = cuda_kernel.kernel_gaussian_symm(a["x"], a["n"], a["nn"], sigma=SIGMA, **KP, **ALCH)
-    rfp = cuda_kernel.kernel_gaussian_symm_rfp(a["x"], a["n"], a["nn"], sigma=SIGMA, **KP, **ALCH)
+    k = cuda_kernel.kernel_symm(a["x"], a["n"], a["nn"], sigma=SIGMA, **KP, **ALCH)
+    rfp = cuda_kernel.kernel_symm_rfp(a["x"], a["n"], a["nn"], sigma=SIGMA, **KP, **ALCH)
     np.testing.assert_allclose(
         linalg.rfp_to_full(rfp.cpu().numpy(), nm),
         k.cpu().numpy(),
@@ -266,11 +335,25 @@ def test_rfp_alchemy_unpacks_to_dense() -> None:
         atol=1e-14,
     )
 
-    h = cuda_kernel.kernel_gaussian_hessian_symm(
-        a["x"], a["n"], a["nn"], a["c"], a["z"], sigma=SIGMA, **KP, **ALCH
+    h = cuda_kernel.kernel_hessian_symm(
+        a["x"],
+        a["n"],
+        a["nn"],
+        a["c"],
+        a["z"],
+        sigma=SIGMA,
+        **KP,
+        **ALCH,
     )
-    h_rfp = cuda_kernel.kernel_gaussian_hessian_symm_rfp(
-        a["x"], a["n"], a["nn"], a["c"], a["z"], sigma=SIGMA, **KP, **ALCH
+    h_rfp = cuda_kernel.kernel_hessian_symm_rfp(
+        a["x"],
+        a["n"],
+        a["nn"],
+        a["c"],
+        a["z"],
+        sigma=SIGMA,
+        **KP,
+        **ALCH,
     )
     d = int(h.shape[0])
     np.testing.assert_allclose(
@@ -280,11 +363,25 @@ def test_rfp_alchemy_unpacks_to_dense() -> None:
         atol=1e-14,
     )
 
-    kf = cuda_kernel.kernel_gaussian_full_symm(
-        a["x"], a["n"], a["nn"], a["c"], a["z"], sigma=SIGMA, **KP, **ALCH
+    kf = cuda_kernel.kernel_full_symm(
+        a["x"],
+        a["n"],
+        a["nn"],
+        a["c"],
+        a["z"],
+        sigma=SIGMA,
+        **KP,
+        **ALCH,
     )
-    kf_rfp = cuda_kernel.kernel_gaussian_full_symm_rfp(
-        a["x"], a["n"], a["nn"], a["c"], a["z"], sigma=SIGMA, **KP, **ALCH
+    kf_rfp = cuda_kernel.kernel_full_symm_rfp(
+        a["x"],
+        a["n"],
+        a["nn"],
+        a["c"],
+        a["z"],
+        sigma=SIGMA,
+        **KP,
+        **ALCH,
     )
     big = int(kf.shape[0])
     np.testing.assert_allclose(
@@ -298,8 +395,15 @@ def test_rfp_alchemy_unpacks_to_dense() -> None:
 def test_hessian_symm_alchemy_matches_cpu() -> None:
     coords, zs = [WATER, HF], [WATER_Z, HF_Z]
     a = _side(coords, zs)
-    h_gpu = cuda_kernel.kernel_gaussian_hessian_symm(
-        a["x"], a["n"], a["nn"], a["c"], a["z"], sigma=SIGMA, **KP, **ALCH
+    h_gpu = cuda_kernel.kernel_hessian_symm(
+        a["x"],
+        a["n"],
+        a["nn"],
+        a["c"],
+        a["z"],
+        sigma=SIGMA,
+        **KP,
+        **ALCH,
     )
     h_cpu = cpu_kernel.kernel_hessian_symm(coords, zs, sigma=SIGMA, **KP, **ALCH)
     assert np.max(np.abs(h_gpu.cpu().numpy() - h_cpu)) < 1e-8
@@ -308,15 +412,15 @@ def test_hessian_symm_alchemy_matches_cpu() -> None:
 def test_hessian_rect_alchemy_matches_cpu() -> None:
     a = _side([WATER, HF], [WATER_Z, HF_Z])
     b = _side(B_COORDS, B_Z)
-    h_gpu = cuda_kernel.kernel_gaussian_hessian(
+    h_gpu = cuda_kernel.kernel_hessian(
         a["x"],
-        b["x"],
         a["n"],
-        b["n"],
         a["nn"],
-        b["nn"],
         a["c"],
         a["z"],
+        b["x"],
+        b["n"],
+        b["nn"],
         b["c"],
         b["z"],
         sigma=SIGMA,
@@ -338,8 +442,15 @@ def test_hessian_rect_alchemy_matches_cpu() -> None:
 def test_full_symm_alchemy_matches_cpu() -> None:
     coords, zs = [WATER, HF], [WATER_Z, HF_Z]
     a = _side(coords, zs)
-    k_gpu = cuda_kernel.kernel_gaussian_full_symm(
-        a["x"], a["n"], a["nn"], a["c"], a["z"], sigma=SIGMA, **KP, **ALCH
+    k_gpu = cuda_kernel.kernel_full_symm(
+        a["x"],
+        a["n"],
+        a["nn"],
+        a["c"],
+        a["z"],
+        sigma=SIGMA,
+        **KP,
+        **ALCH,
     )
     k_cpu = cpu_kernel.kernel_full_symm(coords, zs, sigma=SIGMA, **KP, **ALCH)
     assert np.max(np.abs(k_gpu.cpu().numpy() - k_cpu)) < 1e-8
@@ -348,15 +459,15 @@ def test_full_symm_alchemy_matches_cpu() -> None:
 def test_full_alchemy_matches_cpu() -> None:
     a = _side([WATER, HF], [WATER_Z, HF_Z])
     b = _side(B_COORDS, B_Z)
-    k_gpu = cuda_kernel.kernel_gaussian_full(
+    k_gpu = cuda_kernel.kernel_full(
         a["x"],
-        b["x"],
         a["n"],
-        b["n"],
         a["nn"],
-        b["nn"],
         a["c"],
         a["z"],
+        b["x"],
+        b["n"],
+        b["nn"],
         b["c"],
         b["z"],
         sigma=SIGMA,

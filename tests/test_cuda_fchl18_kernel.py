@@ -127,12 +127,12 @@ def test_kernel_gaussian_shape_dtype() -> None:
     x1, n1, nn1 = repr_mod.generate(coords1, z1, max_size=max_size1, cut_distance=1e6)
     x2, n2, nn2 = repr_mod.generate(coords2, z2, max_size=max_size2, cut_distance=1e6)
 
-    K = cuda_fchl18_kernel.kernel_gaussian(
+    K = cuda_fchl18_kernel.kernel(
         _to_cuda_f32(x1),
-        _to_cuda_f32(x2),
         _to_cuda_i32(n1),
-        _to_cuda_i32(n2),
         _to_cuda_i32(nn1),
+        _to_cuda_f32(x2),
+        _to_cuda_i32(n2),
         _to_cuda_i32(nn2),
         sigma=2.5,
         **KERNEL_ARGS,
@@ -155,12 +155,12 @@ def test_kernel_gaussian_matches_cpu() -> None:
     x2, n2, nn2 = repr_mod.generate(coords2, z2, max_size=max_size2, cut_distance=1e6)
 
     K_cpu = cpu_kernel.kernel(x1, n1, nn1, x2, n2, nn2, sigma=2.5, **KERNEL_ARGS)
-    K_gpu = cuda_fchl18_kernel.kernel_gaussian(
+    K_gpu = cuda_fchl18_kernel.kernel(
         _to_cuda_f32(x1),
-        _to_cuda_f32(x2),
         _to_cuda_i32(n1),
-        _to_cuda_i32(n2),
         _to_cuda_i32(nn1),
+        _to_cuda_f32(x2),
+        _to_cuda_i32(n2),
         _to_cuda_i32(nn2),
         sigma=2.5,
         **KERNEL_ARGS,
@@ -209,18 +209,50 @@ def test_kernel_gaussian_matvec_matches_dense(dtype: str, use_alchemy: bool) -> 
     )
 
     if alch is None:
-        K = cuda_fchl18_kernel.kernel_gaussian(
-            x1_t, x2_t, n1_t, n2_t, nn1_t, nn2_t, sigma=2.5, **KERNEL_ARGS
+        K = cuda_fchl18_kernel.kernel(
+            x1_t,
+            n1_t,
+            nn1_t,
+            x2_t,
+            n2_t,
+            nn2_t,
+            sigma=2.5,
+            **KERNEL_ARGS,
         )
-        E_mv = cuda_fchl18_kernel.kernel_gaussian_matvec(
-            x1_t, x2_t, n1_t, n2_t, nn1_t, nn2_t, alpha, sigma=2.5, **KERNEL_ARGS
+        E_mv = cuda_fchl18_kernel.kernel_matvec(
+            x1_t,
+            n1_t,
+            nn1_t,
+            x2_t,
+            n2_t,
+            nn2_t,
+            alpha,
+            sigma=2.5,
+            **KERNEL_ARGS,
         )
     else:
-        K = cuda_fchl18_kernel.kernel_gaussian(
-            x1_t, x2_t, n1_t, n2_t, nn1_t, nn2_t, sigma=2.5, **KERNEL_ARGS, **alch
+        K = cuda_fchl18_kernel.kernel(
+            x1_t,
+            n1_t,
+            nn1_t,
+            x2_t,
+            n2_t,
+            nn2_t,
+            sigma=2.5,
+            **KERNEL_ARGS,
+            **alch,
         )
-        E_mv = cuda_fchl18_kernel.kernel_gaussian_matvec(
-            x1_t, x2_t, n1_t, n2_t, nn1_t, nn2_t, alpha, sigma=2.5, **KERNEL_ARGS, **alch
+        E_mv = cuda_fchl18_kernel.kernel_matvec(
+            x1_t,
+            n1_t,
+            nn1_t,
+            x2_t,
+            n2_t,
+            nn2_t,
+            alpha,
+            sigma=2.5,
+            **KERNEL_ARGS,
+            **alch,
         )
     E_ref = K @ alpha
 
@@ -253,11 +285,25 @@ def test_kernel_gaussian_sigma_sensitivity() -> None:
     nn1_cuda = _to_cuda_i32(nn1)
     nn2_cuda = _to_cuda_i32(nn2)
 
-    K1 = cuda_fchl18_kernel.kernel_gaussian(
-        x1_cuda, x2_cuda, n1_cuda, n2_cuda, nn1_cuda, nn2_cuda, sigma=1.0, **KERNEL_ARGS
+    K1 = cuda_fchl18_kernel.kernel(
+        x1_cuda,
+        n1_cuda,
+        nn1_cuda,
+        x2_cuda,
+        n2_cuda,
+        nn2_cuda,
+        sigma=1.0,
+        **KERNEL_ARGS,
     )
-    K2 = cuda_fchl18_kernel.kernel_gaussian(
-        x1_cuda, x2_cuda, n1_cuda, n2_cuda, nn1_cuda, nn2_cuda, sigma=5.0, **KERNEL_ARGS
+    K2 = cuda_fchl18_kernel.kernel(
+        x1_cuda,
+        n1_cuda,
+        nn1_cuda,
+        x2_cuda,
+        n2_cuda,
+        nn2_cuda,
+        sigma=5.0,
+        **KERNEL_ARGS,
     )
 
     assert not torch.allclose(K1, K2)
@@ -270,7 +316,7 @@ def test_kernel_gaussian_symm_matches_cpu() -> None:
     x, n, nn = repr_mod.generate(coords, z, max_size=max_size, cut_distance=1e6)
 
     K_cpu = cpu_kernel.kernel_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
-    K_gpu = cuda_fchl18_kernel.kernel_gaussian_symm(
+    K_gpu = cuda_fchl18_kernel.kernel_symm(
         _to_cuda_f32(x),
         _to_cuda_i32(n),
         _to_cuda_i32(nn),
@@ -301,9 +347,16 @@ def test_kernel_gaussian_symm_matches_rect() -> None:
     n_c = _to_cuda_i32(n)
     nn_c = _to_cuda_i32(nn)
 
-    K_symm = cuda_fchl18_kernel.kernel_gaussian_symm(x_c, n_c, nn_c, sigma=2.5, **KERNEL_ARGS)
-    K_rect = cuda_fchl18_kernel.kernel_gaussian(
-        x_c, x_c, n_c, n_c, nn_c, nn_c, sigma=2.5, **KERNEL_ARGS
+    K_symm = cuda_fchl18_kernel.kernel_symm(x_c, n_c, nn_c, sigma=2.5, **KERNEL_ARGS)
+    K_rect = cuda_fchl18_kernel.kernel(
+        x_c,
+        n_c,
+        nn_c,
+        x_c,
+        n_c,
+        nn_c,
+        sigma=2.5,
+        **KERNEL_ARGS,
     )
 
     np.testing.assert_allclose(
@@ -327,8 +380,8 @@ def test_kernel_gaussian_symm_rfp_matches_dense() -> None:
     n_c = _to_cuda_i32(n)
     nn_c = _to_cuda_i32(nn)
 
-    K_dense = cuda_fchl18_kernel.kernel_gaussian_symm(x_c, n_c, nn_c, sigma=2.5, **KERNEL_ARGS)
-    K_rfp = cuda_fchl18_kernel.kernel_gaussian_symm_rfp(x_c, n_c, nn_c, sigma=2.5, **KERNEL_ARGS)
+    K_dense = cuda_fchl18_kernel.kernel_symm(x_c, n_c, nn_c, sigma=2.5, **KERNEL_ARGS)
+    K_rfp = cuda_fchl18_kernel.kernel_symm_rfp(x_c, n_c, nn_c, sigma=2.5, **KERNEL_ARGS)
 
     assert K_rfp.shape == (nm * (nm + 1) // 2,)
     assert K_rfp.dtype == torch.float32
@@ -363,9 +416,13 @@ def test_kernel_gaussian_symm_rfp_odd_even_nm() -> None:
         n_c = _to_cuda_i32(n)
         nn_c = _to_cuda_i32(nn)
 
-        K_dense = cuda_fchl18_kernel.kernel_gaussian_symm(x_c, n_c, nn_c, sigma=2.5, **KERNEL_ARGS)
-        K_rfp = cuda_fchl18_kernel.kernel_gaussian_symm_rfp(
-            x_c, n_c, nn_c, sigma=2.5, **KERNEL_ARGS
+        K_dense = cuda_fchl18_kernel.kernel_symm(x_c, n_c, nn_c, sigma=2.5, **KERNEL_ARGS)
+        K_rfp = cuda_fchl18_kernel.kernel_symm_rfp(
+            x_c,
+            n_c,
+            nn_c,
+            sigma=2.5,
+            **KERNEL_ARGS,
         )
         K_unpacked = linalg.rfp_to_full(K_rfp.cpu().numpy().astype(np.float64), nm)
         K_unpacked = np.tril(K_unpacked) + np.triu(K_unpacked.T, 1)

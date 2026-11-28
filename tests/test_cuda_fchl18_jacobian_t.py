@@ -1,4 +1,4 @@
-"""Tests for cuda_fchl18_kernel.kernel_gaussian_jacobian_t."""
+"""Tests for cuda_fchl18_kernel.kernel_jacobian_t."""
 
 from __future__ import annotations
 
@@ -131,13 +131,13 @@ def _gpu_jacobian_t(coords1, z1, coords2, z2, dtype):
     x2, n2, nn2 = repr_mod.generate(coords2, z2, max_size=max_size2, cut_distance=1e6)
     coords1_pad, z1_pad = _pad_coords_z(coords1, z1, max_size1)
 
-    return cuda_fchl18_kernel.kernel_gaussian_jacobian_t(
-        _to_cuda(x1, dtype),
+    return cuda_fchl18_kernel.kernel_jacobian_t(
         _to_cuda(x2, dtype),
-        _to_cuda_i32(n1),
         _to_cuda_i32(n2),
-        _to_cuda_i32(nn1),
         _to_cuda_i32(nn2),
+        _to_cuda(x1, dtype),
+        _to_cuda_i32(n1),
+        _to_cuda_i32(nn1),
         _to_cuda(coords1_pad, dtype),
         _to_cuda_i32(z1_pad),
         sigma=SIGMA,
@@ -152,15 +152,15 @@ def _gpu_jacobian(coords1, z1, coords2, z2, dtype):
     x2, n2, nn2 = repr_mod.generate(coords2, z2, max_size=max_size2, cut_distance=1e6)
     coords1_pad, z1_pad = _pad_coords_z(coords1, z1, max_size1)
 
-    return cuda_fchl18_kernel.kernel_gaussian_jacobian(
+    return cuda_fchl18_kernel.kernel_jacobian(
         _to_cuda(x1, dtype),
-        _to_cuda(x2, dtype),
         _to_cuda_i32(n1),
-        _to_cuda_i32(n2),
         _to_cuda_i32(nn1),
-        _to_cuda_i32(nn2),
         _to_cuda(coords1_pad, dtype),
         _to_cuda_i32(z1_pad),
+        _to_cuda(x2, dtype),
+        _to_cuda_i32(n2),
+        _to_cuda_i32(nn2),
         sigma=SIGMA,
         **KERNEL_ARGS,
     )

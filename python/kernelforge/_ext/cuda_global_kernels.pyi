@@ -1,185 +1,141 @@
-"""Type stub for the cuda_global_kernels CUDA extension module.
+"""CUDA-accelerated Gaussian kernel functions for global molecular descriptors.
 
-cuda_global_kernels is built only when both a CUDA compiler and PyTorch
-are available at build time.  Import it with a try/except guard.
+Mirrors the CPU ``global_kernels`` module but operates on CUDA (GPU) tensors.
+All functions accept and return ``torch.Tensor`` objects on the same CUDA device.
 
-All tensors must be float32 and on the same CUDA device.
-"""
+Functions
+---------
+kernel_gaussian_full_symm(X, dX, sigma)
+    Build the symmetric (N*(1+D))² energy+force kernel matrix for training.
+
+kernel_gaussian_full_symm_rfp(X, dX, sigma)
+    Build the energy+force kernel matrix directly in RFP packed format
+    (TRANSR=N, UPLO=U).  No dense BIG×BIG intermediate is allocated.
+
+kernel_gaussian_full_matvec(X_q, dX_q, X_t, alpha_E, alpha_desc_F, sigma)
+    Contracted E+F inference using the J^T·alpha trick (no full K_test_train
+    materialisation).
+
+kernel_gaussian_symm_rfp(X, sigma)
+    Build the energy-only N×N Gaussian kernel matrix in RFP packed format.
+
+rfp_potrf(K_rfp, N, l2)
+    Cholesky factorisation of an RFP matrix (with optional diagonal shift l2).
+    Returns *info* (0 = success).
+
+rfp_potrs(L_rfp, B)
+    Triangular solve with Cholesky factor from rfp_potrf.  B is overwritten
+    with the solution X."""
 
 import torch
 
-def kernel_gaussian_full_symm(
-    X: torch.Tensor,  # (N, M)    float32 CUDA
-    dX: torch.Tensor,  # (N, D, M) float32 CUDA
-    sigma: float,
-) -> torch.Tensor:
-    """Build the symmetric energy+force training kernel matrix on GPU.
-
-    Parameters
-    ----------
-    X : torch.Tensor, shape (N, M), float32 CUDA
-        Training descriptors.
-    dX : torch.Tensor, shape (N, D, M), float32 CUDA
-        Training Jacobians.
-    sigma : float
-        Gaussian length-scale.
-
-    Returns
-    -------
-    K_full : torch.Tensor, shape (N*(1+D), N*(1+D)), float32 CUDA
-        Fully symmetric kernel matrix (both triangles filled).
-
-    Block layout (full = N*(1+D)):
-        K_full[0:N,      0:N]      -- scalar   K_EE[a,b] = exp(-||x_a-x_b||^2/(2*sigma^2))
-        K_full[N:,       0:N]      -- Jacobian K_FE[a*D+d, b]
-        K_full[0:N,      N:]       -- Jacobian K_EF (transpose of K_FE)
-        K_full[N:,       N:]       -- Hessian  K_FF[a*D+d1, b*D+d2]
-    """
-    ...
-
-def kernel_gaussian_full_symm_rfp(
-    X: torch.Tensor,  # (N, M)    float32 CUDA
-    dX: torch.Tensor,  # (N, D, M) float32 CUDA
-    sigma: float,
-) -> torch.Tensor:
-    """Build the energy+force kernel matrix directly in RFP packed format.
-
-    Like kernel_gaussian_full_symm but stores the result as a 1-D RFP
-    packed buffer (TRANSR=N, UPLO=L) instead of a dense BIG x BIG matrix.
-    Each lower-triangle element is written once via rfp_index_lower_N;
-    no dense intermediate is allocated and no mirror step is performed.
-
-    Parameters
-    ----------
-    X : torch.Tensor, shape (N, M), float32 CUDA
-        Training descriptors.
-    dX : torch.Tensor, shape (N, D, M), float32 CUDA
-        Training Jacobians.
-    sigma : float
-        Gaussian length-scale.
-
-    Returns
-    -------
-    K_rfp : torch.Tensor, shape (BIG*(BIG+1)//2,), float32 CUDA
-        Lower-triangular RFP packed kernel matrix (TRANSR=N, UPLO=L),
-        where BIG = N*(1+D).
-    """
-    ...
-
-def kernel_gaussian_full_matvec(
-    X_q: torch.Tensor,  # (N_q, M)    float32 CUDA
-    dX_q: torch.Tensor,  # (N_q, D, M) float32 CUDA
-    X_t: torch.Tensor,  # (N_t, M)    float32 CUDA
-    alpha_E: torch.Tensor,  # (N_t,)      float32 CUDA
-    alpha_desc_F: torch.Tensor,  # (N_t, M)    float32 CUDA
+def kernel_full_matvec(
+    X1: torch.Tensor,
+    dX1: torch.Tensor,
+    X2: torch.Tensor,
+    alpha_E: torch.Tensor,
+    alpha_desc: torch.Tensor,
+    *,
     sigma: float,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Contracted energy+force inference (J^T·alpha trick).
+    """Energies and forces from the combined kernel without forming it.
 
-    Computes E and F predictions without materialising the full test-train
-    kernel matrix.  Uses the same J^T·alpha contraction as the CPU
-    ``kernel_gaussian_full_matvec``.
-
-    ``alpha_desc_F`` must be precomputed once after training::
-
-        alpha_desc_F = torch.einsum('ndm,nd->nm', dX_train, alpha_F)
+    All tensors on one CUDA device (float32).
 
     Parameters
     ----------
-    X_q : torch.Tensor, shape (N_q, M), float32 CUDA
-        Query descriptors.
-    dX_q : torch.Tensor, shape (N_q, D, M), float32 CUDA
-        Query Jacobians.
-    X_t : torch.Tensor, shape (N_t, M), float32 CUDA
-        Training descriptors.
-    alpha_E : torch.Tensor, shape (N_t,), float32 CUDA
-        Energy dual coefficients.
-    alpha_desc_F : torch.Tensor, shape (N_t, M), float32 CUDA
-        Contracted force weights: ``Σ_d J_train[m,d,:] * alpha_F[m,d]``.
+    X1 : torch.Tensor, shape (n1, M)
+    dX1 : torch.Tensor, shape (n1, D, M)
+    X2 : torch.Tensor, shape (n2, M)
+    alpha_E : torch.Tensor, shape (n2,)
+    alpha_desc : torch.Tensor, shape (n2, M)
     sigma : float
-        Gaussian length-scale.
 
     Returns
     -------
-    E_pred : torch.Tensor, shape (N_q,), float32 CUDA
-    F_pred : torch.Tensor, shape (N_q, D), float32 CUDA
-        Physical forces F = -dE/dR.
+    E : torch.Tensor, shape (n1,)
+    F : torch.Tensor, shape (n1, D)
     """
-    ...
 
-def kernel_gaussian_symm_rfp(
-    X: torch.Tensor,  # (N, M) float32 CUDA
-    sigma: float,
-) -> torch.Tensor:
-    """Build the energy-only NxN Gaussian kernel matrix in RFP packed format.
+def kernel_full_symm(X: torch.Tensor, dX: torch.Tensor, *, sigma: float) -> torch.Tensor:
+    """Symmetric energy + force kernel (global descriptors).
 
-    Uses TRANSR=N, UPLO=L convention.  The packed buffer has N*(N+1)//2
-    elements and is compatible with rfp_potrf / rfp_potrs.
+    All tensors on one CUDA device (float32).
 
     Parameters
     ----------
-    X : torch.Tensor, shape (N, M), float32 CUDA
-        Training descriptors.
+    X : torch.Tensor, shape (n, M)
+    dX : torch.Tensor, shape (n, D, M)
     sigma : float
-        Gaussian length-scale.
 
     Returns
     -------
-    K_rfp : torch.Tensor, shape (N*(N+1)//2,), float32 CUDA
-        Lower-triangular RFP packed kernel matrix (TRANSR=N, UPLO=L).
+    K : torch.Tensor, shape (n (1 + D), n (1 + D))
     """
-    ...
 
-def rfp_potrf(
-    K_rfp: torch.Tensor,  # (N*(N+1)//2,) float32|float64 CUDA, modified in-place
-    N: int,
-    l2: float = 0.0,
-    uplo: str = "L",
-) -> int:
-    """Cholesky factorisation of an RFP-packed symmetric positive definite matrix.
+def kernel_full_symm_rfp(X: torch.Tensor, dX: torch.Tensor, *, sigma: float) -> torch.Tensor:
+    """Symmetric energy + force kernel in RFP storage (TRANSR='N', UPLO='U').
 
-    Optionally adds l2 to the diagonal (Tikhonov regularisation) before
-    factorising.  The input buffer is overwritten with the Cholesky factor.
-    Convention: TRANSR=N; ``uplo`` selects UPLO=L (default) or UPLO=U.
-    Supports float32 and float64 CUDA tensors.
+    All tensors on one CUDA device (float32).
 
     Parameters
     ----------
-    K_rfp : torch.Tensor, shape (N*(N+1)//2,), float32 or float64 CUDA
-        RFP-packed matrix.  Modified in-place.
-    N : int
-        Matrix dimension.
-    l2 : float, default 0.0
-        Diagonal regularisation added before factorisation.
-    uplo : str, default "L"
-        Triangle stored in ``K_rfp``: ``"L"`` or ``"U"``.
+    X : torch.Tensor, shape (n, M)
+    dX : torch.Tensor, shape (n, D, M)
+    sigma : float
+
+    Returns
+    -------
+    K_rfp : torch.Tensor
+    """
+
+def kernel_symm_rfp(X: torch.Tensor, *, sigma: float) -> torch.Tensor:
+    """Symmetric Gaussian kernel in RFP storage (TRANSR='N', UPLO='U').
+
+    All tensors on one CUDA device (float32).
+
+    Parameters
+    ----------
+    X : torch.Tensor, shape (n, M)
+    sigma : float
+
+    Returns
+    -------
+    K_rfp : torch.Tensor, shape (n (n + 1) / 2,)
+    """
+
+def rfp_potrf(K_rfp: torch.Tensor, n: int, *, l2: float = 0.0, uplo: str = "U") -> int:
+    """In-place Cholesky factorisation of ``K + l2 I`` in RFP storage.
+
+    All tensors on one CUDA device (float32 or float64).
+
+    Parameters
+    ----------
+    K_rfp : torch.Tensor, shape (n (n + 1) / 2,), float32 or float64
+        Overwritten by the factor.
+    n : int
+    l2 : float
+    uplo : {'U', 'L'}, default 'U'
+        LAPACK flag; 'U' is the layout of every KernelForge RFP kernel.
 
     Returns
     -------
     info : int
-        0 on success; positive value k means the k-th leading minor is not
-        positive definite.
+        0 on success, > 0 if not positive definite.
     """
-    ...
 
-def rfp_potrs(
-    L_rfp: torch.Tensor,  # (N*(N+1)//2,) float32|float64 CUDA
-    B: torch.Tensor,  # (N, nrhs) float32|float64 CUDA, modified in-place
-    uplo: str = "L",
-) -> None:
-    """Triangular solve using a Cholesky factor from rfp_potrf.
+def rfp_potrs(L_rfp: torch.Tensor, B: torch.Tensor, *, uplo: str = "U") -> None:
+    """Solve with a factor from ``rfp_potrf``; ``B`` is overwritten by the solution.
 
-    UPLO=L: solves (L * L^T) * X = B; UPLO=U: solves (U^T * U) * X = B.
-    Overwrites B with the solution X. Convention: TRANSR=N.
-    ``L_rfp`` and ``B`` must share the same dtype (float32 or float64).
+    All tensors on one CUDA device (float32 or float64).
 
     Parameters
     ----------
-    L_rfp : torch.Tensor, shape (N*(N+1)//2,), float32 or float64 CUDA
-        Cholesky factor in RFP format (output of rfp_potrf).
-    B : torch.Tensor, shape (N, nrhs), float32 or float64 CUDA
-        Right-hand side.  Overwritten with the solution on exit.
-    uplo : str, default "L"
-        Must match the ``uplo`` used in ``rfp_potrf``.
+    L_rfp : torch.Tensor
+    B : torch.Tensor, shape (n, nrhs)
+    uplo : {'U', 'L'}, default 'U'
+
+    Returns
+    -------
+    None
     """
-    ...

@@ -84,7 +84,7 @@ def _cuda_kernel_kwargs(kernel_params: dict[str, Any]) -> dict[str, Any]:
     _require_cuda_kernel()
     kp = dict(kernel_params)
     mode = _normalize_three_body_weight_mode(kp.pop("three_body_weight_mode", 0))
-    _cuda_kernel.set_three_body_weight_mode(mode)
+    _cuda_kernel._set_three_body_weight_mode(mode)
     return kp
 
 
@@ -291,7 +291,7 @@ class CudaFCHL18KRRModel(BaseModel):
             .unsqueeze(-1)
             .contiguous()
         )
-        info = _gext.rfp_potrf(K_rfp, n, float(self.l2), uplo="U")
+        info = _gext.rfp_potrf(K_rfp, n, l2=float(self.l2), uplo="U")
         if info != 0:
             msg = (
                 f"rfp_potrf (CudaFCHL18KRRModel, dtype={self.dtype}): "
@@ -341,10 +341,10 @@ class CudaFCHL18KRRModel(BaseModel):
                 raise ValueError("energies must be provided for energy_only mode")
             self._y_train = np.asarray(energies, dtype=np.float64)
             if self.use_rfp:
-                K_rfp = _cuda_kernel.kernel_gaussian_symm_rfp(x, n, nn, sigma=self.sigma, **kp_cuda)
+                K_rfp = _cuda_kernel.kernel_symm_rfp(x, n, nn, sigma=self.sigma, **kp_cuda)
                 self._alpha = self._solve_rfp_gpu(K_rfp, self._y_train, self._n_train)
             else:
-                K = _cuda_kernel.kernel_gaussian_symm(x, n, nn, sigma=self.sigma, **kp_cuda)
+                K = _cuda_kernel.kernel_symm(x, n, nn, sigma=self.sigma, **kp_cuda)
                 K_np = K.detach().cpu().numpy().astype(np.float64)
                 K_np[np.diag_indices_from(K_np)] += self.l2
                 self._alpha = np.linalg.solve(K_np, self._y_train)
@@ -354,8 +354,14 @@ class CudaFCHL18KRRModel(BaseModel):
                 raise ValueError("forces must be provided for force_only mode")
             F_flat = np.asarray(forces, dtype=np.float64).ravel()
             self._y_train = F_flat
-            K_rfp = _cuda_kernel.kernel_gaussian_hessian_symm_rfp(
-                x, n, nn, coords, z, sigma=self.sigma, **kp_cuda
+            K_rfp = _cuda_kernel.kernel_hessian_symm_rfp(
+                x,
+                n,
+                nn,
+                coords,
+                z,
+                sigma=self.sigma,
+                **kp_cuda,
             )
             n_force = int(F_flat.shape[0])
             self._alpha = self._solve_rfp_gpu(K_rfp, F_flat, n_force)
@@ -369,13 +375,25 @@ class CudaFCHL18KRRModel(BaseModel):
             y_tr = np.concatenate([np.asarray(energies, dtype=np.float64), F_neg.ravel()])
             self._y_train = y_tr
             if self.use_rfp:
-                K_rfp = _cuda_kernel.kernel_gaussian_full_symm_rfp(
-                    x, n, nn, coords, z, sigma=self.sigma, **kp_cuda
+                K_rfp = _cuda_kernel.kernel_full_symm_rfp(
+                    x,
+                    n,
+                    nn,
+                    coords,
+                    z,
+                    sigma=self.sigma,
+                    **kp_cuda,
                 )
                 self._alpha = self._solve_rfp_gpu(K_rfp, y_tr, int(y_tr.shape[0]))
             else:
-                K = _cuda_kernel.kernel_gaussian_full_symm(
-                    x, n, nn, coords, z, sigma=self.sigma, **kp_cuda
+                K = _cuda_kernel.kernel_full_symm(
+                    x,
+                    n,
+                    nn,
+                    coords,
+                    z,
+                    sigma=self.sigma,
+                    **kp_cuda,
                 )
                 K_np = K.detach().cpu().numpy().astype(np.float64)
                 K_np[np.diag_indices_from(K_np)] += self.l2
@@ -423,12 +441,12 @@ class CudaFCHL18KRRModel(BaseModel):
         if mode == "energy_only":
             if compute_energy:
                 E_pred = (
-                    _cuda_kernel.kernel_gaussian_matvec(
+                    _cuda_kernel.kernel_matvec(
                         x_te,
-                        x_tr,
                         n_te,
-                        n_tr,
                         nn_te,
+                        x_tr,
+                        n_tr,
                         nn_tr,
                         alpha_t,
                         sigma=self.sigma,
@@ -446,15 +464,15 @@ class CudaFCHL18KRRModel(BaseModel):
                 # Per-molecule gradients keep peak GPU memory O(n_atoms * n_train).
                 F_parts: list[NDArray[np.float64]] = []
                 for i in range(n_test):
-                    G = _cuda_kernel.kernel_gaussian_gradient(
+                    G = _cuda_kernel.kernel_gradient(
                         x_te[i : i + 1],
-                        x_tr,
                         n_te[i : i + 1],
-                        n_tr,
                         nn_te[i : i + 1],
-                        nn_tr,
                         coords_te[i : i + 1],
                         z_te[i : i + 1],
+                        x_tr,
+                        n_tr,
+                        nn_tr,
                         sigma=self.sigma,
                         **kp_cuda,
                     )
@@ -468,15 +486,15 @@ class CudaFCHL18KRRModel(BaseModel):
         elif mode == "force_only":
             if compute_forces:
                 F_pred = (
-                    _cuda_kernel.kernel_gaussian_hessian_matvec(
+                    _cuda_kernel.kernel_hessian_matvec(
                         x_te,
-                        x_tr,
                         n_te,
-                        n_tr,
                         nn_te,
-                        nn_tr,
                         coords_te,
                         z_te,
+                        x_tr,
+                        n_tr,
+                        nn_tr,
                         coords_tr,
                         z_tr,
                         alpha_t,
@@ -492,13 +510,13 @@ class CudaFCHL18KRRModel(BaseModel):
                 F_pred = np.empty(0, dtype=np.float64)
             if compute_energy:
                 E_pred = (
-                    _cuda_kernel.kernel_gaussian_jacobian_t_matvec(
-                        x_tr,
+                    _cuda_kernel.kernel_jacobian_t_matvec(
                         x_te,
-                        n_tr,
                         n_te,
-                        nn_tr,
                         nn_te,
+                        x_tr,
+                        n_tr,
+                        nn_tr,
                         coords_tr,
                         z_tr,
                         alpha_t,
@@ -517,15 +535,15 @@ class CudaFCHL18KRRModel(BaseModel):
             alpha_E = alpha_t[: self._n_train]
             alpha_F = alpha_t[self._n_train :]
             if compute_forces:
-                E_t, F_block = _cuda_kernel.kernel_gaussian_full_matvec(
+                E_t, F_block = _cuda_kernel.kernel_full_matvec(
                     x_te,
-                    x_tr,
                     n_te,
-                    n_tr,
                     nn_te,
-                    nn_tr,
                     coords_te,
                     z_te,
+                    x_tr,
+                    n_tr,
+                    nn_tr,
                     coords_tr,
                     z_tr,
                     alpha_E,
@@ -542,24 +560,24 @@ class CudaFCHL18KRRModel(BaseModel):
                 F_pred = -F_block.detach().cpu().numpy().astype(np.float64)
             elif compute_energy:
                 # Scalar + jacᵀ matvecs — skip Hessian work when forces are unused.
-                E_ee = _cuda_kernel.kernel_gaussian_matvec(
+                E_ee = _cuda_kernel.kernel_matvec(
                     x_te,
-                    x_tr,
                     n_te,
-                    n_tr,
                     nn_te,
+                    x_tr,
+                    n_tr,
                     nn_tr,
                     alpha_E,
                     sigma=self.sigma,
                     **kp_cuda,
                 )
-                E_ef = _cuda_kernel.kernel_gaussian_jacobian_t_matvec(
-                    x_tr,
+                E_ef = _cuda_kernel.kernel_jacobian_t_matvec(
                     x_te,
-                    n_tr,
                     n_te,
-                    nn_tr,
                     nn_te,
+                    x_tr,
+                    n_tr,
+                    nn_tr,
                     coords_tr,
                     z_tr,
                     alpha_F,

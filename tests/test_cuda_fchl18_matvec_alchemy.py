@@ -114,15 +114,16 @@ def _side(
 
 
 def _pair_args(a: dict[str, Any], b: dict[str, Any]) -> tuple[Any, ...]:
+    # Per-set argument order: (X1, N1, NN1, R1, Z1, X2, N2, NN2, R2, Z2).
     return (
         a["x"],
-        b["x"],
         a["n"],
-        b["n"],
         a["nn"],
-        b["nn"],
         a["c"],
         a["z"],
+        b["x"],
+        b["n"],
+        b["nn"],
         b["c"],
         b["z"],
     )
@@ -155,9 +156,9 @@ def test_full_matvec_fused_alchemy_matches_dense(
     assert b["nm"] > a["nm"]
     alpha_E, alpha_F = _alphas(b)
     kp = _kp(fo, **alch)
-    k_full = cuda_kernel.kernel_gaussian_full(*_pair_args(a, b), sigma=SIGMA, **kp)
+    k_full = cuda_kernel.kernel_full(*_pair_args(a, b), sigma=SIGMA, **kp)
     y_ref = k_full @ torch.cat([alpha_E, alpha_F])
-    e_mv, f_mv = cuda_kernel.kernel_gaussian_full_matvec(
+    e_mv, f_mv = cuda_kernel.kernel_full_matvec(
         *_pair_args(a, b), alpha_E, alpha_F, sigma=SIGMA, compute_energy=True, **kp
     )
     assert _max_abs(e_mv, y_ref[: a["nm"]]) < TOL
@@ -169,8 +170,8 @@ def test_full_matvec_fused_alchemy_differs_from_off() -> None:
     b = _side(TRAIN_COORDS, TRAIN_Z)
     alpha_E, alpha_F = _alphas(b)
     args = (*_pair_args(a, b), alpha_E, alpha_F)
-    e0, f0 = cuda_kernel.kernel_gaussian_full_matvec(*args, sigma=SIGMA, **_kp(1))
-    e1, f1 = cuda_kernel.kernel_gaussian_full_matvec(*args, sigma=SIGMA, **_kp(1, **ALCH))
+    e0, f0 = cuda_kernel.kernel_full_matvec(*args, sigma=SIGMA, **_kp(1))
+    e1, f1 = cuda_kernel.kernel_full_matvec(*args, sigma=SIGMA, **_kp(1, **ALCH))
     assert _max_abs(e0, e1) > 1e-6
     assert _max_abs(f0, f1) > 1e-6
 
@@ -182,9 +183,9 @@ def test_full_matvec_unfused_alchemy_matches_dense() -> None:
     assert b["nm"] <= a["nm"]
     alpha_E, alpha_F = _alphas(b, seed=1)
     kp = _kp(1, **ALCH)
-    k_full = cuda_kernel.kernel_gaussian_full(*_pair_args(a, b), sigma=SIGMA, **kp)
+    k_full = cuda_kernel.kernel_full(*_pair_args(a, b), sigma=SIGMA, **kp)
     y_ref = k_full @ torch.cat([alpha_E, alpha_F])
-    e_mv, f_mv = cuda_kernel.kernel_gaussian_full_matvec(
+    e_mv, f_mv = cuda_kernel.kernel_full_matvec(
         *_pair_args(a, b), alpha_E, alpha_F, sigma=SIGMA, **kp
     )
     assert _max_abs(e_mv, y_ref[: a["nm"]]) < TOL
@@ -205,10 +206,10 @@ def test_full_matvec_fused_equals_unfused_alchemy(alch: dict[str, Any]) -> None:
     assert q_pad["nm"] >= b["nm"]
     alpha_E, alpha_F = _alphas(b, seed=2)
     kp = _kp(1, **alch)
-    e_f, f_f = cuda_kernel.kernel_gaussian_full_matvec(
+    e_f, f_f = cuda_kernel.kernel_full_matvec(
         *_pair_args(q, b), alpha_E, alpha_F, sigma=SIGMA, **kp
     )
-    e_u, f_u = cuda_kernel.kernel_gaussian_full_matvec(
+    e_u, f_u = cuda_kernel.kernel_full_matvec(
         *_pair_args(q_pad, b), alpha_E, alpha_F, sigma=SIGMA, **kp
     )
     n_f = q["D"]
@@ -221,10 +222,10 @@ def test_full_matvec_fused_alchemy_compute_energy_false() -> None:
     b = _side(TRAIN_COORDS, TRAIN_Z)
     alpha_E, alpha_F = _alphas(b, seed=3)
     kp = _kp(1, **ALCH)
-    _, f_with = cuda_kernel.kernel_gaussian_full_matvec(
+    _, f_with = cuda_kernel.kernel_full_matvec(
         *_pair_args(a, b), alpha_E, alpha_F, sigma=SIGMA, compute_energy=True, **kp
     )
-    _, f_wo = cuda_kernel.kernel_gaussian_full_matvec(
+    _, f_wo = cuda_kernel.kernel_full_matvec(
         *_pair_args(a, b), alpha_E, alpha_F, sigma=SIGMA, compute_energy=False, **kp
     )
     assert _max_abs(f_with, f_wo) < TOL
@@ -238,9 +239,9 @@ def test_full_matvec_fused_alchemy_cache_invalidation() -> None:
     alpha = torch.cat([alpha_E, alpha_F])
     for kp_alch in (ALCH, {}, ALCH_ODD, ALCH, {}, ALCH):
         kp = _kp(1, **kp_alch)
-        k_full = cuda_kernel.kernel_gaussian_full(*_pair_args(a, b), sigma=SIGMA, **kp)
+        k_full = cuda_kernel.kernel_full(*_pair_args(a, b), sigma=SIGMA, **kp)
         y_ref = k_full @ alpha
-        e_mv, f_mv = cuda_kernel.kernel_gaussian_full_matvec(
+        e_mv, f_mv = cuda_kernel.kernel_full_matvec(
             *_pair_args(a, b), alpha_E, alpha_F, sigma=SIGMA, **kp
         )
         assert _max_abs(e_mv, y_ref[: a["nm"]]) < TOL
@@ -252,7 +253,7 @@ def test_full_matvec_fused_alchemy_matches_cpu() -> None:
     b = _side(TRAIN_COORDS, TRAIN_Z)
     alpha_E, alpha_F = _alphas(b, seed=5)
     kp = _kp(1, **ALCH)
-    e_gpu, f_gpu = cuda_kernel.kernel_gaussian_full_matvec(
+    e_gpu, f_gpu = cuda_kernel.kernel_full_matvec(
         *_pair_args(a, b), alpha_E, alpha_F, sigma=SIGMA, **kp
     )
     e_cpu, f_cpu = cpu_kernel.kernel_full_matvec(
@@ -276,8 +277,8 @@ def test_hessian_matvec_alchemy_matches_dense(fo: int, alch: dict[str, Any]) -> 
     b = _side(TRAIN_COORDS, TRAIN_Z)
     _, alpha_F = _alphas(b, seed=6)
     kp = _kp(fo, **alch)
-    h = cuda_kernel.kernel_gaussian_hessian(*_pair_args(a, b), sigma=SIGMA, **kp)
-    f_mv = cuda_kernel.kernel_gaussian_hessian_matvec(*_pair_args(a, b), alpha_F, sigma=SIGMA, **kp)
+    h = cuda_kernel.kernel_hessian(*_pair_args(a, b), sigma=SIGMA, **kp)
+    f_mv = cuda_kernel.kernel_hessian_matvec(*_pair_args(a, b), alpha_F, sigma=SIGMA, **kp)
     assert _max_abs(f_mv, h @ alpha_F) < TOL
 
 
@@ -287,25 +288,25 @@ def test_jacobian_t_matvec_alchemy_matches_dense(alch: dict[str, Any]) -> None:
     test = _side(QUERY2_COORDS, QUERY2_Z)
     _, alpha_F = _alphas(train, seed=7)
     kp = _kp(1, **alch)
-    jt = cuda_kernel.kernel_gaussian_jacobian_t(
-        train["x"],
+    jt = cuda_kernel.kernel_jacobian_t(
         test["x"],
-        train["n"],
         test["n"],
-        train["nn"],
         test["nn"],
+        train["x"],
+        train["n"],
+        train["nn"],
         train["c"],
         train["z"],
         sigma=SIGMA,
         **kp,
     )
-    e_mv = cuda_kernel.kernel_gaussian_jacobian_t_matvec(
-        train["x"],
+    e_mv = cuda_kernel.kernel_jacobian_t_matvec(
         test["x"],
-        train["n"],
         test["n"],
-        train["nn"],
         test["nn"],
+        train["x"],
+        train["n"],
+        train["nn"],
         train["c"],
         train["z"],
         alpha_F,

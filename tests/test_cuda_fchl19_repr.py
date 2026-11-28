@@ -171,8 +171,12 @@ def test_output_shape_single_molecule(gpu_device: Any) -> None:
     elements = [1, 8]
     coords_gpu, Q_gpu, N_gpu = _build_gpu_batch([coords], [z], elements, gpu_device)
 
-    rep = cuda_fchl19_repr.generate_fchl_acsf(
-        coords_gpu, Q_gpu, N_gpu, nelements=len(elements), **_DEFAULTS
+    rep = cuda_fchl19_repr.generate(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
+        **_DEFAULTS,
     )
 
     assert rep.shape == (1, 3, _rep_size(2, 24, 20, 1))
@@ -187,8 +191,12 @@ def test_output_shape_batch(gpu_device: Any) -> None:
     elements = [1, 6, 8]
     coords_gpu, Q_gpu, N_gpu = _build_gpu_batch([c1, c2], [z1, z2], elements, gpu_device)
 
-    rep = cuda_fchl19_repr.generate_fchl_acsf(
-        coords_gpu, Q_gpu, N_gpu, nelements=len(elements), **_DEFAULTS
+    rep = cuda_fchl19_repr.generate(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
+        **_DEFAULTS,
     )
     max_atoms = max(len(z1), len(z2))
     assert rep.shape == (2, max_atoms, _rep_size(3, 24, 20, 1))
@@ -201,8 +209,12 @@ def test_padded_slots_zeroed(gpu_device: Any) -> None:
     elements = [1, 6, 8]
     coords_gpu, Q_gpu, N_gpu = _build_gpu_batch([c1, c2], [z1, z2], elements, gpu_device)
 
-    rep = cuda_fchl19_repr.generate_fchl_acsf(
-        coords_gpu, Q_gpu, N_gpu, nelements=len(elements), **_DEFAULTS
+    rep = cuda_fchl19_repr.generate(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
+        **_DEFAULTS,
     )
     rep_cpu = rep.cpu().numpy()
 
@@ -229,8 +241,12 @@ def _gpu_rep_for_mol(
 ) -> NDArray[np.float64]:
     """GPU float32 representation for a single molecule, returned as float64 numpy."""
     coords_gpu, Q_gpu, N_gpu = _build_gpu_batch([coords], [z], elements, device)
-    rep = cuda_fchl19_repr.generate_fchl_acsf(
-        coords_gpu, Q_gpu, N_gpu, nelements=len(elements), **_DEFAULTS
+    rep = cuda_fchl19_repr.generate(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
+        **_DEFAULTS,
     )
     return rep[0].cpu().numpy().astype(np.float64)
 
@@ -268,8 +284,12 @@ def test_correctness_batch_vs_single(gpu_device: Any) -> None:
     # Batched
     coords_gpu, Q_gpu, N_gpu = _build_gpu_batch([c1, c2], [z1, z2], elements, gpu_device)
     rep_batch = (
-        cuda_fchl19_repr.generate_fchl_acsf(
-            coords_gpu, Q_gpu, N_gpu, nelements=len(elements), **_DEFAULTS
+        cuda_fchl19_repr.generate(
+            coords_gpu,
+            Q_gpu,
+            N_gpu,
+            len(elements),
+            **_DEFAULTS,
         )
         .cpu()
         .numpy()
@@ -277,18 +297,10 @@ def test_correctness_batch_vs_single(gpu_device: Any) -> None:
 
     # Individual
     cg1, qg1, ng1 = _build_gpu_batch([c1], [z1], elements, gpu_device)
-    rep1 = (
-        cuda_fchl19_repr.generate_fchl_acsf(cg1, qg1, ng1, nelements=len(elements), **_DEFAULTS)
-        .cpu()
-        .numpy()
-    )
+    rep1 = cuda_fchl19_repr.generate(cg1, qg1, ng1, len(elements), **_DEFAULTS).cpu().numpy()
 
     cg2, qg2, ng2 = _build_gpu_batch([c2], [z2], elements, gpu_device)
-    rep2 = (
-        cuda_fchl19_repr.generate_fchl_acsf(cg2, qg2, ng2, nelements=len(elements), **_DEFAULTS)
-        .cpu()
-        .numpy()
-    )
+    rep2 = cuda_fchl19_repr.generate(cg2, qg2, ng2, len(elements), **_DEFAULTS).cpu().numpy()
 
     np.testing.assert_allclose(
         rep_batch[0, : len(z1), :], rep1[0, : len(z1), :], rtol=1e-6, atol=1e-8
@@ -325,8 +337,12 @@ def test_correctness_small_mols_mini(gpu_device: Any) -> None:
     coords_gpu, Q_gpu, N_gpu = _build_gpu_batch(coords_list, z_list, elements, gpu_device)
 
     got_batch = (
-        cuda_fchl19_repr.generate_fchl_acsf(
-            coords_gpu, Q_gpu, N_gpu, nelements=len(elements), **_DEFAULTS
+        cuda_fchl19_repr.generate(
+            coords_gpu,
+            Q_gpu,
+            N_gpu,
+            len(elements),
+            **_DEFAULTS,
         )
         .cpu()
         .numpy()
@@ -413,14 +429,22 @@ def test_qm7b_correctness_and_timing(gpu_device: Any) -> None:
     coords_gpu, Q_gpu, N_gpu = _build_gpu_batch(coords_list, z_list, elements, gpu_device)
 
     # Warm-up
-    _ = cuda_fchl19_repr.generate_fchl_acsf(
-        coords_gpu, Q_gpu, N_gpu, nelements=nelements, **_DEFAULTS
+    _ = cuda_fchl19_repr.generate(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        nelements,
+        **_DEFAULTS,
     )
     torch.cuda.synchronize()
 
     t0 = time.perf_counter()
-    rep_gpu = cuda_fchl19_repr.generate_fchl_acsf(
-        coords_gpu, Q_gpu, N_gpu, nelements=nelements, **_DEFAULTS
+    rep_gpu = cuda_fchl19_repr.generate(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        nelements,
+        **_DEFAULTS,
     )
     torch.cuda.synchronize()
     t_gpu = time.perf_counter() - t0

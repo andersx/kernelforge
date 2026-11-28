@@ -157,11 +157,11 @@ if(KF_WITH_CUDA)
   kf_add_cuda_module(cuda_invdist_repr
     SOURCES src/cuda/representations/invdist_repr.cu src/bindings/cuda/invdist_repr.cpp)
 
-  kf_add_cuda_module(cuda_rff_features
+  kf_add_cuda_module(cuda_rff
     SOURCES src/cuda/rff/rff_features.cu src/bindings/cuda/rff_features.cpp
     LIBS    kf_curfp)
 
-  kf_add_cuda_module(cuda_solvers
+  kf_add_cuda_module(cuda_linalg
     SOURCES src/cuda/linalg/solvers.cu src/bindings/cuda/solvers.cpp
     LIBS    CUDA::cublas CUDA::cusolver)
 else()
