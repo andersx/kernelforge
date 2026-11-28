@@ -18,7 +18,10 @@ OUT = Path(__file__).resolve().parents[1] / "python" / "kernelforge" / "_ext"
 TYPE_MAP = [
     (r"typing\.SupportsFloat \| typing\.SupportsIndex", "float"),
     (r"typing\.SupportsInt \| typing\.SupportsIndex", "int"),
-    (r"collections\.abc\.Sequence\[typing\.SupportsInt \| typing\.SupportsIndex\]", "Sequence[int]"),
+    (
+        r"collections\.abc\.Sequence\[typing\.SupportsInt \| typing\.SupportsIndex\]",
+        "Sequence[int]",
+    ),
     (r"typing\.SupportsFloat", "float"),
     (r"typing\.SupportsInt", "int"),
     (r"collections\.abc\.Sequence", "Sequence"),
@@ -47,7 +50,9 @@ def render(mod_name: str) -> str:
         body = body.strip()
         lines.append(f"def {sig}:")
         if body:
-            lines.append('    """' + body.replace('"""', "'''").replace("\n", "\n    ") + '\n    """')
+            lines.append(
+                '    """' + body.replace('"""', "'''").replace("\n", "\n    ") + '\n    """'
+            )
         else:
             lines.append("    ...")
         lines.append("")

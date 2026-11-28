@@ -1,5 +1,283 @@
 # Changelog
 
+All notable changes to this project are documented here
+(format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)).
+
+## 2.0.0 — unreleased
+
+A clean-break release: one naming and calling convention across CPU and GPU
+(`docs/conventions.md`), a package layout by domain, and fixes for bugs found
+while recording golden outputs of every v1 function. There are **no
+compatibility aliases**; the migration table below lists every v1 function and
+its replacement (it is generated from the golden-test mapping by
+`tools/gen_migration_table.py`, so every row is verified against v1 output).
+
+### Changed (breaking)
+
+- **Package layout.** Compiled modules are private (`kernelforge._ext.*`). Public
+  modules: `kernelforge.kernels.{global_,local,fchl18}`,
+  `kernelforge.representations.{fchl18,fchl19,invdist}`, `kernelforge.rff`
+  (was `kitchen_sinks`), `kernelforge.linalg` (was `kernelmath`), and the GPU
+  mirror `kernelforge.cuda.*` with the same function names.
+  `kernelforge.datasets`, `kernelforge.ase`, `kernelforge.cli` are new.
+- **Names.** `kernel[_jacobian|_jacobian_t|_hessian|_full][_symm][_rfp][_matvec]`
+  inside the module namespace (`kernel_gaussian_*` → `kernel_*`,
+  `kernel_gaussian_rect` → `kernel`); representations expose `generate` /
+  `generate_with_gradients`; RFF functions drop the `rff_` prefix and `_symm`.
+- **Arguments.** Grouped per set (`X1, dX1, Z1, N1, X2, ...`); hyperparameters
+  keyword-only; `Q`/`nuclear_z` → `Z` (atomic numbers), `coords` → `R`,
+  `X_q`/`X_t` → `X1`/`X2`, `regularize` → `l2`, `alpha_desc_F` → `alpha_desc`.
+- **`jacobian` / `jacobian_t`** mean the derivative on set 1 / set 2 everywhere
+  (local kernels had them swapped; CUDA FCHL18 `jacobian_t` was the transpose).
+- **RFP** storage is LAPACK `TRANSR='N', UPLO='U'` on CPU and GPU (CUDA used
+  `'L'`); `full_to_rfp` / `rfp_to_full` take explicit LAPACK flags.
+- **fchl19v2 merged into fchl19.** The basis options are keyword arguments of
+  `representations.fchl19.generate`; the defaults reproduce v1 FCHL19 exactly.
+- **Errors.** Invalid input raises `ValueError` (CPU and CUDA); numerical
+  failure raises `kernelforge.LinAlgError` (a `RuntimeError`). CUDA errors raise
+  instead of aborting the interpreter.
+- **Model files.** `save()` writes format 2 (no pickled objects; loaded with
+  `allow_pickle=False`, constructor parameters stored as JSON). v1 model files
+  are refused; re-train and save with 2.0. `kernelforge.models.load_model(path)`
+  loads any model.
+- **CUDA FCHL18** three-body weight mode is a per-call keyword
+  (`three_body_weight_mode=`) instead of the global
+  `set_three_body_weight_mode`.
+- `kernelforge-cuda` requires the torch minor version it was built against and
+  must match the `kernelforge` version (checked at import).
+- Model files moved: `models/krr.py` → `local_krr.py`, `models/rff.py` →
+  `local_rff.py` (class names unchanged). `kernelforge.cli`'s dataset loaders
+  moved to `kernelforge.datasets`.
+
+### Added
+
+- `kernelforge.datasets`: checksummed, atomic downloads (`$KERNELFORGE_DATA_DIR`),
+  `Dataset` splits for rMD17, QM7b, QM9 and the bundled `small_mols_mini`.
+- `BaseModel.supports_forces`, `get_params()`, `ModelScore.from_predictions`,
+  `models.registry`; `kernelmd` loads CPU models too.
+- Library logging via `logging.getLogger("kernelforge")`; `-v/--verbose` on the CLIs.
+- `kernelforge.cuda.is_available()` / `require_cuda()`.
+
+### Fixed (bugs present in 1.2.0)
+
+- `kernelmath.full_to_rfp` default layout did not match `rfp_to_full`.
+- `CudaLocalRFFModel` force / energy+force training crashed for molecules of
+  different sizes.
+- `CudaLocalRFFModel.save` dropped `svdr_rank`, `svdr_p`, `svdr_niters`.
+- Energy-only models refused to score forces and could not drive the ASE
+  calculator although they predict forces.
+- Default `elements` list was shared between model instances.
+- `kernelbench` RFF gradient/full Gramian benchmarks crashed (wrong axis).
+- CUDA `curfp` RFP Cholesky did not support `UPLO='U'`; a dead
+  `fill_rfp_diag_kernel` had a wrong index formula.
+- `import kernelforge.cuda.*` failed in a fresh interpreter unless torch was
+  imported first.
+- CUDA FCHL18 model left the extension's global weight mode changed.
+- CI downloaded MD17 in unmarked tests; 84 tests silently skipped when data was
+  not cached.
+
+### Performance
+
+- CUDA kernels run on torch's current stream and allocate scratch through the
+  caching allocator; per-stage timing synchronises only at DEBUG log level.
+- FCHL19 gradients avoid copy loops (≈7× faster).
+
+### Migration table
+
+#### `kernelforge.cuda_fchl18_kernel`
+
+| v1 | v2 (`kernelforge.` …) | Argument changes / notes |
+|---|---|---|
+| `kernel_gaussian_full_matvec` | `cuda.kernels.fchl18.kernel_full_matvec` | `coords1` → `R1`; `coords2` → `R2` |
+| `kernel_gaussian_full_symm_rfp` | `cuda.kernels.fchl18.kernel_full_symm_rfp` | `coords` → `R` |
+| `kernel_gaussian_full_symm` | `cuda.kernels.fchl18.kernel_full_symm` | `coords` → `R` |
+| `kernel_gaussian_full` | `cuda.kernels.fchl18.kernel_full` | `coords1` → `R1`; `coords2` → `R2` |
+| `kernel_gaussian_gradient` | `cuda.kernels.fchl18.kernel_gradient` | `coords1` → `R1`; `coords2` → `R2` |
+| `kernel_gaussian_hessian_matvec` | `cuda.kernels.fchl18.kernel_hessian_matvec` | `coords1` → `R1`; `coords2` → `R2` |
+| `kernel_gaussian_hessian_symm_rfp` | `cuda.kernels.fchl18.kernel_hessian_symm_rfp` | `coords` → `R` |
+| `kernel_gaussian_hessian_symm` | `cuda.kernels.fchl18.kernel_hessian_symm` | `coords` → `R` |
+| `kernel_gaussian_hessian` | `cuda.kernels.fchl18.kernel_hessian` | `coords1` → `R1`; `coords2` → `R2` |
+| `kernel_gaussian_jacobian_t_matvec` | `cuda.kernels.fchl18.kernel_jacobian_t_matvec` | `X_test` → `X1`; `N_test` → `N1`; `NN_test` → `NN1`; `X_train` → `X2`; `N_train` → `N2`; `NN_train` → `NN2`; `coords_train` → `R2`; `Z_train` → `Z2` |
+| `kernel_gaussian_jacobian_t` | `cuda.kernels.fchl18.kernel_jacobian_t` | `X1` → `X2`; `X2` → `X1`; `N1` → `N2`; `N2` → `N1`; `NN1` → `NN2`; `NN2` → `NN1`; `coords1` → `R2`; `Z1` → `Z2` |
+| `kernel_gaussian_jacobian` | `cuda.kernels.fchl18.kernel_jacobian` | `coords1` → `R1`; `coords2` → `R2` |
+| `kernel_gaussian_matvec` | `cuda.kernels.fchl18.kernel_matvec` |  |
+| `kernel_gaussian_symm_rfp` | `cuda.kernels.fchl18.kernel_symm_rfp` |  |
+| `kernel_gaussian_symm` | `cuda.kernels.fchl18.kernel_symm` |  |
+| `kernel_gaussian` | `cuda.kernels.fchl18.kernel` |  |
+
+#### `kernelforge.cuda_global_kernels`
+
+| v1 | v2 (`kernelforge.` …) | Argument changes / notes |
+|---|---|---|
+| `kernel_gaussian_full_matvec` | `cuda.kernels.global_.kernel_full_matvec` | `X_q` → `X1`; `dX_q` → `dX1`; `X_t` → `X2`; `alpha_desc_F` → `alpha_desc` |
+| `kernel_gaussian_full_symm_rfp` | `cuda.kernels.global_.kernel_full_symm_rfp` |  |
+| `kernel_gaussian_full_symm` | `cuda.kernels.global_.kernel_full_symm` |  |
+| `kernel_gaussian_symm_rfp` | `cuda.kernels.global_.kernel_symm_rfp` |  |
+
+#### `kernelforge.cuda_local_kernels`
+
+| v1 | v2 (`kernelforge.` …) | Argument changes / notes |
+|---|---|---|
+| `compute_alpha_desc` | `cuda.kernels.local.compute_alpha_desc` | `alpha_F` → `alpha` |
+| `kernel_gaussian_full_matvec` | `cuda.kernels.local.kernel_full_matvec` | `X_q` → `X1`; `dX_q` → `dX1`; `Q_q` → `Z1`; `N_q` → `N1`; `X_t` → `X2`; `Q_t` → `Z2`; `N_t` → `N2`; `alpha_desc_F` → `alpha_desc` |
+| `kernel_gaussian_full_symm_rfp` | `cuda.kernels.local.kernel_full_symm_rfp` | `Q` → `Z` |
+| `kernel_gaussian_full_symm` | `cuda.kernels.local.kernel_full_symm` | `Q` → `Z` |
+| `kernel_gaussian_rect` | `cuda.kernels.local.kernel` | `X_q` → `X1`; `Q_q` → `Z1`; `N_q` → `N1`; `X_t` → `X2`; `Q_t` → `Z2`; `N_t` → `N2` |
+| `kernel_gaussian_symm_rfp` | `cuda.kernels.local.kernel_symm_rfp` | `Q` → `Z` |
+| `kernel_gaussian_symm` | `cuda.kernels.local.kernel_symm` | `Q` → `Z` |
+
+#### `kernelforge.cuda_rff_features`
+
+| v1 | v2 (`kernelforge.` …) | Argument changes / notes |
+|---|---|---|
+| `rff_features_elemental` | `rff.features_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
+| `rff_features` | `cuda.rff.features` |  |
+| `rff_full_gramian_elemental_rfp` | `rff.full_gramian_elemental_rfp` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
+| `rff_full_gramian_symm_rfp` | `cuda.rff.full_gramian_rfp` |  |
+| `rff_gradient_elemental` | `rff.gradient_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
+| `rff_gramian_elemental_rfp` | `rff.gramian_elemental_rfp` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
+| `rff_gramian_symm_rfp` | `cuda.rff.gramian_rfp` |  |
+| `rff_predict_energy` | `cuda.rff.predict_energy` |  |
+| `rff_predict_force` | `cuda.rff.predict_force` |  |
+
+#### `kernelforge.cuda_solvers`
+
+| v1 | v2 (`kernelforge.` …) | Argument changes / notes |
+|---|---|---|
+| `cuda_solve_gels` | `cuda.linalg.solve_gels` | `Z` → `A`; `z_col_major` → `col_major` |
+| `cuda_solve_qr` | `cuda.linalg.solve_qr` | `Z` → `A`; `z_col_major` → `col_major` |
+| `cuda_solve_svd` | `cuda.linalg.solve_svd` | `Z` → `A`; `z_col_major` → `col_major` |
+| `cuda_solve_svdr` | `cuda.linalg.solve_svdr` | `Z` → `A`; `z_col_major` → `col_major` |
+
+#### `kernelforge.fchl18_kernel`
+
+| v1 | v2 (`kernelforge.` …) | Argument changes / notes |
+|---|---|---|
+| `kernel_gaussian_full_matvec` | `kernels.fchl18.kernel_full_matvec` | `coords_A_list` → `R1`; `Z_A_list` → `Z1`; `coords_B_list` → `R2`; `Z_B_list` → `Z2` |
+| `kernel_gaussian_full_symm_rfp` | `kernels.fchl18.kernel_full_symm_rfp` | `coords_list` → `R`; `Z_list` → `Z` |
+| `kernel_gaussian_full_symm` | `kernels.fchl18.kernel_full_symm` | `coords_list` → `R`; `Z_list` → `Z` |
+| `kernel_gaussian_full` | `kernels.fchl18.kernel_full` | `coords_A_list` → `R1`; `Z_A_list` → `Z1`; `coords_B_list` → `R2`; `Z_B_list` → `Z2` |
+| `kernel_gaussian_gradient` | `kernels.fchl18.kernel_gradient` | `coords_A` → `R`; `Z_A` → `Z` |
+| `kernel_gaussian_hessian_matvec` | `kernels.fchl18.kernel_hessian_matvec` | `coords_A_list` → `R1`; `Z_A_list` → `Z1`; `coords_B_list` → `R2`; `Z_B_list` → `Z2` |
+| `kernel_gaussian_hessian_symm_rfp` | `kernels.fchl18.kernel_hessian_symm_rfp` | `coords_list` → `R`; `Z_list` → `Z` |
+| `kernel_gaussian_hessian_symm` | `kernels.fchl18.kernel_hessian_symm` | `coords_list` → `R`; `Z_list` → `Z` |
+| `kernel_gaussian_hessian` | `kernels.fchl18.kernel_hessian` | `coords_A_list` → `R1`; `Z_A_list` → `Z1`; `coords_B_list` → `R2`; `Z_B_list` → `Z2` |
+| `kernel_gaussian_jacobian_t_matvec` | `kernels.fchl18.kernel_jacobian_t_matvec` | `coords_train_list` → `R2`; `Z_train_list` → `Z2`; `X_test` → `X1`; `N_test` → `N1`; `NN_test` → `NN1` |
+| `kernel_gaussian_jacobian_t` | `kernels.fchl18.kernel_jacobian_t` | `coords_train_list` → `R2`; `Z_train_list` → `Z2`; `X_test` → `X1`; `N_test` → `N1`; `NN_test` → `NN1` |
+| `kernel_gaussian_jacobian` | `kernels.fchl18.kernel_jacobian` | `coords_A_list` → `R1`; `Z_A_list` → `Z1` |
+| `kernel_gaussian_symm_rfp` | `kernels.fchl18.kernel_symm_rfp` |  |
+| `kernel_gaussian_symm` | `kernels.fchl18.kernel_symm` |  |
+| `kernel_gaussian` | `kernels.fchl18.kernel` |  |
+
+#### `kernelforge.fchl18_repr`
+
+| v1 | v2 (`kernelforge.` …) | Argument changes / notes |
+|---|---|---|
+| `generate` | `representations.fchl18.generate` | `coords_list` → `R`; `nuclear_z_list` → `Z` |
+
+#### `kernelforge.fchl19_repr`
+
+| v1 | v2 (`kernelforge.` …) | Argument changes / notes |
+|---|---|---|
+| `compute_rep_size` | `representations.fchl19.rep_size` |  |
+| `generate_fchl_acsf_and_gradients` | `representations.fchl19.generate_with_gradients` | `coords` → `R`; `nuclear_z` → `Z` |
+| `generate_fchl_acsf` | `representations.fchl19.generate` | `coords` → `R`; `nuclear_z` → `Z` |
+
+#### `kernelforge.fchl19v2_repr`
+
+| v1 | v2 (`kernelforge.` …) | Argument changes / notes |
+|---|---|---|
+| `compute_rep_size` | `representations.fchl19.rep_size` |  |
+| `generate_and_gradients` | `representations.fchl19.generate_with_gradients` | `coords` → `R`; `nuclear_z` → `Z` |
+| `generate` | `representations.fchl19.generate` | `coords` → `R`; `nuclear_z` → `Z`; fchl19v2 merged into fchl19 (basis options are keyword arguments) |
+
+#### `kernelforge.global_kernels`
+
+| v1 | v2 (`kernelforge.` …) | Argument changes / notes |
+|---|---|---|
+| `kernel_gaussian_compute_alpha_desc` | `kernels.global_.compute_alpha_desc` |  |
+| `kernel_gaussian_full_matvec` | `kernels.global_.kernel_full_matvec` | `X_q` → `X1`; `dX_q` → `dX1`; `X_t` → `X2`; `alpha_desc_F` → `alpha_desc` |
+| `kernel_gaussian_full_symm_rfp` | `kernels.global_.kernel_full_symm_rfp` |  |
+| `kernel_gaussian_full_symm` | `kernels.global_.kernel_full_symm` |  |
+| `kernel_gaussian_full` | `kernels.global_.kernel_full` |  |
+| `kernel_gaussian_hessian_matvec` | `kernels.global_.kernel_hessian_matvec` | `X_q` → `X1`; `dX_q` → `dX1`; `X_t` → `X2` |
+| `kernel_gaussian_hessian_symm_rfp` | `kernels.global_.kernel_hessian_symm_rfp` |  |
+| `kernel_gaussian_hessian_symm` | `kernels.global_.kernel_hessian_symm` |  |
+| `kernel_gaussian_hessian` | `kernels.global_.kernel_hessian` |  |
+| `kernel_gaussian_jacobian_t_matvec` | `kernels.global_.kernel_jacobian_t_matvec` | `X_q` → `X1`; `X_t` → `X2` |
+| `kernel_gaussian_jacobian_t` | `kernels.global_.kernel_jacobian_t` |  |
+| `kernel_gaussian_jacobian` | `kernels.global_.kernel_jacobian` |  |
+| `kernel_gaussian_symm_rfp` | `kernels.global_.kernel_symm_rfp` |  |
+| `kernel_gaussian_symm` | `kernels.global_.kernel_symm` |  |
+| `kernel_gaussian` | `kernels.global_.kernel` |  |
+
+#### `kernelforge.invdist_repr`
+
+| v1 | v2 (`kernelforge.` …) | Argument changes / notes |
+|---|---|---|
+| `inverse_distance_upper_and_jacobian` | `representations.invdist.generate_with_gradients` |  |
+| `inverse_distance_upper` | `representations.invdist.generate` |  |
+| `num_pairs` | `representations.invdist.n_pairs` | `N` → `n_atoms` |
+| `pair_to_index` | `representations.invdist.pair_index` | `N` → `n_atoms` |
+
+#### `kernelforge.kernelmath`
+
+| v1 | v2 (`kernelforge.` …) | Argument changes / notes |
+|---|---|---|
+| `cho_solve_rfp` | `linalg.solve_cholesky_rfp` | no longer overwrites K_rfp (overwrite_K) |
+| `condition_number_ge` | `linalg.condition_number` |  |
+| `full_to_rfp` | `linalg.full_to_rfp` | uplo is a LAPACK flag |
+| `get_blas_info` | `linalg.blas_info` |  |
+| `rfp_to_full` | `linalg.rfp_to_full` | `ARF` → `A_rfp`; uplo is a LAPACK flag |
+| `solve_cholesky` | `linalg.solve_cholesky` | `regularize` → `l2` |
+| `solve_qr` | `linalg.solve_qr` |  |
+| `solve_svd` | `linalg.solve_svd` |  |
+
+#### `kernelforge.kitchen_sinks`
+
+| v1 | v2 (`kernelforge.` …) | Argument changes / notes |
+|---|---|---|
+| `rff_features_elemental` | `rff.features_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
+| `rff_features` | `rff.features` |  |
+| `rff_full_elemental` | `rff.full_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
+| `rff_full_gramian_elemental_rfp` | `rff.full_gramian_elemental_rfp` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
+| `rff_full_gramian_elemental` | `rff.full_gramian_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
+| `rff_full_gramian_symm_rfp` | `rff.full_gramian_rfp` |  |
+| `rff_full_gramian_symm` | `rff.full_gramian` |  |
+| `rff_full` | `rff.full` |  |
+| `rff_gradient_elemental` | `rff.gradient_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
+| `rff_gradient_gramian_elemental_rfp` | `rff.gradient_gramian_elemental_rfp` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
+| `rff_gradient_gramian_elemental` | `rff.gradient_gramian_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
+| `rff_gradient_gramian_symm_rfp` | `rff.gradient_gramian_rfp` |  |
+| `rff_gradient_gramian_symm` | `rff.gradient_gramian` |  |
+| `rff_gradient` | `rff.gradient` |  |
+| `rff_gramian_elemental_rfp` | `rff.gramian_elemental_rfp` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
+| `rff_gramian_elemental` | `rff.gramian_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
+| `rff_gramian_symm_rfp` | `rff.gramian_rfp` |  |
+| `rff_gramian_symm` | `rff.gramian` |  |
+
+#### `kernelforge.local_kernels`
+
+| v1 | v2 (`kernelforge.` …) | Argument changes / notes |
+|---|---|---|
+| `kernel_gaussian_full_symm_rfp` | `kernels.local.kernel_full_symm_rfp` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
+| `kernel_gaussian_full_symm` | `kernels.local.kernel_full_symm` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
+| `kernel_gaussian_full` | `kernels.local.kernel_full` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
+| `kernel_gaussian_hessian_symm_rfp` | `kernels.local.kernel_hessian_symm_rfp` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
+| `kernel_gaussian_hessian_symm` | `kernels.local.kernel_hessian_symm` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
+| `kernel_gaussian_hessian` | `kernels.local.kernel_hessian` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
+| `kernel_gaussian_jacobian_t` | `kernels.local.kernel_jacobian` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
+| `kernel_gaussian_jacobian` | `kernels.local.kernel_jacobian_t` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
+| `kernel_gaussian_local_compute_alpha_desc` | `kernels.local.compute_alpha_desc` | `dX2` → `dX`; `N2` → `N`; unused Z argument removed |
+| `kernel_gaussian_local_full_matvec` | `kernels.local.kernel_full_matvec` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2`; `alpha_desc_F` → `alpha_desc` |
+| `kernel_gaussian_local_hessian_matvec` | `kernels.local.kernel_hessian_matvec` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
+| `kernel_gaussian_local_jacobian_t_matvec` | `kernels.local.kernel_jacobian_t_matvec` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
+| `kernel_gaussian_local_matvec` | `kernels.local.kernel_matvec` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2`; `alpha_E` → `alpha` |
+| `kernel_gaussian_symm_rfp` | `kernels.local.kernel_symm_rfp` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
+| `kernel_gaussian_symm` | `kernels.local.kernel_symm` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
+| `kernel_gaussian` | `kernels.local.kernel` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
+
+
 ## 1.2.0
 
 ### Packaging

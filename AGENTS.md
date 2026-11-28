@@ -26,8 +26,10 @@ make install-linux-mkl-ilp64-cuda
 PyPI layout (CUDA companion wheels built on GHA ``build-wheels-cuda``):
 
 - `kernelforge` — CPU wheels (`-DKF_WITH_CUDA=OFF`)
-- `kernelforge-cuda` — Linux companion on PyPI that installs `cuda_*.so` into `kernelforge/`
-  (release wheels: **CPython 3.11–3.15** manylinux; same as CPU)
+- `kernelforge-cuda` — Linux companion on PyPI that installs `cuda_*.so` into `kernelforge/_ext/`
+  (release wheels: **CPython 3.11–3.15** manylinux; same as CPU). Each wheel requires the
+  torch minor version it was built against (`packaging/kernelforge-cuda/pin_torch.py`), and
+  `kernelforge.cuda` refuses a companion whose version differs from `kernelforge`.
 - `pip install 'kernelforge[cuda]'` — pulls `torch` + `kernelforge-cuda` on Linux
   (default-index torch may be CPU-only; install a CUDA torch build for GPU)
 
@@ -50,17 +52,18 @@ The Makefile hard-codes `/opt/homebrew/opt/llvm/bin/clang{++}` as the compiler.
 ## Testing
 
 ```bash
-make test           # full test suite (uv run pytest)
+make test           # full suite
+make test-fast      # what CI runs: -m "not slow and not integration"
+make test-cuda      # GPU tests (auto-skipped without a CUDA device)
 ```
 
-To skip slow/integration tests (matches CI behavior):
-
-```bash
-uv run pytest -k "not slow" -x
-```
-
-Test markers defined in `pyproject.toml`: `integration` (requires external datasets), `slow`.
-All test files live in `tests/`. When adding new functionality, add a corresponding test.
+Markers (`pyproject.toml`): `integration` (downloads datasets), `slow`, `cuda`.
+Tests mirror the package: `tests/{kernels/{global_,local,fchl18},representations,rff,linalg,
+models,cli,ase,cuda}/`. `tests/regression/` replays recorded v1 outputs through the v1→v2
+mapping in `tests/regression/api_map.py` — every public function must stay covered there.
+Any test that needs downloaded data must be marked `integration` (use
+`tests/_data.py` / `kernelforge.datasets`, never read `~/.kernelforge` directly).
+When adding new functionality, add a corresponding test.
 
 ---
 
@@ -76,7 +79,7 @@ Individual targets:
 
 | Command          | Tool              | Scope                             |
 |------------------|-------------------|-----------------------------------|
-| `make format`    | ruff + clang-format | auto-fixes Python and C++       |
+| `make format`    | ruff + clang-format | auto-fixes Python and C++ (incl. `.cu`/`.cuh`) |
 | `make lint`      | ruff              | lint-only, no auto-fix            |
 | `make typecheck` | ty                | Python type checking              |
 | `make tidy`      | clang-tidy        | C++ static analysis               |
@@ -101,49 +104,74 @@ CI gates: `make check` (code-quality workflow) and `make test` (ci workflow) mus
 
 ## Architecture Overview
 
-The library is a Python package (`kernelforge`) backed by C++17 extension modules built with
-Pybind11 + scikit-build-core.
+Conventions for names, argument order, shapes, RFP layout and errors are in
+[`docs/conventions.md`](docs/conventions.md) — read it before adding or changing an API.
+
+The library is a Python package (`kernelforge`) backed by C++ extension modules built with
+pybind11 + scikit-build-core. Compiled modules are private (`kernelforge._ext.*`); users
+import the public Python modules, which re-export them with `__all__` and docstrings.
+
+### Layout
+
+| Path | Contents |
+|------|----------|
+| `src/common/` | Shared headers: `blas_int.hpp` (`blas_int`), `blas_config.hpp` (`BlasThreadGuard`), `aligned_alloc64.hpp` (`AlignedBuffer`), `rfp_index.hpp`, `errors.hpp` (`check_lapack`), `constants.hpp` |
+| `src/core/{kernels,representations,rff,linalg}/` | Pure C++ implementations (no pybind11), namespaces `kf::<domain>` |
+| `src/cuda/{common,kernels,representations,rff,linalg,curfp}/` | CUDA implementations (`kf::cuda::<domain>`); `common/` has the throwing `KF_CUDA_CHECK` macros and stream helpers |
+| `src/bindings/{cpu,cuda}/` | pybind11 modules; `binding_utils.hpp` holds the shared validation / NumPy / torch helpers |
+| `cmake/` | BLAS / Torch detection and the `kf_add_cpp_module` / `kf_add_cuda_module` helpers |
+| `python/kernelforge/_ext/` | Compiled modules + their `.pyi` stubs |
+| `python/kernelforge/{kernels,representations}/`, `rff.py`, `linalg.py` | Public CPU API |
+| `python/kernelforge/cuda/` | Public GPU API (same names; torch tensors) |
+| `python/kernelforge/models/` | `fit`/`predict`/`score`/`save`/`load` models (CPU + CUDA) and `registry.py` |
+| `python/kernelforge/datasets/` | Checksummed dataset downloads; `small_mols_mini` as package data |
+| `python/kernelforge/ase/` | `KernelForgeCalculator`, `run_md` (`kernelforge[ase]`) |
+| `python/kernelforge/cli/` | `kernelcli` (`train.py`), `kernelmd` (`md.py`), `kernelbench` (`bench.py`, `@benchmark` registry) |
 
 ### Module groups
 
-| Group | C++ sources | Python module | Purpose |
-|-------|-------------|---------------|---------|
-| Global kernels | `global_kernels.{cpp,hpp}` | `global_kernels` | Gaussian kernels for molecule-level descriptors (scalar, Jacobian, Hessian, full energy+force; RFP variants) |
-| Local kernels | `local_kernels.{cpp,hpp}` | `local_kernels` | Same kernels for atom-centered descriptors (takes `Q`, `N` atom-count args) |
-| FCHL18 kernel | `fchl18_kernel*.{cpp,hpp}` | `fchl18_kernel` | Full FCHL18 analytical kernel suite (scalar, Jacobian, Hessian, full, RFP) |
-| Representations | `fchl18_repr.*`, `fchl19_repr.*`, `invdist_repr.*` | `fchl18_repr`, `fchl19_repr`, `invdist_repr` | Molecular descriptor generators + Jacobians |
-| RFF / kitchen sinks | `rff_features.*`, `rff_elemental.*` | `kitchen_sinks` | Random Fourier Feature approximations to all kernels |
-| Math / solvers | `math.{cpp,hpp}` | `kernelmath` | Cholesky, QR, SVD solvers; RFP format conversion; `get_blas_info()` |
-| CUDA extensions (optional) | `cuda_*.{cu,hpp,_bindings.cpp}` | `cuda_global_kernels`, `cuda_local_kernels`, `cuda_fchl18_*`, `cuda_fchl19_repr`, `cuda_rff_features`, `cuda_invdist_repr`, `cuda_solvers` | Torch-backed GPU kernels/reprs; required by `Cuda*Model` classes |
-| ASE / MD | Python only | `ase_calculator`, `md`, `kernelmd` | `KernelForgeCalculator`, `run_md()`, `kernelmd` CLI (`kernelforge[ase]`) |
-
-Python shim: `python/kernelforge/__init__.py` re-exports everything from the C++ extension modules.
-Type stubs: `python/kernelforge/*.pyi` — one per extension module.
-High-level models live under `python/kernelforge/models/` (CPU + optional CUDA).
+| Public module | Compiled module(s) | Purpose |
+|---------------|--------------------|---------|
+| `kernels.global_` | `_ext.global_kernels` | Gaussian kernels on molecule-level descriptors (scalar, Jacobian, Hessian, full energy+force; RFP and matvec variants) |
+| `kernels.local` | `_ext.local_kernels` | The same for atom-centred descriptors (`X, Z, N` per set) |
+| `kernels.fchl18` | `_ext.fchl18_kernel` | FCHL18 analytical kernel suite |
+| `representations.{fchl18,fchl19,invdist}` | `_ext.fchl18_repr`, `_ext.fchl19_repr`, `_ext.invdist_repr` | `generate` / `generate_with_gradients` |
+| `rff` | `_ext.rff` | Random Fourier features (global and elemental) |
+| `linalg` | `_ext.linalg` | Cholesky / QR / SVD solvers, RFP conversion, `blas_info()`; failures raise `kernelforge.LinAlgError` |
+| `cuda.*` | `_ext.cuda_*` | Torch-backed GPU versions; required by the `Cuda*Model` classes |
 
 ---
 
 ## C++ Conventions
 
-- **Standard**: C++17. No exceptions beyond what Pybind11 uses.
-- **BLAS integer type**: Always use `blas_int` (defined in `src/blas_int.h`), never plain `int` for
-  BLAS/LAPACK calls. This resolves to `int64_t` under ILP64 and `int` under LP64.
+- **Standard**: C++17 for CPU code; CUDA modules build as C++20 (set per target in
+  `kf_add_cuda_module`).
+- **BLAS integer type**: Always use `blas_int` (`src/common/blas_int.hpp`), never plain `int`
+  for BLAS/LAPACK calls. This resolves to `int64_t` under ILP64 and `int` under LP64.
+- **Memory / threads**: `kf::AlignedBuffer` instead of raw aligned alloc/free;
+  `kf::BlasThreadGuard` instead of manual BLAS thread save/restore; `kf::check_lapack` for
+  LAPACK `info`.
+- **Errors**: invalid input → `std::invalid_argument` (CPU) / `TORCH_CHECK_VALUE` (CUDA), both
+  `ValueError` in Python; numerical failure → `LinAlgError` / `RuntimeError`. Never `abort()`.
+- **CUDA**: launch on `at::cuda::getCurrentCUDAStream()`, allocate scratch through the torch
+  caching allocator, check launches with `KF_CUDA_LAUNCH_CHECK`, release the GIL in bindings
+  (`call_guard`), guard the device via `kf::cuda::bindings::entry()`. No
+  `cudaDeviceSynchronize` except where the host reads a device value.
 - **Formatting**: clang-format enforces Google style, 4-space indent, 100-char line limit. Run
   `make format-cpp` or let the pre-commit hook handle it.
 - **Static analysis**: `make tidy` runs clang-tidy. Magic-number and pointer-arithmetic warnings are
   suppressed for BLAS code (configured in `.clang-tidy`).
-- **Header utilities**: Use `aligned_alloc64.hpp` for 64-byte aligned allocation, `rfp_utils.hpp`
-  for RFP packed format helpers, `constants.hpp` for physical constants.
 
 ### Adding a new extension module
 
-Each module requires three files plus a CMakeLists.txt entry:
-
-1. `src/<name>.{cpp,hpp}` — implementation
-2. `src/<name>_bindings.cpp` — Pybind11 `PYBIND11_MODULE` definition
-3. `python/kernelforge/<name>.pyi` — type stub (must match the bindings exactly)
-4. Add to `CMakeLists.txt`: `pybind11_add_module(...)` + `target_link_libraries(...)` for BLAS
-5. Re-export in `python/kernelforge/__init__.py`
+1. `src/core/<domain>/<name>.{cpp,hpp}` — implementation (no pybind11)
+2. `src/bindings/cpu/<name>.cpp` — `PYBIND11_MODULE` definition (release the GIL, validate with
+   `binding_utils.hpp`)
+3. `CMakeLists.txt`: `kf_add_cpp_module(<name> SOURCES ... BINDINGS ...)` (or `kf_add_cuda_module`)
+4. `python/kernelforge/_ext/<name>.pyi` — stub matching the bindings exactly (CUDA stubs:
+   `uv run python tools/gen_stubs.py <module>`)
+5. Public facade in `python/kernelforge/...` with `__all__` and NumPy-style docstrings
+6. Tests, and an entry per public function in `tests/regression/api_map.py` if it replaces v1 API
 
 ---
 
@@ -153,9 +181,14 @@ Each module requires three files plus a CMakeLists.txt entry:
   for arrays; follow existing `.pyi` stubs for dtype conventions.
 - **Type checker**: `ty` (Astral). Not mypy. Run with `make typecheck`.
 - **Formatter/linter**: `ruff` (see `pyproject.toml` pin). Run `make format` to auto-fix,
-  `make lint` to check.
+  `make lint` to check. `examples/` is linted too (relaxed rules).
+- **No print in library code** (ruff `T20`): log to `logging.getLogger("kernelforge")`;
+  per-stage timings go through `models._utils.StageTimer` (DEBUG level only). Only
+  `kernelforge/cli/` prints.
 - **Path handling**: Use `pathlib.Path`, not `os.path` (ruff `PTH` rule enforced).
-- **Uppercase variable names** (`X`, `K`, `Q`, `N`) are intentional in scientific code — ruff rules
+- **Uppercase variable names** (`X`, `K`, `Z`, `N`) are intentional in scientific code — ruff rules
   N802/N803/N806 are suppressed.
-- **`.pyi` stubs**: Keep in sync with C++ bindings. When modifying `*_bindings.cpp`, update the
+- **`.pyi` stubs**: Keep in sync with C++ bindings. When modifying `src/bindings/**`, update the
   corresponding `.pyi` file.
+- **Models**: constructor arguments are stored as same-named attributes (they are saved by
+  `BaseModel.save` via `get_params()`); fitted state goes in `_arrays_to_save` as plain arrays.
