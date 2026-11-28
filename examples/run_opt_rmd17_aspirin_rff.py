@@ -23,7 +23,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))
 
-from kernelforge.kernelcli import load_rmd17  # type: ignore[attr-defined]
+from kernelforge.cli.train import load_rmd17  # type: ignore[attr-defined]
 from kernelforge.models import CudaLocalRFFModel
 
 # ---------------------------------------------------------------------------
@@ -70,7 +70,7 @@ except ImportError:
     print("ERROR: ASE is required.  pip install ase", file=sys.stderr)
     sys.exit(1)
 
-from kernelforge.ase_calculator import KernelForgeCalculator  # type: ignore[attr-defined]
+from kernelforge.ase.calculator import KernelForgeCalculator  # type: ignore[attr-defined]
 
 atoms = Atoms(numbers=tr_z[0], positions=tr_coords[0])
 atoms.calc = KernelForgeCalculator(model, units="kcal/mol")

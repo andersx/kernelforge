@@ -25,8 +25,8 @@ import numpy as np
 # Make sure the local source tree is on the path when running from repo root
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))
 
-from kernelforge.kernelcli import load_rmd17  # type: ignore[attr-defined]
-from kernelforge.md import run_md
+from kernelforge.cli.train import load_rmd17  # type: ignore[attr-defined]
+from kernelforge.ase.md import run_md
 from kernelforge.models import CudaLocalRFFModel
 
 # ---------------------------------------------------------------------------

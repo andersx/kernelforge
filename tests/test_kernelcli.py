@@ -1,4 +1,4 @@
-"""Tests for kernelforge.kernelcli."""
+"""Tests for kernelforge.cli.train."""
 
 from __future__ import annotations
 
@@ -8,19 +8,18 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from kernelforge.datasets import load_small_mols_mini
-from kernelforge.kernelcli import (
+from kernelforge.cli.train import (
     _build_model,
     _build_parser,
     _parse_repr_params,
     _validate,
     run,
 )
+from kernelforge.datasets import load_small_mols_mini
 
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
-
 
 
 @pytest.fixture

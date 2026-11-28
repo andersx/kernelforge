@@ -40,8 +40,8 @@ from kernelforge.models import (
 )
 
 if TYPE_CHECKING:
-    from kernelforge.ase_calculator import KernelForgeCalculator
-    from kernelforge.md import run_md
+    from kernelforge.ase.calculator import KernelForgeCalculator
+    from kernelforge.ase.md import run_md
 
 __all__ = [
     "CudaFCHL18KRRModel",
@@ -66,8 +66,8 @@ __all__ = [
 ]
 
 _LAZY = {
-    "KernelForgeCalculator": ("kernelforge.ase_calculator", "KernelForgeCalculator"),
-    "run_md": ("kernelforge.md", "run_md"),
+    "KernelForgeCalculator": ("kernelforge.ase.calculator", "KernelForgeCalculator"),
+    "run_md": ("kernelforge.ase.md", "run_md"),
 }
 
 

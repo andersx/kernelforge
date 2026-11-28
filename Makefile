@@ -59,11 +59,11 @@ endif
 CUDA_CMAKE_ARGS := -DKF_WITH_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native
 
 # Probe the local GPU arch only inside CUDA recipes (never at parse time).
-TORCH_ARCH_PROBE = $${TORCH_CUDA_ARCH_LIST:-$$(uv run python -c "import torch; print('%d.%d' % torch.cuda.get_device_capability(0))" 2>/dev/null || echo 12.0)}
+TORCH_ARCH_PROBE = $${TORCH_CUDA_ARCH_LIST:-$$($(UV_RUN) python -c "import torch; print('%d.%d' % torch.cuda.get_device_capability(0))" 2>/dev/null || echo 12.0)}
 
 define require_cuda_torch
 	@uv pip install 'torch>=2.2' || { echo "error: could not install torch (needed for CUDA=1)."; exit 1; }
-	@uv run python -c "import torch; assert torch.cuda.is_available(), 'torch.cuda is not available'" || { \
+	@$(UV_RUN) python -c "import torch; assert torch.cuda.is_available(), 'torch.cuda is not available'" || { \
 	  echo "error: torch imported but CUDA is unavailable (check driver / torch CUDA build)."; exit 1; }
 endef
 

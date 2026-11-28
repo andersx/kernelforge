@@ -2,7 +2,7 @@
 
 Usage
 -----
->>> from kernelforge.md import run_md
+>>> from kernelforge.ase.md import run_md
 >>> frames = run_md(model, atoms, n_steps=1000, dt=0.5, temperature=300.0)
 >>> # NVT Langevin:
 >>> frames = run_md(model, atoms, n_steps=1000, dt=0.5, temperature=300.0,
@@ -11,10 +11,25 @@ Usage
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any, Literal
 
 import numpy as np
+
+logger = logging.getLogger("kernelforge")
+
+
+def _thermalize(atoms: Any, temperature_K: float, rng: np.random.Generator) -> None:  # noqa: ANN401
+    """Maxwell-Boltzmann momenta (ASE >= 3.29 renamed the function)."""
+    try:
+        from ase.md.velocitydistribution import thermalize_momenta
+    except ImportError:  # ASE < 3.29
+        from ase.md.velocitydistribution import MaxwellBoltzmannDistribution
+
+        MaxwellBoltzmannDistribution(atoms, temperature_K=temperature_K, rng=rng)
+        return
+    thermalize_momenta(atoms, temperature_K, rng=rng)
 
 
 def run_md(
@@ -86,11 +101,7 @@ def run_md(
     """
     try:
         import ase.units as _units
-        from ase.md.velocitydistribution import (
-            MaxwellBoltzmannDistribution,
-            Stationary,
-            ZeroRotation,
-        )
+        from ase.md.velocitydistribution import Stationary, ZeroRotation
         from ase.md.verlet import VelocityVerlet
     except ImportError as exc:
         msg = (
@@ -103,7 +114,7 @@ def run_md(
         msg = f"ensemble must be 'nve' or 'nvt-langevin', got '{ensemble}'"
         raise ValueError(msg)
 
-    from .ase_calculator import KernelForgeCalculator
+    from .calculator import KernelForgeCalculator
 
     # Work on a copy so the caller's atoms object is unmodified
     atoms = atoms.copy()
@@ -112,7 +123,7 @@ def run_md(
     # Optionally initialise velocities
     if temperature is not None and temperature > 0.0:
         rng = np.random.default_rng(seed)
-        MaxwellBoltzmannDistribution(atoms, temperature_K=temperature, rng=rng)
+        _thermalize(atoms, temperature, rng)
         Stationary(atoms)  # remove centre-of-mass drift
         ZeroRotation(atoms)  # remove net angular momentum
 
@@ -134,9 +145,9 @@ def run_md(
 
     # --- equilibration (silent, no observers) ---
     if n_equil > 0:
-        print(f"[run_md] Equilibrating for {n_equil} steps ...")
+        logger.info("run_md: equilibrating for %d steps", n_equil)
         dyn.run(n_equil)
-        print("[run_md] Equilibration done.")
+        logger.info("run_md: equilibration done")
 
     # Production step offset so log step numbers start from 0 after equil
     prod_offset = dyn.nsteps

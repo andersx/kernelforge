@@ -49,14 +49,15 @@ ase = [
 # PyTorch separately if you need GPU execution.
 cuda = [
     "torch>=2.2; sys_platform == 'linux'",
-    # Same release series as kernelforge (kernelforge.cuda also checks the exact version).
-    "kernelforge-cuda>=2.0,<2.1; sys_platform == 'linux' and python_version < '3.16'",
+    # Unversioned so the lock resolves before a matching companion is on PyPI;
+    # kernelforge.cuda refuses a kernelforge-cuda whose version differs from kernelforge.
+    "kernelforge-cuda; sys_platform == 'linux' and python_version < '3.16'",
 ]
 
 [project.scripts]
-kernelbench = "kernelforge.cli:main"
-kernelcli = "kernelforge.kernelcli:main"
-kernelmd = "kernelforge.kernelmd:main"
+kernelbench = "kernelforge.cli.bench:main"
+kernelcli = "kernelforge.cli.train:main"
+kernelmd = "kernelforge.cli.md:main"
 
 [project.urls]
 Homepage = "https://github.com/andersx/kernelforge"
@@ -108,6 +109,7 @@ select = [
     "ERA",    # eradicate (commented code)
     "BLE",    # blind exception catching
     "ANN",    # type annotations
+    "T20",    # print: library code logs via logging.getLogger("kernelforge")
 ]
 ignore = [
     "S310",   # urllib.request.urlopen - needed for downloads
@@ -126,6 +128,7 @@ ignore = [
     "RUF002", # Unicode chars in docstrings fine in tests
     "SIM108", # Ternary operator not required in tests
     "F841",   # Unused variables fine in tests
+    "T201",   # print fine in tests
 ]
 
 "python/kernelforge/_ext/*.pyi" = [
@@ -135,11 +138,8 @@ ignore = [
 "python/kernelforge/datasets/_download.py" = [
     "E501", # SHA-256 table
 ]
-"python/kernelforge/cli.py" = [
-    "T201",   # Print statements (CLI tool)
-]
-"python/kernelforge/kernelcli.py" = [
-    "T201",   # Print statements (CLI tool)
+"python/kernelforge/cli/*" = [
+    "T201",   # command-line tools print their reports
 ]
 
 [tool.ty.src]

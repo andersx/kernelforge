@@ -126,7 +126,7 @@ class TestCudaFCHL18KRRModelEnergyAndForce:
         pytest.importorskip("ase")
         from ase import Atoms
 
-        from kernelforge.ase_calculator import KernelForgeCalculator
+        from kernelforge.ase.calculator import KernelForgeCalculator
 
         coords_list, z_list, energies, forces = dataset
         model = CudaFCHL18KRRModel(sigma=5.0, l2=1e-6, max_size=MAX_SIZE)

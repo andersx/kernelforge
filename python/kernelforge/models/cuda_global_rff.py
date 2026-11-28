@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from ._utils import StageTimer, logger
 from .base import BaseModel
 from .representations import compute_invdist
 
@@ -142,17 +143,11 @@ class CudaGlobalRFFModel(BaseModel):
         forces: NDArray[np.float64] | None,
     ) -> None:
         _require_cuda()
-        import time as _time
 
         import torch
 
-        def _t(label: str, t0: float) -> float:
-            torch.cuda.synchronize()
-            dt = _time.perf_counter() - t0
-            print(f"  [CUDA-RFF] {label:<48s} {dt * 1000:8.2f} ms")
-            return _time.perf_counter()
+        _t = StageTimer("[CUDA-RFF]", cuda=True)
 
-        t0 = _time.perf_counter()
         mode = self.training_mode_
         if mode not in ("energy_only", "force_only", "energy_and_force"):
             msg = (
@@ -176,8 +171,8 @@ class CudaGlobalRFFModel(BaseModel):
         self._n_train = len(coords_list)
         self._M = int(X_cuda.shape[1])
         ncoords = int(dX_cuda.shape[1]) if dX_cuda is not None else 0
-        print(
-            f"  [CUDA-RFF]   N={self._n_train}  M={self._M}  d_rff={self.d_rff}  "
+        logger.debug(
+            f"[CUDA-RFF] N={self._n_train}  M={self._M}  d_rff={self.d_rff}  "
             f"ncoords={ncoords}  chunk_size={self.chunk_size}"
         )
         step1 = (
@@ -185,7 +180,7 @@ class CudaGlobalRFFModel(BaseModel):
             if mode in ("force_only", "energy_and_force")
             else "Step 1  build invdist repr (GPU)"
         )
-        t0 = _t(step1, t0)
+        _t(step1)
 
         rng = np.random.default_rng(self.seed)
         W_np: NDArray[np.float32] = (
@@ -196,7 +191,7 @@ class CudaGlobalRFFModel(BaseModel):
         W_cuda = _to_cuda(W_np)
         b_cuda = _to_cuda(b_np)
         Y_cuda = _to_cuda(energies.astype(np.float32)) if energies is not None else None
-        t0 = _t("Step 2  generate/upload RFF params + targets", t0)
+        _t("Step 2  generate/upload RFF params + targets")
 
         self._f_train: NDArray[np.float64] = np.array([], dtype=np.float64)
         self._f_pred_train: NDArray[np.float64] = np.array([], dtype=np.float64)
@@ -216,10 +211,10 @@ class CudaGlobalRFFModel(BaseModel):
                 b_np.astype(np.float64),
                 F_flat,
             )
-            t0 = _t("Step 3  rff_gradient_gramian_symm_rfp (CPU)", t0)
+            _t("Step 3  rff_gradient_gramian_symm_rfp (CPU)")
             weights_np = linalg.solve_cholesky_rfp(GtG_rfp, GtF, l2=self.l2).astype(np.float32)
             weights_cuda = torch.from_numpy(weights_np).cuda().contiguous()
-            t0 = _t("Step 4  cho_solve_rfp (CPU) + H2D weights", t0)
+            _t("Step 4  cho_solve_rfp (CPU) + H2D weights")
             self._y_train = np.array([], dtype=np.float64)
             self._y_pred_train = np.array([], dtype=np.float64)
             f_pred_cuda = _rff_ext.predict_force(
@@ -232,7 +227,7 @@ class CudaGlobalRFFModel(BaseModel):
             )
             self._f_train = F_flat
             self._f_pred_train = f_pred_cuda.cpu().numpy().astype(np.float64)
-            t0 = _t("Step 5  train force prediction + D2H", t0)
+            _t("Step 5  train force prediction + D2H")
         elif mode == "energy_and_force":
             if F_flat is None or Y_cuda is None:
                 msg = "F_flat/Y missing in energy_and_force fit — internal error"
@@ -248,9 +243,9 @@ class CudaGlobalRFFModel(BaseModel):
                 energy_chunk=int(self.chunk_size),
                 force_chunk=int(self.chunk_size),
             )
-            t0 = _t("Step 3  rff_full_gramian_symm_rfp (GPU, RFP)", t0)
+            _t("Step 3  rff_full_gramian_symm_rfp (GPU, RFP)")
             rhs = ZtY.unsqueeze(-1)
-            t0 = _t("Step 4a build RHS view", t0)
+            _t("Step 4a build RHS view")
             info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
             if info != 0:
                 msg = (
@@ -259,7 +254,7 @@ class CudaGlobalRFFModel(BaseModel):
                 )
                 raise RuntimeError(msg)
             _kern_ext.rfp_potrs(ZtZ_rfp, rhs)  # type: ignore[union-attr]
-            t0 = _t("Step 4b rfp_potrf + rfp_potrs (GPU)", t0)
+            _t("Step 4b rfp_potrf + rfp_potrs (GPU)")
             weights_cuda = rhs.squeeze(-1).contiguous()
             y_pred_cuda = _rff_ext.predict_energy(
                 X_cuda,
@@ -268,7 +263,7 @@ class CudaGlobalRFFModel(BaseModel):
                 weights_cuda,
                 chunk_size=int(self.chunk_size),
             )
-            t0 = _t("Step 5a train energy prediction (GPU)", t0)
+            _t("Step 5a train energy prediction (GPU)")
             f_pred_cuda = _rff_ext.predict_force(
                 X_cuda,
                 dX_cuda,
@@ -279,7 +274,7 @@ class CudaGlobalRFFModel(BaseModel):
             )
             self._f_train = F_flat
             self._f_pred_train = f_pred_cuda.cpu().numpy().astype(np.float64)
-            t0 = _t("Step 5b train force prediction + D2H", t0)
+            _t("Step 5b train force prediction + D2H")
             assert energies is not None  # noqa: S101
             self._y_train = energies
             self._y_pred_train = y_pred_cuda.cpu().numpy().astype(np.float64)
@@ -295,9 +290,9 @@ class CudaGlobalRFFModel(BaseModel):
                 Y_cuda,
                 chunk_size=int(self.chunk_size),
             )
-            t0 = _t("Step 3  rff_gramian_symm_rfp (GPU, RFP)", t0)
+            _t("Step 3  rff_gramian_symm_rfp (GPU, RFP)")
             rhs = ZtY.unsqueeze(-1)
-            t0 = _t("Step 4a build RHS view", t0)
+            _t("Step 4a build RHS view")
             info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
             if info != 0:
                 msg = (
@@ -306,7 +301,7 @@ class CudaGlobalRFFModel(BaseModel):
                 )
                 raise RuntimeError(msg)
             _kern_ext.rfp_potrs(ZtZ_rfp, rhs)  # type: ignore[union-attr]
-            t0 = _t("Step 4b rfp_potrf + rfp_potrs (GPU)", t0)
+            _t("Step 4b rfp_potrf + rfp_potrs (GPU)")
             weights_cuda = rhs.squeeze(-1).contiguous()
             y_pred_cuda = _rff_ext.predict_energy(
                 X_cuda,
@@ -315,7 +310,7 @@ class CudaGlobalRFFModel(BaseModel):
                 weights_cuda,
                 chunk_size=int(self.chunk_size),
             )
-            t0 = _t("Step 5a train energy prediction (GPU)", t0)
+            _t("Step 5a train energy prediction (GPU)")
             assert energies is not None  # noqa: S101
             self._y_train = energies
             self._y_pred_train = y_pred_cuda.cpu().numpy().astype(np.float64)
@@ -327,7 +322,7 @@ class CudaGlobalRFFModel(BaseModel):
         self._W_cuda = W_cuda
         self._b_cuda = b_cuda
         self._weights_cuda = weights_cuda
-        t0 = _t("Step 6  D2H train outputs + store state", t0)
+        _t("Step 6  D2H train outputs + store state")
 
         # Keep X only until training completes; prediction rebuilds descriptors.
         del X_cuda, dX_cuda, Y_cuda
@@ -358,17 +353,9 @@ class CudaGlobalRFFModel(BaseModel):
         compute_forces: bool = True,
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         _require_cuda()
-        import time as _time
 
-        import torch
+        _tp = StageTimer("[predict]", cuda=True)
 
-        def _tp(label: str, t0: float) -> float:
-            torch.cuda.synchronize()
-            dt = _time.perf_counter() - t0
-            print(f"  [predict] {label:<45s} {dt * 1000:8.2f} ms")
-            return _time.perf_counter()
-
-        t0 = _time.perf_counter()
         if self.training_mode_ not in ("energy_only", "force_only", "energy_and_force"):
             msg = (
                 "CudaGlobalRFFModel supports energy_only, force_only, and "
@@ -382,11 +369,11 @@ class CudaGlobalRFFModel(BaseModel):
         )
         if need_gradients:
             X_cuda, dX_cuda = _compute_invdist_cuda(coords_list, self.eps, with_gradients=True)
-            t0 = _tp("build invdist repr + jacobian (GPU)", t0)
+            _tp("build invdist repr + jacobian (GPU)")
         else:
             X_cuda = _compute_invdist_cuda(coords_list, self.eps)
             dX_cuda = None
-            t0 = _tp("build invdist repr (GPU)", t0)
+            _tp("build invdist repr (GPU)")
         if compute_energy:
             E_cuda = _rff_ext.predict_energy(
                 X_cuda,
@@ -395,7 +382,7 @@ class CudaGlobalRFFModel(BaseModel):
                 self._weights_cuda,
                 chunk_size=int(self.chunk_size),
             )
-            t0 = _tp("rff_predict_energy (GPU)", t0)
+            _tp("rff_predict_energy (GPU)")
             E_pred: NDArray[np.float64] = E_cuda.cpu().numpy().astype(np.float64)
         else:
             E_pred = np.zeros(len(coords_list), dtype=np.float64)
@@ -408,11 +395,11 @@ class CudaGlobalRFFModel(BaseModel):
                 self._weights_cuda,
                 chunk_size=int(self.chunk_size),
             )
-            t0 = _tp("rff_predict_force (GPU)", t0)
+            _tp("rff_predict_force (GPU)")
             F_pred = F_cuda.cpu().numpy().astype(np.float64)
         else:
             F_pred = np.empty(0, dtype=np.float64)
-        t0 = _tp("D2H predictions", t0)
+        _tp("D2H predictions")
         return E_pred, F_pred
 
     def _arrays_to_save(self) -> dict[str, object]:

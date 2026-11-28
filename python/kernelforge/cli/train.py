@@ -49,6 +49,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from kernelforge import datasets
+from kernelforge.cli._common import add_verbose_argument, configure_logging
 from kernelforge.models import (
     CudaFCHL18KRRModel,
     CudaGlobalKRRModel,
@@ -341,6 +342,7 @@ def _build_parser() -> argparse.ArgumentParser:
         description="kernelforge model testing CLI",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
+    add_verbose_argument(p)
     p.add_argument(
         "--dataset",
         required=True,
@@ -896,6 +898,7 @@ def main() -> None:
     parser = _build_parser()
     args = parser.parse_args()
     _validate(args, parser)
+    configure_logging(verbose=args.verbose)
     run(args)
 
 

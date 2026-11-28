@@ -28,6 +28,7 @@ from kernelforge._ext.rff import (
     gramian_elemental_rfp,
     gramian_rfp,
 )
+from kernelforge.cli._common import configure_logging
 from kernelforge.datasets import load_md17_ethanol_raw, load_qm7b_raw
 from kernelforge.kernels import fchl18 as fchl18_kernel
 from kernelforge.kernels import global_ as global_kernels
@@ -3420,6 +3421,7 @@ def main() -> None:
     )
 
     args = parser.parse_args()
+    configure_logging()
     run(args.suite)
 
 

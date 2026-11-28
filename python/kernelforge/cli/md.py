@@ -17,6 +17,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from kernelforge.cli._common import add_verbose_argument, configure_logging
+
 # ---------------------------------------------------------------------------
 # Model loading
 # ---------------------------------------------------------------------------
@@ -86,9 +88,10 @@ def _load_structure(structure_path: Path) -> object:
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="kernelmd",
-        description="Run NVE molecular dynamics with a KernelForge CUDA model.",
+        description="Run NVE molecular dynamics with a saved KernelForge model.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
+    add_verbose_argument(p)
     p.add_argument("--model", required=True, type=Path, help="Path to saved model (.npz).")
     p.add_argument(
         "--structure",
@@ -173,6 +176,7 @@ def main() -> None:
     """Entry point for the ``kernelmd`` CLI command."""
     parser = _build_parser()
     args = parser.parse_args()
+    configure_logging(verbose=args.verbose)
 
     model = _load_model(args.model, args.model_class)
     atoms = _load_structure(args.structure)
@@ -187,7 +191,7 @@ def main() -> None:
     print(f"[kernelmd] Trajectory → {args.output}")
     print(f"[kernelmd] Log        → {args.logfile}")
 
-    from .md import run_md
+    from kernelforge.ase.md import run_md
 
     frames = run_md(
         model=model,

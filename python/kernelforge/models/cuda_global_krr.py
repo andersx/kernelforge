@@ -35,6 +35,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from ._utils import StageTimer, logger
 from .base import BaseModel
 from .representations import compute_invdist
 
@@ -225,17 +226,7 @@ class CudaGlobalKRRModel(BaseModel):
             )
             raise NotImplementedError(msg)
 
-        import time as _time
-
-        def _t(label: str, t0: float) -> float:
-            import torch as _tsync
-
-            _tsync.cuda.synchronize()
-            dt = _time.perf_counter() - t0
-            print(f"  [CUDA-global] {label:<45s} {dt * 1000:8.2f} ms")
-            return _time.perf_counter()
-
-        t0 = _time.perf_counter()
+        _t = StageTimer("[CUDA-global]", cuda=True)
 
         # ==================================================================
         # energy_only path
@@ -251,7 +242,7 @@ class CudaGlobalKRRModel(BaseModel):
             M = int(X_cuda.shape[1])
             self._n_train = N
             self._M = M
-            t0 = _t("Step 1  build invdist repr (GPU)", t0)
+            _t("Step 1  build invdist repr (GPU)")
 
             # Step 2: RFP kernel on GPU (float32)
             K_rfp = _ext.kernel_symm_rfp(
@@ -259,15 +250,15 @@ class CudaGlobalKRRModel(BaseModel):
                 sigma=float(self.sigma),
             )
             del X_cuda
-            t0 = _t("Step 2  kernel_gaussian_symm_rfp (GPU)", t0)
+            _t("Step 2  kernel_gaussian_symm_rfp (GPU)")
 
             # Step 3: in-place Cholesky + triangular solve (GPU float32)
             info = _ext.rfp_potrf(K_rfp, N, l2=float(self.l2))  # type: ignore[union-attr]
             if info != 0:
                 # Float32 factorisation failed — fall back to CPU float64
                 del K_rfp
-                print(
-                    f"  [CUDA-global] float32 RFP Cholesky failed (info={info}), "
+                logger.warning(
+                    f"[CUDA-global] float32 RFP Cholesky failed (info={info}), "
                     f"falling back to CPU float64"
                 )
                 from kernelforge.kernels import global_ as global_kernels
@@ -287,7 +278,7 @@ class CudaGlobalKRRModel(BaseModel):
                 del rhs_gpu
                 # Rebuild CPU float64 repr for the energy_only inference path.
                 X_cpu, _ = compute_invdist(coords_list, self.eps, with_gradients=False)
-            t0 = _t("Step 3  rfp_potrf + rfp_potrs (GPU)", t0)
+            _t("Step 3  rfp_potrf + rfp_potrs (GPU)")
 
             # Store state for inference (CPU path) and save/load
             self._X_tr: NDArray[np.float64] = X_cpu
@@ -314,7 +305,7 @@ class CudaGlobalKRRModel(BaseModel):
             self._n_train = N
             self._M = M
             self._D = D
-            t0 = _t("Step 1  build invdist repr (CPU f64)", t0)
+            _t("Step 1  build invdist repr (CPU f64)")
 
             F_flat = forces.ravel()
             K_rfp = global_kernels.kernel_hessian_symm_rfp(X_cpu, dX_cpu, sigma=self.sigma)
@@ -323,7 +314,7 @@ class CudaGlobalKRRModel(BaseModel):
                 dX_cpu,
                 alpha_np.reshape(N, D),
             )
-            t0 = _t("Step 2  hessian_symm_rfp + cho_solve (CPU)", t0)
+            _t("Step 2  hessian_symm_rfp + cho_solve (CPU)")
 
             self._X_tr = X_cpu
             self._dX_tr: NDArray[np.float64] | None = dX_cpu
@@ -353,11 +344,11 @@ class CudaGlobalKRRModel(BaseModel):
         N = len(coords_list)
         M = int(X_cuda.shape[1])
         D = int(dX_cuda.shape[1])
-        print(f"  [CUDA-global]   N={N}  M={M}  D={D}  BIG={N * (1 + D)}")
+        logger.debug(f"[CUDA-global] N={N}  M={M}  D={D}  BIG={N * (1 + D)}")
         self._n_train = N
         self._M = M
         self._D = D
-        t0 = _t("Step 1  build invdist repr (GPU)", t0)
+        _t("Step 1  build invdist repr (GPU)")
 
         # ---- Step 2: build K_full RFP on GPU (float32) ----
         BIG = N * (1 + D)
@@ -366,7 +357,7 @@ class CudaGlobalKRRModel(BaseModel):
             dX_cuda,
             sigma=float(self.sigma),
         )
-        t0 = _t("Step 2  kernel_gaussian_full_symm_rfp (GPU)", t0)
+        _t("Step 2  kernel_gaussian_full_symm_rfp (GPU)")
 
         # ---- Step 3: GPU RFP Cholesky solve (float32) ----
         info = _ext.rfp_potrf(K_rfp, BIG, l2=float(self.l2))  # type: ignore[union-attr]
@@ -377,7 +368,7 @@ class CudaGlobalKRRModel(BaseModel):
                 f"(info={info}, leading minor of order {info} is not positive-definite). "
                 f"Try increasing l2."
             )
-        t0 = _t("Step 3a rfp_potrf (GPU)", t0)
+        _t("Step 3a rfp_potrf (GPU)")
 
         rhs_f32 = np.concatenate([energies, -forces.ravel()]).astype(np.float32)
         rhs_gpu = torch.from_numpy(rhs_f32).cuda().unsqueeze(-1)  # (BIG, 1)
@@ -385,7 +376,7 @@ class CudaGlobalKRRModel(BaseModel):
         del K_rfp
         alpha_gpu = rhs_gpu.squeeze(-1)
         del rhs_gpu
-        t0 = _t("Step 3b rfp_potrs (GPU)", t0)
+        _t("Step 3b rfp_potrs (GPU)")
 
         # ---- Step 4: pre-contract force coefficients on GPU (float32) ----
         alpha_E_cuda = alpha_gpu[:N]
@@ -395,7 +386,7 @@ class CudaGlobalKRRModel(BaseModel):
 
         alpha_np = alpha_gpu.cpu().numpy().astype(np.float64)
         del alpha_gpu
-        t0 = _t("Step 4  alpha_desc contraction (GPU)", t0)
+        _t("Step 4  alpha_desc contraction (GPU)")
 
         # ---- Step 5: store persistent CUDA tensors ----
         self._X_train_cuda: Any = X_cuda
@@ -529,20 +520,12 @@ class CudaGlobalKRRModel(BaseModel):
         compute_energy: bool = True,
         compute_forces: bool = True,
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-        import time as _time
-
-        import torch
 
         from kernelforge.kernels import global_ as global_kernels
 
-        def _tp(label: str, t0: float) -> float:
-            torch.cuda.synchronize()
-            dt = _time.perf_counter() - t0
-            print(f"  [predict] {label:<45s} {dt * 1000:8.2f} ms")
-            return _time.perf_counter()
+        _tp = StageTimer("[predict]", cuda=True)
 
         n_test = len(coords_list)
-        t0 = _time.perf_counter()
 
         if compute_forces:
             X_te_cuda, dX_te_cuda = _compute_invdist_cuda(
@@ -551,7 +534,7 @@ class CudaGlobalKRRModel(BaseModel):
             if dX_te_cuda is None:
                 msg = "dX_te_cuda is None — internal error"
                 raise RuntimeError(msg)
-            t0 = _tp("build invdist repr (GPU)", t0)
+            _tp("build invdist repr (GPU)")
 
             E_cuda, F_cuda = _ext.kernel_full_matvec(
                 X_te_cuda,
@@ -561,7 +544,7 @@ class CudaGlobalKRRModel(BaseModel):
                 self._alpha_desc_F_cuda,
                 sigma=float(self.sigma),
             )
-            t0 = _tp("kernel_gaussian_full_matvec (GPU)", t0)
+            _tp("kernel_gaussian_full_matvec (GPU)")
 
             E_pred = (
                 E_cuda.cpu().numpy().astype(np.float64)
@@ -585,7 +568,7 @@ class CudaGlobalKRRModel(BaseModel):
             alpha_desc,
             sigma=float(self.sigma),
         )
-        t0 = _tp("EF energy-only (CPU scalar + jac_T)", t0)
+        _tp("EF energy-only (CPU scalar + jac_T)")
         return E_pred, np.empty(0, dtype=np.float64)
 
     # ------------------------------------------------------------------

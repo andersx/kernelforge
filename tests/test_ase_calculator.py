@@ -87,7 +87,7 @@ def test_calculator_energy_is_eV(tiny_model):
     """Energy returned by the calculator must be in eV (not kcal/mol)."""
     from ase import Atoms
 
-    from kernelforge.ase_calculator import KernelForgeCalculator
+    from kernelforge.ase.calculator import KernelForgeCalculator
 
     model, coords0, z0 = tiny_model
     atoms = Atoms(numbers=z0, positions=coords0)
@@ -111,7 +111,7 @@ def test_calculator_forces_shape(tiny_model):
     """Forces array must be (n_atoms, 3) after unit conversion."""
     from ase import Atoms
 
-    from kernelforge.ase_calculator import KernelForgeCalculator
+    from kernelforge.ase.calculator import KernelForgeCalculator
 
     model, coords0, z0 = tiny_model
     atoms = Atoms(numbers=z0, positions=coords0)
@@ -126,7 +126,7 @@ def test_calculator_units_eV(tiny_model):
     """With units='eV' the calculator must not apply any conversion factor."""
     from ase import Atoms
 
-    from kernelforge.ase_calculator import KernelForgeCalculator
+    from kernelforge.ase.calculator import KernelForgeCalculator
 
     model, coords0, z0 = tiny_model
     atoms = Atoms(numbers=z0, positions=coords0)
@@ -140,7 +140,7 @@ def test_calculator_units_eV(tiny_model):
 
 def test_calculator_unfitted_raises():
     """Wrapping an unfitted model must raise RuntimeError."""
-    from kernelforge.ase_calculator import KernelForgeCalculator
+    from kernelforge.ase.calculator import KernelForgeCalculator
     from kernelforge.models import CudaLocalKRRModel
 
     model = CudaLocalKRRModel()
@@ -152,7 +152,7 @@ def test_calculator_energy_only_model_predicts_forces(tiny_model):
     """Energy-only models predict forces (gradient of the energy model) and can drive MD."""
     import numpy as np
 
-    from kernelforge.ase_calculator import KernelForgeCalculator
+    from kernelforge.ase.calculator import KernelForgeCalculator
     from kernelforge.models import CudaLocalKRRModel
 
     if not _DATASET_AVAILABLE:
@@ -174,7 +174,7 @@ def test_calculator_energy_only_model_predicts_forces(tiny_model):
 def test_calculator_rejects_model_without_forces():
     """The calculator checks ``supports_forces`` (e.g. CudaGlobalRFFModel energy-only)."""
     pytest.importorskip("ase")
-    from kernelforge.ase_calculator import KernelForgeCalculator
+    from kernelforge.ase.calculator import KernelForgeCalculator
 
     class _NoForces:
         is_fitted_ = True
@@ -193,7 +193,7 @@ def test_run_md_nve_returns_frames(tiny_model):
     """run_md must return the correct number of snapshot frames."""
     from ase import Atoms
 
-    from kernelforge.md import run_md
+    from kernelforge.ase.md import run_md
 
     model, coords0, z0 = tiny_model
     atoms = Atoms(numbers=z0, positions=coords0)
@@ -225,7 +225,7 @@ def test_run_md_nve_energy_conservation(tiny_model):
     """Total energy drift over 20 NVE steps must be < 0.1 eV."""
     from ase import Atoms
 
-    from kernelforge.md import run_md
+    from kernelforge.ase.md import run_md
 
     model, coords0, z0 = tiny_model
     atoms = Atoms(numbers=z0, positions=coords0)
@@ -258,7 +258,7 @@ def test_run_md_no_temperature_init(tiny_model):
     """Passing temperature=None must leave existing (zero) momenta unchanged."""
     from ase import Atoms
 
-    from kernelforge.md import run_md
+    from kernelforge.ase.md import run_md
 
     model, coords0, z0 = tiny_model
     atoms = Atoms(numbers=z0, positions=coords0)  # zero momenta
@@ -307,7 +307,7 @@ def test_kernelmd_cli(tiny_model, tmp_path):
         [
             sys.executable,
             "-m",
-            "kernelforge.kernelmd",
+            "kernelforge.cli.md",
             "--model",
             str(model_path),
             "--structure",
@@ -340,7 +340,7 @@ def test_run_md_zero_linear_momentum(tiny_model):
     import numpy as np
     from ase import Atoms
 
-    from kernelforge.md import run_md
+    from kernelforge.ase.md import run_md
 
     model, coords0, z0 = tiny_model
     atoms = Atoms(numbers=z0, positions=coords0)
@@ -369,7 +369,7 @@ def test_run_md_langevin_returns_frames(tiny_model):
     """run_md with ensemble='nvt-langevin' must return the correct frame count."""
     from ase import Atoms
 
-    from kernelforge.md import run_md
+    from kernelforge.ase.md import run_md
 
     model, coords0, z0 = tiny_model
     atoms = Atoms(numbers=z0, positions=coords0)
@@ -401,7 +401,7 @@ def test_run_md_invalid_ensemble(tiny_model):
     """Passing an unknown ensemble name must raise ValueError."""
     from ase import Atoms
 
-    from kernelforge.md import run_md
+    from kernelforge.ase.md import run_md
 
     model, coords0, z0 = tiny_model
     atoms = Atoms(numbers=z0, positions=coords0)
