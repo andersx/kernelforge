@@ -3,8 +3,6 @@ requires = [
     "scikit-build-core>=0.9",
     "setuptools-scm>=8.0",
     "pybind11",
-    "setuptools",
-    "wheel",
     # Needed so isolated builds can run find_package(Torch). Prefer
     # --no-build-isolation when a local torch is already installed.
     "torch>=2.2",

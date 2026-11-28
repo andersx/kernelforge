@@ -752,7 +752,8 @@ def plan_models(specs: list[tuple[str, dict[str, Any], str]]) -> Store:
 def save(stores: dict[str, Store], out_dir: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, st in stores.items():
-        np.savez_compressed(out_dir / f"{name}.npz", **st.arrays)
+        arrays: dict[str, Any] = st.arrays
+        np.savez_compressed(out_dir / f"{name}.npz", **arrays)
         meta = {"module": name, "calls": st.calls, "skipped": st.skipped}
         (out_dir / f"{name}.json").write_text(json.dumps(meta, indent=1, sort_keys=True) + "\n")
         n_ok, n_skip = len(st.calls), len(st.skipped)

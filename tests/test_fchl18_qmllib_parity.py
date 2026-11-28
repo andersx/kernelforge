@@ -18,6 +18,10 @@ import numpy as np
 import pytest
 
 qmllib = pytest.importorskip("qmllib", reason="qmllib not installed")
+# generate_fchl18_displaced only exists in development builds of qmllib.
+pytest.importorskip(
+    "qmllib.representations.fchl.fchl_nxt", reason="qmllib without fchl_nxt (displaced FCHL18)"
+)
 
 from qmllib.representations.fchl import fchl_force_kernels as ffk  # noqa: E402
 from qmllib.representations.fchl import fchl_scalar_kernels as fsk  # noqa: E402

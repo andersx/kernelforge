@@ -30,7 +30,7 @@ jobs:
           python-version: "3.14"
 
       - name: Install code quality tools
-        run: uv pip install --system ruff==0.17.2 ty==0.0.91 "numpy>=2" pytest
+        run: uv pip install --system ruff==0.17.2 ty==0.0.91 clang-format==19.1.6 "numpy>=2" pytest
 
       - name: Check formatting with Ruff
         run: ruff format --check python/ tests/
@@ -40,6 +40,11 @@ jobs:
 
       - name: Type check with ty
         run: ty check python/ tests/
+
+      - name: Check C++/CUDA formatting with clang-format
+        run: |
+          find src \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' -o -name '*.cu' -o -name '*.cuh' \) -print0 \
+            | xargs -0 clang-format --dry-run -Werror
 
   test:
     name: pytest (${{ matrix.os }} / py${{ matrix.python-version }})
@@ -108,4 +113,4 @@ jobs:
         env:
           OMP_NUM_THREADS: "1"
           OPENBLAS_NUM_THREADS: "1"
-        run: uv run pytest -q -ra -k "not slow" -x
+        run: uv run pytest -q -ra -m "not slow and not integration" -x

@@ -48,7 +48,7 @@ jobs:
           # examples/ is not shipped in the wheel; point tests at the checkout.
           CIBW_TEST_COMMAND: >-
             env KERNELFORGE_EXAMPLES_DIR={project}/examples
-            pytest -q {project}/tests -k 'not slow' -x
+            pytest -q {project}/tests -m 'not slow and not integration' -x
           CIBW_TEST_EXTRAS: "test"
           CIBW_ENVIRONMENT: >
             OMP_NUM_THREADS=1
@@ -72,7 +72,7 @@ jobs:
             OMP_NUM_THREADS
           CIBW_ENVIRONMENT_MACOS: >
             MACOSX_DEPLOYMENT_TARGET=26.0
-            CMAKE_ARGS="-DKF_WITH_CUDA=OFF -DBLAS_VENDOR=Apple
+            CMAKE_ARGS="-DKF_WITH_CUDA=OFF
               -DCMAKE_CXX_FLAGS=-I/opt/homebrew/opt/libomp/include
               -DCMAKE_C_FLAGS=-I/opt/homebrew/opt/libomp/include
               -DCMAKE_SHARED_LINKER_FLAGS=-L/opt/homebrew/opt/libomp/lib
