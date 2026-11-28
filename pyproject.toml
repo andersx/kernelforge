@@ -90,7 +90,7 @@ fallback_version = "0.0.0.dev0"
 line-length = 100
 target-version = "py311"
 src = ["python/"]
-extend-exclude = ["examples/"]
+extend-exclude = ["examples/notebooks/"]
 
 [tool.ruff.lint]
 select = [
@@ -131,12 +131,28 @@ ignore = [
     "T201",   # print fine in tests
 ]
 
+"examples/**" = [
+    "T201",   # scripts report with print
+    "ANN",    # annotations optional in scripts
+    "S101",   # asserts used as sanity checks
+    "ERA001", # section-header comments
+    "N816",   # mixedCase constants mirror the maths
+    "E501",   # long result tables / formulas
+    "PTH",    # a few scripts keep os.path for brevity
+    "BLE001", # scripts catch-and-report
+    "RUF001", # σ, ×, Å in printed text
+    "RUF002",
+    "RUF003",
+]
 "python/kernelforge/_ext/*.pyi" = [
     "RUF002", # generated from pybind11 docstrings (Greek letters, x signs)
     "E501",
 ]
 "python/kernelforge/datasets/_download.py" = [
     "E501", # SHA-256 table
+]
+"tools/*" = [
+    "T201",   # developer scripts print their output
 ]
 "python/kernelforge/cli/*" = [
     "T201",   # command-line tools print their reports

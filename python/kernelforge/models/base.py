@@ -47,6 +47,15 @@ class ModelScore:
             f"slope={self.slope:.6f}  intercept={self.intercept:.4f}"
         )
 
+    @classmethod
+    def from_predictions(
+        cls, y_ref: NDArray[np.floating], y_pred: NDArray[np.floating]
+    ) -> ModelScore:
+        """Score predictions against reference values (both flattened)."""
+        return _compute_score(
+            np.asarray(y_ref, dtype=np.float64), np.asarray(y_pred, dtype=np.float64)
+        )
+
 
 def _compute_score(y_ref: NDArray[np.float64], y_pred: NDArray[np.float64]) -> ModelScore:
     """Compute MAE, Pearson r, slope and intercept from flat reference/prediction arrays."""
