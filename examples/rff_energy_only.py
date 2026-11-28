@@ -32,7 +32,7 @@ from kernelforge.representations import invdist as invdist_repr
 
 from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
-from kernelforge._ext.kitchen_sinks import rff_features, rff_gradient, rff_gramian_symm_rfp
+from kernelforge._ext.rff import features, gradient, gramian_rfp
 
 
 def linfit(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
@@ -120,7 +120,7 @@ def main():
     #    ZtY      : 1D array, length D_rff
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    ZtZ_rfp, ZtY = rff_gramian_symm_rfp(X_tr, W, b, E_tr)
+    ZtZ_rfp, ZtY = gramian_rfp(X_tr, W, b, E_tr)
     print(f"\n[2] Normal equations (energy, RFP) built in {time.perf_counter() - t0:.3f}s")
     print(f"    ZtZ_rfp length={len(ZtZ_rfp)}  ({len(ZtZ_rfp) * 8 / 1024**2:.1f} MB)")
     assert len(ZtZ_rfp) == D_RFF * (D_RFF + 1) // 2
@@ -137,7 +137,7 @@ def main():
     # ------------------------------------------------------------------
     # 5. Training error  —  recompute Z_tr @ w
     # ------------------------------------------------------------------
-    Z_tr = rff_features(X_tr, W, b)  # (N_train, D_rff)
+    Z_tr = features(X_tr, W, b)  # (N_train, D_rff)
     E_tr_pred = Z_tr @ w
     train_mae = np.mean(np.abs(E_tr_pred - E_tr))
     slope_E_tr, intercept_E_tr = linfit(E_tr, E_tr_pred)
@@ -150,7 +150,7 @@ def main():
     # 6. Test prediction — energies
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    Z_te = rff_features(X_te, W, b)  # (N_test, D_rff)
+    Z_te = features(X_te, W, b)  # (N_test, D_rff)
     E_te_pred = Z_te @ w  # (N_test,)
     print(f"\n[5] Energy prediction in {time.perf_counter() - t0:.4f}s")
 
@@ -160,7 +160,7 @@ def main():
     #    F_pred = G^T @ w  shape (N_test*ncoords,)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    G_te = rff_gradient(X_te, dX_te, W, b)  # (D_rff, N_test*ncoords)
+    G_te = gradient(X_te, dX_te, W, b)  # (D_rff, N_test*ncoords)
     F_te_pred = (G_te.T @ w).reshape(N_TEST, ncoords)
     print(f"    Force  prediction  in {time.perf_counter() - t0:.4f}s")
 

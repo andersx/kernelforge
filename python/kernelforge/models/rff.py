@@ -9,13 +9,13 @@ import numpy as np
 from numpy.typing import NDArray
 
 from kernelforge import linalg
-from kernelforge._ext.kitchen_sinks import (
-    rff_features_elemental,
-    rff_full_elemental,
-    rff_full_gramian_elemental_rfp,
-    rff_gradient_elemental,
-    rff_gradient_gramian_elemental_rfp,
-    rff_gramian_elemental_rfp,
+from kernelforge._ext.rff import (
+    features_elemental,
+    full_elemental,
+    full_gramian_elemental_rfp,
+    gradient_elemental,
+    gradient_gramian_elemental_rfp,
+    gramian_elemental_rfp,
 )
 
 from .base import BaseModel, TrainingMode
@@ -118,11 +118,11 @@ class LocalRFFModel(BaseModel):
             if energies is None:
                 msg = "energies must be provided for energy_only mode"
                 raise ValueError(msg)
-            ZtZ_rfp, ZtY = rff_gramian_elemental_rfp(X, Q_rff, W, b, energies)
+            ZtZ_rfp, ZtY = gramian_elemental_rfp(X, Q_rff, W, b, energies)
             self._y_train = energies
             self._weights = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=self.l2)
             # Training predictions: Z_tr @ weights  (O(n·d), cheap vs O(n²) kernel)
-            Z_tr = rff_features_elemental(X, Q_rff, W, b)
+            Z_tr = features_elemental(X, Q_rff, W, b)
             self._y_pred_train = Z_tr @ self._weights
 
         elif mode == "force_only":
@@ -136,10 +136,10 @@ class LocalRFFModel(BaseModel):
             # compute_fchl19 returns 4D (n_mols, n_atoms, rep_size, n_atoms*3) — reshape here.
             dX_5d: NDArray[np.float64] = dX.reshape(n_mols, n_atoms, rep_size, n_atoms, 3)
             F_flat = forces.ravel()
-            GtG_rfp, GtF = rff_gradient_gramian_elemental_rfp(X, dX_5d, Q_rff, W, b, F_flat)
+            GtG_rfp, GtF = gradient_gramian_elemental_rfp(X, dX_5d, Q_rff, W, b, F_flat)
             self._y_train = F_flat
             self._weights = linalg.solve_cholesky_rfp(GtG_rfp, GtF, l2=self.l2)
-            G_tr = rff_gradient_elemental(X, dX_5d, Q_rff, W, b)
+            G_tr = gradient_elemental(X, dX_5d, Q_rff, W, b)
             self._y_pred_train = G_tr.T @ self._weights
 
         else:  # energy_and_force
@@ -159,10 +159,10 @@ class LocalRFFModel(BaseModel):
             # the elemental RFF conventions match the training target sign)
             F_flat = forces.ravel()
             y_tr = np.concatenate([energies, F_flat])
-            ZtZ_rfp, ZtY = rff_full_gramian_elemental_rfp(X, dX_5d, Q_rff, W, b, energies, F_flat)
+            ZtZ_rfp, ZtY = full_gramian_elemental_rfp(X, dX_5d, Q_rff, W, b, energies, F_flat)
             self._y_train = y_tr
             self._weights = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=self.l2)
-            Z_full_tr = rff_full_elemental(X, dX_5d, Q_rff, W, b)
+            Z_full_tr = full_elemental(X, dX_5d, Q_rff, W, b)
             self._y_pred_train = Z_full_tr @ self._weights
 
     # ------------------------------------------------------------------
@@ -219,7 +219,7 @@ class LocalRFFModel(BaseModel):
 
         if mode == "energy_only":
             if compute_energy:
-                E_pred = rff_features_elemental(X_te, Q_rff_te, W, b) @ w
+                E_pred = features_elemental(X_te, Q_rff_te, W, b) @ w
             if compute_forces:
                 if dX_te is None:
                     msg = "dX_te is None in energy_only predict — internal error"
@@ -227,7 +227,7 @@ class LocalRFFModel(BaseModel):
                 dX_te_5d: NDArray[np.float64] = dX_te.reshape(
                     n_test, n_atoms_te, rep_size_te, n_atoms_te, 3
                 )
-                F_pred = rff_gradient_elemental(X_te, dX_te_5d, Q_rff_te, W, b).T @ w
+                F_pred = gradient_elemental(X_te, dX_te_5d, Q_rff_te, W, b).T @ w
 
         elif mode == "force_only":
             if dX_te is None:
@@ -235,9 +235,9 @@ class LocalRFFModel(BaseModel):
                 raise RuntimeError(msg)
             dX_te_5d = dX_te.reshape(n_test, n_atoms_te, rep_size_te, n_atoms_te, 3)
             if compute_forces:
-                F_pred = rff_gradient_elemental(X_te, dX_te_5d, Q_rff_te, W, b).T @ w
+                F_pred = gradient_elemental(X_te, dX_te_5d, Q_rff_te, W, b).T @ w
             if compute_energy:
-                E_pred = rff_features_elemental(X_te, Q_rff_te, W, b) @ w
+                E_pred = features_elemental(X_te, Q_rff_te, W, b) @ w
 
         else:  # energy_and_force
             if compute_forces:
@@ -245,12 +245,12 @@ class LocalRFFModel(BaseModel):
                     msg = "dX_te is None in energy_and_force predict — internal error"
                     raise RuntimeError(msg)
                 dX_te_5d = dX_te.reshape(n_test, n_atoms_te, rep_size_te, n_atoms_te, 3)
-                y_pred = rff_full_elemental(X_te, dX_te_5d, Q_rff_te, W, b) @ w
+                y_pred = full_elemental(X_te, dX_te_5d, Q_rff_te, W, b) @ w
                 if compute_energy:
                     E_pred = y_pred[:n_test]
                 F_pred = y_pred[n_test:]
             elif compute_energy:
-                E_pred = rff_features_elemental(X_te, Q_rff_te, W, b) @ w
+                E_pred = features_elemental(X_te, Q_rff_te, W, b) @ w
 
         return E_pred, F_pred
 

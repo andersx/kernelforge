@@ -22,7 +22,7 @@ from kernelforge.representations import invdist as invdist_repr
 
 from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
-from kernelforge._ext.kitchen_sinks import rff_features, rff_gramian_symm_rfp
+from kernelforge._ext.rff import features, gramian_rfp
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -83,7 +83,7 @@ def main():
     # 3. Build Z_train  (N_train × D_rff)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    Z_tr = rff_features(X_tr, W, b)   # (N_train, D_rff)
+    Z_tr = features(X_tr, W, b)   # (N_train, D_rff)
     print(f"\n[2] Z_train built in {time.perf_counter() - t0:.3f}s  shape={Z_tr.shape}")
 
     # ------------------------------------------------------------------
@@ -107,7 +107,7 @@ def main():
     # 6. Reference solve via normal equations + Cholesky (RFP)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    ZtZ_rfp, ZtY = rff_gramian_symm_rfp(X_tr, W, b, E_tr)
+    ZtZ_rfp, ZtY = gramian_rfp(X_tr, W, b, E_tr)
     w_cho = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=L2)
     del ZtZ_rfp
     print(f"[5] cho_solve_rfp in {time.perf_counter() - t0:.3f}s  ||w||={np.linalg.norm(w_cho):.4f}")
@@ -115,7 +115,7 @@ def main():
     # ------------------------------------------------------------------
     # 7. Test predictions
     # ------------------------------------------------------------------
-    Z_te = rff_features(X_te, W, b)
+    Z_te = features(X_te, W, b)
 
     E_te_svd = Z_te @ w_svd
     E_te_cho = Z_te @ w_cho

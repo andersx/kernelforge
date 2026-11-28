@@ -55,7 +55,10 @@ static py::array_t<double> py_rff_features(
     double *Zptr = aligned_alloc_64(N * D);
     auto capsule = py::capsule(Zptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_features(X_arr.data(), W_arr.data(), b_arr.data(), N, rep_size, D, Zptr);
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_features(X_arr.data(), W_arr.data(), b_arr.data(), N, rep_size, D, Zptr);
+    }
 
     return py::array_t<double>(
         {static_cast<py::ssize_t>(N), static_cast<py::ssize_t>(D)},
@@ -98,18 +101,21 @@ static py::array_t<double> py_rff_gradient(
 
     double *Gptr = aligned_alloc_64(total_grads * D);
 
-    kf::rff::rff_gradient(
-        X_arr.data(),
-        dX_T,
-        W_arr.data(),
-        b_arr.data(),
-        N,
-        rep_size,
-        D,
-        ncoords,
-        total_grads,  // dX_T_stride = N * ncoords
-        Gptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_gradient(
+            X_arr.data(),
+            dX_T,
+            W_arr.data(),
+            b_arr.data(),
+            N,
+            rep_size,
+            D,
+            ncoords,
+            total_grads,  // dX_T_stride = N * ncoords
+            Gptr
+        );
+    }
 
     aligned_free_64(dX_T);
 
@@ -172,18 +178,21 @@ static py::array_t<double> py_rff_full(
     double *Zptr = aligned_alloc_64(total_rows * D);
     auto capsule = py::capsule(Zptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_full(
-        X_arr.data(),
-        dX_T,
-        W_arr.data(),
-        b_arr.data(),
-        N,
-        rep_size,
-        D,
-        ncoords,
-        total_grads,  // dX_T_stride = N * ncoords
-        Zptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_full(
+            X_arr.data(),
+            dX_T,
+            W_arr.data(),
+            b_arr.data(),
+            N,
+            rep_size,
+            D,
+            ncoords,
+            total_grads,  // dX_T_stride = N * ncoords
+            Zptr
+        );
+    }
 
     aligned_free_64(dX_T);
 
@@ -225,18 +234,21 @@ static py::tuple py_rff_gramian_symm(
     auto cap_gram = py::capsule(ZtZ_ptr, [](void *p) { aligned_free_64(p); });
     auto cap_proj = py::capsule(ZtY_ptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_gramian_symm(
-        X_arr.data(),
-        W_arr.data(),
-        b_arr.data(),
-        Y_arr.data(),
-        N,
-        rep_size,
-        D,
-        chunk_size,
-        ZtZ_ptr,
-        ZtY_ptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_gramian_symm(
+            X_arr.data(),
+            W_arr.data(),
+            b_arr.data(),
+            Y_arr.data(),
+            N,
+            rep_size,
+            D,
+            chunk_size,
+            ZtZ_ptr,
+            ZtY_ptr
+        );
+    }
 
     auto ZtZ_out = py::array_t<double>(
         {static_cast<py::ssize_t>(D), static_cast<py::ssize_t>(D)},
@@ -298,21 +310,24 @@ static py::tuple py_rff_gradient_gramian_symm(
     auto cap_gram = py::capsule(GtG_ptr, [](void *p) { aligned_free_64(p); });
     auto cap_proj = py::capsule(GtF_ptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_gradient_gramian_symm(
-        X_arr.data(),
-        dX_T,
-        W_arr.data(),
-        b_arr.data(),
-        F_arr.data(),
-        N,
-        rep_size,
-        D,
-        ncoords,
-        chunk_size,
-        total_grads,  // dX_T_stride = N * ncoords
-        GtG_ptr,
-        GtF_ptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_gradient_gramian_symm(
+            X_arr.data(),
+            dX_T,
+            W_arr.data(),
+            b_arr.data(),
+            F_arr.data(),
+            N,
+            rep_size,
+            D,
+            ncoords,
+            chunk_size,
+            total_grads,  // dX_T_stride = N * ncoords
+            GtG_ptr,
+            GtF_ptr
+        );
+    }
 
     aligned_free_64(dX_T);
 
@@ -380,23 +395,26 @@ static py::tuple py_rff_full_gramian_symm(
     auto cap_gram = py::capsule(ZtZ_ptr, [](void *p) { aligned_free_64(p); });
     auto cap_proj = py::capsule(ZtY_ptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_full_gramian_symm(
-        X_arr.data(),
-        dX_T,
-        W_arr.data(),
-        b_arr.data(),
-        Y_arr.data(),
-        F_arr.data(),
-        N,
-        rep_size,
-        D,
-        ncoords,
-        energy_chunk,
-        force_chunk,
-        total_grads,  // dX_T_stride = N * ncoords
-        ZtZ_ptr,
-        ZtY_ptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_full_gramian_symm(
+            X_arr.data(),
+            dX_T,
+            W_arr.data(),
+            b_arr.data(),
+            Y_arr.data(),
+            F_arr.data(),
+            N,
+            rep_size,
+            D,
+            ncoords,
+            energy_chunk,
+            force_chunk,
+            total_grads,  // dX_T_stride = N * ncoords
+            ZtZ_ptr,
+            ZtY_ptr
+        );
+    }
 
     aligned_free_64(dX_T);
 
@@ -448,18 +466,21 @@ static py::tuple py_rff_gramian_symm_rfp(
     auto cap_rfp = py::capsule(ZtZ_rfp_ptr, [](void *p) { aligned_free_64(p); });
     auto cap_proj = py::capsule(ZtY_ptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_gramian_symm_rfp(
-        X_arr.data(),
-        W_arr.data(),
-        b_arr.data(),
-        Y_arr.data(),
-        N,
-        rep_size,
-        D,
-        chunk_size,
-        ZtZ_rfp_ptr,
-        ZtY_ptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_gramian_symm_rfp(
+            X_arr.data(),
+            W_arr.data(),
+            b_arr.data(),
+            Y_arr.data(),
+            N,
+            rep_size,
+            D,
+            chunk_size,
+            ZtZ_rfp_ptr,
+            ZtY_ptr
+        );
+    }
 
     auto ZtZ_rfp_out = py::array_t<double>(
         {static_cast<py::ssize_t>(nt)},
@@ -522,21 +543,24 @@ static py::tuple py_rff_gradient_gramian_symm_rfp(
     auto cap_rfp = py::capsule(GtG_rfp_ptr, [](void *p) { aligned_free_64(p); });
     auto cap_proj = py::capsule(GtF_ptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_gradient_gramian_symm_rfp(
-        X_arr.data(),
-        dX_T,
-        W_arr.data(),
-        b_arr.data(),
-        F_arr.data(),
-        N,
-        rep_size,
-        D,
-        ncoords,
-        chunk_size,
-        total_grads,  // dX_T_stride = N * ncoords
-        GtG_rfp_ptr,
-        GtF_ptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_gradient_gramian_symm_rfp(
+            X_arr.data(),
+            dX_T,
+            W_arr.data(),
+            b_arr.data(),
+            F_arr.data(),
+            N,
+            rep_size,
+            D,
+            ncoords,
+            chunk_size,
+            total_grads,  // dX_T_stride = N * ncoords
+            GtG_rfp_ptr,
+            GtF_ptr
+        );
+    }
 
     aligned_free_64(dX_T);
 
@@ -605,23 +629,26 @@ static py::tuple py_rff_full_gramian_symm_rfp(
     auto cap_rfp = py::capsule(ZtZ_rfp_ptr, [](void *p) { aligned_free_64(p); });
     auto cap_proj = py::capsule(ZtY_ptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_full_gramian_symm_rfp(
-        X_arr.data(),
-        dX_T,
-        W_arr.data(),
-        b_arr.data(),
-        Y_arr.data(),
-        F_arr.data(),
-        N,
-        rep_size,
-        D,
-        ncoords,
-        energy_chunk,
-        force_chunk,
-        total_grads,  // dX_T_stride = N * ncoords
-        ZtZ_rfp_ptr,
-        ZtY_ptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_full_gramian_symm_rfp(
+            X_arr.data(),
+            dX_T,
+            W_arr.data(),
+            b_arr.data(),
+            Y_arr.data(),
+            F_arr.data(),
+            N,
+            rep_size,
+            D,
+            ncoords,
+            energy_chunk,
+            force_chunk,
+            total_grads,  // dX_T_stride = N * ncoords
+            ZtZ_rfp_ptr,
+            ZtY_ptr
+        );
+    }
 
     aligned_free_64(dX_T);
 
@@ -644,317 +671,264 @@ static py::tuple py_rff_full_gramian_symm_rfp(
 
 // ---- Module definition ------------------------------------------------------
 
-PYBIND11_MODULE(kitchen_sinks, m) {
+PYBIND11_MODULE(rff, m) {
     m.doc() = "Random Fourier Features (Kitchen Sinks) module";
 
     m.def(
-        "rff_features",
+        "features",
         &py_rff_features,
-        R"doc(
-Compute Random Fourier Features.
-
-Z = sqrt(2/D) * cos(X @ W + b)
+        py::arg("X"),
+        py::arg("W"),
+        py::arg("b"),
+        R"pbdoc(
+Random Fourier features ``Phi = sqrt(2/D) cos(X W + b)``.
 
 Parameters
 ----------
-X : ndarray, shape (N, rep_size)
-    Input feature matrix.
+X : ndarray, shape (n, rep_size)
 W : ndarray, shape (rep_size, D)
-    Random weight matrix.
 b : ndarray, shape (D,)
-    Random bias vector.
 
 Returns
 -------
-Z : ndarray, shape (N, D)
-    Random Fourier feature matrix.
-)doc",
-        py::arg("X"),
-        py::arg("W"),
-        py::arg("b")
+Phi : ndarray, shape (n, D)
+)pbdoc"
     );
 
     m.def(
-        "rff_gradient",
+        "gradient",
         &py_rff_gradient,
-        R"doc(
-Compute gradient of RFF features w.r.t. atomic coordinates.
-
-G[d, i*ncoords + g] = d(Z[i,d]) / d(coord_g)
-                    = -sqrt(2/D) * sin(z[d]) * (W^T @ dX[i])_{d,g}
-
-Parameters
-----------
-X : ndarray, shape (N, rep_size)
-    Input feature matrix.
-dX : ndarray, shape (N, rep_size, ncoords)
-    Jacobians of features w.r.t. atomic coordinates.
-    dX[i, r, g] = d(X[i, r]) / d(coord_g).
-    ncoords = 3 * natoms, same for all N molecules.
-W : ndarray, shape (rep_size, D)
-    Random weight matrix.
-b : ndarray, shape (D,)
-    Random bias vector.
-
-Returns
--------
-G : ndarray, shape (D, N*ncoords)
-    Gradient matrix. G[d, g] = derivative of feature d w.r.t. gradient g.
-)doc",
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
-        py::arg("b")
+        py::arg("b"),
+        R"pbdoc(
+Jacobian of the features with respect to the coordinates.
+
+Parameters
+----------
+X : ndarray, shape (n, rep_size)
+W : ndarray, shape (rep_size, D)
+b : ndarray, shape (D,)
+dX : ndarray, shape (n, n_coords, rep_size)
+
+Returns
+-------
+G : ndarray, shape (D, n n_coords)
+)pbdoc"
     );
 
     m.def(
-        "rff_full",
+        "full",
         &py_rff_full,
-        R"doc(
-Compute combined energy+force RFF feature matrix (stacked).
-
-Z_full[0:N, :]           = rff_features(X, W, b)          (energy rows)
-Z_full[N:N+N*ncoords, :] = rff_gradient(X, dX, W, b).T    (force rows)
-
-Satisfies: Z_full.T @ Z_full = Z.T@Z + G@G.T
-
-Parameters
-----------
-X : ndarray, shape (N, rep_size)
-    Input feature matrix.
-dX : ndarray, shape (N, rep_size, ncoords)
-    Jacobians of features w.r.t. atomic coordinates.
-W : ndarray, shape (rep_size, D)
-    Random weight matrix.
-b : ndarray, shape (D,)
-    Random bias vector.
-
-Returns
--------
-Z_full : ndarray, shape (N + N*ncoords, D)
-    Combined feature matrix.
-)doc",
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
-        py::arg("b")
-    );
-
-    m.def(
-        "rff_gramian_symm",
-        &py_rff_gramian_symm,
-        R"doc(
-Compute chunked symmetric Gramian for energy-only RFF training.
-
-Processes molecules in chunks, computing RFF features and accumulating
-the Gram matrix (Z^T @ Z) and projection (Z^T @ Y).
+        py::arg("b"),
+        R"pbdoc(
+Stacked features and feature Jacobians (energy + force design matrix).
 
 Parameters
 ----------
-X : ndarray, shape (N, rep_size)
-    Input feature matrix.
+X : ndarray, shape (n, rep_size)
 W : ndarray, shape (rep_size, D)
-    Random weight matrix.
 b : ndarray, shape (D,)
-    Random bias vector.
-Y : ndarray, shape (N,)
-    Target energies.
-chunk_size : int
-    Number of molecules per chunk (default: 8192).
+dX : ndarray, shape (n, n_coords, rep_size)
 
 Returns
 -------
-ZtZ : ndarray, shape (D, D)
-    Symmetric Gram matrix Z^T @ Z.
-ZtY : ndarray, shape (D,)
-    Projection vector Z^T @ Y.
-)doc",
+Phi_full : ndarray, shape (n (1 + n_coords), D)
+)pbdoc"
+    );
+
+    m.def(
+        "gramian",
+        &py_rff_gramian_symm,
         py::arg("X"),
         py::arg("W"),
         py::arg("b"),
         py::arg("Y"),
-        py::arg("chunk_size") = 8192
-    );
-
-    m.def(
-        "rff_gradient_gramian_symm",
-        &py_rff_gradient_gramian_symm,
-        R"doc(
-Compute chunked symmetric Gramian for force-only RFF training.
-
-Processes molecules in chunks, computing RFF gradients and accumulating
-the Gram matrix (G @ G^T) and projection (G @ F).
+        py::kw_only(),
+        py::arg("chunk_size") = 8192,
+        R"pbdoc(
+Normal equations ``Phi^T Phi`` and ``Phi^T Y`` (energies).
 
 Parameters
 ----------
-X : ndarray, shape (N, rep_size)
-    Input feature matrix.
-dX : ndarray, shape (N, rep_size, ncoords)
-    Jacobians of features w.r.t. atomic coordinates.
+X : ndarray, shape (n, rep_size)
 W : ndarray, shape (rep_size, D)
-    Random weight matrix.
 b : ndarray, shape (D,)
-    Random bias vector.
-F : ndarray, shape (N*ncoords,)
-    Target forces (flattened).
+Y : ndarray, shape (n,)
+    Energies.
 chunk_size : int
-    Number of molecules per chunk (default: 256).
+    Rows per GEMM chunk (memory/speed trade-off).
+
+Returns
+-------
+ZtZ : ndarray, shape (D, D)
+ZtY : ndarray, shape (D,)
+)pbdoc"
+    );
+
+    m.def(
+        "gradient_gramian",
+        &py_rff_gradient_gramian_symm,
+        py::arg("X"),
+        py::arg("dX"),
+        py::arg("W"),
+        py::arg("b"),
+        py::arg("F"),
+        py::kw_only(),
+        py::arg("chunk_size") = 256,
+        R"pbdoc(
+Normal equations from the feature Jacobians (forces).
+
+Parameters
+----------
+X : ndarray, shape (n, rep_size)
+W : ndarray, shape (rep_size, D)
+b : ndarray, shape (D,)
+dX : ndarray, shape (n, n_coords, rep_size)
+F : ndarray, shape (n n_coords,)
+    Forces (flattened).
+chunk_size : int
+    Rows per GEMM chunk (memory/speed trade-off).
 
 Returns
 -------
 GtG : ndarray, shape (D, D)
-    Symmetric Gram matrix G @ G^T.
 GtF : ndarray, shape (D,)
-    Projection vector G @ F.
-)doc",
-        py::arg("X"),
-        py::arg("dX"),
-        py::arg("W"),
-        py::arg("b"),
-        py::arg("F"),
-        py::arg("chunk_size") = 256
+)pbdoc"
     );
 
     m.def(
-        "rff_full_gramian_symm",
+        "full_gramian",
         &py_rff_full_gramian_symm,
-        R"doc(
-Compute chunked symmetric Gramian for energy+force RFF training.
-
-Combines energy (RFF features) and force (gradient of RFF) terms
-into a single Gram matrix and projection vector:
-  ZtZ = Z^T @ Z + G @ G^T
-  ZtY  = Z^T @ Y + G @ F
-
-Parameters
-----------
-X : ndarray, shape (N, rep_size)
-    Input feature matrix.
-dX : ndarray, shape (N, rep_size, ncoords)
-    Jacobians of features w.r.t. atomic coordinates.
-    ncoords = 3 * natoms, same for all N molecules.
-W : ndarray, shape (rep_size, D)
-    Random weight matrix.
-b : ndarray, shape (D,)
-    Random bias vector.
-Y : ndarray, shape (N,)
-    Target energies.
-F : ndarray, shape (N*ncoords,)
-    Target forces (flattened).
-energy_chunk : int
-    Chunk size for energy loop (default: 8192).
-force_chunk : int
-    Chunk size for force loop (default: 256).
-
-Returns
--------
-ZtZ : ndarray, shape (D, D)
-    Symmetric Gram matrix (energy + force contributions).
-ZtY : ndarray, shape (D,)
-    Projection vector (energy + force contributions).
-)doc",
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
         py::arg("b"),
         py::arg("Y"),
         py::arg("F"),
+        py::kw_only(),
         py::arg("energy_chunk") = 8192,
-        py::arg("force_chunk") = 256
+        py::arg("force_chunk") = 256,
+        R"pbdoc(
+Normal equations for joint energy + force training.
+
+Parameters
+----------
+X : ndarray, shape (n, rep_size)
+W : ndarray, shape (rep_size, D)
+b : ndarray, shape (D,)
+dX : ndarray, shape (n, n_coords, rep_size)
+Y : ndarray, shape (n,)
+    Energies.
+F : ndarray, shape (n n_coords,)
+    Forces (flattened).
+energy_chunk, force_chunk : int
+    Rows per GEMM chunk for the energy / force parts.
+
+Returns
+-------
+A : ndarray, shape (D, D)
+rhs : ndarray, shape (D,)
+)pbdoc"
     );
 
     m.def(
-        "rff_gramian_symm_rfp",
+        "gramian_rfp",
         &py_rff_gramian_symm_rfp,
-        R"doc(
-Compute chunked Gramian for energy-only RFF training, RFP-packed output.
-
-Same as rff_gramian_symm but returns ZtZ in LAPACK RFP format
-(TRANSR='N', UPLO='U'), length D*(D+1)//2.
-
-Parameters
-----------
-X : ndarray, shape (N, rep_size)
-W : ndarray, shape (rep_size, D)
-b : ndarray, shape (D,)
-Y : ndarray, shape (N,)
-chunk_size : int
-
-Returns
--------
-ZtZ_rfp : ndarray, shape (D*(D+1)//2,)
-    Packed upper triangle of Z^T @ Z.
-ZtY : ndarray, shape (D,)
-)doc",
         py::arg("X"),
         py::arg("W"),
         py::arg("b"),
         py::arg("Y"),
-        py::arg("chunk_size") = 8192
+        py::kw_only(),
+        py::arg("chunk_size") = 8192,
+        R"pbdoc(
+``gramian`` with the (D, D) matrix in RFP packed storage (TRANSR='N', UPLO='U').
+
+Parameters
+----------
+X : ndarray, shape (n, rep_size)
+W : ndarray, shape (rep_size, D)
+b : ndarray, shape (D,)
+Y : ndarray, shape (n,)
+    Energies.
+chunk_size : int
+    Rows per GEMM chunk (memory/speed trade-off).
+
+Returns
+-------
+ZtZ_rfp : ndarray, shape (D (D + 1) / 2,)
+ZtY : ndarray, shape (D,)
+)pbdoc"
     );
 
     m.def(
-        "rff_gradient_gramian_symm_rfp",
+        "gradient_gramian_rfp",
         &py_rff_gradient_gramian_symm_rfp,
-        R"doc(
-Compute chunked Gramian for force-only RFF training, RFP-packed output.
-
-Same as rff_gradient_gramian_symm but returns GtG in LAPACK RFP format.
-
-Parameters
-----------
-X : ndarray, shape (N, rep_size)
-dX : ndarray, shape (N, rep_size, ncoords)
-W : ndarray, shape (rep_size, D)
-b : ndarray, shape (D,)
-F : ndarray, shape (N*ncoords,)
-chunk_size : int
-
-Returns
--------
-GtG_rfp : ndarray, shape (D*(D+1)//2,)
-GtF : ndarray, shape (D,)
-)doc",
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
         py::arg("b"),
         py::arg("F"),
-        py::arg("chunk_size") = 256
-    );
-
-    m.def(
-        "rff_full_gramian_symm_rfp",
-        &py_rff_full_gramian_symm_rfp,
-        R"doc(
-Compute chunked Gramian for energy+force RFF training, RFP-packed output.
-
-Same as rff_full_gramian_symm but returns ZtZ in LAPACK RFP format.
+        py::kw_only(),
+        py::arg("chunk_size") = 256,
+        R"pbdoc(
+``gradient_gramian`` with the matrix in RFP packed storage.
 
 Parameters
 ----------
-X : ndarray, shape (N, rep_size)
-dX : ndarray, shape (N, rep_size, ncoords)
+X : ndarray, shape (n, rep_size)
 W : ndarray, shape (rep_size, D)
 b : ndarray, shape (D,)
-Y : ndarray, shape (N,)
-F : ndarray, shape (N*ncoords,)
-energy_chunk : int
-force_chunk : int
+dX : ndarray, shape (n, n_coords, rep_size)
+F : ndarray, shape (n n_coords,)
+    Forces (flattened).
+chunk_size : int
+    Rows per GEMM chunk (memory/speed trade-off).
 
 Returns
 -------
-ZtZ_rfp : ndarray, shape (D*(D+1)//2,)
-ZtY : ndarray, shape (D,)
-)doc",
+GtG_rfp : ndarray, shape (D (D + 1) / 2,)
+GtF : ndarray, shape (D,)
+)pbdoc"
+    );
+
+    m.def(
+        "full_gramian_rfp",
+        &py_rff_full_gramian_symm_rfp,
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
         py::arg("b"),
         py::arg("Y"),
         py::arg("F"),
+        py::kw_only(),
         py::arg("energy_chunk") = 8192,
-        py::arg("force_chunk") = 256
+        py::arg("force_chunk") = 256,
+        R"pbdoc(
+``full_gramian`` with the matrix in RFP packed storage.
+
+Parameters
+----------
+X : ndarray, shape (n, rep_size)
+W : ndarray, shape (rep_size, D)
+b : ndarray, shape (D,)
+dX : ndarray, shape (n, n_coords, rep_size)
+Y : ndarray, shape (n,)
+    Energies.
+F : ndarray, shape (n n_coords,)
+    Forces (flattened).
+energy_chunk, force_chunk : int
+    Rows per GEMM chunk for the energy / force parts.
+
+Returns
+-------
+A_rfp : ndarray, shape (D (D + 1) / 2,)
+rhs : ndarray, shape (D,)
+)pbdoc"
     );
 
     // Elemental functions registered from rff_elemental_bindings.cpp

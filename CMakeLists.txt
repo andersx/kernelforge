@@ -113,7 +113,7 @@ if(NOT KF_CUDA_ONLY)
     SOURCES  src/core/representations/invdist_repr.cpp
     BINDINGS src/bindings/cpu/invdist_repr.cpp)
 
-  kf_add_cpp_module(kitchen_sinks
+  kf_add_cpp_module(rff
     SOURCES  src/core/rff/rff_features.cpp src/core/rff/rff_elemental.cpp
     BINDINGS src/bindings/cpu/rff_features.cpp src/bindings/cpu/rff_elemental.cpp)
 

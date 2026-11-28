@@ -16,7 +16,7 @@ The combined normal equations are:
 Predictions from the single weight vector w:
   Energies: Z_test @ w        (= rff_features(X_test) @ w)
   Forces  : G_test^T @ w      (= rff_gradient(X_test,...).T @ w)
-  Combined: Z_full_test @ w   (= rff_full(X_test,...) @ w)
+  Combined: Z_full_test @ w   (= full(X_test, ...) @ w)
 
 RFF functions used
 ------------------
@@ -34,7 +34,7 @@ from kernelforge.representations import invdist as invdist_repr
 
 from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
-from kernelforge._ext.kitchen_sinks import rff_full, rff_full_gramian_symm_rfp
+from kernelforge._ext.rff import full, full_gramian_rfp
 
 
 def linfit(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
@@ -132,7 +132,7 @@ def main():
     #    ZtY     : 1D array, length D_rff
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    ZtZ_rfp, ZtY = rff_full_gramian_symm_rfp(X_tr, dX_tr, W, b, E_tr, F_tr.ravel())
+    ZtZ_rfp, ZtY = full_gramian_rfp(X_tr, dX_tr, W, b, E_tr, F_tr.ravel())
     print(f"\n[2] Normal equations (energy+force, RFP) built in {time.perf_counter() - t0:.3f}s")
     print(f"    ZtZ_rfp length={len(ZtZ_rfp)}  ({len(ZtZ_rfp) * 8 / 1024**2:.1f} MB)")
     assert len(ZtZ_rfp) == D_RFF * (D_RFF + 1) // 2
@@ -149,7 +149,7 @@ def main():
     # ------------------------------------------------------------------
     # 5. Training error  —  recompute Z_full_tr @ w
     # ------------------------------------------------------------------
-    Z_full_tr = rff_full(X_tr, dX_tr, W, b)  # (N_train*(1+ncoords), D_rff)
+    Z_full_tr = full(X_tr, dX_tr, W, b)  # (N_train*(1+ncoords), D_rff)
     y_tr_pred = Z_full_tr @ w
     E_tr_pred = y_tr_pred[:N_TRAIN]
     F_tr_pred = y_tr_pred[N_TRAIN:].reshape(N_TRAIN, ncoords)
@@ -169,7 +169,7 @@ def main():
     # 6. Test prediction  —  Z_full_te @ w gives [E_pred; F_pred_flat]
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    Z_full_te = rff_full(X_te, dX_te, W, b)  # (N_test*(1+ncoords), D_rff)
+    Z_full_te = full(X_te, dX_te, W, b)  # (N_test*(1+ncoords), D_rff)
     y_te_pred = Z_full_te @ w  # (N_test*(1+ncoords),)
     print(f"\n[5] Prediction in {time.perf_counter() - t0:.3f}s")
 

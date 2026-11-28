@@ -32,13 +32,23 @@ pytestmark = pytest.mark.skipif(not _gpu_ok, reason="No NVIDIA GPU detected")
 
 
 from kernelforge import linalg  # noqa: E402
-from kernelforge._ext.kitchen_sinks import (  # noqa: E402
-    rff_features,
-    rff_features_elemental,
-    rff_full_gramian_elemental,
-    rff_full_gramian_symm,
-    rff_gradient,
-    rff_gradient_elemental,
+from kernelforge._ext.rff import (  # noqa: E402
+    features as rff_features,
+)
+from kernelforge._ext.rff import (  # noqa: E402
+    features_elemental as rff_features_elemental,
+)
+from kernelforge._ext.rff import (  # noqa: E402
+    full_gramian as rff_full_gramian_symm,
+)
+from kernelforge._ext.rff import (  # noqa: E402
+    full_gramian_elemental as rff_full_gramian_elemental,
+)
+from kernelforge._ext.rff import (  # noqa: E402
+    gradient as rff_gradient,
+)
+from kernelforge._ext.rff import (  # noqa: E402
+    gradient_elemental as rff_gradient_elemental,
 )
 
 

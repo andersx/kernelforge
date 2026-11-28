@@ -201,11 +201,11 @@ class CudaGlobalRFFModel(BaseModel):
             if F_flat is None or dX_cuda is None:
                 msg = "F_flat/dX missing in force_only fit — internal error"
                 raise RuntimeError(msg)
-            from kernelforge._ext import kitchen_sinks
+            from kernelforge._ext import rff as _rff
 
             X_np = X_cuda.cpu().numpy().astype(np.float64)
             dX_np = dX_cuda.cpu().numpy().astype(np.float64)
-            GtG_rfp, GtF = kitchen_sinks.rff_gradient_gramian_symm_rfp(
+            GtG_rfp, GtF = _rff.gradient_gramian_rfp(
                 X_np,
                 dX_np,
                 W_np.astype(np.float64),

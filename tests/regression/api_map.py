@@ -329,6 +329,45 @@ V2_MAP: dict[str, V2] = {
             "NN_test": "NN1",
         },
     ),
+    # --- random Fourier features (kitchen_sinks -> rff; elemental Q -> element_idx) ---
+    "kitchen_sinks.rff_features": V2("kernelforge._ext.rff.features", {}),
+    "kitchen_sinks.rff_gradient": V2("kernelforge._ext.rff.gradient", {}),
+    "kitchen_sinks.rff_full": V2("kernelforge._ext.rff.full", {}),
+    "kitchen_sinks.rff_gramian_symm": V2("kernelforge._ext.rff.gramian", {}),
+    "kitchen_sinks.rff_gradient_gramian_symm": V2("kernelforge._ext.rff.gradient_gramian", {}),
+    "kitchen_sinks.rff_full_gramian_symm": V2("kernelforge._ext.rff.full_gramian", {}),
+    "kitchen_sinks.rff_gramian_symm_rfp": V2("kernelforge._ext.rff.gramian_rfp", {}),
+    "kitchen_sinks.rff_gradient_gramian_symm_rfp": V2(
+        "kernelforge._ext.rff.gradient_gramian_rfp", {}
+    ),
+    "kitchen_sinks.rff_full_gramian_symm_rfp": V2("kernelforge._ext.rff.full_gramian_rfp", {}),
+    "kitchen_sinks.rff_features_elemental": V2(
+        "kernelforge._ext.rff.features_elemental", {"Q": "element_idx"}
+    ),
+    "kitchen_sinks.rff_gradient_elemental": V2(
+        "kernelforge._ext.rff.gradient_elemental", {"Q": "element_idx"}
+    ),
+    "kitchen_sinks.rff_full_elemental": V2(
+        "kernelforge._ext.rff.full_elemental", {"Q": "element_idx"}
+    ),
+    "kitchen_sinks.rff_gramian_elemental": V2(
+        "kernelforge._ext.rff.gramian_elemental", {"Q": "element_idx"}
+    ),
+    "kitchen_sinks.rff_gradient_gramian_elemental": V2(
+        "kernelforge._ext.rff.gradient_gramian_elemental", {"Q": "element_idx"}
+    ),
+    "kitchen_sinks.rff_full_gramian_elemental": V2(
+        "kernelforge._ext.rff.full_gramian_elemental", {"Q": "element_idx"}
+    ),
+    "kitchen_sinks.rff_gramian_elemental_rfp": V2(
+        "kernelforge._ext.rff.gramian_elemental_rfp", {"Q": "element_idx"}
+    ),
+    "kitchen_sinks.rff_gradient_gramian_elemental_rfp": V2(
+        "kernelforge._ext.rff.gradient_gramian_elemental_rfp", {"Q": "element_idx"}
+    ),
+    "kitchen_sinks.rff_full_gramian_elemental_rfp": V2(
+        "kernelforge._ext.rff.full_gramian_elemental_rfp", {"Q": "element_idx"}
+    ),
 }
 
 

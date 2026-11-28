@@ -35,11 +35,7 @@ import numpy as np
 from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
 from kernelforge.representations.fchl19 import generate_with_gradients
-from kernelforge._ext.kitchen_sinks import (
-    rff_features_elemental,
-    rff_gradient_elemental,
-    rff_gramian_elemental_rfp,
-)
+from kernelforge._ext.rff import features_elemental, gradient_elemental, gramian_elemental_rfp
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -146,7 +142,7 @@ def main():
     #    ZtY      : 1D array, length D_rff
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    ZtZ_rfp, ZtY = rff_gramian_elemental_rfp(X_tr, Q_tr, W, b, E_tr)
+    ZtZ_rfp, ZtY = gramian_elemental_rfp(X_tr, Q_tr, W, b, E_tr)
     print(f"\n[2] Normal equations (energy, RFP) built in {time.perf_counter() - t0:.3f}s")
     print(f"    ZtZ_rfp length={len(ZtZ_rfp)}  ({len(ZtZ_rfp) * 8 / 1024**2:.1f} MB)")
     assert len(ZtZ_rfp) == D_RFF * (D_RFF + 1) // 2
@@ -163,7 +159,7 @@ def main():
     # ------------------------------------------------------------------
     # 5. Training error  —  recompute Z_tr @ w
     # ------------------------------------------------------------------
-    Z_tr = rff_features_elemental(X_tr, Q_tr, W, b)  # (N_train, D_rff)
+    Z_tr = features_elemental(X_tr, Q_tr, W, b)  # (N_train, D_rff)
     E_tr_pred = Z_tr @ w
     train_mae = np.mean(np.abs(E_tr_pred - E_tr))
     print(f"\n[4] Training MAE (energy): {train_mae:.6f} kcal/mol")
@@ -172,7 +168,7 @@ def main():
     # 6. Test prediction — energies
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    Z_te = rff_features_elemental(X_te, Q_te, W, b)  # (N_test, D_rff)
+    Z_te = features_elemental(X_te, Q_te, W, b)  # (N_test, D_rff)
     E_te_pred = Z_te @ w  # (N_test,)
     print(f"\n[5] Energy prediction in {time.perf_counter() - t0:.4f}s")
 
@@ -182,7 +178,7 @@ def main():
     #    F_pred = G^T @ w  shape (N_test*naq,)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    G_te = rff_gradient_elemental(X_te, dX_te, Q_te, W, b)  # (D_rff, N_test*naq)
+    G_te = gradient_elemental(X_te, dX_te, Q_te, W, b)  # (D_rff, N_test*naq)
     F_te_pred = (G_te.T @ w).reshape(N_TEST, naq)
     print(f"    Force  prediction  in {time.perf_counter() - t0:.4f}s")
 

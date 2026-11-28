@@ -3,25 +3,25 @@
 import numpy as np
 import pytest
 
-from kernelforge._ext.kitchen_sinks import (
-    rff_features,
-    rff_features_elemental,
-    rff_full,
-    rff_full_elemental,
-    rff_full_gramian_elemental,
-    rff_full_gramian_elemental_rfp,
-    rff_full_gramian_symm,
-    rff_full_gramian_symm_rfp,
-    rff_gradient,
-    rff_gradient_elemental,
-    rff_gradient_gramian_elemental,
-    rff_gradient_gramian_elemental_rfp,
-    rff_gradient_gramian_symm,
-    rff_gradient_gramian_symm_rfp,
-    rff_gramian_elemental,
-    rff_gramian_elemental_rfp,
-    rff_gramian_symm,
-    rff_gramian_symm_rfp,
+from kernelforge._ext.rff import (
+    features,
+    features_elemental,
+    full,
+    full_elemental,
+    full_gramian,
+    full_gramian_elemental,
+    full_gramian_elemental_rfp,
+    full_gramian_rfp,
+    gradient,
+    gradient_elemental,
+    gradient_gramian,
+    gradient_gramian_elemental,
+    gradient_gramian_elemental_rfp,
+    gradient_gramian_rfp,
+    gramian,
+    gramian_elemental,
+    gramian_elemental_rfp,
+    gramian_rfp,
 )
 
 
@@ -48,7 +48,7 @@ class TestRffFeatures:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        Z = rff_features(X, W, b)
+        Z = features(X, W, b)
 
         assert Z.shape == (N, D)
         assert Z.dtype == np.float64
@@ -61,7 +61,7 @@ class TestRffFeatures:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        Z = rff_features(X, W, b)
+        Z = features(X, W, b)
         assert Z.flags["C_CONTIGUOUS"]
 
     def test_matches_numpy_reference_small(self) -> None:
@@ -72,7 +72,7 @@ class TestRffFeatures:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        Z_cpp = rff_features(X, W, b)
+        Z_cpp = features(X, W, b)
         Z_ref = rff_features_numpy(X, W, b)
 
         np.testing.assert_allclose(Z_cpp, Z_ref, rtol=1e-12, atol=1e-12)
@@ -85,7 +85,7 @@ class TestRffFeatures:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        Z_cpp = rff_features(X, W, b)
+        Z_cpp = features(X, W, b)
         Z_ref = rff_features_numpy(X, W, b)
 
         # Relaxed tolerance: -ffast-math + threaded BLAS can reorder sums
@@ -99,7 +99,7 @@ class TestRffFeatures:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        Z = rff_features(X, W, b)
+        Z = features(X, W, b)
         bound = np.sqrt(2.0 / D)
 
         assert np.all(-bound - 1e-15 <= Z)
@@ -122,7 +122,7 @@ class TestRffFeatures:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        Z_cpp = rff_features(X, W, b)
+        Z_cpp = features(X, W, b)
         Z_ref = rff_features_numpy(X, W, b)
 
         np.testing.assert_allclose(Z_cpp, Z_ref, rtol=1e-11, atol=1e-11)
@@ -135,7 +135,7 @@ class TestRffFeatures:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        Z = rff_features(X, W, b)
+        Z = features(X, W, b)
         Z_ref = rff_features_numpy(X, W, b)
 
         assert Z.shape == (1, D)
@@ -149,7 +149,7 @@ class TestRffFeatures:
         W = np.asfortranarray(rng.normal(size=(rep_size, D)))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        Z = rff_features(X, W, b)
+        Z = features(X, W, b)
         Z_ref = rff_features_numpy(np.ascontiguousarray(X), np.ascontiguousarray(W), b)
 
         np.testing.assert_allclose(Z, Z_ref, rtol=1e-12, atol=1e-12)
@@ -162,7 +162,7 @@ class TestRffFeatures:
         b = rng.uniform(size=(20,))
 
         with pytest.raises(ValueError, match="X must be 2D"):
-            rff_features(X, W, b)
+            features(X, W, b)
 
 
 # ---------------------------------------------------------------------------
@@ -248,7 +248,7 @@ class TestRffFeaturesElemental:
         nmol, rep_size, D, nelements = 10, 50, 100, 3
         X, Q, W, b, _ = self._make_test_data(rng, nmol, 2, 8, rep_size, D, nelements)
 
-        LZ = rff_features_elemental(X, Q, W, b)
+        LZ = features_elemental(X, Q, W, b)
 
         assert LZ.shape == (nmol, D)
         assert LZ.dtype == np.float64
@@ -258,7 +258,7 @@ class TestRffFeaturesElemental:
         rng = np.random.default_rng(42)
         X, Q, W, b, _ = self._make_test_data(rng, 5, 2, 6, 20, 30, 2)
 
-        LZ = rff_features_elemental(X, Q, W, b)
+        LZ = features_elemental(X, Q, W, b)
         assert LZ.flags["C_CONTIGUOUS"]
 
     def test_matches_numpy_reference_small(self) -> None:
@@ -266,7 +266,7 @@ class TestRffFeaturesElemental:
         rng = np.random.default_rng(123)
         X, Q, W, b, _ = self._make_test_data(rng, 5, 2, 6, 10, 20, 2)
 
-        LZ_cpp = rff_features_elemental(X, Q, W, b)
+        LZ_cpp = features_elemental(X, Q, W, b)
         LZ_ref = rff_features_elemental_numpy(X, Q, W, b)
 
         np.testing.assert_allclose(LZ_cpp, LZ_ref, rtol=1e-12, atol=1e-12)
@@ -276,7 +276,7 @@ class TestRffFeaturesElemental:
         rng = np.random.default_rng(456)
         X, Q, W, b, _ = self._make_test_data(rng, 50, 3, 20, 100, 200, 4)
 
-        LZ_cpp = rff_features_elemental(X, Q, W, b)
+        LZ_cpp = features_elemental(X, Q, W, b)
         LZ_ref = rff_features_elemental_numpy(X, Q, W, b)
 
         np.testing.assert_allclose(LZ_cpp, LZ_ref, rtol=1e-10, atol=1e-10)
@@ -286,7 +286,7 @@ class TestRffFeaturesElemental:
         rng = np.random.default_rng(789)
         X, Q, W, b, _ = self._make_test_data(rng, 200, 5, 30, 200, 500, 5)
 
-        LZ_cpp = rff_features_elemental(X, Q, W, b)
+        LZ_cpp = features_elemental(X, Q, W, b)
         LZ_ref = rff_features_elemental_numpy(X, Q, W, b)
 
         np.testing.assert_allclose(LZ_cpp, LZ_ref, rtol=1e-6, atol=1e-6)
@@ -296,7 +296,7 @@ class TestRffFeaturesElemental:
         rng = np.random.default_rng(7)
         X, Q, W, b, _ = self._make_test_data(rng, 1, 3, 5, 30, 50, 2)
 
-        LZ_cpp = rff_features_elemental(X, Q, W, b)
+        LZ_cpp = features_elemental(X, Q, W, b)
         LZ_ref = rff_features_elemental_numpy(X, Q, W, b)
 
         assert LZ_cpp.shape == (1, 50)
@@ -319,7 +319,7 @@ class TestRffFeaturesElemental:
         W = rng.normal(size=(1, rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(1, D))
 
-        LZ_cpp = rff_features_elemental(X, Q, W, b)
+        LZ_cpp = features_elemental(X, Q, W, b)
         LZ_ref = rff_features_elemental_numpy(X, Q, W, b)
 
         np.testing.assert_allclose(LZ_cpp, LZ_ref, rtol=1e-12, atol=1e-12)
@@ -345,7 +345,7 @@ class TestRffFeaturesElemental:
         W = rng.normal(size=(nelements, rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(nelements, D))
 
-        LZ_cpp = rff_features_elemental(X, Q, W, b)
+        LZ_cpp = features_elemental(X, Q, W, b)
         LZ_ref = rff_features_elemental_numpy(X, Q, W, b)
 
         np.testing.assert_allclose(LZ_cpp, LZ_ref, rtol=1e-12, atol=1e-12)
@@ -360,7 +360,7 @@ class TestRffFeaturesElemental:
         W = rng.normal(size=(nelements, rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(nelements, D))
 
-        LZ_cpp = rff_features_elemental(X, Q, W, b)
+        LZ_cpp = features_elemental(X, Q, W, b)
         LZ_ref = rff_features_elemental_numpy(X, Q, W, b)
 
         np.testing.assert_allclose(LZ_cpp, LZ_ref, rtol=1e-12, atol=1e-12)
@@ -375,7 +375,7 @@ class TestRffFeaturesElemental:
         W = rng.normal(size=(nelements, rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(nelements, D))
 
-        LZ_cpp = rff_features_elemental(X, Q, W, b)
+        LZ_cpp = features_elemental(X, Q, W, b)
         LZ_ref = rff_features_elemental_numpy(X, Q, W, b)
 
         np.testing.assert_allclose(LZ_cpp, LZ_ref, rtol=1e-12, atol=1e-12)
@@ -389,7 +389,7 @@ class TestRffFeaturesElemental:
         b = rng.uniform(size=(2, 30))
 
         with pytest.raises(ValueError, match="X must be 3D"):
-            rff_features_elemental(X, Q, W, b)
+            features_elemental(X, Q, W, b)
 
     def test_bad_Q_length_raises(self) -> None:
         """Q with wrong length raises."""
@@ -400,7 +400,7 @@ class TestRffFeaturesElemental:
         b = rng.uniform(size=(2, 20))
 
         with pytest.raises(ValueError, match=r"len\(Q\) must equal X\.shape\[0\]"):
-            rff_features_elemental(X, Q, W, b)
+            features_elemental(X, Q, W, b)
 
 
 # ---------------------------------------------------------------------------
@@ -487,7 +487,7 @@ class TestRffGradientElemental:
         nmol, natoms, rep_size, D, nel = 3, 4, 10, 20, 2
         X, dX, Q, W, b, _sizes = self._make_grad_test_data(rng, nmol, natoms, rep_size, D, nel)
 
-        G = rff_gradient_elemental(X, dX, Q, W, b)
+        G = gradient_elemental(X, dX, Q, W, b)
 
         ngrads = 3 * nmol * natoms
         assert G.shape == (D, ngrads)
@@ -498,7 +498,7 @@ class TestRffGradientElemental:
         rng = np.random.default_rng(42)
         X, dX, Q, W, b, _ = self._make_grad_test_data(rng, 2, 3, 8, 15, 2)
 
-        G = rff_gradient_elemental(X, dX, Q, W, b)
+        G = gradient_elemental(X, dX, Q, W, b)
         assert G.flags["C_CONTIGUOUS"]
 
     def test_matches_numpy_reference_small(self) -> None:
@@ -506,7 +506,7 @@ class TestRffGradientElemental:
         rng = np.random.default_rng(123)
         X, dX, Q, W, b, _ = self._make_grad_test_data(rng, 2, 3, 5, 10, 2)
 
-        G_cpp = rff_gradient_elemental(X, dX, Q, W, b)
+        G_cpp = gradient_elemental(X, dX, Q, W, b)
         G_ref = self._rff_gradient_numpy(X, dX, Q, W, b)
 
         np.testing.assert_allclose(G_cpp, G_ref, rtol=1e-12, atol=1e-12)
@@ -516,7 +516,7 @@ class TestRffGradientElemental:
         rng = np.random.default_rng(456)
         X, dX, Q, W, b, _ = self._make_grad_test_data(rng, 5, 6, 20, 50, 3)
 
-        G_cpp = rff_gradient_elemental(X, dX, Q, W, b)
+        G_cpp = gradient_elemental(X, dX, Q, W, b)
         G_ref = self._rff_gradient_numpy(X, dX, Q, W, b)
 
         np.testing.assert_allclose(G_cpp, G_ref, rtol=1e-10, atol=1e-10)
@@ -526,7 +526,7 @@ class TestRffGradientElemental:
         rng = np.random.default_rng(789)
         X, dX, Q, W, b, _ = self._make_grad_test_data(rng, 10, 8, 50, 100, 4)
 
-        G_cpp = rff_gradient_elemental(X, dX, Q, W, b)
+        G_cpp = gradient_elemental(X, dX, Q, W, b)
         G_ref = self._rff_gradient_numpy(X, dX, Q, W, b)
 
         np.testing.assert_allclose(G_cpp, G_ref, rtol=1e-6, atol=1e-6)
@@ -545,7 +545,7 @@ class TestRffGradientElemental:
         rng = np.random.default_rng(7)
         X, dX, Q, W, b, _ = self._make_grad_test_data(rng, 1, 4, 10, 20, 2)
 
-        G_cpp = rff_gradient_elemental(X, dX, Q, W, b)
+        G_cpp = gradient_elemental(X, dX, Q, W, b)
         G_ref = self._rff_gradient_numpy(X, dX, Q, W, b)
 
         assert G_cpp.shape == (20, 12)  # D=20, ngrads=3*4=12
@@ -562,7 +562,7 @@ class TestRffGradientElemental:
         W = rng.normal(size=(1, rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(1, D))
 
-        G_cpp = rff_gradient_elemental(X, dX, Q, W, b)
+        G_cpp = gradient_elemental(X, dX, Q, W, b)
         G_ref = self._rff_gradient_numpy(X, dX, Q, W, b)
 
         np.testing.assert_allclose(G_cpp, G_ref, rtol=1e-12, atol=1e-12)
@@ -607,7 +607,7 @@ class TestRffGramianElemental:
         D = 30
         X, Q, W, b, Y, _ = self._make_test_data(rng, 10, 2, 6, 15, D, 2)
 
-        ZtZ, ZtY = rff_gramian_elemental(X, Q, W, b, Y, chunk_size=5)
+        ZtZ, ZtY = gramian_elemental(X, Q, W, b, Y, chunk_size=5)
 
         assert ZtZ.shape == (D, D)
         assert ZtY.shape == (D,)
@@ -619,7 +619,7 @@ class TestRffGramianElemental:
         rng = np.random.default_rng(42)
         X, Q, W, b, Y, _ = self._make_test_data(rng, 20, 2, 8, 20, 40, 3)
 
-        ZtZ, _ = rff_gramian_elemental(X, Q, W, b, Y, chunk_size=7)
+        ZtZ, _ = gramian_elemental(X, Q, W, b, Y, chunk_size=7)
 
         np.testing.assert_allclose(ZtZ, ZtZ.T, rtol=1e-14, atol=1e-14)
 
@@ -628,7 +628,7 @@ class TestRffGramianElemental:
         rng = np.random.default_rng(42)
         X, Q, W, b, Y, _ = self._make_test_data(rng, 20, 2, 8, 20, 40, 3)
 
-        ZtZ, _ = rff_gramian_elemental(X, Q, W, b, Y, chunk_size=7)
+        ZtZ, _ = gramian_elemental(X, Q, W, b, Y, chunk_size=7)
 
         eigvals = np.linalg.eigvalsh(ZtZ)
         assert np.all(eigvals >= -1e-10)
@@ -638,10 +638,10 @@ class TestRffGramianElemental:
         rng = np.random.default_rng(123)
         X, Q, W, b, Y, _ = self._make_test_data(rng, 15, 2, 6, 10, 20, 2)
 
-        ZtZ_cpp, ZtY_cpp = rff_gramian_elemental(X, Q, W, b, Y, chunk_size=5)
+        ZtZ_cpp, ZtY_cpp = gramian_elemental(X, Q, W, b, Y, chunk_size=5)
 
         # Compute reference: get full LZ, then compute Gram
-        LZ = rff_features_elemental(X, Q, W, b)
+        LZ = features_elemental(X, Q, W, b)
         ZtZ_ref = LZ.T @ LZ
         ZtY_ref = LZ.T @ Y
 
@@ -653,10 +653,10 @@ class TestRffGramianElemental:
         rng = np.random.default_rng(456)
         X, Q, W, b, Y, _ = self._make_test_data(rng, 20, 2, 5, 10, 25, 2)
 
-        ZtZ_1, ZtY_1 = rff_gramian_elemental(X, Q, W, b, Y, chunk_size=1)
-        ZtZ_5, ZtY_5 = rff_gramian_elemental(X, Q, W, b, Y, chunk_size=5)
-        ZtZ_20, ZtY_20 = rff_gramian_elemental(X, Q, W, b, Y, chunk_size=20)
-        ZtZ_100, ZtY_100 = rff_gramian_elemental(X, Q, W, b, Y, chunk_size=100)
+        ZtZ_1, ZtY_1 = gramian_elemental(X, Q, W, b, Y, chunk_size=1)
+        ZtZ_5, ZtY_5 = gramian_elemental(X, Q, W, b, Y, chunk_size=5)
+        ZtZ_20, ZtY_20 = gramian_elemental(X, Q, W, b, Y, chunk_size=20)
+        ZtZ_100, ZtY_100 = gramian_elemental(X, Q, W, b, Y, chunk_size=100)
 
         np.testing.assert_allclose(ZtZ_1, ZtZ_5, rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(ZtZ_1, ZtZ_20, rtol=1e-12, atol=1e-12)
@@ -671,9 +671,9 @@ class TestRffGramianElemental:
         rng = np.random.default_rng(789)
         X, Q, W, b, Y, _ = self._make_test_data(rng, 10, 2, 5, 10, 20, 2)
 
-        ZtZ, ZtY = rff_gramian_elemental(X, Q, W, b, Y, chunk_size=1000)
+        ZtZ, ZtY = gramian_elemental(X, Q, W, b, Y, chunk_size=1000)
 
-        LZ = rff_features_elemental(X, Q, W, b)
+        LZ = features_elemental(X, Q, W, b)
         np.testing.assert_allclose(ZtZ, LZ.T @ LZ, rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(ZtY, LZ.T @ Y, rtol=1e-12, atol=1e-12)
 
@@ -682,9 +682,9 @@ class TestRffGramianElemental:
         rng = np.random.default_rng(111)
         X, Q, W, b, Y, _ = self._make_test_data(rng, 100, 3, 15, 100, 200, 4)
 
-        ZtZ, ZtY = rff_gramian_elemental(X, Q, W, b, Y, chunk_size=25)
+        ZtZ, ZtY = gramian_elemental(X, Q, W, b, Y, chunk_size=25)
 
-        LZ = rff_features_elemental(X, Q, W, b)
+        LZ = features_elemental(X, Q, W, b)
         np.testing.assert_allclose(ZtZ, LZ.T @ LZ, rtol=1e-6, atol=1e-6)
         np.testing.assert_allclose(ZtY, LZ.T @ Y, rtol=1e-6, atol=1e-6)
 
@@ -722,7 +722,7 @@ class TestRffFullGramianElemental:
         D = 20
         X, dX, Q, W, b, Y, F = self._make_test_data(rng, 5, 3, 10, D, 2)
 
-        ZtZ, ZtY = rff_full_gramian_elemental(X, dX, Q, W, b, Y, F, energy_chunk=3, force_chunk=2)
+        ZtZ, ZtY = full_gramian_elemental(X, dX, Q, W, b, Y, F, energy_chunk=3, force_chunk=2)
 
         assert ZtZ.shape == (D, D)
         assert ZtY.shape == (D,)
@@ -734,7 +734,7 @@ class TestRffFullGramianElemental:
         rng = np.random.default_rng(42)
         X, dX, Q, W, b, Y, F = self._make_test_data(rng, 8, 4, 10, 25, 2)
 
-        ZtZ, _ = rff_full_gramian_elemental(X, dX, Q, W, b, Y, F, energy_chunk=3, force_chunk=2)
+        ZtZ, _ = full_gramian_elemental(X, dX, Q, W, b, Y, F, energy_chunk=3, force_chunk=2)
 
         np.testing.assert_allclose(ZtZ, ZtZ.T, rtol=1e-14, atol=1e-14)
 
@@ -745,15 +745,23 @@ class TestRffFullGramianElemental:
         X, dX, Q, W, b, Y, F = self._make_test_data(rng, nmol, natoms, rep_size, D, nel)
 
         # Combined
-        _ZtZ_comb, ZtY_comb = rff_full_gramian_elemental(
-            X, dX, Q, W, b, Y, F, energy_chunk=3, force_chunk=2
+        _ZtZ_comb, ZtY_comb = full_gramian_elemental(
+            X,
+            dX,
+            Q,
+            W,
+            b,
+            Y,
+            F,
+            energy_chunk=3,
+            force_chunk=2,
         )
 
         # Energy-only
-        _ZtZ_e, ZtY_e = rff_gramian_elemental(X, Q, W, b, Y, chunk_size=3)
+        _ZtZ_e, ZtY_e = gramian_elemental(X, Q, W, b, Y, chunk_size=3)
 
         # Force-only: compute G for all molecules, then G @ G^T and G @ F
-        G = rff_gradient_elemental(X, dX, Q, W, b)
+        G = gradient_elemental(X, dX, Q, W, b)
         ZtZ_f = G @ G.T
         ZtY_f = G @ F
 
@@ -765,11 +773,19 @@ class TestRffFullGramianElemental:
         rng = np.random.default_rng(456)
         X, dX, Q, W, b, Y, F = self._make_test_data(rng, 10, 3, 8, 15, 2)
 
-        ref_gram, ref_proj = rff_full_gramian_elemental(
-            X, dX, Q, W, b, Y, F, energy_chunk=1, force_chunk=1
+        ref_gram, ref_proj = full_gramian_elemental(
+            X,
+            dX,
+            Q,
+            W,
+            b,
+            Y,
+            F,
+            energy_chunk=1,
+            force_chunk=1,
         )
-        g2, p2 = rff_full_gramian_elemental(X, dX, Q, W, b, Y, F, energy_chunk=5, force_chunk=3)
-        g3, p3 = rff_full_gramian_elemental(X, dX, Q, W, b, Y, F, energy_chunk=100, force_chunk=100)
+        g2, p2 = full_gramian_elemental(X, dX, Q, W, b, Y, F, energy_chunk=5, force_chunk=3)
+        g3, p3 = full_gramian_elemental(X, dX, Q, W, b, Y, F, energy_chunk=100, force_chunk=100)
 
         np.testing.assert_allclose(g2, ref_gram, rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(p2, ref_proj, rtol=1e-12, atol=1e-12)
@@ -783,11 +799,19 @@ class TestRffFullGramianElemental:
         X, dX, Q, W, b, Y, F = self._make_test_data(rng, nmol, natoms, rep_size, D, nel)
         F_zero = np.zeros_like(F)
 
-        _ZtZ_comb, ZtY_comb = rff_full_gramian_elemental(
-            X, dX, Q, W, b, Y, F_zero, energy_chunk=4, force_chunk=3
+        _ZtZ_comb, ZtY_comb = full_gramian_elemental(
+            X,
+            dX,
+            Q,
+            W,
+            b,
+            Y,
+            F_zero,
+            energy_chunk=4,
+            force_chunk=3,
         )
 
-        _ZtZ_e, ZtY_e = rff_gramian_elemental(X, Q, W, b, Y, chunk_size=4)
+        _ZtZ_e, ZtY_e = gramian_elemental(X, Q, W, b, Y, chunk_size=4)
 
         # ZtZ still has force contribution (G@G^T); only check ZtY since F=0
         np.testing.assert_allclose(ZtY_comb, ZtY_e, rtol=1e-12, atol=1e-12)
@@ -840,7 +864,7 @@ class TestRffGradient:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        G = rff_gradient(X, dX, W, b)
+        G = gradient(X, dX, W, b)
 
         assert G.shape == (D, N * ncoords)
         assert G.dtype == np.float64
@@ -854,7 +878,7 @@ class TestRffGradient:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        G = rff_gradient(X, dX, W, b)
+        G = gradient(X, dX, W, b)
         assert G.flags["C_CONTIGUOUS"]
 
     def test_matches_numpy_reference_small(self) -> None:
@@ -866,7 +890,7 @@ class TestRffGradient:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        G_cpp = rff_gradient(X, dX, W, b)
+        G_cpp = gradient(X, dX, W, b)
         G_ref = rff_gradient_numpy(X, dX, W, b)
 
         np.testing.assert_allclose(G_cpp, G_ref, rtol=1e-12, atol=1e-12)
@@ -880,7 +904,7 @@ class TestRffGradient:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        G_cpp = rff_gradient(X, dX, W, b)
+        G_cpp = gradient(X, dX, W, b)
         G_ref = rff_gradient_numpy(X, dX, W, b)
 
         np.testing.assert_allclose(G_cpp, G_ref, rtol=1e-10, atol=1e-10)
@@ -894,7 +918,7 @@ class TestRffGradient:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        G_cpp = rff_gradient(X, dX, W, b)
+        G_cpp = gradient(X, dX, W, b)
         G_ref = rff_gradient_numpy(X, dX, W, b)
 
         np.testing.assert_allclose(G_cpp, G_ref, rtol=1e-6, atol=1e-6)
@@ -911,7 +935,7 @@ class TestRffGradient:
         # For finite difference: perturb X[i, r] by eps in direction g
         dX = rng.normal(size=(N, ncoords, rep_size))
 
-        G_cpp = rff_gradient(X, dX, W, b)
+        G_cpp = gradient(X, dX, W, b)
 
         # Finite-difference: perturb X in the direction of each coord
         # dZ/d(coord_g) ~ (Z(X + eps*dX[:,g]) - Z(X - eps*dX[:,g])) / (2*eps)
@@ -924,8 +948,8 @@ class TestRffGradient:
                 X_plus[i] += eps * dX_ig
                 X_minus[i] -= eps * dX_ig
 
-                Z_plus = rff_features(X_plus, W, b)
-                Z_minus = rff_features(X_minus, W, b)
+                Z_plus = features(X_plus, W, b)
+                Z_minus = features(X_minus, W, b)
 
                 fd_col = (Z_plus[i] - Z_minus[i]) / (2 * eps)  # (D,)
                 np.testing.assert_allclose(G_cpp[:, i * ncoords + g], fd_col, rtol=1e-5, atol=1e-5)
@@ -939,7 +963,7 @@ class TestRffGradient:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        G_cpp = rff_gradient(X, dX, W, b)
+        G_cpp = gradient(X, dX, W, b)
         G_ref = rff_gradient_numpy(X, dX, W, b)
 
         assert G_cpp.shape == (D, ncoords)
@@ -955,7 +979,7 @@ class TestRffGradient:
         b = rng.uniform(size=(D,))
 
         with pytest.raises(ValueError, match="dX must be 3D"):
-            rff_gradient(X, dX, W, b)
+            gradient(X, dX, W, b)
 
 
 # ---------------------------------------------------------------------------
@@ -973,7 +997,7 @@ class TestRffGramianSymm:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         Y = rng.normal(size=(N,))
 
-        ZtZ, ZtY = rff_gramian_symm(X, W, b, Y, chunk_size=7)
+        ZtZ, ZtY = gramian(X, W, b, Y, chunk_size=7)
 
         assert ZtZ.shape == (D, D)
         assert ZtY.shape == (D,)
@@ -989,7 +1013,7 @@ class TestRffGramianSymm:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         Y = rng.normal(size=(N,))
 
-        ZtZ, _ = rff_gramian_symm(X, W, b, Y, chunk_size=8)
+        ZtZ, _ = gramian(X, W, b, Y, chunk_size=8)
 
         np.testing.assert_allclose(ZtZ, ZtZ.T, rtol=1e-14, atol=1e-14)
 
@@ -1002,7 +1026,7 @@ class TestRffGramianSymm:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         Y = rng.normal(size=(N,))
 
-        ZtZ, _ = rff_gramian_symm(X, W, b, Y, chunk_size=8)
+        ZtZ, _ = gramian(X, W, b, Y, chunk_size=8)
 
         eigvals = np.linalg.eigvalsh(ZtZ)
         assert np.all(eigvals >= -1e-10)
@@ -1016,9 +1040,9 @@ class TestRffGramianSymm:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         Y = rng.normal(size=(N,))
 
-        ZtZ_cpp, ZtY_cpp = rff_gramian_symm(X, W, b, Y, chunk_size=7)
+        ZtZ_cpp, ZtY_cpp = gramian(X, W, b, Y, chunk_size=7)
 
-        Z = rff_features(X, W, b)
+        Z = features(X, W, b)
         ZtZ_ref = Z.T @ Z
         ZtY_ref = Z.T @ Y
 
@@ -1034,10 +1058,10 @@ class TestRffGramianSymm:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         Y = rng.normal(size=(N,))
 
-        ref_gram, ref_proj = rff_gramian_symm(X, W, b, Y, chunk_size=1)
-        g2, p2 = rff_gramian_symm(X, W, b, Y, chunk_size=5)
-        g3, p3 = rff_gramian_symm(X, W, b, Y, chunk_size=20)
-        g4, p4 = rff_gramian_symm(X, W, b, Y, chunk_size=1000)
+        ref_gram, ref_proj = gramian(X, W, b, Y, chunk_size=1)
+        g2, p2 = gramian(X, W, b, Y, chunk_size=5)
+        g3, p3 = gramian(X, W, b, Y, chunk_size=20)
+        g4, p4 = gramian(X, W, b, Y, chunk_size=1000)
 
         np.testing.assert_allclose(g2, ref_gram, rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(g3, ref_gram, rtol=1e-12, atol=1e-12)
@@ -1056,7 +1080,7 @@ class TestRffGramianSymm:
         Y = rng.normal(size=(N + 1,))  # wrong
 
         with pytest.raises(ValueError, match=r"Y\.shape"):
-            rff_gramian_symm(X, W, b, Y)
+            gramian(X, W, b, Y)
 
 
 # ---------------------------------------------------------------------------
@@ -1076,7 +1100,7 @@ class TestRffFullGramianSymm:
         Y = rng.normal(size=(N,))
         F = rng.normal(size=(N * ncoords,))
 
-        ZtZ, ZtY = rff_full_gramian_symm(X, dX, W, b, Y, F, energy_chunk=3, force_chunk=2)
+        ZtZ, ZtY = full_gramian(X, dX, W, b, Y, F, energy_chunk=3, force_chunk=2)
 
         assert ZtZ.shape == (D, D)
         assert ZtY.shape == (D,)
@@ -1094,7 +1118,7 @@ class TestRffFullGramianSymm:
         Y = rng.normal(size=(N,))
         F = rng.normal(size=(N * ncoords,))
 
-        ZtZ, _ = rff_full_gramian_symm(X, dX, W, b, Y, F, energy_chunk=3, force_chunk=2)
+        ZtZ, _ = full_gramian(X, dX, W, b, Y, F, energy_chunk=3, force_chunk=2)
 
         np.testing.assert_allclose(ZtZ, ZtZ.T, rtol=1e-14, atol=1e-14)
 
@@ -1109,13 +1133,13 @@ class TestRffFullGramianSymm:
         Y = rng.normal(size=(N,))
         F = rng.normal(size=(N * ncoords,))
 
-        ZtZ_comb, ZtY_comb = rff_full_gramian_symm(X, dX, W, b, Y, F, energy_chunk=3, force_chunk=2)
+        ZtZ_comb, ZtY_comb = full_gramian(X, dX, W, b, Y, F, energy_chunk=3, force_chunk=2)
 
         # Energy-only via rff_gramian_symm
-        ZtZ_e, ZtY_e = rff_gramian_symm(X, W, b, Y, chunk_size=3)
+        ZtZ_e, ZtY_e = gramian(X, W, b, Y, chunk_size=3)
 
         # Force contribution via rff_gradient
-        G = rff_gradient(X, dX, W, b)
+        G = gradient(X, dX, W, b)
         ZtZ_f = G @ G.T
         ZtY_f = G @ F
 
@@ -1133,9 +1157,9 @@ class TestRffFullGramianSymm:
         Y = rng.normal(size=(N,))
         F = rng.normal(size=(N * ncoords,))
 
-        ref_gram, ref_proj = rff_full_gramian_symm(X, dX, W, b, Y, F, energy_chunk=1, force_chunk=1)
-        g2, p2 = rff_full_gramian_symm(X, dX, W, b, Y, F, energy_chunk=5, force_chunk=3)
-        g3, p3 = rff_full_gramian_symm(X, dX, W, b, Y, F, energy_chunk=100, force_chunk=100)
+        ref_gram, ref_proj = full_gramian(X, dX, W, b, Y, F, energy_chunk=1, force_chunk=1)
+        g2, p2 = full_gramian(X, dX, W, b, Y, F, energy_chunk=5, force_chunk=3)
+        g3, p3 = full_gramian(X, dX, W, b, Y, F, energy_chunk=100, force_chunk=100)
 
         np.testing.assert_allclose(g2, ref_gram, rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(p2, ref_proj, rtol=1e-12, atol=1e-12)
@@ -1153,8 +1177,8 @@ class TestRffFullGramianSymm:
         Y = rng.normal(size=(N,))
         F_zero = np.zeros(N * ncoords)
 
-        _, ZtY_comb = rff_full_gramian_symm(X, dX, W, b, Y, F_zero, energy_chunk=4, force_chunk=3)
-        _, ZtY_e = rff_gramian_symm(X, W, b, Y, chunk_size=4)
+        _, ZtY_comb = full_gramian(X, dX, W, b, Y, F_zero, energy_chunk=4, force_chunk=3)
+        _, ZtY_e = gramian(X, W, b, Y, chunk_size=4)
 
         # ZtZ includes G@G^T even with F=0; only ZtY should match
         np.testing.assert_allclose(ZtY_comb, ZtY_e, rtol=1e-12, atol=1e-12)
@@ -1171,7 +1195,7 @@ class TestRffFullGramianSymm:
         F = rng.normal(size=(N * ncoords + 1,))  # wrong
 
         with pytest.raises(ValueError, match=r"F\.shape"):
-            rff_full_gramian_symm(X, dX, W, b, Y, F)
+            full_gramian(X, dX, W, b, Y, F)
 
 
 # ---------------------------------------------------------------------------
@@ -1208,7 +1232,7 @@ class TestRffFull:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        Z_full = rff_full(X, dX, W, b)
+        Z_full = full(X, dX, W, b)
 
         assert Z_full.shape == (N + N * ncoords, D)
         assert Z_full.dtype == np.float64
@@ -1222,8 +1246,8 @@ class TestRffFull:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        Z_full = rff_full(X, dX, W, b)
-        Z = rff_features(X, W, b)
+        Z_full = full(X, dX, W, b)
+        Z = features(X, W, b)
 
         np.testing.assert_allclose(Z_full[:N], Z, rtol=1e-12, atol=1e-12)
 
@@ -1236,8 +1260,8 @@ class TestRffFull:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        Z_full = rff_full(X, dX, W, b)
-        G = rff_gradient(X, dX, W, b)  # (D, N*ncoords)
+        Z_full = full(X, dX, W, b)
+        G = gradient(X, dX, W, b)  # (D, N*ncoords)
 
         np.testing.assert_allclose(Z_full[N:], G.T, rtol=1e-12, atol=1e-12)
 
@@ -1250,9 +1274,9 @@ class TestRffFull:
         W = rng.normal(size=(rep_size, D))
         b = rng.uniform(0, 2 * np.pi, size=(D,))
 
-        Z_full = rff_full(X, dX, W, b)
-        Z = rff_features(X, W, b)
-        G = rff_gradient(X, dX, W, b)
+        Z_full = full(X, dX, W, b)
+        Z = features(X, W, b)
+        G = gradient(X, dX, W, b)
 
         lhs = Z_full.T @ Z_full
         rhs = Z.T @ Z + G @ G.T
@@ -1276,7 +1300,7 @@ class TestRffGradientGramianSymm:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         F = rng.normal(size=(N * ncoords,))
 
-        GtG, GtF = rff_gradient_gramian_symm(X, dX, W, b, F, chunk_size=3)
+        GtG, GtF = gradient_gramian(X, dX, W, b, F, chunk_size=3)
 
         assert GtG.shape == (D, D)
         assert GtF.shape == (D,)
@@ -1293,7 +1317,7 @@ class TestRffGradientGramianSymm:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         F = rng.normal(size=(N * ncoords,))
 
-        GtG, _ = rff_gradient_gramian_symm(X, dX, W, b, F, chunk_size=4)
+        GtG, _ = gradient_gramian(X, dX, W, b, F, chunk_size=4)
 
         np.testing.assert_allclose(GtG, GtG.T, rtol=1e-14, atol=1e-14)
 
@@ -1307,8 +1331,8 @@ class TestRffGradientGramianSymm:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         F = rng.normal(size=(N * ncoords,))
 
-        GtG_cpp, GtF_cpp = rff_gradient_gramian_symm(X, dX, W, b, F, chunk_size=3)
-        G = rff_gradient(X, dX, W, b)
+        GtG_cpp, GtF_cpp = gradient_gramian(X, dX, W, b, F, chunk_size=3)
+        G = gradient(X, dX, W, b)
         GtG_ref = G @ G.T
         GtF_ref = G @ F
 
@@ -1325,9 +1349,9 @@ class TestRffGradientGramianSymm:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         F = rng.normal(size=(N * ncoords,))
 
-        ref_g, ref_f = rff_gradient_gramian_symm(X, dX, W, b, F, chunk_size=1)
-        g2, f2 = rff_gradient_gramian_symm(X, dX, W, b, F, chunk_size=5)
-        g3, f3 = rff_gradient_gramian_symm(X, dX, W, b, F, chunk_size=1000)
+        ref_g, ref_f = gradient_gramian(X, dX, W, b, F, chunk_size=1)
+        g2, f2 = gradient_gramian(X, dX, W, b, F, chunk_size=5)
+        g3, f3 = gradient_gramian(X, dX, W, b, F, chunk_size=1000)
 
         np.testing.assert_allclose(g2, ref_g, rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(f2, ref_f, rtol=1e-12, atol=1e-12)
@@ -1350,7 +1374,7 @@ class TestRffGramianSymmRfp:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         Y = rng.normal(size=(N,))
 
-        ZtZ_rfp, ZtY = rff_gramian_symm_rfp(X, W, b, Y, chunk_size=5)
+        ZtZ_rfp, ZtY = gramian_rfp(X, W, b, Y, chunk_size=5)
 
         assert ZtZ_rfp.shape == (D * (D + 1) // 2,)
         assert ZtY.shape == (D,)
@@ -1366,8 +1390,8 @@ class TestRffGramianSymmRfp:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         Y = rng.normal(size=(N,))
 
-        ZtZ_rfp, ZtY_rfp = rff_gramian_symm_rfp(X, W, b, Y, chunk_size=4)
-        ZtZ_full, ZtY_full = rff_gramian_symm(X, W, b, Y, chunk_size=4)
+        ZtZ_rfp, ZtY_rfp = gramian_rfp(X, W, b, Y, chunk_size=4)
+        ZtZ_full, ZtY_full = gramian(X, W, b, Y, chunk_size=4)
 
         ZtZ_unpacked = rfp_to_full_np(ZtZ_rfp, D)
         np.testing.assert_allclose(ZtZ_unpacked, ZtZ_full, rtol=1e-12, atol=1e-12)
@@ -1382,9 +1406,9 @@ class TestRffGramianSymmRfp:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         Y = rng.normal(size=(N,))
 
-        ref_rfp, ref_proj = rff_gramian_symm_rfp(X, W, b, Y, chunk_size=1)
-        r2, p2 = rff_gramian_symm_rfp(X, W, b, Y, chunk_size=5)
-        r3, p3 = rff_gramian_symm_rfp(X, W, b, Y, chunk_size=1000)
+        ref_rfp, ref_proj = gramian_rfp(X, W, b, Y, chunk_size=1)
+        r2, p2 = gramian_rfp(X, W, b, Y, chunk_size=5)
+        r3, p3 = gramian_rfp(X, W, b, Y, chunk_size=1000)
 
         np.testing.assert_allclose(r2, ref_rfp, rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(p2, ref_proj, rtol=1e-12, atol=1e-12)
@@ -1408,7 +1432,7 @@ class TestRffGradientGramianSymmRfp:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         F = rng.normal(size=(N * ncoords,))
 
-        GtG_rfp, GtF = rff_gradient_gramian_symm_rfp(X, dX, W, b, F, chunk_size=3)
+        GtG_rfp, GtF = gradient_gramian_rfp(X, dX, W, b, F, chunk_size=3)
 
         assert GtG_rfp.shape == (D * (D + 1) // 2,)
         assert GtF.shape == (D,)
@@ -1425,8 +1449,8 @@ class TestRffGradientGramianSymmRfp:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         F = rng.normal(size=(N * ncoords,))
 
-        GtG_rfp, GtF_rfp = rff_gradient_gramian_symm_rfp(X, dX, W, b, F, chunk_size=3)
-        GtG_full, GtF_full = rff_gradient_gramian_symm(X, dX, W, b, F, chunk_size=3)
+        GtG_rfp, GtF_rfp = gradient_gramian_rfp(X, dX, W, b, F, chunk_size=3)
+        GtG_full, GtF_full = gradient_gramian(X, dX, W, b, F, chunk_size=3)
 
         GtG_unpacked = rfp_to_full_np(GtG_rfp, D)
         np.testing.assert_allclose(GtG_unpacked, GtG_full, rtol=1e-12, atol=1e-12)
@@ -1442,9 +1466,9 @@ class TestRffGradientGramianSymmRfp:
         b = rng.uniform(0, 2 * np.pi, size=(D,))
         F = rng.normal(size=(N * ncoords,))
 
-        ref_rfp, ref_f = rff_gradient_gramian_symm_rfp(X, dX, W, b, F, chunk_size=1)
-        r2, f2 = rff_gradient_gramian_symm_rfp(X, dX, W, b, F, chunk_size=5)
-        r3, f3 = rff_gradient_gramian_symm_rfp(X, dX, W, b, F, chunk_size=1000)
+        ref_rfp, ref_f = gradient_gramian_rfp(X, dX, W, b, F, chunk_size=1)
+        r2, f2 = gradient_gramian_rfp(X, dX, W, b, F, chunk_size=5)
+        r3, f3 = gradient_gramian_rfp(X, dX, W, b, F, chunk_size=1000)
 
         np.testing.assert_allclose(r2, ref_rfp, rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(f2, ref_f, rtol=1e-12, atol=1e-12)
@@ -1469,7 +1493,7 @@ class TestRffFullGramianSymmRfp:
         Y = rng.normal(size=(N,))
         F = rng.normal(size=(N * ncoords,))
 
-        ZtZ_rfp, ZtY = rff_full_gramian_symm_rfp(X, dX, W, b, Y, F, energy_chunk=3, force_chunk=2)
+        ZtZ_rfp, ZtY = full_gramian_rfp(X, dX, W, b, Y, F, energy_chunk=3, force_chunk=2)
 
         assert ZtZ_rfp.shape == (D * (D + 1) // 2,)
         assert ZtY.shape == (D,)
@@ -1487,10 +1511,17 @@ class TestRffFullGramianSymmRfp:
         Y = rng.normal(size=(N,))
         F = rng.normal(size=(N * ncoords,))
 
-        ZtZ_rfp, ZtY_rfp = rff_full_gramian_symm_rfp(
-            X, dX, W, b, Y, F, energy_chunk=3, force_chunk=2
+        ZtZ_rfp, ZtY_rfp = full_gramian_rfp(
+            X,
+            dX,
+            W,
+            b,
+            Y,
+            F,
+            energy_chunk=3,
+            force_chunk=2,
         )
-        ZtZ_full, ZtY_full = rff_full_gramian_symm(X, dX, W, b, Y, F, energy_chunk=3, force_chunk=2)
+        ZtZ_full, ZtY_full = full_gramian(X, dX, W, b, Y, F, energy_chunk=3, force_chunk=2)
 
         ZtZ_unpacked = rfp_to_full_np(ZtZ_rfp, D)
         np.testing.assert_allclose(ZtZ_unpacked, ZtZ_full, rtol=1e-12, atol=1e-12)
@@ -1507,11 +1538,18 @@ class TestRffFullGramianSymmRfp:
         Y = rng.normal(size=(N,))
         F = rng.normal(size=(N * ncoords,))
 
-        ref_rfp, ref_proj = rff_full_gramian_symm_rfp(
-            X, dX, W, b, Y, F, energy_chunk=1, force_chunk=1
+        ref_rfp, ref_proj = full_gramian_rfp(
+            X,
+            dX,
+            W,
+            b,
+            Y,
+            F,
+            energy_chunk=1,
+            force_chunk=1,
         )
-        r2, p2 = rff_full_gramian_symm_rfp(X, dX, W, b, Y, F, energy_chunk=5, force_chunk=3)
-        r3, p3 = rff_full_gramian_symm_rfp(X, dX, W, b, Y, F, energy_chunk=100, force_chunk=100)
+        r2, p2 = full_gramian_rfp(X, dX, W, b, Y, F, energy_chunk=5, force_chunk=3)
+        r3, p3 = full_gramian_rfp(X, dX, W, b, Y, F, energy_chunk=100, force_chunk=100)
 
         np.testing.assert_allclose(r2, ref_rfp, rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(p2, ref_proj, rtol=1e-12, atol=1e-12)
@@ -1548,7 +1586,7 @@ class TestRffFullElemental:
         nmol, natoms, rep_size, D, nel = 5, 3, 10, 20, 2
         X, dX, Q, W, b, ngrads = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        Z_full = rff_full_elemental(X, dX, Q, W, b)
+        Z_full = full_elemental(X, dX, Q, W, b)
 
         assert Z_full.shape == (nmol + ngrads, D)
         assert Z_full.dtype == np.float64
@@ -1559,8 +1597,8 @@ class TestRffFullElemental:
         nmol, natoms, rep_size, D, nel = 6, 3, 8, 15, 2
         X, dX, Q, W, b, _ngrads = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        Z_full = rff_full_elemental(X, dX, Q, W, b)
-        Z = rff_features_elemental(X, Q, W, b)
+        Z_full = full_elemental(X, dX, Q, W, b)
+        Z = features_elemental(X, Q, W, b)
 
         np.testing.assert_allclose(Z_full[:nmol], Z, rtol=1e-12, atol=1e-12)
 
@@ -1570,8 +1608,8 @@ class TestRffFullElemental:
         nmol, natoms, rep_size, D, nel = 4, 3, 8, 12, 2
         X, dX, Q, W, b, _ngrads = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        Z_full = rff_full_elemental(X, dX, Q, W, b)
-        G = rff_gradient_elemental(X, dX, Q, W, b)  # (D, ngrads)
+        Z_full = full_elemental(X, dX, Q, W, b)
+        G = gradient_elemental(X, dX, Q, W, b)  # (D, ngrads)
 
         np.testing.assert_allclose(Z_full[nmol:], G.T, rtol=1e-12, atol=1e-12)
 
@@ -1581,9 +1619,9 @@ class TestRffFullElemental:
         nmol, natoms, rep_size, D, nel = 8, 3, 8, 15, 2
         X, dX, Q, W, b, _ngrads = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        Z_full = rff_full_elemental(X, dX, Q, W, b)
-        Z = rff_features_elemental(X, Q, W, b)
-        G = rff_gradient_elemental(X, dX, Q, W, b)
+        Z_full = full_elemental(X, dX, Q, W, b)
+        Z = features_elemental(X, Q, W, b)
+        G = gradient_elemental(X, dX, Q, W, b)
 
         lhs = Z_full.T @ Z_full
         rhs = Z.T @ Z + G @ G.T
@@ -1616,7 +1654,7 @@ class TestRffGradientGramianElemental:
         nmol, natoms, rep_size, D, nel = 5, 3, 10, 20, 2
         X, dX, Q, W, b, F = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        GtG, GtF = rff_gradient_gramian_elemental(X, dX, Q, W, b, F, chunk_size=3)
+        GtG, GtF = gradient_gramian_elemental(X, dX, Q, W, b, F, chunk_size=3)
 
         assert GtG.shape == (D, D)
         assert GtF.shape == (D,)
@@ -1629,7 +1667,7 @@ class TestRffGradientGramianElemental:
         nmol, natoms, rep_size, D, nel = 8, 3, 10, 20, 2
         X, dX, Q, W, b, F = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        GtG, _ = rff_gradient_gramian_elemental(X, dX, Q, W, b, F, chunk_size=3)
+        GtG, _ = gradient_gramian_elemental(X, dX, Q, W, b, F, chunk_size=3)
 
         np.testing.assert_allclose(GtG, GtG.T, rtol=1e-14, atol=1e-14)
 
@@ -1639,8 +1677,8 @@ class TestRffGradientGramianElemental:
         nmol, natoms, rep_size, D, nel = 6, 3, 8, 15, 2
         X, dX, Q, W, b, F = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        GtG_cpp, GtF_cpp = rff_gradient_gramian_elemental(X, dX, Q, W, b, F, chunk_size=3)
-        G = rff_gradient_elemental(X, dX, Q, W, b)
+        GtG_cpp, GtF_cpp = gradient_gramian_elemental(X, dX, Q, W, b, F, chunk_size=3)
+        G = gradient_elemental(X, dX, Q, W, b)
         GtG_ref = G @ G.T
         GtF_ref = G @ F
 
@@ -1653,9 +1691,9 @@ class TestRffGradientGramianElemental:
         nmol, natoms, rep_size, D, nel = 10, 3, 8, 15, 2
         X, dX, Q, W, b, F = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        ref_g, ref_f = rff_gradient_gramian_elemental(X, dX, Q, W, b, F, chunk_size=1)
-        g2, f2 = rff_gradient_gramian_elemental(X, dX, Q, W, b, F, chunk_size=5)
-        g3, f3 = rff_gradient_gramian_elemental(X, dX, Q, W, b, F, chunk_size=1000)
+        ref_g, ref_f = gradient_gramian_elemental(X, dX, Q, W, b, F, chunk_size=1)
+        g2, f2 = gradient_gramian_elemental(X, dX, Q, W, b, F, chunk_size=5)
+        g3, f3 = gradient_gramian_elemental(X, dX, Q, W, b, F, chunk_size=1000)
 
         np.testing.assert_allclose(g2, ref_g, rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(f2, ref_f, rtol=1e-12, atol=1e-12)
@@ -1686,7 +1724,7 @@ class TestRffGramianElementalRfp:
         nmol, natoms, rep_size, D, nel = 10, 3, 10, 12, 2
         X, Q, W, b, Y = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        ZtZ_rfp, ZtY = rff_gramian_elemental_rfp(X, Q, W, b, Y, chunk_size=4)
+        ZtZ_rfp, ZtY = gramian_elemental_rfp(X, Q, W, b, Y, chunk_size=4)
 
         assert ZtZ_rfp.shape == (D * (D + 1) // 2,)
         assert ZtY.shape == (D,)
@@ -1699,8 +1737,8 @@ class TestRffGramianElementalRfp:
         nmol, natoms, rep_size, D, nel = 8, 3, 8, 10, 2
         X, Q, W, b, Y = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        ZtZ_rfp, ZtY_rfp = rff_gramian_elemental_rfp(X, Q, W, b, Y, chunk_size=3)
-        ZtZ_full, ZtY_full = rff_gramian_elemental(X, Q, W, b, Y, chunk_size=3)
+        ZtZ_rfp, ZtY_rfp = gramian_elemental_rfp(X, Q, W, b, Y, chunk_size=3)
+        ZtZ_full, ZtY_full = gramian_elemental(X, Q, W, b, Y, chunk_size=3)
 
         ZtZ_unpacked = rfp_to_full_np(ZtZ_rfp, D)
         np.testing.assert_allclose(ZtZ_unpacked, ZtZ_full, rtol=1e-12, atol=1e-12)
@@ -1712,9 +1750,9 @@ class TestRffGramianElementalRfp:
         nmol, natoms, rep_size, D, nel = 10, 3, 8, 10, 2
         X, Q, W, b, Y = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        ref_rfp, ref_proj = rff_gramian_elemental_rfp(X, Q, W, b, Y, chunk_size=1)
-        r2, p2 = rff_gramian_elemental_rfp(X, Q, W, b, Y, chunk_size=5)
-        r3, p3 = rff_gramian_elemental_rfp(X, Q, W, b, Y, chunk_size=1000)
+        ref_rfp, ref_proj = gramian_elemental_rfp(X, Q, W, b, Y, chunk_size=1)
+        r2, p2 = gramian_elemental_rfp(X, Q, W, b, Y, chunk_size=5)
+        r3, p3 = gramian_elemental_rfp(X, Q, W, b, Y, chunk_size=1000)
 
         np.testing.assert_allclose(r2, ref_rfp, rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(p2, ref_proj, rtol=1e-12, atol=1e-12)
@@ -1747,7 +1785,7 @@ class TestRffGradientGramianElementalRfp:
         nmol, natoms, rep_size, D, nel = 5, 3, 10, 12, 2
         X, dX, Q, W, b, F = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        GtG_rfp, GtF = rff_gradient_gramian_elemental_rfp(X, dX, Q, W, b, F, chunk_size=3)
+        GtG_rfp, GtF = gradient_gramian_elemental_rfp(X, dX, Q, W, b, F, chunk_size=3)
 
         assert GtG_rfp.shape == (D * (D + 1) // 2,)
         assert GtF.shape == (D,)
@@ -1760,8 +1798,8 @@ class TestRffGradientGramianElementalRfp:
         nmol, natoms, rep_size, D, nel = 6, 3, 8, 10, 2
         X, dX, Q, W, b, F = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        GtG_rfp, GtF_rfp = rff_gradient_gramian_elemental_rfp(X, dX, Q, W, b, F, chunk_size=3)
-        GtG_full, GtF_full = rff_gradient_gramian_elemental(X, dX, Q, W, b, F, chunk_size=3)
+        GtG_rfp, GtF_rfp = gradient_gramian_elemental_rfp(X, dX, Q, W, b, F, chunk_size=3)
+        GtG_full, GtF_full = gradient_gramian_elemental(X, dX, Q, W, b, F, chunk_size=3)
 
         GtG_unpacked = rfp_to_full_np(GtG_rfp, D)
         np.testing.assert_allclose(GtG_unpacked, GtG_full, rtol=1e-12, atol=1e-12)
@@ -1773,9 +1811,9 @@ class TestRffGradientGramianElementalRfp:
         nmol, natoms, rep_size, D, nel = 10, 3, 8, 10, 2
         X, dX, Q, W, b, F = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        ref_rfp, ref_f = rff_gradient_gramian_elemental_rfp(X, dX, Q, W, b, F, chunk_size=1)
-        r2, f2 = rff_gradient_gramian_elemental_rfp(X, dX, Q, W, b, F, chunk_size=5)
-        r3, f3 = rff_gradient_gramian_elemental_rfp(X, dX, Q, W, b, F, chunk_size=1000)
+        ref_rfp, ref_f = gradient_gramian_elemental_rfp(X, dX, Q, W, b, F, chunk_size=1)
+        r2, f2 = gradient_gramian_elemental_rfp(X, dX, Q, W, b, F, chunk_size=5)
+        r3, f3 = gradient_gramian_elemental_rfp(X, dX, Q, W, b, F, chunk_size=1000)
 
         np.testing.assert_allclose(r2, ref_rfp, rtol=1e-12, atol=1e-12)
         np.testing.assert_allclose(f2, ref_f, rtol=1e-12, atol=1e-12)
@@ -1809,8 +1847,16 @@ class TestRffFullGramianElementalRfp:
         nmol, natoms, rep_size, D, nel = 5, 3, 10, 12, 2
         X, dX, Q, W, b, Y, F = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        ZtZ_rfp, ZtY = rff_full_gramian_elemental_rfp(
-            X, dX, Q, W, b, Y, F, energy_chunk=3, force_chunk=2
+        ZtZ_rfp, ZtY = full_gramian_elemental_rfp(
+            X,
+            dX,
+            Q,
+            W,
+            b,
+            Y,
+            F,
+            energy_chunk=3,
+            force_chunk=2,
         )
 
         assert ZtZ_rfp.shape == (D * (D + 1) // 2,)
@@ -1824,11 +1870,27 @@ class TestRffFullGramianElementalRfp:
         nmol, natoms, rep_size, D, nel = 6, 3, 8, 10, 2
         X, dX, Q, W, b, Y, F = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        ZtZ_rfp, ZtY_rfp = rff_full_gramian_elemental_rfp(
-            X, dX, Q, W, b, Y, F, energy_chunk=3, force_chunk=2
+        ZtZ_rfp, ZtY_rfp = full_gramian_elemental_rfp(
+            X,
+            dX,
+            Q,
+            W,
+            b,
+            Y,
+            F,
+            energy_chunk=3,
+            force_chunk=2,
         )
-        ZtZ_full, ZtY_full = rff_full_gramian_elemental(
-            X, dX, Q, W, b, Y, F, energy_chunk=3, force_chunk=2
+        ZtZ_full, ZtY_full = full_gramian_elemental(
+            X,
+            dX,
+            Q,
+            W,
+            b,
+            Y,
+            F,
+            energy_chunk=3,
+            force_chunk=2,
         )
 
         ZtZ_unpacked = rfp_to_full_np(ZtZ_rfp, D)
@@ -1841,12 +1903,28 @@ class TestRffFullGramianElementalRfp:
         nmol, natoms, rep_size, D, nel = 8, 3, 8, 10, 2
         X, dX, Q, W, b, Y, F = self._make_data(rng, nmol, natoms, rep_size, D, nel)
 
-        ref_rfp, ref_proj = rff_full_gramian_elemental_rfp(
-            X, dX, Q, W, b, Y, F, energy_chunk=1, force_chunk=1
+        ref_rfp, ref_proj = full_gramian_elemental_rfp(
+            X,
+            dX,
+            Q,
+            W,
+            b,
+            Y,
+            F,
+            energy_chunk=1,
+            force_chunk=1,
         )
-        r2, p2 = rff_full_gramian_elemental_rfp(X, dX, Q, W, b, Y, F, energy_chunk=5, force_chunk=3)
-        r3, p3 = rff_full_gramian_elemental_rfp(
-            X, dX, Q, W, b, Y, F, energy_chunk=100, force_chunk=100
+        r2, p2 = full_gramian_elemental_rfp(X, dX, Q, W, b, Y, F, energy_chunk=5, force_chunk=3)
+        r3, p3 = full_gramian_elemental_rfp(
+            X,
+            dX,
+            Q,
+            W,
+            b,
+            Y,
+            F,
+            energy_chunk=100,
+            force_chunk=100,
         )
 
         np.testing.assert_allclose(r2, ref_rfp, rtol=1e-12, atol=1e-12)

@@ -27,11 +27,7 @@ import numpy as np
 from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
 from kernelforge.representations.fchl19 import generate_with_gradients
-from kernelforge._ext.kitchen_sinks import (
-    rff_features_elemental,
-    rff_gradient_elemental,
-    rff_gradient_gramian_elemental_rfp,
-)
+from kernelforge._ext.rff import features_elemental, gradient_elemental, gradient_gramian_elemental_rfp
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -140,7 +136,7 @@ def main():
     #    GtF     : 1D array, length D_rff
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    GtG_rfp, GtF = rff_gradient_gramian_elemental_rfp(X_tr, dX_tr, Q_tr, W, b, F_tr_flat)
+    GtG_rfp, GtF = gradient_gramian_elemental_rfp(X_tr, dX_tr, Q_tr, W, b, F_tr_flat)
     print(f"\n[2] Normal equations (force, RFP) built in {time.perf_counter() - t0:.3f}s")
     print(f"    GtG_rfp length={len(GtG_rfp)}  ({len(GtG_rfp) * 8 / 1024**2:.1f} MB)")
     assert len(GtG_rfp) == D_RFF * (D_RFF + 1) // 2
@@ -157,7 +153,7 @@ def main():
     # ------------------------------------------------------------------
     # 5. Training error  —  recompute G_tr^T @ w
     # ------------------------------------------------------------------
-    G_tr = rff_gradient_elemental(X_tr, dX_tr, Q_tr, W, b)  # (D_rff, N_train*naq)
+    G_tr = gradient_elemental(X_tr, dX_tr, Q_tr, W, b)  # (D_rff, N_train*naq)
     F_tr_pred_flat = G_tr.T @ w  # (N_train*naq,)
     train_mae = np.mean(np.abs(F_tr_pred_flat.reshape(N_TRAIN, naq) - F_tr))
     print(f"\n[4] Training MAE (force): {train_mae:.6f} kcal/(mol·Å)")
@@ -166,7 +162,7 @@ def main():
     # 6. Test prediction — forces via G^T @ w
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    G_te = rff_gradient_elemental(X_te, dX_te, Q_te, W, b)  # (D_rff, N_test*naq)
+    G_te = gradient_elemental(X_te, dX_te, Q_te, W, b)  # (D_rff, N_test*naq)
     F_te_pred = (G_te.T @ w).reshape(N_TEST, naq)
     print(f"\n[5] Force prediction in {time.perf_counter() - t0:.4f}s")
 
@@ -175,7 +171,7 @@ def main():
     #    The same weights w can predict energies (up to a constant offset)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    Z_te = rff_features_elemental(X_te, Q_te, W, b)  # (N_test, D_rff)
+    Z_te = features_elemental(X_te, Q_te, W, b)  # (N_test, D_rff)
     E_te_pred = Z_te @ w  # (N_test,)
     print(f"    Energy prediction in {time.perf_counter() - t0:.4f}s")
 

@@ -8,13 +8,13 @@ import numpy as np
 from numpy.typing import NDArray
 
 from kernelforge import linalg
-from kernelforge._ext.kitchen_sinks import (
-    rff_features,
-    rff_full,
-    rff_full_gramian_symm_rfp,
-    rff_gradient,
-    rff_gradient_gramian_symm_rfp,
-    rff_gramian_symm_rfp,
+from kernelforge._ext.rff import (
+    features,
+    full,
+    full_gramian_rfp,
+    gradient,
+    gradient_gramian_rfp,
+    gramian_rfp,
 )
 
 from .base import BaseModel, TrainingMode
@@ -102,10 +102,10 @@ class GlobalRFFModel(BaseModel):
             if energies is None:
                 msg = "energies must be provided for energy_only mode"
                 raise ValueError(msg)
-            ZtZ_rfp, ZtY = rff_gramian_symm_rfp(X, W, b, energies)
+            ZtZ_rfp, ZtY = gramian_rfp(X, W, b, energies)
             self._y_train = energies
             self._weights = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=self.l2)
-            Z_tr = rff_features(X, W, b)
+            Z_tr = features(X, W, b)
             self._y_pred_train = Z_tr @ self._weights
 
         elif mode == "force_only":
@@ -116,10 +116,10 @@ class GlobalRFFModel(BaseModel):
                 msg = "dX is None in force_only fit — internal error"
                 raise RuntimeError(msg)
             F_flat = forces.ravel()
-            GtG_rfp, GtF = rff_gradient_gramian_symm_rfp(X, dX, W, b, F_flat)
+            GtG_rfp, GtF = gradient_gramian_rfp(X, dX, W, b, F_flat)
             self._y_train = F_flat
             self._weights = linalg.solve_cholesky_rfp(GtG_rfp, GtF, l2=self.l2)
-            G_tr = rff_gradient(X, dX, W, b)  # (d_rff, N*D)
+            G_tr = gradient(X, dX, W, b)  # (d_rff, N*D)
             self._y_pred_train = G_tr.T @ self._weights
 
         else:  # energy_and_force
@@ -137,10 +137,10 @@ class GlobalRFFModel(BaseModel):
             # the gramian targets: rff_full @ w ≈ [-E; F].  Store y_train with the
             # same sign convention ([-E; F]) so training scores compare correctly.
             y_tr = np.concatenate([-energies, F_flat])
-            ZtZ_rfp, ZtY = rff_full_gramian_symm_rfp(X, dX, W, b, energies, F_flat)
+            ZtZ_rfp, ZtY = full_gramian_rfp(X, dX, W, b, energies, F_flat)
             self._y_train = y_tr
             self._weights = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=self.l2)
-            Z_full_tr = rff_full(X, dX, W, b)  # (N*(1+D), d_rff)
+            Z_full_tr = full(X, dX, W, b)  # (N*(1+D), d_rff)
             self._y_pred_train = Z_full_tr @ self._weights
 
     # ------------------------------------------------------------------
@@ -187,34 +187,34 @@ class GlobalRFFModel(BaseModel):
 
         if mode == "energy_only":
             if compute_energy:
-                E_pred = rff_features(X_te, W, b) @ w
+                E_pred = features(X_te, W, b) @ w
             if compute_forces:
                 if dX_te is None:
                     msg = "dX_te is None in predict — internal error"
                     raise RuntimeError(msg)
-                F_pred = -rff_gradient(X_te, dX_te, W, b).T @ w
+                F_pred = -gradient(X_te, dX_te, W, b).T @ w
 
         elif mode == "force_only":
             if dX_te is None:
                 msg = "dX_te is None in predict — internal error"
                 raise RuntimeError(msg)
             if compute_forces:
-                F_pred = rff_gradient(X_te, dX_te, W, b).T @ w
+                F_pred = gradient(X_te, dX_te, W, b).T @ w
             if compute_energy:
-                E_pred = rff_features(X_te, W, b) @ w
+                E_pred = features(X_te, W, b) @ w
 
         else:  # energy_and_force
             if compute_forces:
                 if dX_te is None:
                     msg = "dX_te is None in predict — internal error"
                     raise RuntimeError(msg)
-                y_pred = -rff_full(X_te, dX_te, W, b) @ w
+                y_pred = -full(X_te, dX_te, W, b) @ w
                 if compute_energy:
                     E_pred = y_pred[:n_test]
                 F_pred = -y_pred[n_test:]
             elif compute_energy:
-                # Match energy block of ``-rff_full(...) @ w``.
-                E_pred = -(rff_features(X_te, W, b) @ w)
+                # Match energy block of ``-full(...) @ w``.
+                E_pred = -(features(X_te, W, b) @ w)
 
         return E_pred, F_pred
 

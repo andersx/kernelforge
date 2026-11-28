@@ -75,19 +75,22 @@ static py::array_t<double> py_rff_features_elemental(
     double *LZptr = aligned_alloc_64(nmol * D);
     auto capsule = py::capsule(LZptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_features_elemental(
-        X_arr.data(),
-        Q_flat.data(),
-        sizes.data(),
-        W_arr.data(),
-        b_arr.data(),
-        nmol,
-        max_atoms,
-        rep_size,
-        nelements,
-        D,
-        LZptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_features_elemental(
+            X_arr.data(),
+            Q_flat.data(),
+            sizes.data(),
+            W_arr.data(),
+            b_arr.data(),
+            nmol,
+            max_atoms,
+            rep_size,
+            nelements,
+            D,
+            LZptr
+        );
+    }
 
     return py::array_t<double>(
         {static_cast<py::ssize_t>(nmol), static_cast<py::ssize_t>(D)},
@@ -134,21 +137,24 @@ static py::array_t<double> py_rff_gradient_elemental(
     double *Gptr = aligned_alloc_64(D * ngrads);
     auto capsule = py::capsule(Gptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_gradient_elemental(
-        X_arr.data(),
-        dX_arr.data(),
-        Q_flat.data(),
-        sizes.data(),
-        W_arr.data(),
-        b_arr.data(),
-        nmol,
-        max_atoms,
-        rep_size,
-        nelements,
-        D,
-        ngrads,
-        Gptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_gradient_elemental(
+            X_arr.data(),
+            dX_arr.data(),
+            Q_flat.data(),
+            sizes.data(),
+            W_arr.data(),
+            b_arr.data(),
+            nmol,
+            max_atoms,
+            rep_size,
+            nelements,
+            D,
+            ngrads,
+            Gptr
+        );
+    }
 
     return py::array_t<double>(
         {static_cast<py::ssize_t>(D), static_cast<py::ssize_t>(ngrads)},
@@ -197,21 +203,24 @@ static py::array_t<double> py_rff_full_elemental(
     double *Zptr = aligned_alloc_64(total_rows * D);
     auto capsule = py::capsule(Zptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_full_elemental(
-        X_arr.data(),
-        dX_arr.data(),
-        Q_flat.data(),
-        sizes.data(),
-        W_arr.data(),
-        b_arr.data(),
-        nmol,
-        max_atoms,
-        rep_size,
-        nelements,
-        D,
-        ngrads,
-        Zptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_full_elemental(
+            X_arr.data(),
+            dX_arr.data(),
+            Q_flat.data(),
+            sizes.data(),
+            W_arr.data(),
+            b_arr.data(),
+            nmol,
+            max_atoms,
+            rep_size,
+            nelements,
+            D,
+            ngrads,
+            Zptr
+        );
+    }
 
     return py::array_t<double>(
         {static_cast<py::ssize_t>(total_rows), static_cast<py::ssize_t>(D)},
@@ -254,22 +263,25 @@ static py::tuple py_rff_gramian_elemental(
     auto cap_gram = py::capsule(ZtZ_ptr, [](void *p) { aligned_free_64(p); });
     auto cap_proj = py::capsule(ZtY_ptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_gramian_elemental(
-        X_arr.data(),
-        Q_flat.data(),
-        sizes.data(),
-        W_arr.data(),
-        b_arr.data(),
-        Y_arr.data(),
-        nmol,
-        max_atoms,
-        rep_size,
-        nelements,
-        D,
-        chunk_size,
-        ZtZ_ptr,
-        ZtY_ptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_gramian_elemental(
+            X_arr.data(),
+            Q_flat.data(),
+            sizes.data(),
+            W_arr.data(),
+            b_arr.data(),
+            Y_arr.data(),
+            nmol,
+            max_atoms,
+            rep_size,
+            nelements,
+            D,
+            chunk_size,
+            ZtZ_ptr,
+            ZtY_ptr
+        );
+    }
 
     auto ZtZ_out = py::array_t<double>(
         {static_cast<py::ssize_t>(D), static_cast<py::ssize_t>(D)},
@@ -328,23 +340,26 @@ static py::tuple py_rff_gradient_gramian_elemental(
     auto cap_gram = py::capsule(GtG_ptr, [](void *p) { aligned_free_64(p); });
     auto cap_proj = py::capsule(GtF_ptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_gradient_gramian_elemental(
-        X_arr.data(),
-        dX_arr.data(),
-        Q_flat.data(),
-        sizes.data(),
-        W_arr.data(),
-        b_arr.data(),
-        F_arr.data(),
-        nmol,
-        max_atoms,
-        rep_size,
-        nelements,
-        D,
-        chunk_size,
-        GtG_ptr,
-        GtF_ptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_gradient_gramian_elemental(
+            X_arr.data(),
+            dX_arr.data(),
+            Q_flat.data(),
+            sizes.data(),
+            W_arr.data(),
+            b_arr.data(),
+            F_arr.data(),
+            nmol,
+            max_atoms,
+            rep_size,
+            nelements,
+            D,
+            chunk_size,
+            GtG_ptr,
+            GtF_ptr
+        );
+    }
 
     auto GtG_out = py::array_t<double>(
         {static_cast<py::ssize_t>(D), static_cast<py::ssize_t>(D)},
@@ -407,25 +422,28 @@ static py::tuple py_rff_full_gramian_elemental(
     auto cap_gram = py::capsule(ZtZ_ptr, [](void *p) { aligned_free_64(p); });
     auto cap_proj = py::capsule(ZtY_ptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_full_gramian_elemental(
-        X_arr.data(),
-        dX_arr.data(),
-        Q_flat.data(),
-        sizes.data(),
-        W_arr.data(),
-        b_arr.data(),
-        Y_arr.data(),
-        F_arr.data(),
-        nmol,
-        max_atoms,
-        rep_size,
-        nelements,
-        D,
-        energy_chunk,
-        force_chunk,
-        ZtZ_ptr,
-        ZtY_ptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_full_gramian_elemental(
+            X_arr.data(),
+            dX_arr.data(),
+            Q_flat.data(),
+            sizes.data(),
+            W_arr.data(),
+            b_arr.data(),
+            Y_arr.data(),
+            F_arr.data(),
+            nmol,
+            max_atoms,
+            rep_size,
+            nelements,
+            D,
+            energy_chunk,
+            force_chunk,
+            ZtZ_ptr,
+            ZtY_ptr
+        );
+    }
 
     auto ZtZ_out = py::array_t<double>(
         {static_cast<py::ssize_t>(D), static_cast<py::ssize_t>(D)},
@@ -478,22 +496,25 @@ static py::tuple py_rff_gramian_elemental_rfp(
     auto cap_rfp = py::capsule(ZtZ_rfp_ptr, [](void *p) { aligned_free_64(p); });
     auto cap_proj = py::capsule(ZtY_ptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_gramian_elemental_rfp(
-        X_arr.data(),
-        Q_flat.data(),
-        sizes.data(),
-        W_arr.data(),
-        b_arr.data(),
-        Y_arr.data(),
-        nmol,
-        max_atoms,
-        rep_size,
-        nelements,
-        D,
-        chunk_size,
-        ZtZ_rfp_ptr,
-        ZtY_ptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_gramian_elemental_rfp(
+            X_arr.data(),
+            Q_flat.data(),
+            sizes.data(),
+            W_arr.data(),
+            b_arr.data(),
+            Y_arr.data(),
+            nmol,
+            max_atoms,
+            rep_size,
+            nelements,
+            D,
+            chunk_size,
+            ZtZ_rfp_ptr,
+            ZtY_ptr
+        );
+    }
 
     auto ZtZ_rfp_out = py::array_t<double>(
         {static_cast<py::ssize_t>(nt)},
@@ -553,23 +574,26 @@ static py::tuple py_rff_gradient_gramian_elemental_rfp(
     auto cap_rfp = py::capsule(GtG_rfp_ptr, [](void *p) { aligned_free_64(p); });
     auto cap_proj = py::capsule(GtF_ptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_gradient_gramian_elemental_rfp(
-        X_arr.data(),
-        dX_arr.data(),
-        Q_flat.data(),
-        sizes.data(),
-        W_arr.data(),
-        b_arr.data(),
-        F_arr.data(),
-        nmol,
-        max_atoms,
-        rep_size,
-        nelements,
-        D,
-        chunk_size,
-        GtG_rfp_ptr,
-        GtF_ptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_gradient_gramian_elemental_rfp(
+            X_arr.data(),
+            dX_arr.data(),
+            Q_flat.data(),
+            sizes.data(),
+            W_arr.data(),
+            b_arr.data(),
+            F_arr.data(),
+            nmol,
+            max_atoms,
+            rep_size,
+            nelements,
+            D,
+            chunk_size,
+            GtG_rfp_ptr,
+            GtF_ptr
+        );
+    }
 
     auto GtG_rfp_out = py::array_t<double>(
         {static_cast<py::ssize_t>(nt)},
@@ -633,25 +657,28 @@ static py::tuple py_rff_full_gramian_elemental_rfp(
     auto cap_rfp = py::capsule(ZtZ_rfp_ptr, [](void *p) { aligned_free_64(p); });
     auto cap_proj = py::capsule(ZtY_ptr, [](void *p) { aligned_free_64(p); });
 
-    kf::rff::rff_full_gramian_elemental_rfp(
-        X_arr.data(),
-        dX_arr.data(),
-        Q_flat.data(),
-        sizes.data(),
-        W_arr.data(),
-        b_arr.data(),
-        Y_arr.data(),
-        F_arr.data(),
-        nmol,
-        max_atoms,
-        rep_size,
-        nelements,
-        D,
-        energy_chunk,
-        force_chunk,
-        ZtZ_rfp_ptr,
-        ZtY_ptr
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::rff::rff_full_gramian_elemental_rfp(
+            X_arr.data(),
+            dX_arr.data(),
+            Q_flat.data(),
+            sizes.data(),
+            W_arr.data(),
+            b_arr.data(),
+            Y_arr.data(),
+            F_arr.data(),
+            nmol,
+            max_atoms,
+            rep_size,
+            nelements,
+            D,
+            energy_chunk,
+            force_chunk,
+            ZtZ_rfp_ptr,
+            ZtY_ptr
+        );
+    }
 
     auto ZtZ_rfp_out = py::array_t<double>(
         {static_cast<py::ssize_t>(nt)},
@@ -674,262 +701,278 @@ static py::tuple py_rff_full_gramian_elemental_rfp(
 
 void register_rff_elemental(py::module_ &m) {
     m.def(
-        "rff_features_elemental",
+        "features_elemental",
         &py_rff_features_elemental,
-        R"doc(
-Compute element-stratified Random Fourier Features with per-molecule summation.
+        py::arg("X"),
+        py::arg("element_idx"),
+        py::arg("W"),
+        py::arg("b"),
+        R"pbdoc(
+Per-element random Fourier features summed over atoms.
 
 Parameters
 ----------
-X : ndarray, shape (nmol, max_atoms, rep_size)
-Q : list of ndarray[int]
-W : ndarray, shape (nelements, rep_size, D)
-b : ndarray, shape (nelements, D)
+X : ndarray, shape (n_mol, max_atoms, rep_size)
+element_idx : list of ndarray, each (n_atoms_i,), int32
+    0-based element index of every atom (position of its Z in ``elements``).
+W : ndarray, shape (n_elements, rep_size, D)
+b : ndarray, shape (n_elements, D)
 
 Returns
 -------
-LZ : ndarray, shape (nmol, D)
-)doc",
-        py::arg("X"),
-        py::arg("Q"),
-        py::arg("W"),
-        py::arg("b")
+Phi : ndarray, shape (n_mol, D)
+)pbdoc"
     );
 
     m.def(
-        "rff_gradient_elemental",
+        "gradient_elemental",
         &py_rff_gradient_elemental,
-        R"doc(
-Compute gradient of element-stratified RFF features w.r.t. atomic coordinates.
+        py::arg("X"),
+        py::arg("dX"),
+        py::arg("element_idx"),
+        py::arg("W"),
+        py::arg("b"),
+        R"pbdoc(
+Jacobian of the elemental features with respect to the coordinates.
 
 Parameters
 ----------
-X : ndarray, shape (nmol, max_atoms, rep_size)
-dX : ndarray, shape (nmol, max_atoms, rep_size, max_atoms, 3)
-Q : list of ndarray[int]
-W : ndarray, shape (nelements, rep_size, D)
-b : ndarray, shape (nelements, D)
+X : ndarray, shape (n_mol, max_atoms, rep_size)
+element_idx : list of ndarray, each (n_atoms_i,), int32
+    0-based element index of every atom (position of its Z in ``elements``).
+W : ndarray, shape (n_elements, rep_size, D)
+b : ndarray, shape (n_elements, D)
+dX : ndarray, shape (n_mol, max_atoms, rep_size, max_atoms, 3)
 
 Returns
 -------
-G : ndarray, shape (D, ngrads)  where ngrads = 3 * sum(sizes)
-)doc",
-        py::arg("X"),
-        py::arg("dX"),
-        py::arg("Q"),
-        py::arg("W"),
-        py::arg("b")
+G : ndarray, shape (D, 3 sum(n_atoms))
+)pbdoc"
     );
 
     m.def(
-        "rff_full_elemental",
+        "full_elemental",
         &py_rff_full_elemental,
-        R"doc(
-Compute combined energy+force elemental RFF feature matrix (stacked).
-
-Z_full[0:nmol, :]           = rff_features_elemental(...)    (nmol, D)
-Z_full[nmol:nmol+ngrads, :] = rff_gradient_elemental(...).T  (ngrads, D)
+        py::arg("X"),
+        py::arg("dX"),
+        py::arg("element_idx"),
+        py::arg("W"),
+        py::arg("b"),
+        R"pbdoc(
+Stacked elemental features and Jacobians.
 
 Parameters
 ----------
-X : ndarray, shape (nmol, max_atoms, rep_size)
-dX : ndarray, shape (nmol, max_atoms, rep_size, max_atoms, 3)
-Q : list of ndarray[int]
-W : ndarray, shape (nelements, rep_size, D)
-b : ndarray, shape (nelements, D)
+X : ndarray, shape (n_mol, max_atoms, rep_size)
+element_idx : list of ndarray, each (n_atoms_i,), int32
+    0-based element index of every atom (position of its Z in ``elements``).
+W : ndarray, shape (n_elements, rep_size, D)
+b : ndarray, shape (n_elements, D)
+dX : ndarray, shape (n_mol, max_atoms, rep_size, max_atoms, 3)
 
 Returns
 -------
-Z_full : ndarray, shape (nmol + ngrads, D)
-)doc",
-        py::arg("X"),
-        py::arg("dX"),
-        py::arg("Q"),
-        py::arg("W"),
-        py::arg("b")
+Phi_full : ndarray, shape (n_mol + 3 sum(n_atoms), D)
+)pbdoc"
     );
 
     m.def(
-        "rff_gramian_elemental",
+        "gramian_elemental",
         &py_rff_gramian_elemental,
-        R"doc(
-Compute chunked Gramian for energy-only elemental RFF training.
+        py::arg("X"),
+        py::arg("element_idx"),
+        py::arg("W"),
+        py::arg("b"),
+        py::arg("Y"),
+        py::kw_only(),
+        py::arg("chunk_size") = 8192,
+        R"pbdoc(
+Normal equations for energies (elemental features).
 
 Parameters
 ----------
-X : ndarray, shape (nmol, max_atoms, rep_size)
-Q : list of ndarray[int]
-W : ndarray, shape (nelements, rep_size, D)
-b : ndarray, shape (nelements, D)
-Y : ndarray, shape (nmol,)
+X : ndarray, shape (n_mol, max_atoms, rep_size)
+element_idx : list of ndarray, each (n_atoms_i,), int32
+    0-based element index of every atom (position of its Z in ``elements``).
+W : ndarray, shape (n_elements, rep_size, D)
+b : ndarray, shape (n_elements, D)
+Y : ndarray, shape (n_mol,)
 chunk_size : int
+    Rows per GEMM chunk (memory/speed trade-off).
 
 Returns
 -------
 ZtZ : ndarray, shape (D, D)
 ZtY : ndarray, shape (D,)
-)doc",
-        py::arg("X"),
-        py::arg("Q"),
-        py::arg("W"),
-        py::arg("b"),
-        py::arg("Y"),
-        py::arg("chunk_size") = 8192
+)pbdoc"
     );
 
     m.def(
-        "rff_gradient_gramian_elemental",
+        "gradient_gramian_elemental",
         &py_rff_gradient_gramian_elemental,
-        R"doc(
-Compute chunked Gramian for force-only elemental RFF training.
+        py::arg("X"),
+        py::arg("dX"),
+        py::arg("element_idx"),
+        py::arg("W"),
+        py::arg("b"),
+        py::arg("F"),
+        py::kw_only(),
+        py::arg("chunk_size") = 256,
+        R"pbdoc(
+Normal equations for forces (elemental features).
 
 Parameters
 ----------
-X : ndarray, shape (nmol, max_atoms, rep_size)
-dX : ndarray, shape (nmol, max_atoms, rep_size, max_atoms, 3)
-Q : list of ndarray[int]
-W : ndarray, shape (nelements, rep_size, D)
-b : ndarray, shape (nelements, D)
-F : ndarray, shape (ngrads,)
+X : ndarray, shape (n_mol, max_atoms, rep_size)
+element_idx : list of ndarray, each (n_atoms_i,), int32
+    0-based element index of every atom (position of its Z in ``elements``).
+W : ndarray, shape (n_elements, rep_size, D)
+b : ndarray, shape (n_elements, D)
+dX : ndarray, shape (n_mol, max_atoms, rep_size, max_atoms, 3)
+F : ndarray, shape (3 sum(n_atoms),)
 chunk_size : int
+    Rows per GEMM chunk (memory/speed trade-off).
 
 Returns
 -------
 GtG : ndarray, shape (D, D)
 GtF : ndarray, shape (D,)
-)doc",
-        py::arg("X"),
-        py::arg("dX"),
-        py::arg("Q"),
-        py::arg("W"),
-        py::arg("b"),
-        py::arg("F"),
-        py::arg("chunk_size") = 256
+)pbdoc"
     );
 
     m.def(
-        "rff_full_gramian_elemental",
+        "full_gramian_elemental",
         &py_rff_full_gramian_elemental,
-        R"doc(
-Compute chunked Gramian for energy+force elemental RFF training.
-
-Parameters
-----------
-X : ndarray, shape (nmol, max_atoms, rep_size)
-dX : ndarray, shape (nmol, max_atoms, rep_size, max_atoms, 3)
-Q : list of ndarray[int]
-W : ndarray, shape (nelements, rep_size, D)
-b : ndarray, shape (nelements, D)
-Y : ndarray, shape (nmol,)
-F : ndarray, shape (ngrads,)
-energy_chunk : int
-force_chunk : int
-
-Returns
--------
-ZtZ : ndarray, shape (D, D)
-ZtY : ndarray, shape (D,)
-)doc",
         py::arg("X"),
         py::arg("dX"),
-        py::arg("Q"),
+        py::arg("element_idx"),
         py::arg("W"),
         py::arg("b"),
         py::arg("Y"),
         py::arg("F"),
+        py::kw_only(),
         py::arg("energy_chunk") = 8192,
-        py::arg("force_chunk") = 256
+        py::arg("force_chunk") = 256,
+        R"pbdoc(
+Normal equations for joint energy + force training (elemental features).
+
+Parameters
+----------
+X : ndarray, shape (n_mol, max_atoms, rep_size)
+element_idx : list of ndarray, each (n_atoms_i,), int32
+    0-based element index of every atom (position of its Z in ``elements``).
+W : ndarray, shape (n_elements, rep_size, D)
+b : ndarray, shape (n_elements, D)
+dX : ndarray, shape (n_mol, max_atoms, rep_size, max_atoms, 3)
+Y : ndarray, shape (n_mol,)
+F : ndarray, shape (3 sum(n_atoms),)
+energy_chunk, force_chunk : int
+    Rows per GEMM chunk for the energy / force parts.
+
+Returns
+-------
+A : ndarray, shape (D, D)
+rhs : ndarray, shape (D,)
+)pbdoc"
     );
 
     m.def(
-        "rff_gramian_elemental_rfp",
+        "gramian_elemental_rfp",
         &py_rff_gramian_elemental_rfp,
-        R"doc(
-Compute chunked Gramian for energy-only elemental RFF training, RFP-packed output.
-
-Parameters
-----------
-X : ndarray, shape (nmol, max_atoms, rep_size)
-Q : list of ndarray[int]
-W : ndarray, shape (nelements, rep_size, D)
-b : ndarray, shape (nelements, D)
-Y : ndarray, shape (nmol,)
-chunk_size : int
-
-Returns
--------
-ZtZ_rfp : ndarray, shape (D*(D+1)//2,)
-ZtY : ndarray, shape (D,)
-)doc",
         py::arg("X"),
-        py::arg("Q"),
+        py::arg("element_idx"),
         py::arg("W"),
         py::arg("b"),
         py::arg("Y"),
-        py::arg("chunk_size") = 8192
+        py::kw_only(),
+        py::arg("chunk_size") = 8192,
+        R"pbdoc(
+``gramian_elemental`` with the matrix in RFP packed storage.
+
+Parameters
+----------
+X : ndarray, shape (n_mol, max_atoms, rep_size)
+element_idx : list of ndarray, each (n_atoms_i,), int32
+    0-based element index of every atom (position of its Z in ``elements``).
+W : ndarray, shape (n_elements, rep_size, D)
+b : ndarray, shape (n_elements, D)
+Y : ndarray, shape (n_mol,)
+chunk_size : int
+    Rows per GEMM chunk (memory/speed trade-off).
+
+Returns
+-------
+ZtZ_rfp : ndarray, shape (D (D + 1) / 2,)
+ZtY : ndarray, shape (D,)
+)pbdoc"
     );
 
     m.def(
-        "rff_gradient_gramian_elemental_rfp",
+        "gradient_gramian_elemental_rfp",
         &py_rff_gradient_gramian_elemental_rfp,
-        R"doc(
-Compute chunked Gramian for force-only elemental RFF training, RFP-packed output.
-
-Parameters
-----------
-X : ndarray, shape (nmol, max_atoms, rep_size)
-dX : ndarray, shape (nmol, max_atoms, rep_size, max_atoms, 3)
-Q : list of ndarray[int]
-W : ndarray, shape (nelements, rep_size, D)
-b : ndarray, shape (nelements, D)
-F : ndarray, shape (ngrads,)
-chunk_size : int
-
-Returns
--------
-GtG_rfp : ndarray, shape (D*(D+1)//2,)
-GtF : ndarray, shape (D,)
-)doc",
         py::arg("X"),
         py::arg("dX"),
-        py::arg("Q"),
+        py::arg("element_idx"),
         py::arg("W"),
         py::arg("b"),
         py::arg("F"),
-        py::arg("chunk_size") = 256
-    );
-
-    m.def(
-        "rff_full_gramian_elemental_rfp",
-        &py_rff_full_gramian_elemental_rfp,
-        R"doc(
-Compute chunked Gramian for energy+force elemental RFF training, RFP-packed output.
+        py::kw_only(),
+        py::arg("chunk_size") = 256,
+        R"pbdoc(
+``gradient_gramian_elemental`` with the matrix in RFP packed storage.
 
 Parameters
 ----------
-X : ndarray, shape (nmol, max_atoms, rep_size)
-dX : ndarray, shape (nmol, max_atoms, rep_size, max_atoms, 3)
-Q : list of ndarray[int]
-W : ndarray, shape (nelements, rep_size, D)
-b : ndarray, shape (nelements, D)
-Y : ndarray, shape (nmol,)
-F : ndarray, shape (ngrads,)
-energy_chunk : int
-force_chunk : int
+X : ndarray, shape (n_mol, max_atoms, rep_size)
+element_idx : list of ndarray, each (n_atoms_i,), int32
+    0-based element index of every atom (position of its Z in ``elements``).
+W : ndarray, shape (n_elements, rep_size, D)
+b : ndarray, shape (n_elements, D)
+dX : ndarray, shape (n_mol, max_atoms, rep_size, max_atoms, 3)
+F : ndarray, shape (3 sum(n_atoms),)
+chunk_size : int
+    Rows per GEMM chunk (memory/speed trade-off).
 
 Returns
 -------
-ZtZ_rfp : ndarray, shape (D*(D+1)//2,)
-ZtY : ndarray, shape (D,)
-)doc",
+GtG_rfp : ndarray, shape (D (D + 1) / 2,)
+GtF : ndarray, shape (D,)
+)pbdoc"
+    );
+
+    m.def(
+        "full_gramian_elemental_rfp",
+        &py_rff_full_gramian_elemental_rfp,
         py::arg("X"),
         py::arg("dX"),
-        py::arg("Q"),
+        py::arg("element_idx"),
         py::arg("W"),
         py::arg("b"),
         py::arg("Y"),
         py::arg("F"),
+        py::kw_only(),
         py::arg("energy_chunk") = 8192,
-        py::arg("force_chunk") = 256
+        py::arg("force_chunk") = 256,
+        R"pbdoc(
+``full_gramian_elemental`` with the matrix in RFP packed storage.
+
+Parameters
+----------
+X : ndarray, shape (n_mol, max_atoms, rep_size)
+element_idx : list of ndarray, each (n_atoms_i,), int32
+    0-based element index of every atom (position of its Z in ``elements``).
+W : ndarray, shape (n_elements, rep_size, D)
+b : ndarray, shape (n_elements, D)
+dX : ndarray, shape (n_mol, max_atoms, rep_size, max_atoms, 3)
+Y : ndarray, shape (n_mol,)
+F : ndarray, shape (3 sum(n_atoms),)
+energy_chunk, force_chunk : int
+    Rows per GEMM chunk for the energy / force parts.
+
+Returns
+-------
+A_rfp : ndarray, shape (D (D + 1) / 2,)
+rhs : ndarray, shape (D,)
+)pbdoc"
     );
 }

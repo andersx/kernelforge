@@ -10,25 +10,25 @@ from typing import Any, TypedDict
 import numpy as np
 from numpy.typing import NDArray
 
-from kernelforge._ext.kitchen_sinks import (
-    rff_features,
-    rff_features_elemental,
-    rff_full,
-    rff_full_elemental,
-    rff_full_gramian_elemental,
-    rff_full_gramian_elemental_rfp,
-    rff_full_gramian_symm,
-    rff_full_gramian_symm_rfp,
-    rff_gradient,
-    rff_gradient_elemental,
-    rff_gradient_gramian_elemental,
-    rff_gradient_gramian_elemental_rfp,
-    rff_gradient_gramian_symm,
-    rff_gradient_gramian_symm_rfp,
-    rff_gramian_elemental,
-    rff_gramian_elemental_rfp,
-    rff_gramian_symm,
-    rff_gramian_symm_rfp,
+from kernelforge._ext.rff import (
+    features,
+    features_elemental,
+    full,
+    full_elemental,
+    full_gramian,
+    full_gramian_elemental,
+    full_gramian_elemental_rfp,
+    full_gramian_rfp,
+    gradient,
+    gradient_elemental,
+    gradient_gramian,
+    gradient_gramian_elemental,
+    gradient_gramian_elemental_rfp,
+    gradient_gramian_rfp,
+    gramian,
+    gramian_elemental,
+    gramian_elemental_rfp,
+    gramian_rfp,
 )
 from kernelforge.kernels import fchl18 as fchl18_kernel
 from kernelforge.kernels import global_ as global_kernels
@@ -1603,7 +1603,7 @@ def benchmark_rff_features() -> tuple[float, str]:
     X, W, b, rep_size = inputs["X"], inputs["W"], inputs["b"], inputs["rep_size"]
 
     start = time.perf_counter()
-    _ = rff_features(X, W, b)
+    _ = features(X, W, b)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"rff::rff_features (N={n}, rep_size={rep_size}, D={D}, Ethanol)"
@@ -1618,7 +1618,7 @@ def benchmark_rff_gradient() -> tuple[float, str]:
     rep_size, n_atoms = inputs["rep_size"], inputs["n_atoms"]
 
     start = time.perf_counter()
-    _ = rff_gradient(X, dX, W, b)
+    _ = gradient(X, dX, W, b)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -1636,7 +1636,7 @@ def benchmark_rff_gramian_symm() -> tuple[float, str]:
     Y = np.random.default_rng(42).standard_normal(n)
 
     start = time.perf_counter()
-    _ = rff_gramian_symm(X, W, b, Y)
+    _ = gramian(X, W, b, Y)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"rff::rff_gramian_symm (N={n}, rep_size={rep_size}, D={D}, Ethanol)"
@@ -1654,7 +1654,7 @@ def benchmark_rff_full_gramian_symm() -> tuple[float, str]:
     F = rng.standard_normal(n * ncoords)
 
     start = time.perf_counter()
-    _ = rff_full_gramian_symm(X, dX, W, b, Y, F)
+    _ = full_gramian(X, dX, W, b, Y, F)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -1673,7 +1673,7 @@ def benchmark_rff_full() -> tuple[float, str]:
     rep_size, n_atoms = inputs["rep_size"], inputs["n_atoms"]
 
     start = time.perf_counter()
-    _ = rff_full(X, dX, W, b)
+    _ = full(X, dX, W, b)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -1692,7 +1692,7 @@ def benchmark_rff_gradient_gramian_symm() -> tuple[float, str]:
     F = np.random.default_rng(42).standard_normal(n * ncoords)
 
     start = time.perf_counter()
-    _ = rff_gradient_gramian_symm(X, dX, W, b, F)
+    _ = gradient_gramian(X, dX, W, b, F)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -1711,7 +1711,7 @@ def benchmark_rff_gramian_symm_rfp() -> tuple[float, str]:
     Y = np.random.default_rng(42).standard_normal(n)
 
     start = time.perf_counter()
-    _ = rff_gramian_symm_rfp(X, W, b, Y)
+    _ = gramian_rfp(X, W, b, Y)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"rff::rff_gramian_symm_rfp (N={n}, rep_size={rep_size}, D={D}, Ethanol)"
@@ -1727,7 +1727,7 @@ def benchmark_rff_gradient_gramian_symm_rfp() -> tuple[float, str]:
     F = np.random.default_rng(42).standard_normal(n * ncoords)
 
     start = time.perf_counter()
-    _ = rff_gradient_gramian_symm_rfp(X, dX, W, b, F)
+    _ = gradient_gramian_rfp(X, dX, W, b, F)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -1749,7 +1749,7 @@ def benchmark_rff_full_gramian_symm_rfp() -> tuple[float, str]:
     F = rng.standard_normal(n * ncoords)
 
     start = time.perf_counter()
-    _ = rff_full_gramian_symm_rfp(X, dX, W, b, Y, F)
+    _ = full_gramian_rfp(X, dX, W, b, Y, F)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -1805,7 +1805,7 @@ def benchmark_rff_features_elemental() -> tuple[float, str]:
     X, Q, W, b = inputs["X"], inputs["Q"], inputs["W"], inputs["b"]
 
     start = time.perf_counter()
-    _ = rff_features_elemental(X, Q, W, b)
+    _ = features_elemental(X, Q, W, b)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"rff::rff_features_elemental (N={n_mols}, D={D}, QM7b-like)"
@@ -1819,7 +1819,7 @@ def benchmark_rff_gradient_elemental() -> tuple[float, str]:
     X, Q, W, b, dX = inputs["X"], inputs["Q"], inputs["W"], inputs["b"], inputs["dX"]
 
     start = time.perf_counter()
-    _ = rff_gradient_elemental(X, dX, Q, W, b)
+    _ = gradient_elemental(X, dX, Q, W, b)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"rff::rff_gradient_elemental (N={n_mols}, D={D}, QM7b-like)"
@@ -1835,7 +1835,7 @@ def benchmark_rff_gramian_elemental() -> tuple[float, str]:
     Y = np.random.default_rng(42).standard_normal(n_mols_actual)
 
     start = time.perf_counter()
-    _ = rff_gramian_elemental(X, Q, W, b, Y)
+    _ = gramian_elemental(X, Q, W, b, Y)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"rff::rff_gramian_elemental (N={n_mols}, D={D}, QM7b-like)"
@@ -1855,7 +1855,7 @@ def benchmark_rff_full_gramian_elemental() -> tuple[float, str]:
     F = rng.standard_normal(ngrads)
 
     start = time.perf_counter()
-    _ = rff_full_gramian_elemental(X, dX, Q, W, b, Y, F)
+    _ = full_gramian_elemental(X, dX, Q, W, b, Y, F)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"rff::rff_full_gramian_elemental (N={n_mols}, D={D}, QM7b-like)"
@@ -1869,7 +1869,7 @@ def benchmark_rff_full_elemental() -> tuple[float, str]:
     X, Q, W, b, dX = inputs["X"], inputs["Q"], inputs["W"], inputs["b"], inputs["dX"]
 
     start = time.perf_counter()
-    _ = rff_full_elemental(X, dX, Q, W, b)
+    _ = full_elemental(X, dX, Q, W, b)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"rff::rff_full_elemental (N={n_mols}, D={D}, QM7b-like)"
@@ -1886,7 +1886,7 @@ def benchmark_rff_gradient_gramian_elemental() -> tuple[float, str]:
     F = rng.standard_normal(ngrads)
 
     start = time.perf_counter()
-    _ = rff_gradient_gramian_elemental(X, dX, Q, W, b, F)
+    _ = gradient_gramian_elemental(X, dX, Q, W, b, F)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"rff::rff_gradient_gramian_elemental (N={n_mols}, D={D}, QM7b-like)"
@@ -1902,7 +1902,7 @@ def benchmark_rff_gramian_elemental_rfp() -> tuple[float, str]:
     Y = np.random.default_rng(42).standard_normal(n_mols_actual)
 
     start = time.perf_counter()
-    _ = rff_gramian_elemental_rfp(X, Q, W, b, Y)
+    _ = gramian_elemental_rfp(X, Q, W, b, Y)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"rff::rff_gramian_elemental_rfp (N={n_mols}, D={D}, QM7b-like)"
@@ -1919,7 +1919,7 @@ def benchmark_rff_gradient_gramian_elemental_rfp() -> tuple[float, str]:
     F = rng.standard_normal(ngrads)
 
     start = time.perf_counter()
-    _ = rff_gradient_gramian_elemental_rfp(X, dX, Q, W, b, F)
+    _ = gradient_gramian_elemental_rfp(X, dX, Q, W, b, F)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"rff::rff_gradient_gramian_elemental_rfp (N={n_mols}, D={D}, QM7b-like)"
@@ -1938,7 +1938,7 @@ def benchmark_rff_full_gramian_elemental_rfp() -> tuple[float, str]:
     F = rng.standard_normal(ngrads)
 
     start = time.perf_counter()
-    _ = rff_full_gramian_elemental_rfp(X, dX, Q, W, b, Y, F)
+    _ = full_gramian_elemental_rfp(X, dX, Q, W, b, Y, F)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"rff::rff_full_gramian_elemental_rfp (N={n_mols}, D={D}, QM7b-like)"
