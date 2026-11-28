@@ -3,8 +3,8 @@
  *
  * Computes:  C := alpha * x * y^T + alpha * y * x^T + C
  *
- * Only TRANSR=N (CURFP_OP_N) with UPLO=L (CURFP_FILL_MODE_LOWER) is
- * implemented.  All other combinations return CURFP_STATUS_NOT_SUPPORTED.
+ * TRANSR=N (CURFP_OP_N) with UPLO=L or UPLO=U is implemented; TRANSR=T
+ * returns CURFP_STATUS_INVALID_VALUE.
  *
  * Implementation uses the same 2-block sub-decomposition as curfp_ssfrk.cpp
  * (LAPACK ssfrk / ssyr2k theory), replacing:
@@ -24,6 +24,18 @@
  *     Block2  UPPER nk×nk at C+0    → cublasSsyr2 on x[nk..n-1], y[nk..n-1]
  *     Offdiag nk×nk     at C+nk+1  → sger(x[nk..n-1], y[0..nk-1])
  *                                   + sger(y[nk..n-1], x[0..nk-1])
+ *
+ * Sub-block layout (TRANSR=N, UPLO=U), as in LAPACK ssfrk:
+ *
+ *   Odd n  (n1=floor(n/2), n2=ceil(n/2), ldc=n):
+ *     Block1  LOWER n1×n1 at C+n2   → ssyr2 on x[0..n1-1]
+ *     Block2  UPPER n2×n2 at C+n1   → ssyr2 on x[n1..n-1]
+ *     Offdiag n1×n2     at C+0     → sger(x[0..n1-1], y[n1..]) + sger(y[0..n1-1], x[n1..])
+ *
+ *   Even n (nk=n/2, ldc=n+1):
+ *     Block1  LOWER nk×nk at C+nk+1 → ssyr2 on x[0..nk-1]
+ *     Block2  UPPER nk×nk at C+nk   → ssyr2 on x[nk..n-1]
+ *     Offdiag nk×nk     at C+0     → sger(x[0..nk-1], y[nk..]) + sger(y[0..nk-1], x[nk..])
  */
 
 #include "cuda/curfp/curfp_internal.h"
@@ -37,12 +49,54 @@ curfpStatus_t curfpSsfr2(
     if (!alpha || !x || !y || !arf) return CURFP_STATUS_INVALID_VALUE;
     if (n == 0 || *alpha == 0.0f) return CURFP_STATUS_SUCCESS;
 
-    /* Only TRANSR=N, UPLO=L supported */
-    if (transr != CURFP_OP_N || uplo != CURFP_FILL_MODE_LOWER) return CURFP_STATUS_INVALID_VALUE;
+    /* Only TRANSR=N supported */
+    if (transr != CURFP_OP_N) return CURFP_STATUS_INVALID_VALUE;
 
     cublasHandle_t cb = handle->cublas;
 
     const int nisodd = (n & 1);
+
+    if (uplo == CURFP_FILL_MODE_UPPER) {
+        const int n1 = nisodd ? n / 2 : n / 2;
+        const int n2 = n - n1;
+        const int ldc = nisodd ? n : n + 1;
+        const long off_lower = nisodd ? n2 : n1 + 1; /* LOWER block of rows [0, n1) */
+        const long off_upper = nisodd ? n1 : n1;     /* UPPER block of rows [n1, n) */
+        const float *x2 = x + (long)n1 * incx;
+        const float *y2 = y + (long)n1 * incy;
+        if (n1 > 0) {
+            CURFP_CHECK_CUBLAS(cublasSsyr2(
+                cb,
+                CUBLAS_FILL_MODE_LOWER,
+                n1,
+                alpha,
+                x,
+                incx,
+                y,
+                incy,
+                arf + off_lower,
+                ldc
+            ));
+        }
+        CURFP_CHECK_CUBLAS(cublasSsyr2(
+            cb,
+            CUBLAS_FILL_MODE_UPPER,
+            n2,
+            alpha,
+            x2,
+            incx,
+            y2,
+            incy,
+            arf + off_upper,
+            ldc
+        ));
+        if (n1 > 0) {
+            /* Off-diagonal n1×n2 at C+0:  x1*y2^T + y1*x2^T */
+            CURFP_CHECK_CUBLAS(cublasSger(cb, n1, n2, alpha, x, incx, y2, incy, arf, ldc));
+            CURFP_CHECK_CUBLAS(cublasSger(cb, n1, n2, alpha, y, incy, x2, incx, arf, ldc));
+        }
+        return CURFP_STATUS_SUCCESS;
+    }
 
     if (nisodd) {
         /* ------------------------------------------------------------------ *

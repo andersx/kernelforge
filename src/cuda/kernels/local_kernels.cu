@@ -3735,7 +3735,7 @@ void kernel_gaussian_symm_local_cu(
 }
 
 // ---------------------------------------------------------------------------
-// rfp_index_lower_N_local — device helper for RFP packed format (TRANSR=N, UPLO=L)
+// rfp_index_lower_N_local — device helper for RFP packed format (TRANSR=N, UPLO=U)
 //
 // Returns the flat RFP index for element (row, col) with row >= col.
 //
@@ -3768,7 +3768,7 @@ __global__ static void scatter_C_to_KEE_rfp_kernel(
     const float *d_C,    // (ni, nj) col-major
     const int *d_mol_i,  // (ni,) molecule index for each row atom
     const int *d_mol_j,  // (nj,) molecule index for each col atom
-    float *d_K_rfp,      // nm*(nm+1)/2 RFP output (TRANSR=N, UPLO=L)
+    float *d_K_rfp,      // nm*(nm+1)/2 RFP output (TRANSR=N, UPLO=U)
     float sigma2, int ni, int nj, int nm,
     int diagonal_tile
 )  // 1 if ri==rj, 0 for off-diagonal tiles
@@ -3789,20 +3789,20 @@ __global__ static void scatter_C_to_KEE_rfp_kernel(
     int row = mol_a >= mol_b ? mol_a : mol_b;
     int col = mol_a >= mol_b ? mol_b : mol_a;
 
-    atomicAdd(&d_K_rfp[kf::rfp_index_lower(nm, row, col)], val);
+    atomicAdd(&d_K_rfp[kf::rfp_index_upper(nm, col, row)], val);
 }
 
 // ---------------------------------------------------------------------------
 // kernel_gaussian_symm_rfp_local_cu — energy-only K_EE in RFP packed format.
 //
 // Mirrors kernel_gaussian_symm_local_cu but writes directly into the RFP
-// buffer (TRANSR=N, UPLO=L) without building a dense nm×nm intermediate.
+// buffer (TRANSR=N, UPLO=U) without building a dense nm×nm intermediate.
 //
 // Memory saving vs. pack-after-dense: peak extra allocation is nm*(nm+1)/2
 // floats (the output itself) rather than nm×nm.  The per-tile C_elem buffer
 // is identical in both approaches.
 //
-// Convention: TRANSR=N, UPLO=L  →  unpack in Python with uplo='U', transr='N'.
+// Convention: TRANSR=N, UPLO=U  →  unpack with kernelforge.linalg.rfp_to_full (default flags).
 // d_K_rfp must point to nm*(nm+1)/2 floats.
 // ---------------------------------------------------------------------------
 void kernel_gaussian_symm_rfp_local_cu(
@@ -4086,7 +4086,7 @@ void kernel_gaussian_rect_local_cu(
 //
 // Builds the symmetric energy+force training kernel matrix K_full of shape
 // (BIG, BIG) where BIG = nm + naq, stored directly in RFP packed format
-// (TRANSR=N, UPLO=L) — *without* materialising the dense BIG×BIG buffer.
+// (TRANSR=N, UPLO=U) — *without* materialising the dense BIG×BIG buffer.
 //
 // Stages 1, 2, 3 (build C_label, build per-pair K_FF static via batched
 // SGEMM, build P_ab/P_ba/S/WA/VB and rank-1 SGEMM correction) are identical
@@ -4094,7 +4094,7 @@ void kernel_gaussian_rect_local_cu(
 //
 //   * The K_EE / K_FE / K_EF writes inside prepare_WA_VB_and_scalars are
 //     replaced with atomicAdd into d_K_rfp at indices computed via
-//     kf::rfp_index_lower(BIG, row, col).  Since each pair (a, b) with
+//     kf::rfp_index_upper(BIG, col, row).  Since each pair (a, b) with
 //     a >= b contributes to disjoint global slots there are no actual
 //     conflicts; we still use atomicAdd defensively (single thread writes
 //     after a __syncthreads()).
@@ -4117,7 +4117,7 @@ void kernel_gaussian_rect_local_cu(
 __global__ static void prepare_WA_VB_and_scalars_rfp_kernel(
     const float *d_C, const float *d_S, const float *d_P_ab, const float *d_P_ba, const int *d_N,
     const int *d_offs,
-    float *d_K_rfp,  // BIG*(BIG+1)/2 RFP buffer (TRANSR=N, UPLO=L)
+    float *d_K_rfp,  // BIG*(BIG+1)/2 RFP buffer (TRANSR=N, UPLO=U)
     float *d_WA, float *d_VB, float sigma2, float inv_s2, int nm, int max_atoms, int lda,
     int N_total, int BIG, int na_uniform, int nb_uniform, int chunk_start_pair, int chunk_n_pairs
 ) {
@@ -4227,14 +4227,14 @@ __global__ static void prepare_WA_VB_and_scalars_rfp_kernel(
      */
     if (threadIdx.x == 0) {
         float kee = sh_KEE[0];
-        atomicAdd(&d_K_rfp[kf::rfp_index_lower(BIG, b, a)], kee);
+        atomicAdd(&d_K_rfp[kf::rfp_index_upper(BIG, a, b)], kee);
     }
 
     for (int c1 = (int)threadIdx.x; c1 < ncols_a; c1 += (int)blockDim.x) {
         float v = sh_KFE[c1];
         int row = nm + col_off_a + c1;
         int col = b;
-        atomicAdd(&d_K_rfp[kf::rfp_index_lower(BIG, row, col)], v);
+        atomicAdd(&d_K_rfp[kf::rfp_index_upper(BIG, col, row)], v);
     }
 
     if (a != b) {
@@ -4242,7 +4242,7 @@ __global__ static void prepare_WA_VB_and_scalars_rfp_kernel(
             float v = sh_Kjact[c2];
             int row = nm + row_off_b + c2; /* > a */
             int col = a;
-            atomicAdd(&d_K_rfp[kf::rfp_index_lower(BIG, row, col)], v);
+            atomicAdd(&d_K_rfp[kf::rfp_index_upper(BIG, col, row)], v);
         }
     }
 }
@@ -4295,7 +4295,7 @@ __global__ static void scatter_K_FF_rfp_kernel(
         if (a == b) {
             if (c1 < c2) continue;
         }
-        atomicAdd(&d_K_rfp[kf::rfp_index_lower(BIG, row, col)], v);
+        atomicAdd(&d_K_rfp[kf::rfp_index_upper(BIG, col, row)], v);
     }
 }
 

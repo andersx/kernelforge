@@ -29,6 +29,8 @@ import time
 import numpy as np
 
 from kernelforge import linalg
+
+
 def linfit(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
     """Return (slope, intercept) from least-squares fit of y_pred vs y_true."""
     slope, intercept = np.polyfit(y_true.ravel(), y_pred.ravel(), 1)

@@ -805,7 +805,7 @@ K_full : torch.Tensor, shape (nm+naq, nm+naq), float32, CUDA
         R"doc(
 Build the symmetric energy+force kernel matrix in RFP packed format.
 
-Convention: TRANSR=N, UPLO=L.  BIG = nm + naq, naq = 3*sum(N).
+Convention: TRANSR=N, UPLO=U.  BIG = nm + naq, naq = 3*sum(N).
 Unpack with: kernelmath.rfp_to_full(K_rfp, BIG, uplo='U', transr='N')
 
 Parameters
@@ -857,7 +857,7 @@ K_EE : torch.Tensor, shape (nm, nm), float32, CUDA
         R"doc(
 Build the symmetric energy-only kernel matrix K_EE in RFP packed format.
 
-Convention: TRANSR=N, UPLO=L.
+Convention: TRANSR=N, UPLO=U.
 Unpack with: kernelmath.rfp_to_full(K_rfp, nm, uplo='U', transr='N')
 
 Parameters

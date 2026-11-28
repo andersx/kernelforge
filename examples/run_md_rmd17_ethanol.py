@@ -29,7 +29,7 @@ from kernelforge.md import run_md
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-MOLECULE = "azobenzene" #"ethanol"
+MOLECULE = "azobenzene"  # "ethanol"
 N_TRAIN = 950
 N_MD_STEPS = 1000
 DT_FS = 0.25
@@ -42,9 +42,7 @@ INTERVAL = 20  # save every 20 steps
 # 1. Load dataset
 # ---------------------------------------------------------------------------
 print(f"[example] Loading rMD17 {MOLECULE} ...")
-tr_coords, tr_z, tr_E, tr_F, _, _, _, _ = load_rmd17(
-    MOLECULE, split=1, n_train=N_TRAIN, n_test=1
-)
+tr_coords, tr_z, tr_E, tr_F, _, _, _, _ = load_rmd17(MOLECULE, split=1, n_train=N_TRAIN, n_test=1)
 
 # ---------------------------------------------------------------------------
 # 2. Fit model
@@ -69,9 +67,7 @@ atoms0 = Atoms(numbers=start_z, positions=start_coords)
 # ---------------------------------------------------------------------------
 # 4. Run MD
 # ---------------------------------------------------------------------------
-print(
-    f"[example] Running {N_MD_STEPS} steps NVE @ {TEMPERATURE_K} K, dt={DT_FS} fs ..."
-)
+print(f"[example] Running {N_MD_STEPS} steps NVE @ {TEMPERATURE_K} K, dt={DT_FS} fs ...")
 frames = run_md(
     model=model,
     atoms=atoms0,

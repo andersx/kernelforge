@@ -338,7 +338,7 @@ kernel_gaussian_full_symm(X, dX, sigma)
 
 kernel_gaussian_full_symm_rfp(X, dX, sigma)
     Build the energy+force kernel matrix directly in RFP packed format
-    (TRANSR=N, UPLO=L).  No dense BIG×BIG intermediate is allocated.
+    (TRANSR=N, UPLO=U).  No dense BIG×BIG intermediate is allocated.
 
 kernel_gaussian_full_matvec(X_q, dX_q, X_t, alpha_E, alpha_desc_F, sigma)
     Contracted E+F inference using the J^T·alpha trick (no full K_test_train
@@ -392,7 +392,7 @@ K_full : torch.Tensor, shape (N*(1+D), N*(1+D)), float32, CUDA
 Build the energy+force kernel matrix directly in RFP packed format.
 
 Like kernel_gaussian_full_symm but stores the result as a 1-D RFP packed
-buffer (TRANSR=N, UPLO=L) instead of a dense BIG×BIG matrix.  Each
+buffer (TRANSR=N, UPLO=U) instead of a dense BIG×BIG matrix.  Each
 lower-triangle element is written once; no dense intermediate is allocated
 and no mirror step is performed.
 
@@ -408,7 +408,7 @@ sigma : float
 Returns
 -------
 K_rfp : torch.Tensor, shape (BIG*(BIG+1)//2,), float32, CUDA
-    Lower-triangular RFP packed kernel matrix (TRANSR=N, UPLO=L),
+    Lower-triangular RFP packed kernel matrix (TRANSR=N, UPLO=U),
     where BIG = N*(1+D).
 )doc",
         py::call_guard<py::gil_scoped_release>()
@@ -462,7 +462,7 @@ F_pred : torch.Tensor, shape (N_q, D), float32, CUDA
         R"doc(
 Build the energy-only N×N Gaussian kernel matrix in RFP packed format.
 
-Uses TRANSR=N, UPLO=L convention throughout.  The packed buffer has
+Uses TRANSR=N, UPLO=U convention throughout.  The packed buffer has
 N*(N+1)/2 elements and can be passed directly to rfp_potrf / rfp_potrs.
 
 Parameters
@@ -475,7 +475,7 @@ sigma : float
 Returns
 -------
 K_rfp : torch.Tensor, shape (N*(N+1)//2,), float32, CUDA
-    Lower-triangular RFP packed kernel matrix (TRANSR=N, UPLO=L).
+    Lower-triangular RFP packed kernel matrix (TRANSR=N, UPLO=U).
 )doc",
         py::call_guard<py::gil_scoped_release>()
     );
@@ -486,14 +486,14 @@ K_rfp : torch.Tensor, shape (N*(N+1)//2,), float32, CUDA
         py::arg("K_rfp"),
         py::arg("N"),
         py::arg("l2") = 0.0,
-        py::arg("uplo") = "L",
+        py::arg("uplo") = "U",
         R"doc(
 Cholesky factorisation of an RFP-packed symmetric positive definite matrix.
 
 Optionally adds l2 to the diagonal before factorising (Tikhonov
 regularisation).  The input buffer is overwritten with the Cholesky factor.
 
-Convention: TRANSR=N; uplo selects UPLO=L (default) or UPLO=U.
+Convention: TRANSR=N; uplo selects UPLO=U (default, layout of every KernelForge RFP kernel) or UPLO=L.
 
 Parameters
 ----------
@@ -503,7 +503,7 @@ N : int
     Matrix dimension.
 l2 : float, default 0.0
     Diagonal regularisation added before factorisation.
-uplo : str, default "L"
+uplo : str, default "U"
     Triangle stored in K_rfp: "L" or "U".
 
 Returns
@@ -520,7 +520,7 @@ info : int
         kf::cuda::bindings::entry(&rfp_potrs),
         py::arg("L_rfp"),
         py::arg("B"),
-        py::arg("uplo") = "L",
+        py::arg("uplo") = "U",
         R"doc(
 Triangular solve using a Cholesky factor produced by rfp_potrf.
 
@@ -533,7 +533,7 @@ L_rfp : torch.Tensor, shape (N*(N+1)//2,), float32, CUDA
     Cholesky factor in RFP format (from rfp_potrf).
 B : torch.Tensor, shape (N, nrhs), float32, CUDA
     Right-hand side matrix.  Modified in-place; on exit holds the solution.
-uplo : str, default "L"
+uplo : str, default "U"
     Must match the uplo used in rfp_potrf.
 )doc",
         py::call_guard<py::gil_scoped_release>()

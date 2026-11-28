@@ -95,7 +95,7 @@ def test_rff_gramian_symm_rfp_vs_cpu(chunk_size: int) -> None:
     gram_rfp, proj = cuda_rff_features.rff_gramian_symm_rfp(
         _to_cuda(X), _to_cuda(W), _to_cuda(b), _to_cuda(Y), chunk_size
     )
-    gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), W.shape[1], uplo="L")
+    gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), W.shape[1])
 
     np.testing.assert_allclose(gram, gram_ref, rtol=5e-5, atol=5e-5)
     np.testing.assert_allclose(
@@ -142,7 +142,7 @@ def test_rff_full_gramian_symm_rfp_vs_cpu(energy_chunk: int, force_chunk: int) -
         energy_chunk,
         force_chunk,
     )
-    gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), D, uplo="L")
+    gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), D)
 
     np.testing.assert_allclose(gram, gram_ref, rtol=2e-4, atol=2e-4)
     np.testing.assert_allclose(
@@ -214,7 +214,7 @@ def test_rff_gramian_elemental_rfp_vs_cpu(chunk_size: int) -> None:
         _to_cuda(Y),
         chunk_size,
     )
-    gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), D, uplo="L")
+    gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), D)
     np.testing.assert_allclose(gram, gram_ref, rtol=2e-4, atol=2e-4)
     np.testing.assert_allclose(
         proj.cpu().numpy().astype(np.float64), proj_ref, rtol=2e-4, atol=2e-4
@@ -283,7 +283,7 @@ def test_rff_full_gramian_elemental_rfp_vs_cpu(energy_chunk: int, force_chunk: i
         energy_chunk,
         force_chunk,
     )
-    gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), D, uplo="L")
+    gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), D)
     np.testing.assert_allclose(gram, gram_ref, rtol=5e-4, atol=5e-4)
     np.testing.assert_allclose(
         proj.cpu().numpy().astype(np.float64), proj_ref, rtol=5e-4, atol=5e-4

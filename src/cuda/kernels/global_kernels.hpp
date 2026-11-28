@@ -60,7 +60,7 @@ void kernel_gaussian_full_matvec_cu(
 // kernel_gaussian_full_symm_rfp_cu
 //
 // Build the symmetric energy+force kernel matrix K_full for training,
-// stored directly in RFP packed format (TRANSR=N, UPLO=L).
+// stored directly in RFP packed format (TRANSR=N, UPLO=U).
 // No dense BIG×BIG intermediate — each lower-triangle element is written
 // once via rfp_index_lower_N; no mirror step needed.
 //
@@ -78,7 +78,7 @@ void kernel_gaussian_full_symm_rfp_cu(
 // kernel_gaussian_symm_rfp_cu
 //
 // Build the energy-only N×N Gaussian kernel matrix in RFP packed format.
-// Convention: TRANSR=N, UPLO=L.
+// Convention: TRANSR=N, UPLO=U.
 //
 // Parameters (device pointers):
 //   d_X    : (M, N) col-major — descriptor columns

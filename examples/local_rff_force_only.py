@@ -27,7 +27,11 @@ import numpy as np
 from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
 from kernelforge.representations.fchl19 import generate_with_gradients
-from kernelforge._ext.rff import features_elemental, gradient_elemental, gradient_gramian_elemental_rfp
+from kernelforge._ext.rff import (
+    features_elemental,
+    gradient_elemental,
+    gradient_gramian_elemental_rfp,
+)
 
 # ---------------------------------------------------------------------------
 # Configuration

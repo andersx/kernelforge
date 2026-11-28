@@ -235,7 +235,7 @@ def check_scalar_kernels():
 
     K_symm = kf_lk.kernel_symm(d["X_kf"], d["Q_kf"], d["N_kf"], sigma=SIGMA)
     K_rfp = kf_lk.kernel_symm_rfp(d["X_kf"], d["Q_kf"], d["N_kf"], sigma=SIGMA)
-    K_rfp_full = rfp_to_full(K_rfp, nm, uplo="L")
+    K_rfp_full = rfp_to_full(K_rfp, nm)
     ok &= _check("kernel_gaussian_symm_rfp", K_rfp_full, K_symm, rtol=KERN_RTOL, atol=KERN_ATOL)
 
     return ok
@@ -348,7 +348,7 @@ def check_hessian_kernels():
         d["N_kf"],
         sigma=SIGMA,
     )
-    K_rfp_full = rfp_to_full(K_rfp, naq, uplo="L")
+    K_rfp_full = rfp_to_full(K_rfp, naq)
     K_symm_full = np.tril(K_symm) + np.tril(K_symm, -1).T
     ok &= _check(
         "kernel_gaussian_hessian_symm_rfp", K_rfp_full, K_symm_full, rtol=KERN_RTOL, atol=KERN_ATOL
@@ -430,7 +430,7 @@ def check_gp_kernels():
     big = nm + naq
     K_symm = kf_lk.kernel_full_symm(d["X_kf"], d["dX_kf"], d["Q_kf"], d["N_kf"], sigma=SIGMA)
     K_rfp = kf_lk.kernel_full_symm_rfp(d["X_kf"], d["dX_kf"], d["Q_kf"], d["N_kf"], sigma=SIGMA)
-    K_rfp_full = rfp_to_full(K_rfp, big, uplo="L")
+    K_rfp_full = rfp_to_full(K_rfp, big)
     K_symm_full = np.tril(K_symm) + np.tril(K_symm, -1).T
     ok &= _check("full_gp_symm_rfp", K_rfp_full, K_symm_full, rtol=KERN_RTOL, atol=KERN_ATOL)
 

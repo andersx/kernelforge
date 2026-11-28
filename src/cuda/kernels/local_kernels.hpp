@@ -44,7 +44,7 @@ void kernel_gaussian_full_symm_local_cu(
 //
 // Builds the symmetric (BIG, BIG) energy+force training kernel matrix where
 // BIG = nm + naq, and stores it directly in RFP packed format
-// (TRANSR=N, UPLO=L) without materialising the dense buffer.  d_K_rfp must
+// (TRANSR=N, UPLO=U) without materialising the dense buffer.  d_K_rfp must
 // point to BIG*(BIG+1)/2 floats.
 //
 // Unpack in Python with: kernelmath.rfp_to_full(..., uplo='U', transr='N')
@@ -121,7 +121,7 @@ void kernel_gaussian_symm_local_cu(
 // kernel_gaussian_symm_rfp_local_cu — energy-only K_EE in RFP packed format
 //
 // Builds the symmetric nm×nm energy kernel and returns it packed in RFP
-// format (TRANSR=N, UPLO=L).  d_K_rfp must point to nm*(nm+1)/2 floats.
+// format (TRANSR=N, UPLO=U).  d_K_rfp must point to nm*(nm+1)/2 floats.
 // Unpack in Python with: kernelmath.rfp_to_full(..., uplo='U', transr='N')
 // ---------------------------------------------------------------------------
 void kernel_gaussian_symm_rfp_local_cu(

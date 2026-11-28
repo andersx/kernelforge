@@ -707,7 +707,9 @@ CUDA_MODEL_SPECS: list[tuple[str, dict[str, Any], str]] = [
                            "repr_params": SMALL_FCHL19, "d_rff": 64, "seed": 3}, "fixed"),
     ("CudaFCHL18KRRModel", {"sigma": 2.5, "l2": 1e-8}, "var"),
     ("CudaGlobalKRRModel", {"sigma": 1.3, "l2": 1e-6}, "fixed"),
-    ("CudaGlobalRFFModel", {"sigma": 1.3, "l2": 1e-6, "d_rff": 64, "seed": 3}, "fixed"),
+    # float32 RFF normal equations are ill-conditioned at l2=1e-6 (D_rff > n_train):
+    # use a regularisation at which float32 summation order cannot move the result.
+    ("CudaGlobalRFFModel", {"sigma": 1.3, "l2": 1e-3, "d_rff": 64, "seed": 3}, "fixed"),
 ]  # fmt: skip
 
 

@@ -47,9 +47,7 @@ INTERVAL = 20  # save every 20 steps
 # 1. Load dataset
 # ---------------------------------------------------------------------------
 print(f"[example] Loading rMD17 {MOLECULE} ...")
-tr_coords, tr_z, tr_E, tr_F, _, _, _, _ = load_rmd17(
-    MOLECULE, split=1, n_train=N_TRAIN, n_test=1
-)
+tr_coords, tr_z, tr_E, tr_F, _, _, _, _ = load_rmd17(MOLECULE, split=1, n_train=N_TRAIN, n_test=1)
 
 # ---------------------------------------------------------------------------
 # 2. Fit model
@@ -114,7 +112,9 @@ if log_lines:
     e_tot_start = float(log_lines[0].split()[4])
     e_tot_end = float(log_lines[-1].split()[4])
     drift_meV = (e_tot_end - e_tot_start) * 1000.0
-    print(f"[example] Total energy drift over {N_MD_STEPS} production steps (post-equil): {drift_meV:+.3f} meV")
+    print(
+        f"[example] Total energy drift over {N_MD_STEPS} production steps (post-equil): {drift_meV:+.3f} meV"
+    )
 
 pos_start = frames[0].get_positions()
 pos_end = frames[-1].get_positions()

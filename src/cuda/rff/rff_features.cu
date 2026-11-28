@@ -58,32 +58,6 @@ __global__ void add_bias_sin_neg_scale_kernel(float *P, const float *b, int N, i
     P[idx] = sinf(P[idx] + b[d]) * scale;
 }
 
-__global__ void fill_rfp_diag_kernel(float *arf, int n, float value) {
-    int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i >= n) return;
-
-    // TRANSR=N, UPLO=L. Same convention as cuda_global_kernels rfp_potrf.
-    long long idx;
-    if (n % 2 == 0) {
-        int k = n / 2;
-        if (i < k) {
-            idx = 1LL + (long long)i * (n + 1);
-        } else {
-            int j = i - k;
-            idx = (long long)j * (n + 1);
-        }
-    } else {
-        int n1 = n - n / 2;
-        if (i < n1) {
-            idx = (long long)i * n;
-        } else {
-            int j = i - n1;
-            idx = (long long)n + (long long)j * n + j;
-        }
-    }
-    arf[idx] = value;
-}
-
 __global__ void elemental_phase_kernel(
     float *phase, const float *X, const int *Q, const int *N, const float *W, const float *b,
     int start, int nmol, int max_atoms, int rep_size, int nelements,
@@ -1055,19 +1029,10 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_symm_rfp_cuda(
         int nc = std::min(chunk_size, N - cs);
         auto Z = rff_features_chunk(X, W, b, cs, nc);
 
-        if (cs == 0) {
-            fill_rfp_diag_kernel<<<(D + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
-                ZtZ_rfp.data_ptr<float>(),
-                D,
-                0.0f
-            );
-            KF_CUDA_LAUNCH_CHECK();
-        }
-
         KF_CURFP_CHECK(curfpSsfrk(
             s_curfp,
             CURFP_OP_N,
-            CURFP_FILL_MODE_LOWER,
+            CURFP_FILL_MODE_UPPER,
             CURFP_OP_N,
             D,
             nc,
@@ -1161,19 +1126,10 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
         int nc = std::min(energy_chunk, N - cs);
         auto Z = rff_features_chunk(X, W, b, cs, nc);
 
-        if (cs == 0) {
-            fill_rfp_diag_kernel<<<(D + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
-                ZtZ_rfp.data_ptr<float>(),
-                D,
-                0.0f
-            );
-            KF_CUDA_LAUNCH_CHECK();
-        }
-
         KF_CURFP_CHECK(curfpSsfrk(
             s_curfp,
             CURFP_OP_N,
-            CURFP_FILL_MODE_LOWER,
+            CURFP_FILL_MODE_UPPER,
             CURFP_OP_N,
             D,
             nc,
@@ -1212,7 +1168,7 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
         KF_CURFP_CHECK(curfpSsfrk(
             s_curfp,
             CURFP_OP_N,
-            CURFP_FILL_MODE_LOWER,
+            CURFP_FILL_MODE_UPPER,
             CURFP_OP_N,
             D,
             ngrads,
@@ -1595,18 +1551,10 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_elemental_rfp_cuda(
     for (int cs = 0; cs < nmol; cs += chunk_size) {
         int nc = std::min(chunk_size, nmol - cs);
         auto LZ = rff_features_elemental_chunk(X, Q, N, W, b, cs, nc);
-        if (cs == 0) {
-            fill_rfp_diag_kernel<<<(D + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
-                ZtZ_rfp.data_ptr<float>(),
-                D,
-                0.0f
-            );
-            KF_CUDA_LAUNCH_CHECK();
-        }
         KF_CURFP_CHECK(curfpSsfrk(
             s_curfp,
             CURFP_OP_N,
-            CURFP_FILL_MODE_LOWER,
+            CURFP_FILL_MODE_UPPER,
             CURFP_OP_N,
             D,
             nc,
@@ -1728,18 +1676,10 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_elemental_rfp_cuda(
     for (int cs = 0; cs < nmol; cs += energy_chunk) {
         int nc = std::min(energy_chunk, nmol - cs);
         auto LZ = rff_features_elemental_chunk(X, Q, N, W, b, cs, nc);
-        if (cs == 0) {
-            fill_rfp_diag_kernel<<<(D + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
-                ZtZ_rfp.data_ptr<float>(),
-                D,
-                0.0f
-            );
-            KF_CUDA_LAUNCH_CHECK();
-        }
         KF_CURFP_CHECK(curfpSsfrk(
             s_curfp,
             CURFP_OP_N,
-            CURFP_FILL_MODE_LOWER,
+            CURFP_FILL_MODE_UPPER,
             CURFP_OP_N,
             D,
             nc,
@@ -1775,7 +1715,7 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_elemental_rfp_cuda(
         KF_CURFP_CHECK(curfpSsfrk(
             s_curfp,
             CURFP_OP_N,
-            CURFP_FILL_MODE_LOWER,
+            CURFP_FILL_MODE_UPPER,
             CURFP_OP_N,
             D,
             ngrads,

@@ -523,7 +523,7 @@ def test_kernel_gaussian_symm_rfp_cuda_vs_cpu(n: int, sigma: float, seed: int) -
 
     The CPU function (global_kernels.kernel_symm_rfp) computes
     K[i,j] = exp(-||X_i - X_j||^2 / (2*sigma^2)) in float64, stored in RFP
-    format with uplo='L', transr='N'.
+    format (TRANSR='N', UPLO='U', the linalg default).
 
     The CUDA function (cuda_global_kernels.kernel_gaussian_symm_rfp) must
     produce the same values in float32, stored in the same RFP convention.
@@ -550,7 +550,7 @@ def test_kernel_gaussian_symm_rfp_cuda_vs_cpu(n: int, sigma: float, seed: int) -
     assert K_rfp_cuda.dtype == torch.float32
 
     K_rfp_cuda_np = K_rfp_cuda.cpu().numpy().astype(np.float64)
-    K_cuda_tri = linalg.rfp_to_full(K_rfp_cuda_np, n, uplo="L")
+    K_cuda_tri = linalg.rfp_to_full(K_rfp_cuda_np, n)
     K_cuda = np.tril(K_cuda_tri) + np.tril(K_cuda_tri, -1).T  # symmetrise
 
     # --- Compare ---
@@ -601,7 +601,7 @@ def test_kernel_gaussian_symm_rfp_norms_step(n: int) -> None:
 
     K_rfp_cuda = cuda_global_kernels.kernel_gaussian_symm_rfp(X_f32, sigma)
     K_rfp_np = K_rfp_cuda.cpu().numpy().astype(np.float64)
-    K_tri = linalg.rfp_to_full(K_rfp_np, n, uplo="L")
+    K_tri = linalg.rfp_to_full(K_rfp_np, n)
     K = np.tril(K_tri) + np.tril(K_tri, -1).T
 
     # Diagonal must be 1.0
@@ -684,7 +684,7 @@ def test_kernel_gaussian_full_symm_rfp_cuda_vs_dense(
 
     BIG = n * (1 + d)
     # Unpack RFP (TRANSR=N, UPLO=L stored) — rfp_to_full with uplo='U', transr='N'
-    K_rfp_tri = linalg.rfp_to_full(K_rfp_np, BIG, uplo="L")
+    K_rfp_tri = linalg.rfp_to_full(K_rfp_np, BIG)
     K_rfp_full = np.tril(K_rfp_tri) + np.tril(K_rfp_tri, -1).T  # symmetrise
 
     np.testing.assert_allclose(

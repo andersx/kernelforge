@@ -658,7 +658,7 @@ def test_kernel_gaussian_symm_rfp_vs_dense(nm: int, max_atoms: int, rep: int, si
     assert K_rfp.device.type == "cuda"
 
     K_rfp_np = K_rfp.cpu().numpy().astype(np.float64)
-    K_tri = linalg.rfp_to_full(K_rfp_np, nm, uplo="L")
+    K_tri = linalg.rfp_to_full(K_rfp_np, nm)
     K_unpacked = np.tril(K_tri) + np.tril(K_tri, -1).T  # symmetrise
 
     # Full matrix must match dense
@@ -727,7 +727,7 @@ def test_kernel_gaussian_full_symm_rfp_vs_cpu() -> None:
     assert K_rfp_gpu.device.type == "cuda"
 
     K_rfp_gpu_np = K_rfp_gpu.cpu().numpy().astype(np.float64)
-    K_dense_gpu = linalg.rfp_to_full(K_rfp_gpu_np, BIG, uplo="L")
+    K_dense_gpu = linalg.rfp_to_full(K_rfp_gpu_np, BIG)
 
     np.testing.assert_allclose(
         K_dense_gpu,

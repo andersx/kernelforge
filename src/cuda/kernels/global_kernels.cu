@@ -167,7 +167,7 @@ __global__ static void assemble_row_kernel(
 
 // rfp_index_lower_N
 //
-// Returns the 1-D index into a TRANSR=N, UPLO=L RFP buffer for element
+// Returns the 1-D index into a TRANSR=N, UPLO=U RFP buffer for element
 // A[row, col] where row >= col (lower triangle).  n is the matrix dimension.
 //
 // Even n (nk = n/2, column stride = n+1):
@@ -180,7 +180,7 @@ __global__ static void assemble_row_kernel(
 // assemble_rfp_row_kernel
 //
 // Like assemble_row_kernel but writes elements directly into the RFP
-// packed buffer (TRANSR=N, UPLO=L) using rfp_index_lower_N.
+// packed buffer (TRANSR=N, UPLO=U) using rfp_index_lower_N.
 // Only lower-triangle elements are stored; no mirror step is needed.
 // Launched with (a+1) blocks × min(D*D, 1024) threads per block.
 // Stride loop handles D*D > 1024 (e.g. azobenzene: D=72, D*D=5184).
@@ -196,7 +196,7 @@ __global__ static void assemble_rfp_row_kernel(
     float c4 = C4[a + (long long)b * N];
 
     /* K_EE[a, b]: a >= b always → lower triangle */
-    if (threadIdx.x == 0) K_rfp[kf::rfp_index_lower(BIG, a, b)] = c * sigma2;
+    if (threadIdx.x == 0) K_rfp[kf::rfp_index_upper(BIG, b, a)] = c * sigma2;
 
     for (int tid = (int)threadIdx.x; tid < DD; tid += (int)blockDim.x) {
         int d1 = tid / D;
@@ -210,13 +210,13 @@ __global__ static void assemble_rfp_row_kernel(
         float g = G_row[d1 + (long long)(b * D + d2) * G_lda];
 
         /* K_FE[N+g1, b]: always lower triangle (N+g1 >= N > b) */
-        if (d2 == 0) K_rfp[kf::rfp_index_lower(BIG, N + g1, b)] = c * p;
+        if (d2 == 0) K_rfp[kf::rfp_index_upper(BIG, b, N + g1)] = c * p;
 
         /* K_FE[N+g2, a]: lower triangle, only when a > b */
-        if (a > b && d1 == 0) K_rfp[kf::rfp_index_lower(BIG, N + g2, a)] = c * q;
+        if (a > b && d1 == 0) K_rfp[kf::rfp_index_upper(BIG, a, N + g2)] = c * q;
 
         /* K_FF lower triangle: g1 >= g2 */
-        if (a > b || g1 >= g2) K_rfp[kf::rfp_index_lower(BIG, N + g1, N + g2)] = c * g + c4 * p * q;
+        if (a > b || g1 >= g2) K_rfp[kf::rfp_index_upper(BIG, N + g2, N + g1)] = c * g + c4 * p * q;
     }
 }
 
@@ -294,7 +294,7 @@ __global__ static void fused_energy_kernel(
 }
 
 // ============================================================================
-// RFP device kernels (fixed convention: TRANSR=N, UPLO=L)
+// RFP device kernels (fixed convention: TRANSR=N, UPLO=U)
 // ============================================================================
 
 // fill_ones_kernel — fills a float device vector with 1.0f
@@ -314,7 +314,7 @@ __global__ static void apply_gaussian_rfp_kernel(float *K_rfp, float inv_s2, int
 
 // add_l2_diag_rfp_kernel
 // Adds l2 to the N diagonal elements K_rfp[i,i] in the packed RFP buffer.
-// Diagonal index formula (TRANSR=N, UPLO=L):
+// Diagonal index formula (TRANSR=N, UPLO=U):
 //   Odd  N: i >= n1  →  (i-n2)*N + (i-n1)
 //           else     →  i*N + i
 //   Even N: i >= nk  →  (i-nk)*(N+2)
@@ -844,12 +844,12 @@ void kernel_gaussian_full_matvec_cu(
 //
 // Build the energy-only (N×N) Gaussian kernel matrix in RFP packed format.
 //
-// Convention fixed to TRANSR=N, UPLO=L throughout.  The caller must pass d_K_rfp pointing to
+// Convention fixed to TRANSR=N, UPLO=U throughout.  The caller must pass d_K_rfp pointing to
 // N*(N+1)/2 floats of device memory.
 //
 // Parameters (device pointers, cuBLAS col-major):
 //   d_X    : (M, N) col-major — descriptor columns
-//   d_K_rfp: (N*(N+1)/2,) — output RFP buffer (col-major, TRANSR=N, UPLO=L)
+//   d_K_rfp: (N*(N+1)/2,) — output RFP buffer (col-major, TRANSR=N, UPLO=U)
 //   sigma  : Gaussian length-scale
 //   N, M   : dimensions
 // ---------------------------------------------------------------------------
@@ -879,11 +879,11 @@ void kernel_gaussian_symm_rfp_cu(const float *d_X, float *d_K_rfp, float sigma, 
     /* Phase 1b: fill d_ones with 1.0f (can overlap with sqnorms) */
     fill_ones_kernel<<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_ones, N);
 
-    /* Phase 2: d_K_rfp = -2 * X^T * X  (in RFP, TRANSR=N, UPLO=L, trans=T) */
+    /* Phase 2: d_K_rfp = -2 * X^T * X  (in RFP, TRANSR=N, UPLO=U, trans=T) */
     KF_CURFP_CHECK(curfpSsfrk(
         s_curfp,
         CURFP_OP_N,            /* transr = N */
-        CURFP_FILL_MODE_LOWER, /* uplo   = L */
+        CURFP_FILL_MODE_UPPER, /* uplo   = U */
         CURFP_OP_T,            /* trans  = T: C = alpha * A^T * A + beta * C */
         N,
         M,
@@ -894,7 +894,7 @@ void kernel_gaussian_symm_rfp_cu(const float *d_X, float *d_K_rfp, float sigma, 
         d_K_rfp
     )); /* beta=0 */
 
-    /* Phase 3: d_K_rfp[i,j] += norms[i] + norms[j]  (TRANSR=N, UPLO=L)
+    /* Phase 3: d_K_rfp[i,j] += norms[i] + norms[j]  (TRANSR=N, UPLO=U)
      * curfpSsfr2 computes C := alpha*x*y^T + alpha*y*x^T + C.
      * With x=d_norms, y=d_ones, alpha=1: C[i,j] += norms[i] + norms[j]. */
     {
@@ -902,7 +902,7 @@ void kernel_gaussian_symm_rfp_cu(const float *d_X, float *d_K_rfp, float sigma, 
         KF_CURFP_CHECK(curfpSsfr2(
             s_curfp,
             CURFP_OP_N,            /* transr = N */
-            CURFP_FILL_MODE_LOWER, /* uplo   = L */
+            CURFP_FILL_MODE_UPPER, /* uplo   = U */
             N,
             &one,
             d_norms,
@@ -1032,7 +1032,7 @@ void rfp_potrs_cu(const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo
 // kernel_gaussian_full_symm_rfp_cu
 //
 // Build the symmetric energy+force kernel matrix K_full for training,
-// stored directly in RFP packed format (TRANSR=N, UPLO=L).
+// stored directly in RFP packed format (TRANSR=N, UPLO=U).
 //
 // No dense BIG×BIG intermediate is allocated; assemble_rfp_row_kernel
 // writes each lower-triangle element exactly once via rfp_index_lower_N.

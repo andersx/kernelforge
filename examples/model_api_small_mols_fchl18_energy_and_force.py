@@ -83,7 +83,12 @@ print(f"    energy range (train): {E_tr.min():.2f} .. {E_tr.max():.2f} kcal/mol"
 # Fit
 # ---------------------------------------------------------------------------
 t0 = time.perf_counter()
-model = FCHL18KRRModel(sigma=SIGMA, l2=L2, max_size=MAX_SIZE,  kernel_params={"use_atm": True},  )
+model = FCHL18KRRModel(
+    sigma=SIGMA,
+    l2=L2,
+    max_size=MAX_SIZE,
+    kernel_params={"use_atm": True},
+)
 model.fit(coords_tr, z_tr, energies=E_tr, forces=F_tr)
 print(f"\n[2] Model fitted in {time.perf_counter() - t0:.2f}s")
 print(f"    training_mode    : {model.training_mode_}")
@@ -115,7 +120,7 @@ print(f"    Test  force:  {test_scores['force']}")
 # save_path = "/tmp/small_mols_fchl18_model.npz"
 # model.save(save_path)
 # print(f"\n[5] Model saved to {save_path}")
-# 
+#
 # loaded = FCHL18KRRModel.load(save_path)
 # E_orig, _ = model.predict(coords_te, z_te)
 # E_reloaded, _ = loaded.predict(coords_te, z_te)

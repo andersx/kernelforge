@@ -21,6 +21,25 @@ def _identity(out: Any) -> Any:
     return out
 
 
+def _rfp_u_to_l(out: Any) -> Any:
+    """2.0 CUDA global/local/RFF RFP outputs use UPLO='U' (v1: 'L'); repack for comparison."""
+    import numpy as np
+
+    from kernelforge import linalg
+
+    def conv(a: Any) -> Any:
+        a = np.asarray(a)
+        if a.ndim != 1:
+            return a
+        n = int((np.sqrt(8 * a.size + 1) - 1) / 2)
+        full = linalg.rfp_to_full(a.astype(np.float64), n, uplo="U")
+        return linalg.full_to_rfp(full, uplo="L").astype(a.dtype)
+
+    if isinstance(out, tuple):
+        return (conv(out[0]), *out[1:])
+    return conv(out)
+
+
 def _v1_call(module: str, fn: str, kwargs: dict[str, Any]) -> Thunk:
     f = getattr(importlib.import_module(f"kernelforge._ext.{module}"), fn)
     return lambda: f(**kwargs)
@@ -371,6 +390,19 @@ V2_MAP: dict[str, V2] = {
 }
 
 
+# CUDA functions whose RFP output was UPLO='L' in v1 and is UPLO='U' in 2.0.
+_CUDA_RFP_LOWER_IN_V1 = {
+    ("cuda_global_kernels", "kernel_gaussian_symm_rfp"),
+    ("cuda_global_kernels", "kernel_gaussian_full_symm_rfp"),
+    ("cuda_local_kernels", "kernel_gaussian_symm_rfp"),
+    ("cuda_local_kernels", "kernel_gaussian_full_symm_rfp"),
+    ("cuda_rff_features", "rff_gramian_symm_rfp"),
+    ("cuda_rff_features", "rff_full_gramian_symm_rfp"),
+    ("cuda_rff_features", "rff_gramian_elemental_rfp"),
+    ("cuda_rff_features", "rff_full_gramian_elemental_rfp"),
+}
+
+
 def resolve(
     module: str, fn: str, case: str, kwargs: dict[str, Any]
 ) -> tuple[Thunk, Callable[[Any], Any]]:
@@ -382,4 +414,6 @@ def resolve(
     entry = V2_MAP.get(f"{module}.{fn}")
     if entry is not None:
         return entry.thunk(kwargs), entry.out or _identity
+    if (module, fn) in _CUDA_RFP_LOWER_IN_V1:
+        return _v1_call(module, fn, kwargs), _rfp_u_to_l
     return _v1_call(module, fn, kwargs), _identity

@@ -29,20 +29,18 @@ from kernelforge.models import CudaLocalKRRModel
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-MOLECULE      = "aspirin"
-N_TRAIN       = 950
-FMAX          = 0.05    # convergence threshold in eV/Å
-MAX_STEPS     = 500
-TRAJ_OUT      = Path("aspirin_krr_opt.extxyz")
-LOG_OUT       = Path("aspirin_krr_opt.log")
+MOLECULE = "aspirin"
+N_TRAIN = 950
+FMAX = 0.05  # convergence threshold in eV/Å
+MAX_STEPS = 500
+TRAJ_OUT = Path("aspirin_krr_opt.extxyz")
+LOG_OUT = Path("aspirin_krr_opt.log")
 
 # ---------------------------------------------------------------------------
 # 1. Load dataset
 # ---------------------------------------------------------------------------
 print(f"[example] Loading rMD17 {MOLECULE} ...")
-tr_coords, tr_z, tr_E, tr_F, _, _, _, _ = load_rmd17(
-    MOLECULE, split=1, n_train=N_TRAIN, n_test=1
-)
+tr_coords, tr_z, tr_E, tr_F, _, _, _, _ = load_rmd17(MOLECULE, split=1, n_train=N_TRAIN, n_test=1)
 
 # ---------------------------------------------------------------------------
 # 2. Fit model
@@ -79,9 +77,12 @@ print(f"[example] Start:  E = {e_start:.6f} eV,  F_rms = {f_rms_start:.4f} eV/Å
 print(f"[example] Running L-BFGS optimisation (fmax={FMAX} eV/Å, max {MAX_STEPS} steps) ...")
 opt = LBFGS(atoms, logfile=str(LOG_OUT))
 
+
 def _write_frame() -> None:
     from ase.io import write
+
     write(str(TRAJ_OUT), atoms, format="extxyz", append=True)
+
 
 opt.attach(_write_frame, interval=1)
 
@@ -97,10 +98,14 @@ f_rms_end = float(np.sqrt(np.mean(atoms.get_forces() ** 2)))
 f_max_end = float(np.max(np.abs(atoms.get_forces())))
 n_steps = opt.nsteps
 
-print(f"[example] Optimisation {'converged' if converged else 'NOT converged'} "
-      f"in {n_steps} steps ({t_opt:.2f} s)")
-print(f"[example] Final:  E = {e_end:.6f} eV,  F_rms = {f_rms_end:.4f} eV/Å,  "
-      f"F_max = {f_max_end:.4f} eV/Å")
+print(
+    f"[example] Optimisation {'converged' if converged else 'NOT converged'} "
+    f"in {n_steps} steps ({t_opt:.2f} s)"
+)
+print(
+    f"[example] Final:  E = {e_end:.6f} eV,  F_rms = {f_rms_end:.4f} eV/Å,  "
+    f"F_max = {f_max_end:.4f} eV/Å"
+)
 print(f"[example] ΔE (start → end) = {(e_end - e_start) * 1000:.3f} meV")
 print(f"[example] Trajectory saved to {TRAJ_OUT}")
 print("[example] Done.")

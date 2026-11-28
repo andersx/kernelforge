@@ -31,7 +31,7 @@ N_TRAIN = 1000
 N_TEST = 200
 D_RFF = 500
 SIGMA = 20.0
-L2 = 1e-10       # used only for the normal-equations reference solve
+L2 = 1e-10  # used only for the normal-equations reference solve
 SEED = 42
 
 
@@ -83,7 +83,7 @@ def main():
     # 3. Build Z_train  (N_train × D_rff)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    Z_tr = features(X_tr, W, b)   # (N_train, D_rff)
+    Z_tr = features(X_tr, W, b)  # (N_train, D_rff)
     print(f"\n[2] Z_train built in {time.perf_counter() - t0:.3f}s  shape={Z_tr.shape}")
 
     # ------------------------------------------------------------------
@@ -110,7 +110,9 @@ def main():
     ZtZ_rfp, ZtY = gramian_rfp(X_tr, W, b, E_tr)
     w_cho = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=L2)
     del ZtZ_rfp
-    print(f"[5] cho_solve_rfp in {time.perf_counter() - t0:.3f}s  ||w||={np.linalg.norm(w_cho):.4f}")
+    print(
+        f"[5] cho_solve_rfp in {time.perf_counter() - t0:.3f}s  ||w||={np.linalg.norm(w_cho):.4f}"
+    )
 
     # ------------------------------------------------------------------
     # 7. Test predictions

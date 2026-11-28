@@ -27,10 +27,10 @@ from kernelforge.models import LocalRFFModel
 # Configuration
 # ---------------------------------------------------------------------------
 N_TRAIN = 1000
-N_TEST = 595 
+N_TEST = 595
 SIGMA = 10.0
 L2 = 1e-6
-D_RFF = 512#16384 * 2
+D_RFF = 512  # 16384 * 2
 SEED = 42
 ELEMENTS = [1, 6, 7, 8]  # H, C, N, O
 
@@ -114,7 +114,7 @@ print(f"    Test  force:  {test_scores['force']}")
 # save_path = "/tmp/small_mols_rff_model.npz"
 # model.save(save_path)
 # print(f"\n[5] Model saved to {save_path}")
-# 
+#
 # loaded = LocalRFFModel.load(save_path)
 # E_orig, _ = model.predict(coords_te, z_te)
 # E_reloaded, _ = loaded.predict(coords_te, z_te)
