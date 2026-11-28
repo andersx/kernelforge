@@ -1,0 +1,110 @@
+# KernelForge conventions
+
+This document is the single source of truth for naming, argument order, array
+layouts and error handling across the C++, CUDA and Python layers. New code must
+follow it; reviews should point here instead of re-litigating style.
+
+## Notation
+
+| Symbol | Meaning | Type / shape |
+|---|---|---|
+| `R` | Cartesian coordinates (Å) | `(n_mol, max_atoms, 3)` padded, or a list of `(n_i, 3)` |
+| `Z` | Atomic numbers (always atomic numbers, never element indices) | int32, `(n_mol, max_atoms)` padded with 0, or a list of `(n_i,)` |
+| `N` | Atom count per molecule | int32 `(n_mol,)` |
+| `n_atoms` | Atom count of a single molecule | `int` |
+| `X` | Descriptors | global: `(n, rep_size)`; local: `(n_mol, max_atoms, rep_size)` |
+| `dX` | Descriptor Jacobians dX/dR | global: `(n, n_coords, rep_size)`; local: `(n_mol, max_atoms, rep_size, max_atoms, 3)` |
+| `NN` | Neighbour count per atom (FCHL18 only) | int32 `(n_mol, max_atoms)` |
+| `sigma` | Gaussian kernel width; kernels compute `exp(-‖x−y‖² / (2σ²))` | `float` |
+| `l2` | Ridge / Tikhonov regularisation added to the diagonal | `float` |
+| `alpha` | Regression weights in the kernel's own space | `(n,)` or `(n·n_coords,)` |
+| `alpha_E`, `alpha_F` | Energy / force regression weights | `(n_mol,)`, `(3·ΣN,)` |
+| `alpha_desc` | Force weights projected to descriptor space (`compute_alpha_desc`) | shape of `X` |
+| `elements` | Sorted list of atomic numbers that defines the element channels | `list[int]` |
+
+The pre-scaled exponent `-1/(2σ²)` is an implementation detail and is never part
+of a public signature.
+
+## Two-set functions
+
+Functions that compare a *query* set with a *training/reference* set use suffix
+`1` for the query (rows of the result) and `2` for the training set (columns).
+Arguments are **grouped per set**, then hyperparameters:
+
+```
+kernel_jacobian(X1, dX1, Z1, N1, X2, Z2, N2, *, sigma)
+```
+
+* `X_q` / `X_t`, `coords_A` / `coords_B`, `*_train` / `*_test` are not used.
+* Hyperparameters are **keyword-only** (after `*`).
+* Symmetric functions (`*_symm`) take a single unsuffixed set: `X, dX, Z, N`.
+
+## Function names
+
+Inside a module the family is implied by the module path, so names are not
+repeated: `kernelforge.kernels.local.kernel_hessian_matvec`, not
+`kernel_gaussian_local_hessian_matvec`.
+
+```
+kernel[_jacobian | _jacobian_t | _hessian | _full][_symm][_rfp][_matvec]
+```
+
+| Name | Derivative | Result shape (global; local analogous) |
+|---|---|---|
+| `kernel` | none | `(n1, n2)` |
+| `kernel_jacobian` | w.r.t. set **1** coordinates | `(n1·n_coords, n2)` |
+| `kernel_jacobian_t` | w.r.t. set **2** coordinates | `(n1, n2·n_coords)` |
+| `kernel_hessian` | w.r.t. both | `(n1·n_coords, n2·n_coords)` |
+| `kernel_full` | energy + force blocks `[[K, J_t], [J, H]]` | `(n1(1+n_coords), n2(1+n_coords))` |
+| `*_symm` | set 1 = set 2, only the needed triangle computed | square |
+| `*_rfp` | symmetric result in RFP packed format | `(n(n+1)/2,)` |
+| `*_matvec` | contracted with weights, never materialising the kernel | predictions |
+
+Representations expose `generate(R, Z, *, …)` and `generate_with_gradients(R, Z, *, …)`.
+
+## RFP packed storage
+
+All RFP producers and consumers (CPU and CUDA) use one layout:
+**TRANSR = 'N', UPLO = 'U' in LAPACK (column-major) terms**, which is the
+lower triangle of the row-major (NumPy) matrix. `linalg.full_to_rfp` /
+`linalg.rfp_to_full` default to exactly this layout, so
+`linalg.rfp_to_full(kernel_symm_rfp(X), n)` round-trips without arguments.
+
+## dtypes and devices
+
+* CPU: `float64` arrays and `int32` integer arrays, C-contiguous. Inputs are
+  converted (`forcecast`) only for dtype, never silently for layout of outputs.
+* CUDA: `torch.Tensor` on a single CUDA device. Outputs are allocated with the
+  input tensor's options (same device). Each function documents its precision.
+  Non-contiguous inputs are rejected with a clear error.
+
+## Errors
+
+| Situation | Python exception | C++ |
+|---|---|---|
+| Invalid argument (shape, dtype, value range) | `ValueError` | `throw std::invalid_argument` / `TORCH_CHECK_VALUE` |
+| Numerical failure (e.g. LAPACK `info > 0`) | `kernelforge.LinAlgError` (subclass of `RuntimeError`) | `throw kf::LinAlgError` |
+| CUDA runtime / cuBLAS / cuSOLVER failure | `RuntimeError` | `KF_CUDA_CHECK` / `KF_CUBLAS_CHECK` (throw, never `abort()`) |
+
+## C++
+
+* Namespaces: `kf::<domain>` for CPU code, `kf::cuda::<domain>` for CUDA code.
+  Binding wrappers live in an anonymous namespace in `src/bindings/…`; no
+  `_py` / `_cu` suffixes.
+* Core sources (`src/core`, `src/cuda`) never include pybind11. Bindings never
+  contain numerical kernels.
+* Headers: `.hpp` (C++), `.cuh` (CUDA device code), `.h` only for the cuRFP C API.
+  `#pragma once`. Includes are relative to `src/`: `#include "core/kernels/global_kernels.hpp"`.
+* BLAS/LAPACK integers are `blas_int` (`int64_t` under ILP64).
+* Ownership is RAII: aligned buffers, BLAS thread-count changes and CUDA
+  allocations are scoped objects, never paired raw calls.
+* Every compute binding releases the GIL.
+* Formatting: clang-format (Google, 4-space indent, 100 columns) for `.cpp/.hpp/.cu/.cuh`.
+
+## Python
+
+* Docstrings: NumPy style everywhere (pybind docstrings, facades, models).
+* Public modules declare `__all__`; private helpers start with `_` and are not
+  imported across modules.
+* Library code logs through `logging.getLogger("kernelforge")`; only `cli/` prints.
+* Type annotations are required; `ty` is the type checker.
