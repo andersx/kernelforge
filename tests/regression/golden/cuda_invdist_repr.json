@@ -18,6 +18,9 @@
     "dtype": "float32",
     "key": "inverse_distance_upper.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "eps": 1e-06
    }
   },
   {
@@ -48,6 +51,9 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "eps": 1e-06
    }
   }
  ],

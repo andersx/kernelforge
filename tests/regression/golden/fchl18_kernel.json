@@ -36,6 +36,21 @@
    "out": {
     "key": "kernel_gaussian.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -78,6 +93,20 @@
    "out": {
     "key": "kernel_gaussian.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -120,6 +149,20 @@
    "out": {
     "key": "kernel_gaussian.atm_off.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -162,6 +205,20 @@
    "out": {
     "key": "kernel_gaussian.alchemy.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -220,6 +277,16 @@
    "out": {
     "key": "kernel_gaussian.nondefault.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -254,6 +321,21 @@
    "out": {
     "key": "kernel_gaussian_gradient.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -292,6 +374,20 @@
    "out": {
     "key": "kernel_gaussian_gradient.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -330,6 +426,20 @@
    "out": {
     "key": "kernel_gaussian_gradient.atm_off.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -368,6 +478,20 @@
    "out": {
     "key": "kernel_gaussian_gradient.alchemy.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -422,6 +546,16 @@
    "out": {
     "key": "kernel_gaussian_gradient.nondefault.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -448,6 +582,21 @@
    "out": {
     "key": "kernel_gaussian_symm.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -478,6 +627,20 @@
    "out": {
     "key": "kernel_gaussian_symm.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -508,6 +671,20 @@
    "out": {
     "key": "kernel_gaussian_symm.atm_off.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -538,6 +715,20 @@
    "out": {
     "key": "kernel_gaussian_symm.alchemy.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -584,6 +775,16 @@
    "out": {
     "key": "kernel_gaussian_symm.nondefault.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -674,6 +875,21 @@
    "out": {
     "key": "kernel_gaussian_hessian.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -768,6 +984,20 @@
    "out": {
     "key": "kernel_gaussian_hessian.atm_on.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -862,6 +1092,20 @@
    "out": {
     "key": "kernel_gaussian_hessian.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -956,6 +1200,20 @@
    "out": {
     "key": "kernel_gaussian_hessian.alchemy.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -1066,6 +1324,16 @@
    "out": {
     "key": "kernel_gaussian_hessian.nondefault.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -1122,6 +1390,21 @@
    "out": {
     "key": "kernel_gaussian_hessian_symm.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -1182,6 +1465,20 @@
    "out": {
     "key": "kernel_gaussian_hessian_symm.atm_on.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -1242,6 +1539,20 @@
    "out": {
     "key": "kernel_gaussian_hessian_symm.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -1302,6 +1613,20 @@
    "out": {
     "key": "kernel_gaussian_hessian_symm.alchemy.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -1378,6 +1703,16 @@
    "out": {
     "key": "kernel_gaussian_hessian_symm.nondefault.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -1434,6 +1769,21 @@
    "out": {
     "key": "kernel_gaussian_hessian_symm_rfp.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -1494,6 +1844,20 @@
    "out": {
     "key": "kernel_gaussian_hessian_symm_rfp.atm_on.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -1554,6 +1918,20 @@
    "out": {
     "key": "kernel_gaussian_hessian_symm_rfp.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -1614,6 +1992,20 @@
    "out": {
     "key": "kernel_gaussian_hessian_symm_rfp.alchemy.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -1690,6 +2082,16 @@
    "out": {
     "key": "kernel_gaussian_hessian_symm_rfp.nondefault.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -1746,6 +2148,21 @@
    "out": {
     "key": "kernel_gaussian_symm_rfp.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -1806,6 +2223,20 @@
    "out": {
     "key": "kernel_gaussian_symm_rfp.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -1866,6 +2297,20 @@
    "out": {
     "key": "kernel_gaussian_symm_rfp.atm_off.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -1926,6 +2371,20 @@
    "out": {
     "key": "kernel_gaussian_symm_rfp.alchemy.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -2002,6 +2461,16 @@
    "out": {
     "key": "kernel_gaussian_symm_rfp.nondefault.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -2062,6 +2531,21 @@
    "out": {
     "key": "kernel_gaussian_jacobian.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -2126,6 +2610,20 @@
    "out": {
     "key": "kernel_gaussian_jacobian.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -2190,6 +2688,20 @@
    "out": {
     "key": "kernel_gaussian_jacobian.atm_off.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -2254,6 +2766,20 @@
    "out": {
     "key": "kernel_gaussian_jacobian.alchemy.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -2334,6 +2860,16 @@
    "out": {
     "key": "kernel_gaussian_jacobian.nondefault.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -2402,6 +2938,21 @@
    "out": {
     "key": "kernel_gaussian_jacobian_t.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -2474,6 +3025,20 @@
    "out": {
     "key": "kernel_gaussian_jacobian_t.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -2546,6 +3111,20 @@
    "out": {
     "key": "kernel_gaussian_jacobian_t.atm_off.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -2618,6 +3197,20 @@
    "out": {
     "key": "kernel_gaussian_jacobian_t.alchemy.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -2706,6 +3299,16 @@
    "out": {
     "key": "kernel_gaussian_jacobian_t.nondefault.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -2796,6 +3399,21 @@
    "out": {
     "key": "kernel_gaussian_full.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -2890,6 +3508,20 @@
    "out": {
     "key": "kernel_gaussian_full.atm_on.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -2984,6 +3616,20 @@
    "out": {
     "key": "kernel_gaussian_full.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -3078,6 +3724,20 @@
    "out": {
     "key": "kernel_gaussian_full.alchemy.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -3188,6 +3848,16 @@
    "out": {
     "key": "kernel_gaussian_full.nondefault.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -3244,6 +3914,21 @@
    "out": {
     "key": "kernel_gaussian_full_symm.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -3304,6 +3989,20 @@
    "out": {
     "key": "kernel_gaussian_full_symm.atm_on.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -3364,6 +4063,20 @@
    "out": {
     "key": "kernel_gaussian_full_symm.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -3424,6 +4137,20 @@
    "out": {
     "key": "kernel_gaussian_full_symm.alchemy.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -3500,6 +4227,16 @@
    "out": {
     "key": "kernel_gaussian_full_symm.nondefault.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -3556,6 +4293,21 @@
    "out": {
     "key": "kernel_gaussian_full_symm_rfp.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -3616,6 +4368,20 @@
    "out": {
     "key": "kernel_gaussian_full_symm_rfp.atm_on.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -3676,6 +4442,20 @@
    "out": {
     "key": "kernel_gaussian_full_symm_rfp.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -3736,6 +4516,20 @@
    "out": {
     "key": "kernel_gaussian_full_symm_rfp.alchemy.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -3812,6 +4606,16 @@
    "out": {
     "key": "kernel_gaussian_full_symm_rfp.nondefault.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -3919,6 +4723,22 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -4030,6 +4850,21 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -4141,6 +4976,21 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -4252,6 +5102,21 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -4379,6 +5244,17 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -4473,6 +5349,21 @@
    "out": {
     "key": "kernel_gaussian_hessian_matvec.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -4571,6 +5462,20 @@
    "out": {
     "key": "kernel_gaussian_hessian_matvec.atm_on.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -4669,6 +5574,20 @@
    "out": {
     "key": "kernel_gaussian_hessian_matvec.atm_off.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -4767,6 +5686,20 @@
    "out": {
     "key": "kernel_gaussian_hessian_matvec.alchemy.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -4881,6 +5814,16 @@
    "out": {
     "key": "kernel_gaussian_hessian_matvec.nondefault.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -4953,6 +5896,21 @@
    "out": {
     "key": "kernel_gaussian_jacobian_t_matvec.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -5029,6 +5987,20 @@
    "out": {
     "key": "kernel_gaussian_jacobian_t_matvec.atm_on.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -5105,6 +6077,20 @@
    "out": {
     "key": "kernel_gaussian_jacobian_t_matvec.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -5181,6 +6167,20 @@
    "out": {
     "key": "kernel_gaussian_jacobian_t_matvec.alchemy.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -5273,6 +6273,16 @@
    "out": {
     "key": "kernel_gaussian_jacobian_t_matvec.nondefault.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   }
  ],

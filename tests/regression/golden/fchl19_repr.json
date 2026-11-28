@@ -50,6 +50,18 @@
    "out": {
     "key": "generate_fchl_acsf.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "nFourier": 1,
+    "nRs2": 24,
+    "nRs3": 20,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8
    }
   },
   {
@@ -84,6 +96,16 @@
    "out": {
     "key": "generate_fchl_acsf.small.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "nFourier": 1,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8
    }
   },
   {
@@ -119,6 +141,18 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "nFourier": 1,
+    "nRs2": 24,
+    "nRs3": 20,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8
    }
   },
   {
@@ -162,6 +196,16 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "nFourier": 1,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8
    }
   }
  ],

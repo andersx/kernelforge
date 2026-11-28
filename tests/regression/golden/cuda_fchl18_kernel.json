@@ -43,6 +43,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -92,6 +107,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -141,6 +170,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -190,6 +233,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -255,6 +312,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -305,6 +372,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian_matvec.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -359,6 +441,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_matvec.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -413,6 +509,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_matvec.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -467,6 +577,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_matvec.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -537,6 +661,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian_matvec.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -567,6 +701,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian_symm.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -601,6 +750,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_symm.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -635,6 +798,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_symm.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -669,6 +846,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_symm.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -719,6 +910,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian_symm.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -749,6 +950,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian_symm_rfp.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -783,6 +999,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_symm_rfp.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -817,6 +1047,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_symm_rfp.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -851,6 +1095,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_symm_rfp.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -901,6 +1159,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian_symm_rfp.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -956,6 +1224,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -1015,6 +1298,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -1074,6 +1371,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -1133,6 +1444,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -1208,6 +1533,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -1263,6 +1598,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian_t.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -1322,6 +1672,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian_t.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -1381,6 +1745,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian_t.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -1440,6 +1818,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian_t.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -1515,6 +1907,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian_t.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -1570,6 +1972,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian_gradient.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -1629,6 +2046,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_gradient.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -1688,6 +2119,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_gradient.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -1747,6 +2192,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_gradient.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -1822,6 +2281,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian_gradient.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -1887,6 +2356,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -1956,6 +2440,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian.f64.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -2025,6 +2523,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -2094,6 +2606,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -2179,6 +2705,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -2219,6 +2755,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_symm.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -2263,6 +2814,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_symm.f64.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -2307,6 +2872,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_symm.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -2351,6 +2930,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_symm.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -2411,6 +3004,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_symm.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -2451,6 +3054,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_symm_rfp.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -2495,6 +3113,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_symm_rfp.f64.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -2539,6 +3171,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_symm_rfp.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -2583,6 +3229,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_symm_rfp.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -2643,6 +3303,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_symm_rfp.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -2708,6 +3378,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -2777,6 +3462,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full.f64.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -2846,6 +3545,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -2915,6 +3628,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -3000,6 +3727,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -3040,6 +3777,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full_symm.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -3084,6 +3836,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full_symm.f64.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -3128,6 +3894,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full_symm.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -3172,6 +3952,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full_symm.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -3232,6 +4026,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full_symm.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -3272,6 +4076,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full_symm_rfp.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -3316,6 +4135,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full_symm_rfp.f64.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -3360,6 +4193,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full_symm_rfp.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -3404,6 +4251,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full_symm_rfp.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -3464,6 +4325,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian_full_symm_rfp.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -3549,6 +4420,22 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -3638,6 +4525,21 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -3727,6 +4629,21 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -3816,6 +4733,21 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -3921,6 +4853,17 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -3991,6 +4934,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_matvec.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -4065,6 +5023,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_matvec.f64.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -4139,6 +5111,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_matvec.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -4213,6 +5199,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_matvec.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -4303,6 +5303,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian_hessian_matvec.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -4363,6 +5373,21 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian_t_matvec.f64.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -4427,6 +5452,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian_t_matvec.f64.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -4491,6 +5530,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian_t_matvec.f64.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -4555,6 +5608,20 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian_t_matvec.f64.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -4635,6 +5702,16 @@
     "dtype": "float64",
     "key": "kernel_gaussian_jacobian_t_matvec.f64.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -4680,6 +5757,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -4729,6 +5821,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -4778,6 +5884,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -4827,6 +5947,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -4892,6 +6026,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -4942,6 +6086,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian_matvec.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -4996,6 +6155,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_matvec.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -5050,6 +6223,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_matvec.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -5104,6 +6291,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_matvec.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -5174,6 +6375,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian_matvec.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -5204,6 +6415,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian_symm.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -5238,6 +6464,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_symm.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -5272,6 +6512,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_symm.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -5306,6 +6560,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_symm.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -5356,6 +6624,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian_symm.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -5386,6 +6664,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian_symm_rfp.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -5420,6 +6713,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_symm_rfp.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -5454,6 +6761,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_symm_rfp.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -5488,6 +6809,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_symm_rfp.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -5538,6 +6873,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian_symm_rfp.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -5593,6 +6938,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -5652,6 +7012,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -5711,6 +7085,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -5770,6 +7158,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -5845,6 +7247,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -5900,6 +7312,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian_t.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -5959,6 +7386,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian_t.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -6018,6 +7459,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian_t.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -6077,6 +7532,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian_t.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -6152,6 +7621,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian_t.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -6207,6 +7686,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian_gradient.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -6266,6 +7760,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_gradient.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -6325,6 +7833,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_gradient.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -6384,6 +7906,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_gradient.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 0.5,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": true
    }
   },
   {
@@ -6459,6 +7995,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian_gradient.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": true
    }
   },
   {
@@ -6524,6 +8070,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -6593,6 +8154,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian.f32.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -6662,6 +8237,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -6731,6 +8320,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -6816,6 +8419,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -6856,6 +8469,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_symm.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -6900,6 +8528,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_symm.f32.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -6944,6 +8586,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_symm.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -6988,6 +8644,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_symm.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -7048,6 +8718,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_symm.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -7088,6 +8768,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_symm_rfp.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -7132,6 +8827,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_symm_rfp.f32.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -7176,6 +8885,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_symm_rfp.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -7220,6 +8943,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_symm_rfp.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -7280,6 +9017,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_symm_rfp.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -7345,6 +9092,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -7414,6 +9176,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full.f32.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -7483,6 +9259,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -7552,6 +9342,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -7637,6 +9441,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -7677,6 +9491,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full_symm.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -7721,6 +9550,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full_symm.f32.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -7765,6 +9608,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full_symm.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -7809,6 +9666,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full_symm.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -7869,6 +9740,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full_symm.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -7909,6 +9790,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full_symm_rfp.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -7953,6 +9849,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full_symm_rfp.f32.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -7997,6 +9907,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full_symm_rfp.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -8041,6 +9965,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full_symm_rfp.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -8101,6 +10039,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian_full_symm_rfp.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -8186,6 +10134,22 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -8275,6 +10239,21 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -8364,6 +10343,21 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -8453,6 +10447,21 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -8558,6 +10567,17 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "compute_energy": true,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -8628,6 +10648,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_matvec.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -8702,6 +10737,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_matvec.f32.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -8776,6 +10825,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_matvec.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -8850,6 +10913,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_matvec.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -8940,6 +11017,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian_hessian_matvec.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -9000,6 +11087,21 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian_t_matvec.f32.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   },
   {
@@ -9064,6 +11166,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian_t_matvec.f32.atm_on.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -9128,6 +11244,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian_t_matvec.f32.atm_off.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false
    }
   },
   {
@@ -9192,6 +11322,20 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian_t_matvec.f32.alchemy.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "cut_distance": 1000000.0,
+    "cut_start": 1.0,
+    "fourier_order": 1,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_width": 3.0,
+    "two_body_power": 6.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_atm": false
    }
   },
   {
@@ -9272,6 +11416,16 @@
     "dtype": "float32",
     "key": "kernel_gaussian_jacobian_t_matvec.f32.nondefault.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "alchemy_group_width": 1.6,
+    "alchemy_period_width": 1.6,
+    "three_body_power": 3.0,
+    "three_body_scaling": 2.0,
+    "two_body_scaling": 2.0,
+    "two_body_width": 0.1,
+    "use_alchemy": false,
+    "use_atm": false
    }
   }
  ],

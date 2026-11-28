@@ -65,6 +65,9 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "chunk_size": 256
    }
   },
   {
@@ -116,6 +119,10 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "energy_chunk": 256,
+    "force_chunk": 64
    }
   },
   {
@@ -147,6 +154,9 @@
     "dtype": "float32",
     "key": "rff_predict_energy.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "chunk_size": 256
    }
   },
   {
@@ -183,6 +193,9 @@
     "dtype": "float32",
     "key": "rff_predict_force.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "chunk_size": 64
    }
   },
   {
@@ -296,6 +309,9 @@
     "dtype": "float32",
     "key": "rff_gradient_elemental.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "chunk_size": 64
    }
   },
   {
@@ -337,6 +353,9 @@
     "dtype": "float32",
     "key": "rff_gradient_elemental_col_major.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "chunk_size": 64
    }
   },
   {
@@ -388,6 +407,9 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "chunk_size": 256
    }
   },
   {
@@ -429,6 +451,9 @@
     "dtype": "float32",
     "key": "rff_predict_energy_elemental.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "chunk_size": 256
    }
   },
   {
@@ -490,6 +515,10 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "energy_chunk": 256,
+    "force_chunk": 64
    }
   },
   {
@@ -536,6 +565,9 @@
     "dtype": "float32",
     "key": "rff_predict_force_elemental.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "chunk_size": 64
    }
   }
  ],

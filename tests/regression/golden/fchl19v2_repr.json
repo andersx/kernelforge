@@ -24,6 +24,10 @@
    "out": {
     "kind": "scalar",
     "value": 312
+   },
+   "v1_defaults": {
+    "nbasis3_minus": 0,
+    "three_body_type": "odd_fourier_rbar"
    }
   },
   {
@@ -50,6 +54,23 @@
    "out": {
     "key": "generate.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nCosine": 0,
+    "nFourier": 1,
+    "nRs2": 24,
+    "nRs3": 20,
+    "nRs3_minus": 0,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
    }
   },
   {
@@ -84,6 +105,21 @@
    "out": {
     "key": "generate.small.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nCosine": 0,
+    "nFourier": 1,
+    "nRs3_minus": 0,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
    }
   },
   {
@@ -122,6 +158,20 @@
    "out": {
     "key": "generate.small.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nCosine": 0,
+    "nFourier": 1,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
    }
   },
   {
@@ -160,6 +210,20 @@
    "out": {
     "key": "generate.cosine.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nFourier": 1,
+    "nRs3_minus": 0,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
    }
   },
   {
@@ -195,6 +259,23 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nCosine": 0,
+    "nFourier": 1,
+    "nRs2": 24,
+    "nRs3": 20,
+    "nRs3_minus": 0,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
    }
   },
   {
@@ -238,6 +319,21 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nCosine": 0,
+    "nFourier": 1,
+    "nRs3_minus": 0,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
    }
   },
   {
@@ -285,6 +381,20 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nCosine": 0,
+    "nFourier": 1,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
    }
   },
   {
@@ -332,6 +442,20 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nFourier": 1,
+    "nRs3_minus": 0,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
    }
   }
  ],

@@ -59,6 +59,9 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "cut_distance": 5.0
    }
   }
  ],

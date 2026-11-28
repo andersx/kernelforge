@@ -56,6 +56,10 @@
    "out": {
     "key": "full_to_rfp.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "transr": "N",
+    "uplo": "U"
    }
   },
   {
@@ -74,6 +78,10 @@
    "out": {
     "key": "solve_cholesky.default.in.K",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "transr": "N",
+    "uplo": "U"
    }
   },
   {
@@ -110,6 +118,9 @@
    "out": {
     "key": "solve_svd.default.out",
     "kind": "array"
+   },
+   "v1_defaults": {
+    "rcond": 0.0
    }
   },
   {

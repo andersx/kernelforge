@@ -161,6 +161,9 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "uplo": "L"
    }
   },
   {
@@ -204,6 +207,9 @@
      }
     ],
     "kind": "tuple"
+   },
+   "v1_defaults": {
+    "uplo": "L"
    }
   }
  ],

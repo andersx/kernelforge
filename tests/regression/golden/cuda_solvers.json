@@ -19,6 +19,10 @@
     "dtype": "float32",
     "key": "cuda_solve_svd.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "rcond": 0.0,
+    "z_col_major": false
    }
   },
   {
@@ -48,6 +52,11 @@
     "dtype": "float32",
     "key": "cuda_solve_svdr.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "niters": 2,
+    "rcond": 0.0,
+    "z_col_major": false
    }
   },
   {
@@ -69,6 +78,9 @@
     "dtype": "float32",
     "key": "cuda_solve_qr.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "z_col_major": false
    }
   },
   {
@@ -90,6 +102,10 @@
     "dtype": "float32",
     "key": "cuda_solve_gels.default.out",
     "kind": "tensor"
+   },
+   "v1_defaults": {
+    "variant": "SS",
+    "z_col_major": false
    }
   }
  ],
