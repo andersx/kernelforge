@@ -1265,19 +1265,17 @@ K_rfp : ndarray, shape (D (D + 1) / 2,), D = n + 3 sum(N)
         "compute_alpha_desc",
         [](py::array_t<double, py::array::c_style | py::array::forcecast> dx2,
            py::array_t<int, py::array::c_style | py::array::forcecast>
-               q2,
-           py::array_t<int, py::array::c_style | py::array::forcecast>
                n2,
            py::array_t<double, py::array::c_style | py::array::forcecast>
                alpha) -> py::array_t<double> {
-            if (dx2.ndim() != 4 || q2.ndim() != 2 || n2.ndim() != 1 || alpha.ndim() != 1)
-                throw std::invalid_argument("shape error");
+            if (dx2.ndim() != 4 || n2.ndim() != 1 || alpha.ndim() != 1)
+                throw std::invalid_argument(
+                    "expected dX (n, max_atoms, rep_size, 3 max_atoms), N (n,), alpha (3 sum(N),)"
+                );
             const int nm2 = static_cast<int>(dx2.shape(0));
             const int max_atoms2 = static_cast<int>(dx2.shape(1));
             const int rep_size = static_cast<int>(dx2.shape(2));
             if (dx2.shape(3) != 3 * max_atoms2) throw std::invalid_argument("dX2 shape mismatch");
-            if (q2.shape(0) != nm2 || q2.shape(1) != max_atoms2)
-                throw std::invalid_argument("Q2 shape mismatch");
             if (n2.shape(0) != nm2) throw std::invalid_argument("N2 length mismatch");
 
             // Allocate output: (nm2, max_atoms2, rep_size)
@@ -1289,7 +1287,6 @@ K_rfp : ndarray, shape (D (D + 1) / 2,), D = n + 3 sum(N)
                 py::gil_scoped_release release;
                 kf::local::kernel_gaussian_local_compute_alpha_desc(
                     dx2.data(),
-                    q2.data(),
                     n2.data(),
                     nm2,
                     max_atoms2,
@@ -1309,7 +1306,6 @@ K_rfp : ndarray, shape (D (D + 1) / 2,), D = n + 3 sum(N)
             );
         },
         py::arg("dX"),
-        py::arg("Z"),
         py::arg("N"),
         py::arg("alpha"),
         R"pbdoc(
@@ -1318,7 +1314,6 @@ Project force weights into descriptor space for the ``*_matvec`` predictors.
 Parameters
 ----------
 dX : ndarray, shape (n, max_atoms, rep_size, 3 max_atoms)
-Z : ndarray, shape (n, max_atoms), int32
 N : ndarray, shape (n,), int32
 alpha : ndarray, shape (3 sum(N),)
     Force weights.

@@ -81,7 +81,7 @@ class TestComputeAlphaDesc:
         alpha = rng.normal(size=(naq2,))
 
         # Compute via C++
-        result = _kernels.compute_alpha_desc(dx2, q2, n2, alpha)
+        result = _kernels.compute_alpha_desc(dx2, n2, alpha)
 
         # Reference
         expected = ref_alpha_desc(dx2, q2, n2, alpha)
@@ -99,7 +99,7 @@ class TestComputeAlphaDesc:
         naq2 = 3 * 2 + 3 * 3
         alpha = rng.normal(size=(naq2,))
 
-        result = _kernels.compute_alpha_desc(dx2, q2, n2, alpha)
+        result = _kernels.compute_alpha_desc(dx2, n2, alpha)
         assert result.dtype == np.float64
 
     def test_single_molecule(self) -> None:
@@ -112,7 +112,7 @@ class TestComputeAlphaDesc:
         naq2 = 9
         alpha = rng.normal(size=(naq2,))
 
-        result = _kernels.compute_alpha_desc(dx2, q2, n2, alpha)
+        result = _kernels.compute_alpha_desc(dx2, n2, alpha)
         expected = ref_alpha_desc(dx2, q2, n2, alpha)
 
         assert result.shape == (1, 4, 5)
@@ -157,7 +157,7 @@ class TestHessianMatvec:
         alpha = rng.normal(size=(naq2,))
 
         # Pre-compute alpha_desc
-        alpha_desc = _kernels.compute_alpha_desc(dx2, q2, n2, alpha)
+        alpha_desc = _kernels.compute_alpha_desc(dx2, n2, alpha)
 
         # Reference via full Hessian
         F_ref = ref_hessian_matvec(x1, dx1, x2, dx2, q1, q2, n1, n2, alpha, sigma)
@@ -199,7 +199,7 @@ class TestHessianMatvec:
         naq2 = sum(3 * min(max(n2[b], 0), max_atoms2) for b in range(nm2))
         alpha = rng.normal(size=(naq2,))
 
-        alpha_desc = _kernels.compute_alpha_desc(dx2, q2, n2, alpha)
+        alpha_desc = _kernels.compute_alpha_desc(dx2, n2, alpha)
         F_ref = ref_hessian_matvec(x1, dx1, x2, dx2, q1, q2, n1, n2, alpha, sigma)
         F_fast = _kernels.kernel_hessian_matvec(
             x1,
@@ -236,7 +236,7 @@ class TestHessianMatvec:
         alpha = rng.normal(size=(naq2,))
 
         for sigma in [0.2, 0.5, 1.0, 2.0, 5.0]:
-            alpha_desc = _kernels.compute_alpha_desc(dx2, q2, n2, alpha)
+            alpha_desc = _kernels.compute_alpha_desc(dx2, n2, alpha)
             F_ref = ref_hessian_matvec(x1, dx1, x2, dx2, q1, q2, n1, n2, alpha, sigma)
             F_fast = _kernels.kernel_hessian_matvec(
                 x1,
@@ -347,7 +347,6 @@ class TestHessianMatvec:
 
         alpha_desc = _kernels.compute_alpha_desc(
             np.random.default_rng().normal(size=(nm2, max_atoms2, rep_size, 3 * max_atoms2)),
-            q2,
             n2,
             alpha,
         )

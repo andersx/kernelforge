@@ -272,7 +272,10 @@ V2_MAP: dict[str, V2] = {
         "kernelforge.kernels.local.kernel_full_symm_rfp", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
     ),
     "local_kernels.kernel_gaussian_local_compute_alpha_desc": V2(
-        "kernelforge.kernels.local.compute_alpha_desc", {"dX2": "dX", "Q2": "Z", "N2": "N"}
+        "kernelforge.kernels.local.compute_alpha_desc",
+        {"dX2": "dX", "N2": "N"},
+        kw=lambda kw: {k: v for k, v in kw.items() if k != "Q2"},
+        note="unused Z argument removed",
     ),
     "local_kernels.kernel_gaussian_local_hessian_matvec": V2(
         "kernelforge.kernels.local.kernel_hessian_matvec", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}

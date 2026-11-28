@@ -790,7 +790,6 @@ void kernel_gaussian_jacobian(
     const size_t x2N = (size_t)nm2 * max_atoms2 * rep_size;
     const size_t dXN = (size_t)nm2 * max_atoms2 * rep_size * (3 * (size_t)max_atoms2);
     const size_t q1N = (size_t)nm1 * max_atoms1;
-    const size_t q2N = (size_t)nm2 * max_atoms2;
 
     // per-b offsets and ncols (3 * n2[b])
     std::vector<int> offs2(nm2), ncols_b(nm2);
@@ -984,7 +983,6 @@ void kernel_gaussian_jacobian_t(
     const size_t x2N = (size_t)nm2 * max_atoms2 * rep_size;
     const size_t dXN = (size_t)nm1 * max_atoms1 * rep_size * (3 * (size_t)max_atoms1);
     const size_t q1N = (size_t)nm1 * max_atoms1;
-    const size_t q2N = (size_t)nm2 * max_atoms2;
 
     // per-a offsets and nrows (3 * n1[a])
     std::vector<int> offs1(nm1), nrows_a(nm1);
@@ -1161,7 +1159,6 @@ void kernel_gaussian_hessian(
     const size_t dx1N = (size_t)nm1 * max_atoms1 * rep_size * (3 * (size_t)max_atoms1);
     const size_t dx2N = (size_t)nm2 * max_atoms2 * rep_size * (3 * (size_t)max_atoms2);
     const size_t q1N = (size_t)nm1 * max_atoms1;
-    const size_t q2N = (size_t)nm2 * max_atoms2;
 
     // column offsets (set-1) and row offsets (set-2)
     std::vector<int> offs1(nm1), offs2(nm2);
@@ -2720,18 +2717,16 @@ void kernel_gaussian_full_symm_rfp(
 
 void kernel_gaussian_local_compute_alpha_desc(
     const double *dx2,  // (nm2, max_atoms2, rep_size, 3*max_atoms2)
-    const int *q2,      // (nm2, max_atoms2)
     const int *n2,      // (nm2)
     int nm2, int max_atoms2, int rep_size,
     const double *alpha,  // (naq2,) where naq2 = 3*sum(n2)
     double *alpha_desc    // (nm2, max_atoms2, rep_size) output
 ) {
-    if (!dx2 || !q2 || !n2 || !alpha || !alpha_desc) throw std::invalid_argument("null pointer");
+    if (!dx2 || !n2 || !alpha || !alpha_desc) throw std::invalid_argument("null pointer");
     if (nm2 <= 0 || max_atoms2 <= 0 || rep_size <= 0)
         throw std::invalid_argument("dimensions must be positive");
 
     const size_t dx2N = (size_t)nm2 * max_atoms2 * rep_size * (3 * (size_t)max_atoms2);
-    const size_t q2N = (size_t)nm2 * max_atoms2;
     const size_t n2N = (size_t)nm2;
 
     // Compute offsets: offs2[b] = 3 * sum(n2[0..b-1])
@@ -2811,7 +2806,6 @@ void kernel_gaussian_local_hessian_matvec(
     const size_t dx1N = (size_t)nm1 * max_atoms1 * rep_size * (3 * (size_t)max_atoms1);
     const size_t alpha_desc_N = (size_t)nm2 * max_atoms2 * rep_size;
     const size_t q1N = (size_t)nm1 * max_atoms1;
-    const size_t q2N = (size_t)nm2 * max_atoms2;
 
     std::vector<int> offs1(nm1);
     int sum1 = 0;
@@ -3129,7 +3123,6 @@ void kernel_gaussian_local_jacobian_t_matvec(
     const size_t x2N = (size_t)nm2 * max_atoms2 * rep_size;
     const size_t alpha_desc_N = (size_t)nm2 * max_atoms2 * rep_size;
     const size_t q1N = (size_t)nm1 * max_atoms1;
-    const size_t q2N = (size_t)nm2 * max_atoms2;
 
     std::fill(E_out, E_out + nm1, 0.0);
 
@@ -3306,7 +3299,6 @@ void kernel_gaussian_local_full_matvec(
     const size_t dx1N = (size_t)nm1 * max_atoms1 * rep_size * (3 * (size_t)max_atoms1);
     const size_t alpha_desc_N = (size_t)nm2 * max_atoms2 * rep_size;
     const size_t q1N = (size_t)nm1 * max_atoms1;
-    const size_t q2N = (size_t)nm2 * max_atoms2;
 
     // Compute offsets for set-1
     std::vector<int> offs1(nm1);

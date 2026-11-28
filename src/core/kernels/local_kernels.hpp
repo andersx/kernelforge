@@ -138,7 +138,6 @@ void kernel_gaussian_full_symm_rfp(
 // Call once after training, then use with kernel_gaussian_local_hessian_matvec.
 void kernel_gaussian_local_compute_alpha_desc(
     const double *dx2,  // (nm2, max_atoms2, rep_size, 3*max_atoms2)
-    const int *q2,      // (nm2, max_atoms2)
     const int *n2,      // (nm2)
     int nm2, int max_atoms2, int rep_size,
     const double *alpha,  // (naq2,) where naq2 = 3*sum(n2)
@@ -202,7 +201,7 @@ void kernel_gaussian_local_matvec(
 // Efficient energy prediction via local Jacobian kernel matvec using J^T·α trick.
 //
 // Computes E[a] = Σ_{b,r} K_jac[a, offs2[b]+r] · alpha_F[offs2[b]+r] without forming K_jac.
-// Requires alpha_desc = kernel_gaussian_local_compute_alpha_desc(dX2, q2, n2, ..., alpha_F).
+// Requires alpha_desc = kernel_gaussian_local_compute_alpha_desc(dX2, n2, ..., alpha_F).
 //
 // Shapes: x1(nm1,max_atoms1,rep), x2(nm2,max_atoms2,rep),
 //         alpha_desc(nm2,max_atoms2,rep) -> E_out(nm1,)

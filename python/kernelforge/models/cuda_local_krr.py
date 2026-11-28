@@ -580,12 +580,7 @@ class CudaLocalKRRModel(BaseModel):
                 sigma=float(self.sigma),
             )
             alpha_np = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=float(self.l2))
-            alpha_desc = _cpu_lk.compute_alpha_desc(
-                dX_cpu,
-                Q_krr,
-                N,
-                alpha_np,
-            )
+            alpha_desc = _cpu_lk.compute_alpha_desc(dX_cpu, N, alpha_np)
             t0 = _t("Step 2  hessian_symm_rfp + cho_solve (CPU)", t0)
 
             self._X_train_np = X_cpu.astype(np.float32)

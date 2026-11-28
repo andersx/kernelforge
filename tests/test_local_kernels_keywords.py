@@ -153,8 +153,8 @@ def test_matvec_keyword_names(data: tuple) -> None:
     alpha_f = np.random.default_rng(1).normal(size=naq2)
     alpha_e = np.random.default_rng(2).normal(size=nm2)
 
-    alpha_desc = lk.compute_alpha_desc(dx2, q2, n2, alpha_f)
-    alpha_desc_pos = lk.compute_alpha_desc(dx2, q2, n2, alpha_f)
+    alpha_desc = lk.compute_alpha_desc(dx2, n2, alpha_f)
+    alpha_desc_pos = lk.compute_alpha_desc(dx2, n2, alpha_f)
     np.testing.assert_array_equal(alpha_desc, alpha_desc_pos)
 
     f_pos = lk.kernel_hessian_matvec(x1, dx1, q1, n1, x2, q2, n2, alpha_desc, sigma=sigma)

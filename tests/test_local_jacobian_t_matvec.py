@@ -101,7 +101,7 @@ class TestLocalJacobianTMatvec:
         alpha_f = rng.normal(size=(naq2,))
         sigma = 1.0
 
-        alpha_desc = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
+        alpha_desc = _kernels.compute_alpha_desc(dx2, n2, alpha_f)
         e_ref = ref_jacobian_t_matvec_local(x1, x2, dx2, q1, q2, n1, n2, alpha_f, sigma)
         e_fast = _kernels.kernel_jacobian_t_matvec(
             x1,
@@ -126,7 +126,7 @@ class TestLocalJacobianTMatvec:
         alpha_f = rng.normal(size=(naq2,))
         sigma = 1.5
 
-        alpha_desc = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
+        alpha_desc = _kernels.compute_alpha_desc(dx2, n2, alpha_f)
         e_ref = ref_jacobian_t_matvec_local(x1, x2, dx2, q1, q2, n1, n2, alpha_f, sigma)
         e_fast = _kernels.kernel_jacobian_t_matvec(
             x1,
@@ -149,7 +149,7 @@ class TestLocalJacobianTMatvec:
         alpha_f = rng.normal(size=(naq2,))
 
         for sigma in [0.1, 0.5, 1.0, 5.0]:
-            alpha_desc = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
+            alpha_desc = _kernels.compute_alpha_desc(dx2, n2, alpha_f)
             e_ref = ref_jacobian_t_matvec_local(x1, x2, dx2, q1, q2, n1, n2, alpha_f, sigma)
             e_fast = _kernels.kernel_jacobian_t_matvec(
                 x1,
@@ -172,7 +172,7 @@ class TestLocalJacobianTMatvec:
             nm1, nm2, max_atoms, rep_size, rng
         )
         alpha_f = np.zeros(naq2)
-        alpha_desc = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
+        alpha_desc = _kernels.compute_alpha_desc(dx2, n2, alpha_f)
         e_out = _kernels.kernel_jacobian_t_matvec(
             x1,
             q1,
@@ -230,7 +230,7 @@ class TestLocalFullMatvec:
         alpha_f = rng.normal(size=(naq2,))
         sigma = 1.0
 
-        alpha_desc_f = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
+        alpha_desc_f = _kernels.compute_alpha_desc(dx2, n2, alpha_f)
         e_ref, f_ref = ref_full_matvec_local(
             x1, dx1, x2, dx2, q1, q2, n1, n2, alpha_e, alpha_f, sigma
         )
@@ -262,7 +262,7 @@ class TestLocalFullMatvec:
         alpha_f = rng.normal(size=(naq2,))
         sigma = 1.2
 
-        alpha_desc_f = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
+        alpha_desc_f = _kernels.compute_alpha_desc(dx2, n2, alpha_f)
         e_ref, f_ref = ref_full_matvec_local(
             x1, dx1, x2, dx2, q1, q2, n1, n2, alpha_e, alpha_f, sigma
         )
@@ -292,7 +292,7 @@ class TestLocalFullMatvec:
         alpha_f = rng.normal(size=(naq2,))
         sigma = 1.0
 
-        alpha_desc_f = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
+        alpha_desc_f = _kernels.compute_alpha_desc(dx2, n2, alpha_f)
         e_full, f_full = _kernels.kernel_full_matvec(
             x1,
             dx1,
@@ -340,7 +340,7 @@ class TestLocalFullMatvec:
         alpha_f = np.zeros(naq2)
         sigma = 1.0
 
-        alpha_desc_f = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
+        alpha_desc_f = _kernels.compute_alpha_desc(dx2, n2, alpha_f)
         e_full, f_full = _kernels.kernel_full_matvec(
             x1,
             dx1,
@@ -369,7 +369,7 @@ class TestLocalFullMatvec:
         alpha_f = rng.normal(size=(naq2,))
 
         for sigma in [0.1, 0.5, 1.0, 5.0]:
-            alpha_desc_f = _kernels.compute_alpha_desc(dx2, q2, n2, alpha_f)
+            alpha_desc_f = _kernels.compute_alpha_desc(dx2, n2, alpha_f)
             e_ref, f_ref = ref_full_matvec_local(
                 x1, dx1, x2, dx2, q1, q2, n1, n2, alpha_e, alpha_f, sigma
             )

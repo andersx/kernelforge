@@ -131,12 +131,7 @@ class LocalKRRModel(BaseModel):
             self._alpha = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=self.l2)
             # Precompute descriptor-space force coefficients for fast inference.
             # alpha has shape (naq_tr,) — Cartesian force coefficients.
-            self._alpha_desc = local_kernels.compute_alpha_desc(
-                dX,
-                Q_krr,
-                N,
-                self._alpha,
-            )
+            self._alpha_desc = local_kernels.compute_alpha_desc(dX, N, self._alpha)
 
         else:  # energy_and_force
             if energies is None:
@@ -167,12 +162,7 @@ class LocalKRRModel(BaseModel):
             # Precompute descriptor-space force coefficients for fast inference.
             # alpha[n_train:] are the Cartesian force coefficients.
             alpha_F = self._alpha[self._n_train :]
-            self._alpha_desc = local_kernels.compute_alpha_desc(
-                dX,
-                Q_krr,
-                N,
-                alpha_F,
-            )
+            self._alpha_desc = local_kernels.compute_alpha_desc(dX, N, alpha_F)
             _t("Step 4  compute_alpha_desc (CPU)", t0)
 
     # ------------------------------------------------------------------
