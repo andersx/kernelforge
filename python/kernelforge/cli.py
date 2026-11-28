@@ -1480,14 +1480,13 @@ def benchmark_local_kernel_gaussian_compute_alpha_desc() -> tuple[float, str]:
     n = 1000
     data = prepare_ethanol_fchl19(n)
     dX = data["dX"][:n]
-    Q = data["Q"][:n]
     N = data["N"][:n]
     naq = int(np.sum(N)) * 3
     rng = np.random.default_rng(42)
     alpha = rng.standard_normal(naq)
 
     start = time.perf_counter()
-    _ = compute_alpha_desc(dX, Q, N, alpha)
+    _ = compute_alpha_desc(dX, N, alpha)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"local::kernel_gaussian_local_compute_alpha_desc (Ethanol, N={n})"
@@ -1505,7 +1504,7 @@ def benchmark_local_kernel_gaussian_hessian_matvec() -> tuple[float, str]:
     naq = int(np.sum(N)) * 3
     rng = np.random.default_rng(42)
     alpha = rng.standard_normal(naq)
-    alpha_desc = compute_alpha_desc(dX, Q, N, alpha)
+    alpha_desc = compute_alpha_desc(dX, N, alpha)
 
     start = time.perf_counter()
     _ = kernel_hessian_matvec(X, dX, Q, N, X, Q, N, alpha_desc, sigma=sigma)
@@ -1526,7 +1525,7 @@ def benchmark_local_kernel_gaussian_jacobian_t_matvec() -> tuple[float, str]:
     naq = int(np.sum(N)) * 3
     rng = np.random.default_rng(42)
     alpha = rng.standard_normal(naq)
-    alpha_desc = compute_alpha_desc(dX, Q, N, alpha)
+    alpha_desc = compute_alpha_desc(dX, N, alpha)
 
     start = time.perf_counter()
     _ = kernel_jacobian_t_matvec(X, Q, N, X, Q, N, alpha_desc, sigma=sigma)
@@ -1548,7 +1547,7 @@ def benchmark_local_kernel_gaussian_full_matvec() -> tuple[float, str]:
     rng = np.random.default_rng(42)
     alpha_E = rng.standard_normal(n)
     alpha_F = rng.standard_normal(naq)
-    alpha_desc_F = compute_alpha_desc(dX, Q, N, alpha_F)
+    alpha_desc_F = compute_alpha_desc(dX, N, alpha_F)
 
     start = time.perf_counter()
     _ = kernel_full_matvec(X, dX, Q, N, X, Q, N, alpha_E, alpha_desc_F, sigma=sigma)
