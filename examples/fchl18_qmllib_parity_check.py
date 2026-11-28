@@ -46,8 +46,8 @@ from qmllib.representations.fchl import fchl_scalar_kernels as fsk
 from qmllib.representations.fchl import generate_fchl18
 from qmllib.representations.fchl.fchl_representations import generate_fchl18_displaced
 
-import kernelforge.fchl18_kernel as km
-import kernelforge.fchl18_repr as rm
+import kernelforge._ext.fchl18_kernel as km
+import kernelforge._ext.fchl18_repr as rm
 
 # ---------------------------------------------------------------------------
 # Hyperparameters matching qmllib defaults (alchemy='off')

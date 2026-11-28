@@ -25,8 +25,8 @@ To build with ILP64 on macOS:
 """
 
 import numpy as np
-import kernelforge.global_kernels as gk
-import kernelforge.kernelmath as km
+import kernelforge._ext.global_kernels as gk
+import kernelforge._ext.kernelmath as km
 
 
 def verify_rfp_correctness(n=1000, d=128, sigma=1.0):

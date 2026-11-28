@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from kernelforge import global_kernels, kernelmath
+from kernelforge._ext import global_kernels, kernelmath
 
 
 def _sym_from_triangle(A: NDArray[np.float64], uplo: Literal["U", "L"]) -> NDArray[np.float64]:

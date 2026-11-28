@@ -21,7 +21,7 @@ import pytest
 # Skip guards
 # ---------------------------------------------------------------------------
 cuda_invdist_repr = pytest.importorskip(
-    "kernelforge.cuda_invdist_repr",
+    "kernelforge._ext.cuda_invdist_repr",
     reason="cuda_invdist_repr not built (requires CUDA + PyTorch at build time)",
 )
 
@@ -49,7 +49,7 @@ pytestmark = pytest.mark.skipif(
 # ---------------------------------------------------------------------------
 # CPU reference
 # ---------------------------------------------------------------------------
-from kernelforge import invdist_repr  # noqa: E402
+from kernelforge._ext import invdist_repr  # noqa: E402
 
 
 def _cpu_invdist_batch(

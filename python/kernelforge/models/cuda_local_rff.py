@@ -22,7 +22,7 @@ except ImportError:
 
 _CUDA_RFF_AVAILABLE = False
 try:
-    from kernelforge import cuda_rff_features as _rff_ext
+    from kernelforge._ext import cuda_rff_features as _rff_ext
 
     _CUDA_RFF_AVAILABLE = True
 except ImportError:
@@ -30,7 +30,7 @@ except ImportError:
 
 _CUDA_KERNELS_AVAILABLE = False
 try:
-    from kernelforge import cuda_global_kernels as _kern_ext
+    from kernelforge._ext import cuda_global_kernels as _kern_ext
 
     _CUDA_KERNELS_AVAILABLE = True
 except ImportError:
@@ -38,7 +38,7 @@ except ImportError:
 
 _CUDA_SOLVERS_AVAILABLE = False
 try:
-    from kernelforge import cuda_solvers as _solvers_ext
+    from kernelforge._ext import cuda_solvers as _solvers_ext
 
     _CUDA_SOLVERS_AVAILABLE = True
 except ImportError:
@@ -141,7 +141,7 @@ def _compute_fchl19_cuda_rff(
     _require_cuda_fchl19()
     import torch
 
-    from kernelforge import cuda_fchl19_repr as _cuda_fchl19
+    from kernelforge._ext import cuda_fchl19_repr as _cuda_fchl19
 
     elem_to_idx = {e: i for i, e in enumerate(elements)}
     nm = len(coords_list)

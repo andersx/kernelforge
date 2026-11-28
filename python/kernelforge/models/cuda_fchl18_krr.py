@@ -22,7 +22,7 @@ except ImportError:
 
 _CUDA_KERNEL_AVAILABLE = False
 try:
-    from kernelforge import cuda_fchl18_kernel as _cuda_kernel
+    from kernelforge._ext import cuda_fchl18_kernel as _cuda_kernel
 
     _CUDA_KERNEL_AVAILABLE = True
 except ImportError:
@@ -30,7 +30,7 @@ except ImportError:
 
 _CUDA_REPR_AVAILABLE = False
 try:
-    from kernelforge import cuda_fchl18_repr as _cuda_repr
+    from kernelforge._ext import cuda_fchl18_repr as _cuda_repr
 
     _CUDA_REPR_AVAILABLE = True
 except ImportError:
@@ -275,7 +275,7 @@ class CudaFCHL18KRRModel(BaseModel):
         """
         import torch
 
-        from kernelforge import cuda_global_kernels as _gext
+        from kernelforge._ext import cuda_global_kernels as _gext
 
         if K_rfp.dtype == torch.float64:
             np_dt: type[np.floating[Any]] = np.float64

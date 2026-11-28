@@ -8,7 +8,7 @@ from typing import Any, cast
 import numpy as np
 from numpy.typing import NDArray
 
-from kernelforge import kernelmath, local_kernels
+from kernelforge._ext import kernelmath, local_kernels
 
 from .base import BaseModel, TrainingMode
 from .representations import compute_fchl19
@@ -29,7 +29,7 @@ class LocalKRRModel(BaseModel):
       - ``energy_and_force`` — train on E + F jointly via the full combined kernel
 
     All kernels use the symmetric RFP-packed format for training and the
-    Cholesky solver from :mod:`kernelforge.kernelmath`.
+    Cholesky solver from :mod:`kernelforge._ext.kernelmath`.
 
     Parameters
     ----------
@@ -42,7 +42,7 @@ class LocalKRRModel(BaseModel):
         Used to build element-indexed Q arrays.
     repr_params : dict, optional
         Extra keyword arguments forwarded to
-        :func:`~kernelforge.fchl19_repr.generate_fchl_acsf_and_gradients`,
+        :func:`~kernelforge._ext.fchl19_repr.generate_fchl_acsf_and_gradients`,
         e.g. ``nRs2``, ``nRs3``, ``rcut``, ``eta2``, ...
 
     Examples

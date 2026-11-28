@@ -28,9 +28,9 @@ from qmllib.kernels.gradient_kernels import (
 )
 from qmllib.representations import generate_fchl19
 
-import kernelforge.local_kernels as kf_lk
-from kernelforge.fchl19_repr import generate_fchl_acsf, generate_fchl_acsf_and_gradients
-from kernelforge.kernelmath import rfp_to_full
+import kernelforge._ext.local_kernels as kf_lk
+from kernelforge._ext.fchl19_repr import generate_fchl_acsf, generate_fchl_acsf_and_gradients
+from kernelforge._ext.kernelmath import rfp_to_full
 
 # ---------------------------------------------------------------------------
 # Constants / defaults matching qmllib's generate_fchl19 defaults

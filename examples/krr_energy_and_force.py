@@ -28,9 +28,9 @@ import time
 
 import numpy as np
 
-from kernelforge import invdist_repr, kernelmath
+from kernelforge._ext import invdist_repr, kernelmath
 from kernelforge.cli import load_ethanol_raw_data
-from kernelforge.global_kernels import (
+from kernelforge._ext.global_kernels import (
     kernel_gaussian_full,
     kernel_gaussian_full_symm_rfp,
 )

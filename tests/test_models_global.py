@@ -150,7 +150,7 @@ class TestGlobalKRRModel:
 
     def test_fast_path_force_only_matches_slow(self) -> None:
         """fast path (matvec) must agree with full K@alpha on real data."""
-        from kernelforge import global_kernels
+        from kernelforge._ext import global_kernels
         from kernelforge.models.global_krr import _build_repr
 
         coords, z_list, _, forces = _load_ethanol(25)
@@ -177,7 +177,7 @@ class TestGlobalKRRModel:
 
     def test_fast_path_energy_and_force_matches_slow(self) -> None:
         """energy_and_force fast path must agree with full K@alpha."""
-        from kernelforge import global_kernels
+        from kernelforge._ext import global_kernels
         from kernelforge.models.global_krr import _build_repr
 
         coords, z_list, energies, forces = _load_ethanol(25)

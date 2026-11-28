@@ -15,14 +15,14 @@ import numpy as np
 import pytest
 
 cuda_fchl18_kernel = pytest.importorskip(
-    "kernelforge.cuda_fchl18_kernel",
+    "kernelforge._ext.cuda_fchl18_kernel",
     reason="cuda_fchl18_kernel not built (requires CUDA + PyTorch at build time)",
 )
 
 torch = pytest.importorskip("torch", reason="PyTorch not installed")
 
-import kernelforge.fchl18_kernel as cpu_kernel  # noqa: E402
-import kernelforge.fchl18_repr as repr_mod  # noqa: E402
+import kernelforge._ext.fchl18_kernel as cpu_kernel  # noqa: E402
+import kernelforge._ext.fchl18_repr as repr_mod  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
 try:
@@ -315,7 +315,7 @@ def test_kernel_gaussian_symm_matches_rect() -> None:
 
 
 def test_kernel_gaussian_symm_rfp_matches_dense() -> None:
-    import kernelforge.kernelmath as kernelmath
+    import kernelforge._ext.kernelmath as kernelmath
 
     coords = [WATER_COORDS, AMMONIA_COORDS, HF_COORDS, METHANE_COORDS]
     z = [WATER_Z, AMMONIA_Z, HF_Z, METHANE_Z]
@@ -350,7 +350,7 @@ def test_kernel_gaussian_symm_rfp_matches_dense() -> None:
 
 def test_kernel_gaussian_symm_rfp_odd_even_nm() -> None:
     """RFP layout differs for even/odd n; cover both with 3 and 4 molecules."""
-    import kernelforge.kernelmath as kernelmath
+    import kernelforge._ext.kernelmath as kernelmath
 
     for coords, zs in (
         ([WATER_COORDS, AMMONIA_COORDS, HF_COORDS], [WATER_Z, AMMONIA_Z, HF_Z]),

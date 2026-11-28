@@ -32,7 +32,7 @@ import pytest
 # Skip guard — skip entire module if CUDA extension is unavailable
 # ---------------------------------------------------------------------------
 cuda_global_kernels = pytest.importorskip(
-    "kernelforge.cuda_global_kernels",
+    "kernelforge._ext.cuda_global_kernels",
     reason="cuda_global_kernels not built (requires CUDA + PyTorch at build time)",
 )
 
@@ -390,7 +390,7 @@ def test_save_load_roundtrip(tmp_path: Path) -> None:
 
 def test_predict_torch() -> None:
     """predict_torch must return CUDA tensors matching predict() to float32."""
-    from kernelforge import cuda_invdist_repr
+    from kernelforge._ext import cuda_invdist_repr
 
     coords, z, E, F = _load_ethanol()
     tr, te = coords[:_N_TRAIN], coords[_N_TRAIN:]
@@ -531,7 +531,7 @@ def test_kernel_gaussian_symm_rfp_cuda_vs_cpu(n: int, sigma: float, seed: int) -
     before comparison so that convention differences in the unused triangle do
     not cause false failures.
     """
-    from kernelforge import global_kernels, kernelmath
+    from kernelforge._ext import global_kernels, kernelmath
 
     rng = np.random.default_rng(seed)
     d = min(5, n)
@@ -591,7 +591,7 @@ def test_kernel_gaussian_symm_rfp_norms_step(n: int) -> None:
     """
     import torch
 
-    from kernelforge import cuda_global_kernels, kernelmath
+    from kernelforge._ext import cuda_global_kernels, kernelmath
 
     sigma = 1.0
 
@@ -664,7 +664,7 @@ def test_kernel_gaussian_full_symm_rfp_cuda_vs_dense(
     lower triangle (TRANSR=N, UPLO=L); it is unpacked via kernelmath.rfp_to_full
     with uplo='U', transr='N' and then symmetrised for comparison.
     """
-    from kernelforge import kernelmath
+    from kernelforge._ext import kernelmath
 
     rng = np.random.default_rng(seed)
     X_np = rng.standard_normal((n, m)).astype(np.float32)

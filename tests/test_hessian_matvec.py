@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from kernelforge import global_kernels as _kernels
+from kernelforge._ext import global_kernels as _kernels
 
 
 def ref_alpha_desc(dX: NDArray[np.float64], alpha: NDArray[np.float64]) -> NDArray[np.float64]:

@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from kernelforge.global_kernels import (
+from kernelforge._ext.global_kernels import (
     kernel_gaussian_hessian_symm,
     kernel_gaussian_hessian_symm_rfp,
 )

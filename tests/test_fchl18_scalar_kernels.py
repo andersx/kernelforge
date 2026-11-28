@@ -10,8 +10,8 @@ from typing import TypedDict
 
 import numpy as np
 
-import kernelforge.fchl18_kernel as kernel_mod
-import kernelforge.fchl18_repr as repr_mod
+import kernelforge._ext.fchl18_kernel as kernel_mod
+import kernelforge._ext.fchl18_repr as repr_mod
 
 
 class _KernelArgs(TypedDict):
@@ -84,7 +84,7 @@ def _make_repr(coords_list, z_list, cut_distance=1e6):
 
 def _rfp_to_full(rfp, n):
     """Unpack upper-triangle RFP vector into full (n, n) symmetric matrix."""
-    from kernelforge.fchl18_kernel import kernel_gaussian_symm_rfp  # noqa: F401
+    from kernelforge._ext.fchl18_kernel import kernel_gaussian_symm_rfp  # noqa: F401
 
     # Use numpy to unpack: rfp_index_upper_N convention (TRANSR='N', UPLO='U')
     # We rebuild by iterating the same indexing used in C++.

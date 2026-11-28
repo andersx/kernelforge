@@ -23,9 +23,9 @@ import time
 
 import numpy as np
 
-from kernelforge import invdist_repr, kernelmath
+from kernelforge._ext import invdist_repr, kernelmath
 from kernelforge.cli import load_ethanol_raw_data
-from kernelforge.kitchen_sinks import (
+from kernelforge._ext.kitchen_sinks import (
     rff_features,
     rff_gradient,
     rff_gradient_gramian_symm_rfp,

@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-import kernelforge.local_kernels as fchl
+import kernelforge._ext.local_kernels as fchl
 
 
 def slow_ref_grad(

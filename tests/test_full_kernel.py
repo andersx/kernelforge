@@ -14,9 +14,8 @@ Full kernel layout (N1*(1+D1)) x (N2*(1+D2)):
 import numpy as np
 import pytest
 
-from kernelforge import invdist_repr, kernelmath
-from kernelforge.cli import load_ethanol_raw_data
-from kernelforge.global_kernels import (
+from kernelforge._ext import invdist_repr, kernelmath
+from kernelforge._ext.global_kernels import (
     kernel_gaussian,
     kernel_gaussian_full,
     kernel_gaussian_full_symm,
@@ -27,6 +26,7 @@ from kernelforge.global_kernels import (
     kernel_gaussian_jacobian,
     kernel_gaussian_jacobian_t,
 )
+from kernelforge.cli import load_ethanol_raw_data
 
 # ---------------------------------------------------------------------------
 # Ethanol data fixture: load once per module, slice as needed
@@ -539,7 +539,7 @@ def test_cho_solve_rfp_basic():
     sigma = 1.0
 
     # Build a small SPD kernel in RFP format
-    from kernelforge.global_kernels import kernel_gaussian_symm, kernel_gaussian_symm_rfp
+    from kernelforge._ext.global_kernels import kernel_gaussian_symm, kernel_gaussian_symm_rfp
 
     K_rfp = kernel_gaussian_symm_rfp(X, sigma)
     K_full = kernel_gaussian_symm(X, sigma)
@@ -564,7 +564,7 @@ def test_cho_solve_rfp_zero_l2():
     # Use well-spread random X so the kernel is well-conditioned.
     rng = np.random.default_rng(13)
     X = rng.standard_normal((N, 36)) * 50.0
-    from kernelforge.global_kernels import kernel_gaussian_symm, kernel_gaussian_symm_rfp
+    from kernelforge._ext.global_kernels import kernel_gaussian_symm, kernel_gaussian_symm_rfp
 
     K_rfp = kernel_gaussian_symm_rfp(X, 1.0)
     K_full = kernel_gaussian_symm(X, 1.0)

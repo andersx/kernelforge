@@ -177,14 +177,16 @@ if(NOT _kf_modules)
   message(FATAL_ERROR "No extension modules were configured to build")
 endif()
 
+# Compiled modules are private: kernelforge/_ext/<module>. The public API lives in
+# the Python subpackages (kernelforge.kernels, .representations, .rff, .linalg, .cuda).
 install(TARGETS ${_kf_modules}
-  LIBRARY DESTINATION kernelforge   # Linux/macOS
-  RUNTIME DESTINATION kernelforge)  # Windows (.pyd)
+  LIBRARY DESTINATION kernelforge/_ext   # Linux/macOS
+  RUNTIME DESTINATION kernelforge/_ext)  # Windows (.pyd)
 
 if(KF_WITH_CUDA)
-  file(GLOB _kf_cuda_stubs CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/python/kernelforge/cuda_*.pyi")
+  file(GLOB _kf_cuda_stubs CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/python/kernelforge/_ext/cuda_*.pyi")
   if(_kf_cuda_stubs)
-    install(FILES ${_kf_cuda_stubs} DESTINATION kernelforge)
+    install(FILES ${_kf_cuda_stubs} DESTINATION kernelforge/_ext)
   endif()
 endif()
 

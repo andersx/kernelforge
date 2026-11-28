@@ -9,12 +9,12 @@ import numpy as np
 import pytest
 
 cuda_global_kernels = pytest.importorskip(
-    "kernelforge.cuda_global_kernels",
+    "kernelforge._ext.cuda_global_kernels",
     reason="cuda_global_kernels not built",
 )
 torch = pytest.importorskip("torch", reason="PyTorch not installed")
 
-from kernelforge import kernelmath  # noqa: E402
+from kernelforge._ext import kernelmath  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
 try:

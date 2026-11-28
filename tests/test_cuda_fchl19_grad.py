@@ -11,12 +11,12 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from kernelforge.fchl19_repr import (
+from kernelforge._ext.fchl19_repr import (
     generate_fchl_acsf_and_gradients as cpu_generate_fchl_acsf_and_gradients,
 )
 
 cuda_fchl19_repr = pytest.importorskip(
-    "kernelforge.cuda_fchl19_repr",
+    "kernelforge._ext.cuda_fchl19_repr",
     reason="cuda_fchl19_repr not built (requires CUDA + PyTorch at build time)",
 )
 torch = pytest.importorskip("torch", reason="PyTorch not installed")

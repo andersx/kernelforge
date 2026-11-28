@@ -14,7 +14,7 @@ from typing import TypedDict
 
 import numpy as np
 
-import kernelforge.fchl18_kernel as kernel_mod
+import kernelforge._ext.fchl18_kernel as kernel_mod
 
 
 class _KernelArgs(TypedDict):

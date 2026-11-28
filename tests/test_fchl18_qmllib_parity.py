@@ -30,8 +30,8 @@ from qmllib.representations.fchl.fchl_nxt import (  # noqa: E402
     generate_fchl18_displaced,
 )
 
-import kernelforge.fchl18_kernel as km  # noqa: E402
-import kernelforge.fchl18_repr as rm  # noqa: E402
+import kernelforge._ext.fchl18_kernel as km  # noqa: E402
+import kernelforge._ext.fchl18_repr as rm  # noqa: E402
 
 pytestmark = pytest.mark.integration
 

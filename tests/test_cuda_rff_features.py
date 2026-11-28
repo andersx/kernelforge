@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 cuda_rff_features = pytest.importorskip(
-    "kernelforge.cuda_rff_features",
+    "kernelforge._ext.cuda_rff_features",
     reason="cuda_rff_features not built (requires CUDA + PyTorch)",
 )
 torch = pytest.importorskip("torch", reason="PyTorch not installed")
@@ -30,8 +30,8 @@ except (OSError, subprocess.TimeoutExpired):
 
 pytestmark = pytest.mark.skipif(not _gpu_ok, reason="No NVIDIA GPU detected")
 
-from kernelforge import kernelmath  # noqa: E402
-from kernelforge.kitchen_sinks import (  # noqa: E402
+from kernelforge._ext import kernelmath  # noqa: E402
+from kernelforge._ext.kitchen_sinks import (  # noqa: E402
     rff_features,
     rff_features_elemental,
     rff_full_gramian_elemental,

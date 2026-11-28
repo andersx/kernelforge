@@ -29,10 +29,10 @@ import time
 
 import numpy as np
 
-from kernelforge import kernelmath
+from kernelforge._ext import kernelmath
 from kernelforge.cli import load_ethanol_raw_data
-from kernelforge.fchl19_repr import generate_fchl_acsf_and_gradients
-from kernelforge.local_kernels import kernel_gaussian_full, kernel_gaussian_full_symm_rfp
+from kernelforge._ext.fchl19_repr import generate_fchl_acsf_and_gradients
+from kernelforge._ext.local_kernels import kernel_gaussian_full, kernel_gaussian_full_symm_rfp
 
 # ---------------------------------------------------------------------------
 # Configuration

@@ -10,12 +10,12 @@ from typing import Any, TypedDict
 import numpy as np
 from numpy.typing import NDArray
 
-import kernelforge.fchl18_kernel as fchl18_kernel
-import kernelforge.fchl18_repr as fchl18_repr
-from kernelforge import global_kernels, invdist_repr
-from kernelforge.fchl19_repr import generate_fchl_acsf, generate_fchl_acsf_and_gradients
-from kernelforge.kernelmath import get_blas_info
-from kernelforge.kitchen_sinks import (
+import kernelforge._ext.fchl18_kernel as fchl18_kernel
+import kernelforge._ext.fchl18_repr as fchl18_repr
+from kernelforge._ext import global_kernels, invdist_repr
+from kernelforge._ext.fchl19_repr import generate_fchl_acsf, generate_fchl_acsf_and_gradients
+from kernelforge._ext.kernelmath import get_blas_info
+from kernelforge._ext.kitchen_sinks import (
     rff_features,
     rff_features_elemental,
     rff_full,
@@ -35,7 +35,7 @@ from kernelforge.kitchen_sinks import (
     rff_gramian_symm,
     rff_gramian_symm_rfp,
 )
-from kernelforge.local_kernels import (
+from kernelforge._ext.local_kernels import (
     kernel_gaussian,
     kernel_gaussian_full,
     kernel_gaussian_full_symm,
@@ -803,7 +803,7 @@ def benchmark_cuda_local_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_symm_rfp (Ethanol, N=3000) — requires GPU."""
     import torch
 
-    from kernelforge import cuda_local_kernels as _cuda_lk
+    from kernelforge._ext import cuda_local_kernels as _cuda_lk
 
     n = 3000
     data = prepare_ethanol_fchl19(n)
@@ -832,7 +832,7 @@ def benchmark_cuda_local_kernel_gaussian_symm_rfp_qm7b() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_symm_rfp (QM7b, N=3000) — requires GPU."""
     import torch
 
-    from kernelforge import cuda_local_kernels as _cuda_lk
+    from kernelforge._ext import cuda_local_kernels as _cuda_lk
 
     n = 3000
     data = prepare_qm7b_fchl19(n)
@@ -887,7 +887,7 @@ def benchmark_cuda_global_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     """Benchmark cuda_global::kernel_gaussian_symm_rfp (Ethanol invdist, N=5000) — requires GPU."""
     import torch
 
-    from kernelforge import cuda_global_kernels as _cg
+    from kernelforge._ext import cuda_global_kernels as _cg
 
     data = load_ethanol_raw_data()
     n = 5000
@@ -913,7 +913,7 @@ def benchmark_cuda_global_kernel_gaussian_full_symm() -> tuple[float, str]:
     """Benchmark cuda_global::kernel_gaussian_full_symm (Ethanol invdist+Jacobian, N=1000)."""
     import torch
 
-    from kernelforge import cuda_global_kernels as _cg
+    from kernelforge._ext import cuda_global_kernels as _cg
 
     data = load_ethanol_raw_data()
     n = 1000
@@ -952,7 +952,7 @@ def benchmark_cuda_global_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     """Benchmark cuda_global::kernel_gaussian_full_symm_rfp (Ethanol invdist+Jacobian, N=1000)."""
     import torch
 
-    from kernelforge import cuda_global_kernels as _cg
+    from kernelforge._ext import cuda_global_kernels as _cg
 
     data = load_ethanol_raw_data()
     n = 1000
@@ -992,7 +992,7 @@ def benchmark_cuda_global_kernel_gaussian_full_matvec() -> tuple[float, str]:
     """Benchmark cuda_global::kernel_gaussian_full_matvec inference (Ethanol, N=1000)."""
     import torch
 
-    from kernelforge import cuda_global_kernels as _cg
+    from kernelforge._ext import cuda_global_kernels as _cg
 
     data = load_ethanol_raw_data()
     n = 1000
@@ -1037,7 +1037,7 @@ def benchmark_cuda_local_kernel_gaussian() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_rect asymmetric (Ethanol, N=2000) — requires GPU."""
     import torch
 
-    from kernelforge import cuda_local_kernels as _cl
+    from kernelforge._ext import cuda_local_kernels as _cl
 
     n = 2000
     data = prepare_ethanol_fchl19(n)
@@ -1066,7 +1066,7 @@ def benchmark_cuda_local_kernel_gaussian_qm7b() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_rect asymmetric (QM7b, N=700) — requires GPU."""
     import torch
 
-    from kernelforge import cuda_local_kernels as _cl
+    from kernelforge._ext import cuda_local_kernels as _cl
 
     n = 700
     data = prepare_qm7b_fchl19(n)
@@ -1095,7 +1095,7 @@ def benchmark_cuda_local_kernel_gaussian_symm() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_symm (Ethanol, N=2000) — requires GPU."""
     import torch
 
-    from kernelforge import cuda_local_kernels as _cl
+    from kernelforge._ext import cuda_local_kernels as _cl
 
     n = 2000
     data = prepare_ethanol_fchl19(n)
@@ -1124,7 +1124,7 @@ def benchmark_cuda_local_kernel_gaussian_symm_qm7b() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_symm (QM7b, N=700) — requires GPU."""
     import torch
 
-    from kernelforge import cuda_local_kernels as _cl
+    from kernelforge._ext import cuda_local_kernels as _cl
 
     n = 700
     data = prepare_qm7b_fchl19(n)
@@ -1153,7 +1153,7 @@ def benchmark_cuda_local_kernel_gaussian_full_symm() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_full_symm (Ethanol, N=500) — requires GPU."""
     import torch
 
-    from kernelforge import cuda_local_kernels as _cl
+    from kernelforge._ext import cuda_local_kernels as _cl
 
     n = 500
     data = prepare_ethanol_fchl19(n)
@@ -1189,7 +1189,7 @@ def benchmark_cuda_local_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_full_symm_rfp (Ethanol, N=500) — requires GPU."""
     import torch
 
-    from kernelforge import cuda_local_kernels as _cl
+    from kernelforge._ext import cuda_local_kernels as _cl
 
     n = 500
     data = prepare_ethanol_fchl19(n)
@@ -1225,7 +1225,7 @@ def benchmark_cuda_local_compute_alpha_desc() -> tuple[float, str]:
     """Benchmark cuda_local::compute_alpha_desc (Ethanol, N=1000) — requires GPU."""
     import torch
 
-    from kernelforge import cuda_local_kernels as _cl
+    from kernelforge._ext import cuda_local_kernels as _cl
 
     n = 1000
     data = prepare_ethanol_fchl19(n)
@@ -1259,7 +1259,7 @@ def benchmark_cuda_local_kernel_gaussian_full_matvec() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_full_matvec inference (Ethanol, N=500)."""
     import torch
 
-    from kernelforge import cuda_local_kernels as _cl
+    from kernelforge._ext import cuda_local_kernels as _cl
 
     n = 500
     data = prepare_ethanol_fchl19(n)
@@ -2246,7 +2246,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian on QM7b (N=1000)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 1000
     t = _cuda_fchl18_tensors(n)
@@ -2269,7 +2269,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_symm_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_symm on QM7b (N=1000)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 1000
     t = _cuda_fchl18_tensors(n)
@@ -2288,7 +2288,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_symm_rfp_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_symm_rfp on QM7b (N=1000)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 1000
     t = _cuda_fchl18_tensors(n)
@@ -2307,7 +2307,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_gradient_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_gradient (1 query vs N=1000, QM7b)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 1000
     t = _cuda_fchl18_tensors(n)
@@ -2336,7 +2336,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_jacobian_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_jacobian on QM7b (N=700)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 700
     t = _cuda_fchl18_tensors(n)
@@ -2377,7 +2377,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_jacobian_t_qm7b() -> tuple[float, str]
     """Benchmark cuda_fchl18::kernel_gaussian_jacobian_t on QM7b (N=700)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 700
     t = _cuda_fchl18_tensors(n)
@@ -2418,7 +2418,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_hessian_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_hessian on QM7b (N=220)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 220
     t = _cuda_fchl18_tensors(n)
@@ -2463,7 +2463,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_hessian_symm_qm7b() -> tuple[float, st
     """Benchmark cuda_fchl18::kernel_gaussian_hessian_symm on QM7b (N=250)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 250
     t = _cuda_fchl18_tensors(n)
@@ -2486,7 +2486,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_hessian_symm_rfp_qm7b() -> tuple[float
     """Benchmark cuda_fchl18::kernel_gaussian_hessian_symm_rfp on QM7b (N=250)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 250
     t = _cuda_fchl18_tensors(n)
@@ -2509,7 +2509,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_full_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_full on QM7b (N=220)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 220
     t = _cuda_fchl18_tensors(n)
@@ -2554,7 +2554,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_full_symm_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_full_symm on QM7b (N=240)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 240
     t = _cuda_fchl18_tensors(n)
@@ -2577,7 +2577,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_full_symm_rfp_qm7b() -> tuple[float, s
     """Benchmark cuda_fchl18::kernel_gaussian_full_symm_rfp on QM7b (N=240)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 240
     t = _cuda_fchl18_tensors(n)
@@ -2600,7 +2600,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_hessian_matvec_qm7b() -> tuple[float, 
     """Benchmark cuda_fchl18::kernel_gaussian_hessian_matvec on QM7b (N=210)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 210
     t = _cuda_fchl18_tensors(n)
@@ -2652,7 +2652,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_jacobian_t_matvec_qm7b() -> tuple[floa
     """Benchmark cuda_fchl18::kernel_gaussian_jacobian_t_matvec on QM7b (N=450)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 450
     t = _cuda_fchl18_tensors(n)
@@ -2700,7 +2700,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_full_matvec_qm7b() -> tuple[float, str
     """Benchmark cuda_fchl18::kernel_gaussian_full_matvec on QM7b (N=210)."""
     import torch
 
-    from kernelforge import cuda_fchl18_kernel as _cf
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
 
     n = 210
     t = _cuda_fchl18_tensors(n)
@@ -2761,7 +2761,7 @@ def benchmark_cuda_fchl19_repr_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl19_repr::generate_fchl_acsf (QM7b, all 7211 molecules) — GPU."""
     import torch
 
-    from kernelforge import cuda_fchl19_repr as _cuda_repr
+    from kernelforge._ext import cuda_fchl19_repr as _cuda_repr
 
     data = load_qm7b_raw_data()
     R = data["R"]
@@ -2800,7 +2800,7 @@ def benchmark_cuda_fchl19_repr_qm7b_n200() -> tuple[float, str]:
     """Benchmark cuda_fchl19_repr::generate_fchl_acsf (QM7b, 200 molecules) — GPU."""
     import torch
 
-    from kernelforge import cuda_fchl19_repr as _cuda_repr
+    from kernelforge._ext import cuda_fchl19_repr as _cuda_repr
 
     n = 200
     data = load_qm7b_raw_data()
@@ -2867,7 +2867,7 @@ def benchmark_cuda_fchl19_grad_ethanol_n1000() -> tuple[float, str]:
     """Benchmark cuda_fchl19_repr::generate_fchl_acsf_and_gradients on 1000 ethanol geometries."""
     import torch
 
-    from kernelforge import cuda_fchl19_repr as _cuda_repr
+    from kernelforge._ext import cuda_fchl19_repr as _cuda_repr
 
     n = 1000
     data = load_ethanol_raw_data()
@@ -2954,7 +2954,7 @@ def benchmark_cuda_fchl19_grad_azobenzene_n1000() -> tuple[float, str]:
     """Benchmark cuda_fchl19_repr::generate_fchl_acsf_and_gradients on 1000 azobenzenes."""
     import torch
 
-    from kernelforge import cuda_fchl19_repr as _cuda_repr
+    from kernelforge._ext import cuda_fchl19_repr as _cuda_repr
 
     n = 1000
     coords, z = _azobenzene_geometry()

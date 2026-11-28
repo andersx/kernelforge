@@ -16,8 +16,8 @@ from typing import Any
 import numpy as np
 import torch
 
-import kernelforge.cuda_fchl18_kernel as ck
-import kernelforge.fchl18_repr as repr_mod
+import kernelforge._ext.cuda_fchl18_kernel as ck
+import kernelforge._ext.fchl18_repr as repr_mod
 
 N_TRAIN = 40
 N_QUERY = 8

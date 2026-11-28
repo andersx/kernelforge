@@ -53,7 +53,7 @@ except ImportError:
 # --------------------------------------------------------------------------
 _CUDA_EXT_AVAILABLE = False
 try:
-    from kernelforge import cuda_global_kernels as _ext
+    from kernelforge._ext import cuda_global_kernels as _ext
 
     _CUDA_EXT_AVAILABLE = True
 except ImportError:
@@ -64,7 +64,7 @@ except ImportError:
 # --------------------------------------------------------------------------
 _CUDA_INVDIST_AVAILABLE = False
 try:
-    from kernelforge import cuda_invdist_repr as _cuda_invdist
+    from kernelforge._ext import cuda_invdist_repr as _cuda_invdist
 
     _CUDA_INVDIST_AVAILABLE = True
 except ImportError:
@@ -264,7 +264,7 @@ class CudaGlobalKRRModel(BaseModel):
                     f"  [CUDA-global] float32 RFP Cholesky failed (info={info}), "
                     f"falling back to CPU float64"
                 )
-                from kernelforge import global_kernels, kernelmath
+                from kernelforge._ext import global_kernels, kernelmath
 
                 X_cpu, _ = _build_repr(coords_list, self.eps, with_gradients=False)
                 K_rfp_cpu = global_kernels.kernel_gaussian_symm_rfp(X_cpu, float(self.sigma))
@@ -296,7 +296,7 @@ class CudaGlobalKRRModel(BaseModel):
             if forces is None:
                 msg = "forces must be provided for force_only mode"
                 raise ValueError(msg)
-            from kernelforge import global_kernels, kernelmath
+            from kernelforge._ext import global_kernels, kernelmath
 
             X_cpu, dX_cpu = _build_repr(coords_list, self.eps, with_gradients=True)
             if dX_cpu is None:
@@ -431,7 +431,7 @@ class CudaGlobalKRRModel(BaseModel):
         compute_forces: bool = True,
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """CPU inference matching GlobalKRRModel force_only (Hessian / J^T matvecs)."""
-        from kernelforge import global_kernels
+        from kernelforge._ext import global_kernels
 
         n_test = len(coords_list)
         need_dX = compute_forces
@@ -477,7 +477,7 @@ class CudaGlobalKRRModel(BaseModel):
         compute_forces: bool = True,
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """CPU inference via kernel_gaussian + Jacobian kernel."""
-        from kernelforge import global_kernels
+        from kernelforge._ext import global_kernels
 
         n_test = len(coords_list)
         X_te, dX_te = _build_repr(coords_list, self.eps, with_gradients=compute_forces)
@@ -507,7 +507,7 @@ class CudaGlobalKRRModel(BaseModel):
 
         import torch
 
-        from kernelforge import global_kernels
+        from kernelforge._ext import global_kernels
 
         def _tp(label: str, t0: float) -> float:
             torch.cuda.synchronize()

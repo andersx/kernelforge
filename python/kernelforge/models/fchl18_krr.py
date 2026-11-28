@@ -8,9 +8,9 @@ from typing import Any, cast
 import numpy as np
 from numpy.typing import NDArray
 
-import kernelforge.fchl18_kernel as fchl18_kernel
-import kernelforge.fchl18_repr as fchl18_repr
-from kernelforge import kernelmath
+import kernelforge._ext.fchl18_kernel as fchl18_kernel
+import kernelforge._ext.fchl18_repr as fchl18_repr
+from kernelforge._ext import kernelmath
 
 from .base import BaseModel, TrainingMode
 from .representations import compute_fchl18

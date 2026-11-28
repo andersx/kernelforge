@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from kernelforge import fchl18_repr, fchl19_repr
+from kernelforge._ext import fchl18_repr, fchl19_repr
 
 # ---------------------------------------------------------------------------
 # OpenMP thread-count context manager

@@ -10,8 +10,8 @@ gradient computed directly from kernel_gaussian.
 
 import numpy as np
 
-import kernelforge.fchl18_kernel as kernel_mod
-import kernelforge.fchl18_repr as repr_mod
+import kernelforge._ext.fchl18_kernel as kernel_mod
+import kernelforge._ext.fchl18_repr as repr_mod
 
 # ---------------------------------------------------------------------------
 # Small molecule definitions

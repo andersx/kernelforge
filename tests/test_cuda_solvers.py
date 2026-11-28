@@ -15,7 +15,7 @@ pytestmark = pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA not 
 
 def _import_solver():
     try:
-        from kernelforge import cuda_solvers
+        from kernelforge._ext import cuda_solvers
 
         return cuda_solvers
     except ImportError:

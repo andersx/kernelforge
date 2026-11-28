@@ -26,7 +26,7 @@ import time
 
 import numpy as np
 
-from kernelforge import kernelmath
+from kernelforge._ext import kernelmath
 
 
 def linfit(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
@@ -36,8 +36,8 @@ def linfit(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
 
 
 from kernelforge.cli import load_ethanol_raw_data
-from kernelforge.fchl19_repr import generate_fchl_acsf_and_gradients
-from kernelforge.local_kernels import (
+from kernelforge._ext.fchl19_repr import generate_fchl_acsf_and_gradients
+from kernelforge._ext.local_kernels import (
     kernel_gaussian_hessian,
     kernel_gaussian_hessian_symm_rfp,
     kernel_gaussian_jacobian,

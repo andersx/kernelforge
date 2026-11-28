@@ -6,7 +6,7 @@ from typing import TypedDict
 
 import numpy as np
 
-from kernelforge import fchl18_kernel, fchl18_repr
+from kernelforge._ext import fchl18_kernel, fchl18_repr
 
 
 class _KernelParams(TypedDict):
@@ -194,7 +194,7 @@ def test_jacobian_t_alchemy_is_transpose_of_jacobian() -> None:
 
 def test_rfp_alchemy_unpacks_to_dense() -> None:
     """Scalar / Hessian / full symm RFP with alchemy unpack to the dense symm kernels."""
-    from kernelforge import kernelmath
+    from kernelforge._ext import kernelmath
 
     coords = [WATER, HF]
     zs = [WATER_Z, HF_Z]

@@ -22,12 +22,12 @@ def _identity(out: Any) -> Any:
 
 
 def _v1_call(module: str, fn: str, kwargs: dict[str, Any]) -> Thunk:
-    f = getattr(importlib.import_module(f"kernelforge.{module}"), fn)
+    f = getattr(importlib.import_module(f"kernelforge._ext.{module}"), fn)
     return lambda: f(**kwargs)
 
 
 def _rfp_potrf_solve(module: str, kwargs: dict[str, Any], uplo: str) -> Thunk:
-    mod = importlib.import_module(f"kernelforge.{module}")
+    mod = importlib.import_module(f"kernelforge._ext.{module}")
 
     def run() -> Any:
         K = kwargs["K_rfp"].clone()

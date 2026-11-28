@@ -7,8 +7,8 @@ from typing import cast
 import numpy as np
 from numpy.typing import NDArray
 
-from kernelforge import kernelmath
-from kernelforge.kitchen_sinks import (
+from kernelforge._ext import kernelmath
+from kernelforge._ext.kitchen_sinks import (
     rff_features,
     rff_full,
     rff_full_gramian_symm_rfp,

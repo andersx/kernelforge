@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from kernelforge import kernelmath
+from kernelforge._ext import kernelmath
 
 
 def test_small_system() -> None:

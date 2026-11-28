@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-import kernelforge.global_kernels as gk
+import kernelforge._ext.global_kernels as gk
 
 
 def _dataset(

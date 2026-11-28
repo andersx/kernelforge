@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from kernelforge import local_kernels as _kernels
+from kernelforge._ext import local_kernels as _kernels
 
 
 def make_test_data(

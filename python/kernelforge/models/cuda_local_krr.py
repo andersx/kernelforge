@@ -55,7 +55,7 @@ except ImportError:
 # --------------------------------------------------------------------------
 _CUDA_EXT_AVAILABLE = False
 try:
-    from kernelforge import cuda_local_kernels as _ext
+    from kernelforge._ext import cuda_local_kernels as _ext
 
     _CUDA_EXT_AVAILABLE = True
 except ImportError:
@@ -63,7 +63,7 @@ except ImportError:
 
 _CUDA_FCHL19_AVAILABLE = False
 try:
-    from kernelforge import cuda_fchl19_repr as _cuda_fchl19
+    from kernelforge._ext import cuda_fchl19_repr as _cuda_fchl19
 
     _CUDA_FCHL19_AVAILABLE = True
 except ImportError:
@@ -540,8 +540,8 @@ class CudaLocalKRRModel(BaseModel):
         # force_only: CPU float64 FCHL19 + Hessian (no CUDA hessian_symm yet).
         # Matches LocalKRRModel / CudaGlobalKRRModel force_only numerically.
         if mode == "force_only":
-            from kernelforge import kernelmath
-            from kernelforge import local_kernels as _cpu_lk
+            from kernelforge._ext import kernelmath
+            from kernelforge._ext import local_kernels as _cpu_lk
 
             from .representations import compute_fchl19
 
@@ -634,7 +634,7 @@ class CudaLocalKRRModel(BaseModel):
             # Cholesky (rfp_potrf / rfp_potrs).  Training predictions are
             # recovered as y_pred = energies - l2 * alpha, which follows from
             # (K + l2*I) @ alpha = energies => K @ alpha = energies - l2*alpha.
-            from kernelforge import cuda_global_kernels as _gext  # rfp_potrf / rfp_potrs
+            from kernelforge._ext import cuda_global_kernels as _gext  # rfp_potrf / rfp_potrs
 
             assert energies is not None  # noqa: S101
             K_rfp = _ext.kernel_gaussian_symm_rfp(  # type: ignore[union-attr]
@@ -662,8 +662,8 @@ class CudaLocalKRRModel(BaseModel):
                     f"  [CUDA-local] float32 RFP Cholesky failed (info={info}), "
                     "falling back to CPU float64"
                 )
-                from kernelforge import kernelmath
-                from kernelforge import local_kernels as _cpu_lk
+                from kernelforge._ext import kernelmath
+                from kernelforge._ext import local_kernels as _cpu_lk
 
                 X_cpu = X_cuda.cpu().numpy().astype(np.float64)
                 K_rfp_cpu = _cpu_lk.kernel_gaussian_symm_rfp(X_cpu, Q_krr, N, float(self.sigma))
@@ -708,7 +708,7 @@ class CudaLocalKRRModel(BaseModel):
             # to the energy_only branch).  The ``solver`` constructor argument
             # is ignored in this RFP path; failure of rfp_potrf raises.
             assert forces is not None  # noqa: S101
-            from kernelforge import cuda_global_kernels as _gext  # rfp_potrf / rfp_potrs
+            from kernelforge._ext import cuda_global_kernels as _gext  # rfp_potrf / rfp_potrs
 
             K_rfp = _ext.kernel_gaussian_full_symm_rfp(  # type: ignore[union-attr]
                 X_cuda, dX_cuda, Q_cuda, N_cuda, float(self.sigma)
@@ -979,7 +979,7 @@ class CudaLocalKRRModel(BaseModel):
         need_gradients = compute_forces and mode in ("force_only", "energy_and_force")
 
         if mode == "force_only":
-            from kernelforge import local_kernels as _cpu_lk
+            from kernelforge._ext import local_kernels as _cpu_lk
 
             from .representations import compute_fchl19
 
@@ -1028,7 +1028,7 @@ class CudaLocalKRRModel(BaseModel):
 
         if mode == "energy_and_force" and compute_energy and not compute_forces:
             # Skip Hessian/full matvec: scalar + jac_T match the full_matvec energy.
-            from kernelforge import local_kernels as _cpu_lk
+            from kernelforge._ext import local_kernels as _cpu_lk
 
             from .representations import compute_fchl19
 

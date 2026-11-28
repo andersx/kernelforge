@@ -19,7 +19,7 @@ except ImportError:
 
 _CUDA_RFF_AVAILABLE = False
 try:
-    from kernelforge import cuda_rff_features as _rff_ext
+    from kernelforge._ext import cuda_rff_features as _rff_ext
 
     _CUDA_RFF_AVAILABLE = True
 except ImportError:
@@ -27,7 +27,7 @@ except ImportError:
 
 _CUDA_KERNELS_AVAILABLE = False
 try:
-    from kernelforge import cuda_global_kernels as _kern_ext
+    from kernelforge._ext import cuda_global_kernels as _kern_ext
 
     _CUDA_KERNELS_AVAILABLE = True
 except ImportError:
@@ -35,7 +35,7 @@ except ImportError:
 
 _CUDA_INVDIST_AVAILABLE = False
 try:
-    from kernelforge import cuda_invdist_repr as _cuda_invdist
+    from kernelforge._ext import cuda_invdist_repr as _cuda_invdist
 
     _CUDA_INVDIST_AVAILABLE = True
 except ImportError:
@@ -200,7 +200,7 @@ class CudaGlobalRFFModel(BaseModel):
             if F_flat is None or dX_cuda is None:
                 msg = "F_flat/dX missing in force_only fit — internal error"
                 raise RuntimeError(msg)
-            from kernelforge import kernelmath, kitchen_sinks
+            from kernelforge._ext import kernelmath, kitchen_sinks
 
             X_np = X_cuda.cpu().numpy().astype(np.float64)
             dX_np = dX_cuda.cpu().numpy().astype(np.float64)

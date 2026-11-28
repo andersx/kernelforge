@@ -27,9 +27,9 @@ from typing import Any, Literal, cast
 import numpy as np
 import pytest
 
-import kernelforge.local_kernels as local_kernels
-from kernelforge.fchl19_repr import generate_fchl_acsf as cpu_generate_fchl_acsf
-from kernelforge.fchl19_repr import (
+import kernelforge._ext.local_kernels as local_kernels
+from kernelforge._ext.fchl19_repr import generate_fchl_acsf as cpu_generate_fchl_acsf
+from kernelforge._ext.fchl19_repr import (
     generate_fchl_acsf_and_gradients as cpu_generate_fchl_acsf_and_gradients,
 )
 
@@ -37,7 +37,7 @@ from kernelforge.fchl19_repr import (
 # Skip guard — skip entire module if CUDA extension is unavailable
 # ---------------------------------------------------------------------------
 cuda_local_kernels = pytest.importorskip(
-    "kernelforge.cuda_local_kernels",
+    "kernelforge._ext.cuda_local_kernels",
     reason="cuda_local_kernels not built (requires CUDA + PyTorch at build time)",
 )
 
@@ -633,7 +633,7 @@ def test_kernel_gaussian_symm_rfp_vs_dense(nm: int, max_atoms: int, rep: int, si
     packs the lower triangle; we unpack it and compare to the dense output.
     Diagonal elements must equal 1.0 (self-distance = 0).
     """
-    from kernelforge import kernelmath
+    from kernelforge._ext import kernelmath
 
     rng = np.random.default_rng(42)
 
@@ -689,7 +689,7 @@ def test_kernel_gaussian_full_symm_rfp_vs_cpu() -> None:
         UPLO='L' on the device but is unpacked with uplo='U', transr='N'
         (matches the convention used elsewhere in the test suite).
     """
-    from kernelforge import kernelmath
+    from kernelforge._ext import kernelmath
 
     coords, z, _, _ = _load_ethanol(n=12)
     from kernelforge.models.representations import compute_fchl19

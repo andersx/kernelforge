@@ -24,8 +24,8 @@ import time
 import numpy as np
 import pytest
 
-import kernelforge.fchl18_kernel as kernel_mod
-import kernelforge.fchl18_repr as repr_mod
+import kernelforge._ext.fchl18_kernel as kernel_mod
+import kernelforge._ext.fchl18_repr as repr_mod
 from kernelforge.cli import load_qm7b_raw_data
 
 # Default hyperparameters (same as integration test and old_code reference)

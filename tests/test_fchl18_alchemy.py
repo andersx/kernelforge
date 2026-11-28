@@ -7,7 +7,7 @@ from typing import TypedDict
 import numpy as np
 import pytest
 
-from kernelforge import fchl18_kernel, fchl18_repr
+from kernelforge._ext import fchl18_kernel, fchl18_repr
 
 
 class _KernelParams(TypedDict):

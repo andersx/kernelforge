@@ -37,8 +37,8 @@ import time
 
 import numpy as np
 
-import kernelforge.fchl18_kernel as fchl18_kernel
-from kernelforge import kernelmath
+import kernelforge._ext.fchl18_kernel as fchl18_kernel
+from kernelforge._ext import kernelmath
 from kernelforge.cli import load_ethanol_raw_data
 
 # ---------------------------------------------------------------------------

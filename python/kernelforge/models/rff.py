@@ -8,8 +8,8 @@ from typing import Any, cast
 import numpy as np
 from numpy.typing import NDArray
 
-from kernelforge import kernelmath
-from kernelforge.kitchen_sinks import (
+from kernelforge._ext import kernelmath
+from kernelforge._ext.kitchen_sinks import (
     rff_features_elemental,
     rff_full_elemental,
     rff_full_gramian_elemental_rfp,
@@ -51,7 +51,7 @@ class LocalRFFModel(BaseModel):
         Sorted list of atomic numbers present in the dataset.
     repr_params : dict, optional
         Extra keyword arguments forwarded to
-        :func:`~kernelforge.fchl19_repr.generate_fchl_acsf_and_gradients`.
+        :func:`~kernelforge._ext.fchl19_repr.generate_fchl_acsf_and_gradients`.
 
     Examples
     --------

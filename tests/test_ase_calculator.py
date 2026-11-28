@@ -21,8 +21,8 @@ import pytest
 pytest.importorskip("ase", reason="ASE not installed")
 
 # Skip entire module if CUDA extension modules are not available
-pytest.importorskip("kernelforge.cuda_fchl19_repr", reason="cuda_fchl19_repr not built")
-pytest.importorskip("kernelforge.cuda_local_kernels", reason="cuda_local_kernels not built")
+pytest.importorskip("kernelforge._ext.cuda_fchl19_repr", reason="cuda_fchl19_repr not built")
+pytest.importorskip("kernelforge._ext.cuda_local_kernels", reason="cuda_local_kernels not built")
 pytest.importorskip("torch", reason="PyTorch not installed")
 
 import ase.units  # after importorskip guards

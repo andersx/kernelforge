@@ -10,13 +10,13 @@ import numpy as np
 import pytest
 
 cuda_fchl18_kernel = pytest.importorskip(
-    "kernelforge.cuda_fchl18_kernel",
+    "kernelforge._ext.cuda_fchl18_kernel",
     reason="cuda_fchl18_kernel not built",
 )
 torch = pytest.importorskip("torch")
 
-import kernelforge.fchl18_kernel as cpu_kernel  # noqa: E402
-import kernelforge.fchl18_repr as repr_mod  # noqa: E402
+import kernelforge._ext.fchl18_kernel as cpu_kernel  # noqa: E402
+import kernelforge._ext.fchl18_repr as repr_mod  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
 try:

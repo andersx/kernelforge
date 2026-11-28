@@ -9,8 +9,8 @@ import numpy as np
 import pytest
 
 pytest.importorskip("torch")
-pytest.importorskip("kernelforge.cuda_fchl18_kernel")
-pytest.importorskip("kernelforge.cuda_fchl18_repr")
+pytest.importorskip("kernelforge._ext.cuda_fchl18_kernel")
+pytest.importorskip("kernelforge._ext.cuda_fchl18_repr")
 
 from kernelforge.models import CudaFCHL18KRRModel
 

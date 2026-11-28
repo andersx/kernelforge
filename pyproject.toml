@@ -134,6 +134,10 @@ ignore = [
     "T201",   # Print statements (CLI tool)
 ]
 
+[tool.ty.src]
+# capture_golden.py targets the v1.2.0 API and only runs against a v1 install.
+exclude = ["tests/regression/capture_golden.py"]
+
 [tool.ty.analysis]
 # Optional deps not present in CI / non-CUDA environments.
 # Treat them as Any so unresolved-import errors are suppressed unconditionally,

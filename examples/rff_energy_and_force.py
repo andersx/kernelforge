@@ -30,9 +30,9 @@ import time
 
 import numpy as np
 
-from kernelforge import invdist_repr, kernelmath
+from kernelforge._ext import invdist_repr, kernelmath
 from kernelforge.cli import load_ethanol_raw_data
-from kernelforge.kitchen_sinks import rff_full, rff_full_gramian_symm_rfp
+from kernelforge._ext.kitchen_sinks import rff_full, rff_full_gramian_symm_rfp
 
 
 def linfit(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:

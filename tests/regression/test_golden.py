@@ -105,7 +105,12 @@ def _compare(module: str, got: Any, ref: Any, path: str = "out") -> None:
 
 @pytest.mark.parametrize(("module", "call"), _cases())
 def test_golden(module: str, call: dict[str, Any]) -> None:
-    kwargs = {k: _load(module, d) for k, d in call["args"].items()}
+    # v1 defaults are passed explicitly so default changes in 2.0 do not mask
+    # (or fake) numerical differences.
+    kwargs = {
+        **call.get("v1_defaults", {}),
+        **{k: _load(module, d) for k, d in call["args"].items()},
+    }
     thunk, transform = api_map.resolve(module, call["fn"], call["case"], kwargs)
     got = transform(_to_numpy(thunk()))
     ref = _load(module, call["out"])

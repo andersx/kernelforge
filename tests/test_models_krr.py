@@ -267,7 +267,7 @@ class TestLocalKRRModelFastPath:
         z_te: list,
     ) -> tuple[np.ndarray, np.ndarray]:
         """force_only prediction via full K_hess / K_j matrix build."""
-        from kernelforge import local_kernels
+        from kernelforge._ext import local_kernels
         from kernelforge.models.representations import compute_fchl19
 
         X_te, dX_te, Q_te, _, N_te = compute_fchl19(
@@ -311,7 +311,7 @@ class TestLocalKRRModelFastPath:
         z_te: list,
     ) -> tuple[np.ndarray, np.ndarray]:
         """energy_and_force prediction via full K_full matrix build."""
-        from kernelforge import local_kernels
+        from kernelforge._ext import local_kernels
         from kernelforge.models.representations import compute_fchl19
 
         X_te, dX_te, Q_te, _, N_te = compute_fchl19(

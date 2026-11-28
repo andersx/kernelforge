@@ -5,7 +5,7 @@
 import numpy as np
 import pytest
 
-import kernelforge.local_kernels as fchl
+import kernelforge._ext.local_kernels as fchl
 
 # ---------------------------------------------------------------------------
 # Helpers

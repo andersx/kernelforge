@@ -1,4 +1,4 @@
-"""Smoke-check that kernelforge-cuda dropped cuda_* modules into kernelforge/."""
+"""Smoke-check that kernelforge-cuda dropped cuda_* modules into kernelforge/_ext/."""
 
 from __future__ import annotations
 
@@ -21,15 +21,15 @@ MODS = [
 
 def main() -> int:
     print("kernelforge:", kernelforge.__file__)
-    missing = [m for m in MODS if importlib.util.find_spec(f"kernelforge.{m}") is None]
+    missing = [m for m in MODS if importlib.util.find_spec(f"kernelforge._ext.{m}") is None]
     if missing:
         print(f"missing CUDA modules: {missing}", file=sys.stderr)
         return 1
     for m in MODS:
-        importlib.import_module(f"kernelforge.{m}")
+        importlib.import_module(f"kernelforge._ext.{m}")
     print("OK: companion wheel dropped all CUDA modules into", kernelforge.__file__)
     for m in MODS:
-        print(f"  {m}:", importlib.util.find_spec(f"kernelforge.{m}"))
+        print(f"  {m}:", importlib.util.find_spec(f"kernelforge._ext.{m}"))
     return 0
 
 

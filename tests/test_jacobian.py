@@ -5,7 +5,7 @@ import pytest
 from numpy.typing import NDArray
 
 # adjust import if your module name/path differs
-from kernelforge import global_kernels as _kernels
+from kernelforge._ext import global_kernels as _kernels
 
 
 def _strict_upper_pairs(N: int) -> list[tuple[int, int]]:
