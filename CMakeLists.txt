@@ -90,7 +90,9 @@ if(NOT KF_CUDA_ONLY)
     BINDINGS src/bindings/cpu/local_kernels.cpp)
 
   kf_add_cpp_module(fchl18_kernel
-    SOURCES  src/core/kernels/fchl18_kernel.cpp
+    SOURCES  src/core/kernels/fchl18_scalar.cpp
+             src/core/kernels/fchl18_gradient.cpp
+             src/core/kernels/fchl18_hessian.cpp
              src/core/representations/fchl18_repr.cpp
     BINDINGS src/bindings/cpu/fchl18_kernel.cpp
              src/bindings/cpu/fchl18_scalar.cpp
