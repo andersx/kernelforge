@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
+
 
 def require(*extensions: str) -> None:
     """Raise ImportError (with install instructions) unless torch and *extensions* import.
@@ -19,3 +21,14 @@ def require(*extensions: str) -> None:
         raise ImportError(msg) from e
     for name in extensions:
         ext(name)
+
+
+def no_grad() -> AbstractContextManager[object]:
+    """``torch.no_grad()``: predictions never need autograd history.
+
+    (Not ``torch.inference_mode()``: the models build caches during predict that are
+    also used outside it, e.g. by ``predict_torch``, which inference tensors forbid.)
+    """
+    import torch
+
+    return torch.no_grad()

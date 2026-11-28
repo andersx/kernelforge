@@ -33,6 +33,7 @@ Inference:
 from __future__ import annotations
 
 import contextlib
+from contextlib import AbstractContextManager
 from typing import Any, Literal
 
 import numpy as np
@@ -40,7 +41,7 @@ from numpy.typing import NDArray
 
 from kernelforge.cuda import ext
 
-from ._cuda_utils import require
+from ._cuda_utils import no_grad, require
 from ._utils import StageTimer, logger
 from .base import BaseModel
 from .representations import DEFAULT_ELEMENTS
@@ -931,6 +932,9 @@ class CudaLocalKRRModel(BaseModel):
     # ------------------------------------------------------------------
     # predict
     # ------------------------------------------------------------------
+
+    def _predict_context(self) -> AbstractContextManager[object]:
+        return no_grad()
 
     def _predict(
         self,

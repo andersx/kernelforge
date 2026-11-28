@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+from contextlib import AbstractContextManager
 from typing import Any, Literal
 
 import numpy as np
@@ -11,7 +12,7 @@ from numpy.typing import NDArray
 
 from kernelforge.cuda import ext
 
-from ._cuda_utils import require
+from ._cuda_utils import no_grad, require
 from .base import BaseModel, pack_ragged, unpack_ragged
 
 # --------------------------------------------------------------------------
@@ -395,6 +396,9 @@ class CudaFCHL18KRRModel(BaseModel):
             "energy": (self._y_train[:n], y_pred[:n]),
             "force": (-self._y_train[n:], -y_pred[n:]),
         }
+
+    def _predict_context(self) -> AbstractContextManager[object]:
+        return no_grad()
 
     def _predict(
         self,

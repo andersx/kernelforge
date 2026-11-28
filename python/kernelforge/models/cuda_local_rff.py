@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any, cast
 
@@ -11,7 +12,7 @@ from numpy.typing import NDArray
 
 from kernelforge.cuda import ext
 
-from ._cuda_utils import require
+from ._cuda_utils import no_grad, require
 from ._utils import StageTimer, logger
 from .base import BaseModel
 from .cuda_local_krr import _require_cuda_fchl19, _to_cuda_i32
@@ -762,6 +763,9 @@ class CudaLocalRFFModel(BaseModel):
                 "force": (self._f_train, self._f_pred_train),
             }
         return {"energy": (self._y_train, self._y_pred_train)}
+
+    def _predict_context(self) -> AbstractContextManager[object]:
+        return no_grad()
 
     def _predict(
         self,

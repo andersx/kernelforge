@@ -5,6 +5,7 @@ from __future__ import annotations
 import inspect
 import json
 from abc import ABC, abstractmethod
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar, Literal
@@ -83,6 +84,10 @@ class BaseModel(ABC):
         """
         _check_fitted(self)
         return True
+
+    def _predict_context(self) -> AbstractContextManager[object]:
+        """Context :meth:`predict` runs in (CUDA models disable autograd tracking)."""
+        return nullcontext()
 
     def get_params(self) -> dict[str, Any]:
         """Constructor parameters of this model (scikit-learn style)."""
@@ -196,12 +201,13 @@ class BaseModel(ABC):
         _check_fitted(self)
         coords_list, z_list = _validate_geometry(coords_list, z_list)
 
-        E_pred, F_pred = self._predict(
-            coords_list,
-            z_list,
-            compute_energy=compute_energy,
-            compute_forces=compute_forces,
-        )
+        with self._predict_context():
+            E_pred, F_pred = self._predict(
+                coords_list,
+                z_list,
+                compute_energy=compute_energy,
+                compute_forces=compute_forces,
+            )
 
         # Restore the per-element energy baseline (only when energy is needed).
         if compute_energy and len(self.baseline_elements_) > 0:
