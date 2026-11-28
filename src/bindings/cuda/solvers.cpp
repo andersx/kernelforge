@@ -1,8 +1,8 @@
 // cuda_solvers_bindings.cpp — pybind11 bindings for cuda_solvers
 
-#include <pybind11/pybind11.h>
-
 #include "cuda/linalg/solvers.hpp"
+
+#include <pybind11/pybind11.h>
 
 namespace py = pybind11;
 
@@ -77,4 +77,3 @@ PYBIND11_MODULE(cuda_solvers, m) {
         "Returns w: (n,) float32 CPU tensor."
     );
 }
-

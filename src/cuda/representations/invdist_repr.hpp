@@ -16,9 +16,7 @@ namespace invdist {
 //
 // Returns X : (nm, M) float32, CUDA    M = n_atoms*(n_atoms-1)/2
 //   Entry [m, p] = 1/r_{ij} for the p-th pair (i<j) in molecule m.
-torch::Tensor inverse_distance_upper_cuda(
-    const torch::Tensor &coords, int n_atoms, float eps
-);
+torch::Tensor inverse_distance_upper_cuda(const torch::Tensor &coords, int n_atoms, float eps);
 
 // Same as above, plus the Jacobian dX/dR in (D, M) layout per molecule.
 //

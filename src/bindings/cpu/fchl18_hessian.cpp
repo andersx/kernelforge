@@ -5,8 +5,8 @@
 //   exploiting symmetry (only lower triangle b <= a computed, then mirrored).
 //   Returns shape (D, D) where D = sum_i n_atoms_i * 3.
 
-#include "core/kernels/fchl18_kernel.hpp"
 #include "bindings/cpu/fchl18_common.hpp"
+#include "core/kernels/fchl18_kernel.hpp"
 
 #include <cstring>
 #include <stdexcept>
@@ -33,8 +33,8 @@ py::array_t<double> kernel_gaussian_hessian_symm_py(
     const py::list &coords_list, const py::list &z_list, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
-    int fourier_order, bool use_atm,
-    bool use_alchemy, double alchemy_period_width, double alchemy_group_width
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
+    double alchemy_group_width
 ) {
     const int nm = static_cast<int>(coords_list.size());
     if (static_cast<int>(z_list.size()) != nm)

@@ -1,9 +1,9 @@
 // cuda_rff_features_bindings.cpp — PyTorch-extension bindings for CUDA RFF features
 
+#include "cuda/rff/rff_features.hpp"
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
-
-#include "cuda/rff/rff_features.hpp"
 
 namespace py = pybind11;
 

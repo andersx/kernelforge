@@ -800,7 +800,7 @@ static double scalar_noalchemy_and_grad(
     const double *x2_chan, int max_size2, int n2, const double *ksi2, const double *cos2,
     const double *sin2, double d_width, int order, int pmax, const double *s_prefactor,
     double distance_scale, double angular_scale,
-    int n_atoms_A,              // for gradient output size
+    int n_atoms_A,               // for gradient output size
     std::vector<double> &ds_dR,  // output: size n_atoms_A*3
     bool use_alchemy = false, const double *pd = nullptr, int emax = 0,
     const int *idx_to_z = nullptr
@@ -810,8 +810,7 @@ static double scalar_noalchemy_and_grad(
     const int Z2 = static_cast<int>(x2_chan[1 * max_size2 + 0]);
     ds_dR.assign(static_cast<std::size_t>(n_atoms_A) * 3, 0.0);
 
-    const double pd_central =
-        use_alchemy ? pd_lookup(pd, emax, Z1, Z2) : (Z1 == Z2 ? 1.0 : 0.0);
+    const double pd_central = use_alchemy ? pd_lookup(pd, emax, Z1, Z2) : (Z1 == Z2 ? 1.0 : 0.0);
     if (pd_central == 0.0) return 0.0;
 
     const double inv_width = -1.0 / (4.0 * d_width * d_width);
@@ -979,7 +978,6 @@ static double scalar_noalchemy_and_grad(
     return aadist;
 }
 
-
 // =============================================================================
 // Extended ksi computation that also returns d(ri)/dR separately.
 // Adds dri1 alongside dksi in the AtomDataGrad.
@@ -997,8 +995,8 @@ GradBSide build_grad_b_side(
     std::vector<int> z_to_idx, int pmax, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
-    int fourier_order, bool use_atm, bool use_alchemy,
-    double alchemy_period_width, double alchemy_group_width
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
+    double alchemy_group_width
 ) {
     GradBSide B;
     B.z_to_idx = std::move(z_to_idx);
@@ -1434,8 +1432,8 @@ static void kernel_gaussian_jacobian_impl(
     int nm2, int max_size2, double sigma, double two_body_scaling, double two_body_width,
     double two_body_power, double three_body_scaling, double three_body_width,
     double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
-    JacStoreLayout layout, double *out, bool use_alchemy = false,
-    double alchemy_period_width = 1.6, double alchemy_group_width = 1.6
+    JacStoreLayout layout, double *out, bool use_alchemy = false, double alchemy_period_width = 1.6,
+    double alchemy_group_width = 1.6
 ) {
     if (!out) throw std::invalid_argument("jacobian output is null");
     if (sigma <= 0.0) throw std::invalid_argument("sigma must be > 0");

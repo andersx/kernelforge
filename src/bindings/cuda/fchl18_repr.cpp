@@ -1,6 +1,6 @@
-#include <pybind11/pybind11.h>
-
 #include "cuda/representations/fchl18_repr.hpp"
+
+#include <pybind11/pybind11.h>
 
 namespace py = pybind11;
 

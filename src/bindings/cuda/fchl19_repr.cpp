@@ -15,11 +15,11 @@
 // CPU fchl19_repr module convention):
 //   norm = sqrt(eta3 / pi) * three_body_weight
 
+#include "cuda/representations/fchl19_repr.hpp"
+
 #include <cmath>
 
 #include <torch/extension.h>
-
-#include "cuda/representations/fchl19_repr.hpp"
 
 namespace py = pybind11;
 
@@ -28,22 +28,12 @@ namespace py = pybind11;
 // ---------------------------------------------------------------------------
 
 static torch::Tensor generate_fchl_acsf_py(
-    torch::Tensor coords,        // (nm, max_atoms, 3) float32 CUDA
-    torch::Tensor Q,             // (nm, max_atoms)    int32   CUDA
-    torch::Tensor N,             // (nm,)              int32   CUDA
-    int nelements,
-    int nRs2,
-    int nRs3,
-    int nFourier,
-    double eta2,
-    double eta3,
-    double zeta,
-    double rcut,
-    double acut,
-    double two_body_decay,
-    double three_body_decay,
-    double three_body_weight,
-    bool deterministic
+    torch::Tensor coords,  // (nm, max_atoms, 3) float32 CUDA
+    torch::Tensor Q,       // (nm, max_atoms)    int32   CUDA
+    torch::Tensor N,       // (nm,)              int32   CUDA
+    int nelements, int nRs2, int nRs3, int nFourier, double eta2, double eta3, double zeta,
+    double rcut, double acut, double two_body_decay, double three_body_decay,
+    double three_body_weight, bool deterministic
 ) {
     // Same normalisation applied by the CPU fchl19_repr bindings
     const float w3_norm = (float)(std::sqrt(eta3 / M_PI) * three_body_weight);
@@ -69,22 +59,9 @@ static torch::Tensor generate_fchl_acsf_py(
 }
 
 static py::tuple generate_fchl_acsf_and_gradients_py(
-    torch::Tensor coords,
-    torch::Tensor Q,
-    torch::Tensor N,
-    int nelements,
-    int nRs2,
-    int nRs3,
-    int nFourier,
-    double eta2,
-    double eta3,
-    double zeta,
-    double rcut,
-    double acut,
-    double two_body_decay,
-    double three_body_decay,
-    double three_body_weight,
-    bool deterministic
+    torch::Tensor coords, torch::Tensor Q, torch::Tensor N, int nelements, int nRs2, int nRs3,
+    int nFourier, double eta2, double eta3, double zeta, double rcut, double acut,
+    double two_body_decay, double three_body_decay, double three_body_weight, bool deterministic
 ) {
     const float w3_norm = (float)(std::sqrt(eta3 / M_PI) * three_body_weight);
 
@@ -110,22 +87,9 @@ static py::tuple generate_fchl_acsf_and_gradients_py(
 }
 
 static py::tuple generate_fchl_acsf_and_gradients_md_single_py(
-    torch::Tensor coords,
-    torch::Tensor Q,
-    torch::Tensor N,
-    int nelements,
-    int nRs2,
-    int nRs3,
-    int nFourier,
-    double eta2,
-    double eta3,
-    double zeta,
-    double rcut,
-    double acut,
-    double two_body_decay,
-    double three_body_decay,
-    double three_body_weight,
-    bool deterministic
+    torch::Tensor coords, torch::Tensor Q, torch::Tensor N, int nelements, int nRs2, int nRs3,
+    int nFourier, double eta2, double eta3, double zeta, double rcut, double acut,
+    double two_body_decay, double three_body_decay, double three_body_weight, bool deterministic
 ) {
     const float w3_norm = (float)(std::sqrt(eta3 / M_PI) * three_body_weight);
 
@@ -150,13 +114,11 @@ static py::tuple generate_fchl_acsf_and_gradients_md_single_py(
     return py::make_tuple(rep, grad);
 }
 
-
 // ---------------------------------------------------------------------------
 // Module registration
 // ---------------------------------------------------------------------------
 
-PYBIND11_MODULE(cuda_fchl19_repr, m)
-{
+PYBIND11_MODULE(cuda_fchl19_repr, m) {
     m.doc() = R"doc(
 GPU-accelerated FCHL19 ACSF representation generator (FP32).
 

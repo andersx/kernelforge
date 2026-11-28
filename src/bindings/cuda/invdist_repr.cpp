@@ -1,8 +1,8 @@
 // cuda_invdist_repr_bindings.cpp — pybind11 bindings for GPU invdist representation
 
-#include <pybind11/pybind11.h>
-
 #include "cuda/representations/invdist_repr.hpp"
+
+#include <pybind11/pybind11.h>
 
 namespace py = pybind11;
 

@@ -35,8 +35,8 @@ struct MolData {
 // z_obj : (n_atoms,)   int32  array — nuclear charges
 // ---------------------------------------------------------------------------
 inline MolData parse_mol(const py::object &c_obj, const py::object &z_obj) {
-    auto c = py::array_t<double, py::array::c_style | py::array::forcecast>::ensure(c_obj);
-    auto z = py::array_t<int32_t, py::array::c_style | py::array::forcecast>::ensure(z_obj);
+    auto c = py::array_t < double, py::array::c_style | py::array::forcecast > ::ensure(c_obj);
+    auto z = py::array_t < int32_t, py::array::c_style | py::array::forcecast > ::ensure(z_obj);
     if (!c || c.ndim() != 2 || c.shape(1) != 3)
         throw std::invalid_argument("each coords array must have shape (n_atoms, 3)");
     if (!z || z.ndim() != 1 || z.shape(0) != c.shape(0))

@@ -338,8 +338,8 @@ static double scalar_alchemy(
                     for (int p2 = 0; p2 < pmax; ++p2) {
                         const double pd_pp = pd_lookup(pd, emax, Zp1, idx_to_z[p2]);
                         if (pd_pp == 0.0) continue;
-                        ang_m += (c1 * cos2[cos2_idx(p2, m, j)] + s1 * sin2[cos2_idx(p2, m, j)]) *
-                                 pd_pp;
+                        ang_m +=
+                            (c1 * cos2[cos2_idx(p2, m, j)] + s1 * sin2[cos2_idx(p2, m, j)]) * pd_pp;
                     }
                 }
                 angular += ang_m * s_prefactor[m];
@@ -487,9 +487,8 @@ std::vector<double> compute_self_scalars(
     const double *x,  // (nm, max_size, 5, max_size)
     const int *n,     // (nm)
     const std::vector<AtomData> &ad, int nm, int max_size, int order, int pmax, double t_width,
-    double d_width, double ang_norm2, double distance_scale, double angular_scale,
-    bool use_alchemy, const double *pd, int emax,
-    const int *idx_to_z
+    double d_width, double ang_norm2, double distance_scale, double angular_scale, bool use_alchemy,
+    const double *pd, int emax, const int *idx_to_z
 ) {
     const std::size_t mol_stride = static_cast<std::size_t>(max_size) * 5 * max_size;
     const std::size_t atom_stride = static_cast<std::size_t>(5) * max_size;

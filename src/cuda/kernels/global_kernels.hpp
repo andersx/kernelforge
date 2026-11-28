@@ -30,13 +30,8 @@ namespace kf::cuda::global {
 //   N, M, D: dimensions
 // ---------------------------------------------------------------------------
 void kernel_gaussian_full_symm_cu(
-    const float *d_X,
-    const float *d_dXT,
-    float       *d_K_full,
-    float        sigma,
-    int N, int M, int D
+    const float *d_X, const float *d_dXT, float *d_K_full, float sigma, int N, int M, int D
 );
-
 
 // ---------------------------------------------------------------------------
 // kernel_gaussian_full_matvec_cu
@@ -56,17 +51,10 @@ void kernel_gaussian_full_symm_cu(
 //   sigma, N_q, N_t, M, D: dimensions
 // ---------------------------------------------------------------------------
 void kernel_gaussian_full_matvec_cu(
-    const float *d_X_q,
-    const float *d_dXT_q,
-    const float *d_X_t,
-    const float *d_alpha_E,
-    const float *d_alpha_desc_F,
-    float       *d_E_pred,
-    float       *d_F_pred,
-    float        sigma,
-    int N_q, int N_t, int M, int D
+    const float *d_X_q, const float *d_dXT_q, const float *d_X_t, const float *d_alpha_E,
+    const float *d_alpha_desc_F, float *d_E_pred, float *d_F_pred, float sigma, int N_q, int N_t,
+    int M, int D
 );
-
 
 // ---------------------------------------------------------------------------
 // kernel_gaussian_full_symm_rfp_cu
@@ -83,13 +71,8 @@ void kernel_gaussian_full_matvec_cu(
 //   sigma, N, M, D: dimensions
 // ---------------------------------------------------------------------------
 void kernel_gaussian_full_symm_rfp_cu(
-    const float *d_X,
-    const float *d_dXT,
-    float       *d_K_rfp,
-    float        sigma,
-    int N, int M, int D
+    const float *d_X, const float *d_dXT, float *d_K_rfp, float sigma, int N, int M, int D
 );
-
 
 // ---------------------------------------------------------------------------
 // kernel_gaussian_symm_rfp_cu
@@ -103,13 +86,7 @@ void kernel_gaussian_full_symm_rfp_cu(
 //   sigma  : Gaussian length-scale
 //   N, M   : dimensions
 // ---------------------------------------------------------------------------
-void kernel_gaussian_symm_rfp_cu(
-    const float *d_X,
-    float       *d_K_rfp,
-    float        sigma,
-    int N, int M
-);
-
+void kernel_gaussian_symm_rfp_cu(const float *d_X, float *d_K_rfp, float sigma, int N, int M);
 
 // ---------------------------------------------------------------------------
 // rfp_potrf_cu
@@ -123,7 +100,6 @@ void kernel_gaussian_symm_rfp_cu(
 void rfp_potrf_cu(float *d_K_rfp, int N, float l2, int *info, bool uplo_upper = false);
 void rfp_potrf_cu(double *d_K_rfp, int N, double l2, int *info, bool uplo_upper = false);
 
-
 // ---------------------------------------------------------------------------
 // rfp_potrs_cu
 //
@@ -132,11 +108,7 @@ void rfp_potrf_cu(double *d_K_rfp, int N, double l2, int *info, bool uplo_upper 
 // Overwrites d_B in-place. d_B is (N, nrhs) col-major with leading dimension N.
 // Convention: TRANSR=N; uplo_upper must match the factorisation.
 // ---------------------------------------------------------------------------
-void rfp_potrs_cu(
-    const float *d_L_rfp, float *d_B, int N, int nrhs, bool uplo_upper = false
-);
-void rfp_potrs_cu(
-    const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo_upper = false
-);
+void rfp_potrs_cu(const float *d_L_rfp, float *d_B, int N, int nrhs, bool uplo_upper = false);
+void rfp_potrs_cu(const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo_upper = false);
 
 }  // namespace kf::cuda::global

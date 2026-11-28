@@ -33,13 +33,8 @@ namespace local {
 //   nm, max_atoms, rep_size, naq : dimensions (naq = 3*sum(N))
 // ---------------------------------------------------------------------------
 void kernel_gaussian_full_symm_local_cu(
-    const float *d_X,
-    const float *d_dX,
-    const int   *d_Q,
-    const int   *d_N,
-    float       *d_K_full,
-    float        sigma,
-    int nm, int max_atoms, int rep_size, int naq
+    const float *d_X, const float *d_dX, const int *d_Q, const int *d_N, float *d_K_full,
+    float sigma, int nm, int max_atoms, int rep_size, int naq
 );
 
 // ---------------------------------------------------------------------------
@@ -55,13 +50,8 @@ void kernel_gaussian_full_symm_local_cu(
 // Unpack in Python with: kernelmath.rfp_to_full(..., uplo='U', transr='N')
 // ---------------------------------------------------------------------------
 void kernel_gaussian_full_symm_rfp_local_cu(
-    const float *d_X,
-    const float *d_dX,
-    const int   *d_Q,
-    const int   *d_N,
-    float       *d_K_rfp,
-    float        sigma,
-    int nm, int max_atoms, int rep_size, int naq
+    const float *d_X, const float *d_dX, const int *d_Q, const int *d_N, float *d_K_rfp,
+    float sigma, int nm, int max_atoms, int rep_size, int naq
 );
 
 // ---------------------------------------------------------------------------
@@ -78,11 +68,8 @@ void kernel_gaussian_full_symm_rfp_local_cu(
 //   sigma, nm, max_atoms, rep_size, naq : dimensions
 // ---------------------------------------------------------------------------
 void compute_alpha_desc_local_cu(
-    const float *d_dX,
-    const float *d_alpha_F,
-    const int   *d_N,
-    float       *d_alpha_desc,
-    int nm, int max_atoms, int rep_size, int naq
+    const float *d_dX, const float *d_alpha_F, const int *d_N, float *d_alpha_desc, int nm,
+    int max_atoms, int rep_size, int naq
 );
 
 // ---------------------------------------------------------------------------
@@ -114,21 +101,10 @@ void compute_alpha_desc_local_cu(
 //   d_F_pred     : (naq_q,)         output force predictions (flat Cartesian)
 // ---------------------------------------------------------------------------
 void kernel_gaussian_full_matvec_local_cu(
-    const float *d_X_q,
-    const float *d_dX_q,
-    const int   *d_Q_q,
-    const int   *d_N_q,
-    const float *d_X_t,
-    const int   *d_Q_t,
-    const int   *d_N_t,
-    const float *d_alpha_E,
-    const float *d_alpha_desc,
-    float       *d_E_pred,
-    float       *d_F_pred,
-    float        sigma,
-    int nm_q, int nm_t,
-    int max_atoms_q, int max_atoms_t,
-    int rep_size, int naq_q
+    const float *d_X_q, const float *d_dX_q, const int *d_Q_q, const int *d_N_q, const float *d_X_t,
+    const int *d_Q_t, const int *d_N_t, const float *d_alpha_E, const float *d_alpha_desc,
+    float *d_E_pred, float *d_F_pred, float sigma, int nm_q, int nm_t, int max_atoms_q,
+    int max_atoms_t, int rep_size, int naq_q
 );
 
 // ---------------------------------------------------------------------------
@@ -137,12 +113,8 @@ void kernel_gaussian_full_matvec_local_cu(
 // Builds the symmetric energy kernel matrix (no force terms).
 // ---------------------------------------------------------------------------
 void kernel_gaussian_symm_local_cu(
-    const float *d_X,
-    const int   *d_Q,
-    const int   *d_N,
-    float       *d_KEE,
-    float        sigma,
-    int nm, int max_atoms, int rep_size
+    const float *d_X, const int *d_Q, const int *d_N, float *d_KEE, float sigma, int nm,
+    int max_atoms, int rep_size
 );
 
 // ---------------------------------------------------------------------------
@@ -153,12 +125,8 @@ void kernel_gaussian_symm_local_cu(
 // Unpack in Python with: kernelmath.rfp_to_full(..., uplo='U', transr='N')
 // ---------------------------------------------------------------------------
 void kernel_gaussian_symm_rfp_local_cu(
-    const float *d_X,
-    const int   *d_Q,
-    const int   *d_N,
-    float       *d_K_rfp,
-    float        sigma,
-    int nm, int max_atoms, int rep_size
+    const float *d_X, const int *d_Q, const int *d_N, float *d_K_rfp, float sigma, int nm,
+    int max_atoms, int rep_size
 );
 
 // ---------------------------------------------------------------------------
@@ -176,15 +144,9 @@ void kernel_gaussian_symm_rfp_local_cu(
 //   d_combined_t : (nm_t * max_atoms_t, rep_size) alpha_desc + alpha_E_t[t]*X_t
 // ---------------------------------------------------------------------------
 void kernel_gaussian_precompute_train_local_cu(
-    const float *d_X_t,
-    const float *d_alpha_desc,
-    const float *d_alpha_E,
-    const int   *d_N_t,
-    float       *d_norms_t,
-    float       *d_S_adF,
-    float       *d_alpha_E_t,
-    float       *d_combined_t,
-    int nm_t, int max_atoms_t, int rep_size
+    const float *d_X_t, const float *d_alpha_desc, const float *d_alpha_E, const int *d_N_t,
+    float *d_norms_t, float *d_S_adF, float *d_alpha_E_t, float *d_combined_t, int nm_t,
+    int max_atoms_t, int rep_size
 );
 
 // ---------------------------------------------------------------------------
@@ -206,26 +168,11 @@ void kernel_gaussian_precompute_train_local_cu(
 //   d_combined_t : (nm_t * max_atoms_t, rep_size)  precomputed combined matrix
 // ---------------------------------------------------------------------------
 void kernel_gaussian_full_matvec_cached_local_cu(
-    const float *d_X_q,
-    const float *d_dX_q,
-    const int   *d_Q_q,
-    const int   *d_N_q,
-    const float *d_X_t,
-    const int   *d_Q_t,
-    const int   *d_N_t,
-    const float *d_alpha_E,
-    const float *d_alpha_desc,
-    const float *d_norms_t,
-    const float *d_S_adF,
-    const float *d_alpha_E_t,
-    const float *d_combined_t,
-    float       *d_E_pred,
-    float       *d_F_pred,
-    cudaStream_t stream,
-    float        sigma,
-    int nm_q, int nm_t,
-    int max_atoms_q, int max_atoms_t,
-    int rep_size, int naq_q
+    const float *d_X_q, const float *d_dX_q, const int *d_Q_q, const int *d_N_q, const float *d_X_t,
+    const int *d_Q_t, const int *d_N_t, const float *d_alpha_E, const float *d_alpha_desc,
+    const float *d_norms_t, const float *d_S_adF, const float *d_alpha_E_t,
+    const float *d_combined_t, float *d_E_pred, float *d_F_pred, cudaStream_t stream, float sigma,
+    int nm_q, int nm_t, int max_atoms_q, int max_atoms_t, int rep_size, int naq_q
 );
 
 // ---------------------------------------------------------------------------
@@ -236,55 +183,22 @@ void kernel_gaussian_full_matvec_cached_local_cu(
 // device->host synchronization or dynamic query grouping internally.
 // ---------------------------------------------------------------------------
 void kernel_gaussian_full_matvec_cached_graph_local_cu(
-    const float *d_X_q,
-    const float *d_dX_q,
-    const int   *d_Q_q,
-    const int   *d_N_q,
-    const float *d_X_t,
-    const int   *d_Q_t,
-    const int   *d_N_t,
-    const float *d_alpha_E,
-    const float *d_alpha_desc,
-    const float *d_norms_t,
-    const float *d_S_adF,
-    const float *d_alpha_E_t,
-    const float *d_combined_t,
-    const int   *const *d_query_indices_by_group,
-    const int   *d_query_counts_by_group,
-    int          n_query_groups,
-    float       *d_E_pred,
-    float       *d_F_pred,
-    cudaStream_t stream,
-    float        sigma,
-    int nm_q, int nm_t,
-    int max_atoms_q, int max_atoms_t,
+    const float *d_X_q, const float *d_dX_q, const int *d_Q_q, const int *d_N_q, const float *d_X_t,
+    const int *d_Q_t, const int *d_N_t, const float *d_alpha_E, const float *d_alpha_desc,
+    const float *d_norms_t, const float *d_S_adF, const float *d_alpha_E_t,
+    const float *d_combined_t, const int *const *d_query_indices_by_group,
+    const int *d_query_counts_by_group, int n_query_groups, float *d_E_pred, float *d_F_pred,
+    cudaStream_t stream, float sigma, int nm_q, int nm_t, int max_atoms_q, int max_atoms_t,
     int rep_size, int naq_q
 );
 
 void kernel_gaussian_full_matvec_cached_graph_local_offsets_cu(
-    const float *d_X_q,
-    const float *d_dX_q,
-    const int   *d_Q_q,
-    const int   *d_N_q,
-    const int   *d_offs_q,
-    const float *d_X_t,
-    const int   *d_Q_t,
-    const int   *d_N_t,
-    const float *d_alpha_E,
-    const float *d_alpha_desc,
-    const float *d_norms_t,
-    const float *d_S_adF,
-    const float *d_alpha_E_t,
-    const float *d_combined_t,
-    const int   *const *d_query_indices_by_group,
-    const int   *d_query_counts_by_group,
-    int          n_query_groups,
-    float       *d_E_pred,
-    float       *d_F_pred,
-    cudaStream_t stream,
-    float        sigma,
-    int nm_q, int nm_t,
-    int max_atoms_q, int max_atoms_t,
+    const float *d_X_q, const float *d_dX_q, const int *d_Q_q, const int *d_N_q,
+    const int *d_offs_q, const float *d_X_t, const int *d_Q_t, const int *d_N_t,
+    const float *d_alpha_E, const float *d_alpha_desc, const float *d_norms_t, const float *d_S_adF,
+    const float *d_alpha_E_t, const float *d_combined_t, const int *const *d_query_indices_by_group,
+    const int *d_query_counts_by_group, int n_query_groups, float *d_E_pred, float *d_F_pred,
+    cudaStream_t stream, float sigma, int nm_q, int nm_t, int max_atoms_q, int max_atoms_t,
     int rep_size, int naq_q
 );
 
@@ -292,17 +206,9 @@ void kernel_gaussian_full_matvec_cached_graph_local_offsets_cu(
 // kernel_gaussian_rect_local_cu — rectangular energy-only K_EE (nm_q × nm_t)
 // ---------------------------------------------------------------------------
 void kernel_gaussian_rect_local_cu(
-    const float *d_X_q,
-    const int   *d_Q_q,
-    const int   *d_N_q,
-    const float *d_X_t,
-    const int   *d_Q_t,
-    const int   *d_N_t,
-    float       *d_KEE,
-    float        sigma,
-    int nm_q, int nm_t,
-    int max_atoms_q, int max_atoms_t,
-    int rep_size
+    const float *d_X_q, const int *d_Q_q, const int *d_N_q, const float *d_X_t, const int *d_Q_t,
+    const int *d_N_t, float *d_KEE, float sigma, int nm_q, int nm_t, int max_atoms_q,
+    int max_atoms_t, int rep_size
 );
 
 }  // namespace local

@@ -20,10 +20,7 @@ namespace fchl18 {
 //        (fp64) or 1e30 (fp32).
 //   nn : (nm, max_size) int32 — neighbour counts (including self at slot 0)
 std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda(
-    const torch::Tensor &coords,
-    const torch::Tensor &z,
-    const torch::Tensor &n,
-    double cut_distance
+    const torch::Tensor &coords, const torch::Tensor &z, const torch::Tensor &n, double cut_distance
 );
 
 }  // namespace fchl18

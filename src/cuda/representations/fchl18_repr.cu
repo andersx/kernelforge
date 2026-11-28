@@ -6,10 +6,10 @@
 
 #include "cuda/representations/fchl18_repr.hpp"
 
+#include <cuda_runtime.h>
+
 #include <cmath>
 #include <stdexcept>
-
-#include <cuda_runtime.h>
 
 #include "cuda/kernels/fchl18_common.cuh"
 
@@ -38,10 +38,8 @@ __global__ void generate_fchl18_kernel(
     const T *__restrict__ coords,  // (nm, max_size, 3)
     const int *__restrict__ z,     // (nm, max_size)
     const int *__restrict__ n,     // (nm,)
-    int nm,
-    int max_size,
-    T cut_distance,
-    T *__restrict__ x_out,  // (nm, max_size, 5, max_size)
+    int nm, int max_size, T cut_distance,
+    T *__restrict__ x_out,    // (nm, max_size, 5, max_size)
     int *__restrict__ nn_out  // (nm, max_size)
 ) {
     const int mol = static_cast<int>(blockIdx.x);
@@ -117,10 +115,7 @@ __global__ void generate_fchl18_kernel(
 
 template <typename T>
 std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda_impl(
-    const torch::Tensor &coords,
-    const torch::Tensor &z,
-    const torch::Tensor &n,
-    double cut_distance
+    const torch::Tensor &coords, const torch::Tensor &z, const torch::Tensor &n, double cut_distance
 ) {
     const int nm = static_cast<int>(coords.size(0));
     const int max_size = static_cast<int>(coords.size(1));
@@ -134,10 +129,7 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda_impl(
         throw std::invalid_argument("generate: cut_distance must be > 0");
     }
 
-    auto x = torch::empty(
-        {nm, max_size, 5, max_size},
-        coords.options()
-    );
+    auto x = torch::empty({nm, max_size, 5, max_size}, coords.options());
     auto nn = torch::zeros({nm, max_size}, z.options().dtype(torch::kInt32));
 
     const int block = max_size < 128 ? 128 : max_size;
@@ -158,10 +150,7 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda_impl(
 }  // namespace
 
 std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda(
-    const torch::Tensor &coords,
-    const torch::Tensor &z,
-    const torch::Tensor &n,
-    double cut_distance
+    const torch::Tensor &coords, const torch::Tensor &z, const torch::Tensor &n, double cut_distance
 ) {
     TORCH_CHECK(coords.is_cuda() && coords.is_contiguous(), "coords must be contiguous CUDA");
     TORCH_CHECK(z.is_cuda() && z.is_contiguous(), "z must be contiguous CUDA");

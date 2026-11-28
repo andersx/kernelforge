@@ -1,8 +1,8 @@
-#include <stdlib.h>
 #include "cuda/curfp/curfp_internal.h"
 
-curfpStatus_t curfpCreate(curfpHandle_t *handle)
-{
+#include <stdlib.h>
+
+curfpStatus_t curfpCreate(curfpHandle_t *handle) {
     if (!handle) return CURFP_STATUS_INVALID_VALUE;
 
     curfpContext *ctx = (curfpContext *)malloc(sizeof(curfpContext));
@@ -25,8 +25,7 @@ curfpStatus_t curfpCreate(curfpHandle_t *handle)
     return CURFP_STATUS_SUCCESS;
 }
 
-curfpStatus_t curfpDestroy(curfpHandle_t handle)
-{
+curfpStatus_t curfpDestroy(curfpHandle_t handle) {
     CURFP_CHECK_HANDLE(handle);
     cublasDestroy(handle->cublas);
     cusolverDnDestroy(handle->cusolver);
@@ -34,16 +33,14 @@ curfpStatus_t curfpDestroy(curfpHandle_t handle)
     return CURFP_STATUS_SUCCESS;
 }
 
-curfpStatus_t curfpSetStream(curfpHandle_t handle, cudaStream_t stream)
-{
+curfpStatus_t curfpSetStream(curfpHandle_t handle, cudaStream_t stream) {
     CURFP_CHECK_HANDLE(handle);
     CURFP_CHECK_CUBLAS(cublasSetStream(handle->cublas, stream));
     CURFP_CHECK_CUSOLVER(cusolverDnSetStream(handle->cusolver, stream));
     return CURFP_STATUS_SUCCESS;
 }
 
-curfpStatus_t curfpGetStream(curfpHandle_t handle, cudaStream_t *stream)
-{
+curfpStatus_t curfpGetStream(curfpHandle_t handle, cudaStream_t *stream) {
     CURFP_CHECK_HANDLE(handle);
     if (!stream) return CURFP_STATUS_INVALID_VALUE;
     CURFP_CHECK_CUBLAS(cublasGetStream(handle->cublas, stream));

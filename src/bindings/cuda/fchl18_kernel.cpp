@@ -1,6 +1,6 @@
-#include <torch/extension.h>
-
 #include "cuda/kernels/fchl18_kernel.hpp"
+
+#include <torch/extension.h>
 
 namespace py = pybind11;
 
@@ -23,26 +23,11 @@ void check_cuda_floating(const torch::Tensor &t, const char *name) {
 }
 
 torch::Tensor kernel_gaussian(
-    torch::Tensor x1,
-    torch::Tensor x2,
-    torch::Tensor n1,
-    torch::Tensor n2,
-    torch::Tensor nn1,
-    torch::Tensor nn2,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
+    torch::Tensor nn2, double sigma, double two_body_scaling, double two_body_width,
+    double two_body_power, double three_body_scaling, double three_body_width,
+    double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
+    bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
     check_cuda_floating(x1, "X1");
     check_cuda_floating(x2, "X2");
@@ -137,26 +122,11 @@ torch::Tensor kernel_gaussian(
 }
 
 torch::Tensor kernel_gaussian_matvec(
-    torch::Tensor x1,
-    torch::Tensor x2,
-    torch::Tensor n1,
-    torch::Tensor n2,
-    torch::Tensor nn1,
-    torch::Tensor nn2,
-    torch::Tensor alpha,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
+    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
+    torch::Tensor nn2, torch::Tensor alpha, double sigma, double two_body_scaling,
+    double two_body_width, double two_body_power, double three_body_scaling,
+    double three_body_width, double three_body_power, double cut_start, double cut_distance,
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
     check_cuda_floating(x1, "X1");
@@ -258,22 +228,10 @@ torch::Tensor kernel_gaussian_matvec(
 }
 
 torch::Tensor kernel_gaussian_symm(
-    torch::Tensor x,
-    torch::Tensor n,
-    torch::Tensor nn,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
+    torch::Tensor x, torch::Tensor n, torch::Tensor nn, double sigma, double two_body_scaling,
+    double two_body_width, double two_body_power, double three_body_scaling,
+    double three_body_width, double three_body_power, double cut_start, double cut_distance,
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
     check_cuda_floating(x, "X");
@@ -346,22 +304,10 @@ torch::Tensor kernel_gaussian_symm(
 }
 
 torch::Tensor kernel_gaussian_symm_rfp(
-    torch::Tensor x,
-    torch::Tensor n,
-    torch::Tensor nn,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
+    torch::Tensor x, torch::Tensor n, torch::Tensor nn, double sigma, double two_body_scaling,
+    double two_body_width, double two_body_power, double three_body_scaling,
+    double three_body_width, double three_body_power, double cut_start, double cut_distance,
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
     check_cuda_floating(x, "X");
@@ -435,28 +381,12 @@ torch::Tensor kernel_gaussian_symm_rfp(
 }
 
 torch::Tensor kernel_gaussian_jacobian(
-    torch::Tensor x1,
-    torch::Tensor x2,
-    torch::Tensor n1,
-    torch::Tensor n2,
-    torch::Tensor nn1,
-    torch::Tensor nn2,
-    torch::Tensor coords1,
-    torch::Tensor z1,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
+    torch::Tensor nn2, torch::Tensor coords1, torch::Tensor z1, double sigma,
+    double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     check_cuda_floating(x1, "X1");
     check_cuda_floating(x2, "X2");
@@ -504,7 +434,8 @@ torch::Tensor kernel_gaussian_jacobian(
     long long d_a_rows = 0;
     for (int a = 0; a < nm1; ++a) {
         TORCH_CHECK(
-            n1_ptr[a] >= 0 && n1_ptr[a] <= max_size1, "N1 entries must be in [0, max_size1]"
+            n1_ptr[a] >= 0 && n1_ptr[a] <= max_size1,
+            "N1 entries must be in [0, max_size1]"
         );
         d_a_rows += 3LL * n1_ptr[a];
     }
@@ -578,28 +509,12 @@ torch::Tensor kernel_gaussian_jacobian(
 }
 
 torch::Tensor kernel_gaussian_jacobian_t(
-    torch::Tensor x1,
-    torch::Tensor x2,
-    torch::Tensor n1,
-    torch::Tensor n2,
-    torch::Tensor nn1,
-    torch::Tensor nn2,
-    torch::Tensor coords1,
-    torch::Tensor z1,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
+    torch::Tensor nn2, torch::Tensor coords1, torch::Tensor z1, double sigma,
+    double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     check_cuda_floating(x1, "X1");
     check_cuda_floating(x2, "X2");
@@ -647,7 +562,8 @@ torch::Tensor kernel_gaussian_jacobian_t(
     long long d_a_rows = 0;
     for (int a = 0; a < nm1; ++a) {
         TORCH_CHECK(
-            n1_ptr[a] >= 0 && n1_ptr[a] <= max_size1, "N1 entries must be in [0, max_size1]"
+            n1_ptr[a] >= 0 && n1_ptr[a] <= max_size1,
+            "N1 entries must be in [0, max_size1]"
         );
         d_a_rows += 3LL * n1_ptr[a];
     }
@@ -721,30 +637,12 @@ torch::Tensor kernel_gaussian_jacobian_t(
 }
 
 torch::Tensor kernel_gaussian_hessian(
-    torch::Tensor x1,
-    torch::Tensor x2,
-    torch::Tensor n1,
-    torch::Tensor n2,
-    torch::Tensor nn1,
-    torch::Tensor nn2,
-    torch::Tensor coords1,
-    torch::Tensor z1,
-    torch::Tensor coords2,
-    torch::Tensor z2,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
+    torch::Tensor nn2, torch::Tensor coords1, torch::Tensor z1, torch::Tensor coords2,
+    torch::Tensor z2, double sigma, double two_body_scaling, double two_body_width,
+    double two_body_power, double three_body_scaling, double three_body_width,
+    double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
+    bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
     check_cuda_floating(x1, "X1");
     check_cuda_floating(x2, "X2");
@@ -802,7 +700,8 @@ torch::Tensor kernel_gaussian_hessian(
     long long d_a_rows = 0;
     for (int a = 0; a < nm1; ++a) {
         TORCH_CHECK(
-            n1_ptr[a] >= 0 && n1_ptr[a] <= max_size1, "N1 entries must be in [0, max_size1]"
+            n1_ptr[a] >= 0 && n1_ptr[a] <= max_size1,
+            "N1 entries must be in [0, max_size1]"
         );
         d_a_rows += 3LL * n1_ptr[a];
     }
@@ -811,7 +710,8 @@ torch::Tensor kernel_gaussian_hessian(
     long long d_b_cols = 0;
     for (int b = 0; b < nm2; ++b) {
         TORCH_CHECK(
-            n2_ptr[b] >= 0 && n2_ptr[b] <= max_size2, "N2 entries must be in [0, max_size2]"
+            n2_ptr[b] >= 0 && n2_ptr[b] <= max_size2,
+            "N2 entries must be in [0, max_size2]"
         );
         d_b_cols += 3LL * n2_ptr[b];
     }
@@ -891,30 +791,12 @@ torch::Tensor kernel_gaussian_hessian(
 }
 
 torch::Tensor kernel_gaussian_full(
-    torch::Tensor x1,
-    torch::Tensor x2,
-    torch::Tensor n1,
-    torch::Tensor n2,
-    torch::Tensor nn1,
-    torch::Tensor nn2,
-    torch::Tensor coords1,
-    torch::Tensor z1,
-    torch::Tensor coords2,
-    torch::Tensor z2,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
+    torch::Tensor nn2, torch::Tensor coords1, torch::Tensor z1, torch::Tensor coords2,
+    torch::Tensor z2, double sigma, double two_body_scaling, double two_body_width,
+    double two_body_power, double three_body_scaling, double three_body_width,
+    double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
+    bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
     check_cuda_floating(x1, "X1");
     check_cuda_floating(x2, "X2");
@@ -1049,42 +931,20 @@ static long long fchl18_sum_d(torch::Tensor n, int nm, int max_size) {
     const int *n_ptr = n_host.data_ptr<int>();
     long long D = 0;
     for (int a = 0; a < nm; ++a) {
-        TORCH_CHECK(
-            n_ptr[a] >= 0 && n_ptr[a] <= max_size, "N entries must be in [0, max_size]"
-        );
+        TORCH_CHECK(n_ptr[a] >= 0 && n_ptr[a] <= max_size, "N entries must be in [0, max_size]");
         D += 3LL * n_ptr[a];
     }
     return D;
 }
 
 std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
-    torch::Tensor x1,
-    torch::Tensor x2,
-    torch::Tensor n1,
-    torch::Tensor n2,
-    torch::Tensor nn1,
-    torch::Tensor nn2,
-    torch::Tensor coords1,
-    torch::Tensor z1,
-    torch::Tensor coords2,
-    torch::Tensor z2,
-    torch::Tensor alpha_E,
-    torch::Tensor alpha_F,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool compute_energy,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
+    torch::Tensor nn2, torch::Tensor coords1, torch::Tensor z1, torch::Tensor coords2,
+    torch::Tensor z2, torch::Tensor alpha_E, torch::Tensor alpha_F, double sigma,
+    double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool compute_energy, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     const int nm1 = static_cast<int>(x1.size(0));
     const int nm2 = static_cast<int>(x2.size(0));
@@ -1095,7 +955,8 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
     TORCH_CHECK(d_a_rows > 0 && d_b_cols > 0, "kernel_gaussian_full_matvec: empty molecule set");
     TORCH_CHECK(alpha_E.dim() == 1 && alpha_E.size(0) == nm2, "alpha_E must have shape (N_B,)");
     TORCH_CHECK(
-        alpha_F.dim() == 1 && alpha_F.size(0) == d_b_cols, "alpha_F must have shape (D_B,)"
+        alpha_F.dim() == 1 && alpha_F.size(0) == d_b_cols,
+        "alpha_F must have shape (D_B,)"
     );
 
     auto E = torch::zeros({nm1}, x1.options());
@@ -1392,30 +1253,12 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
 }
 
 torch::Tensor kernel_gaussian_hessian_matvec(
-    torch::Tensor x1,
-    torch::Tensor x2,
-    torch::Tensor n1,
-    torch::Tensor n2,
-    torch::Tensor nn1,
-    torch::Tensor nn2,
-    torch::Tensor coords1,
-    torch::Tensor z1,
-    torch::Tensor coords2,
-    torch::Tensor z2,
-    torch::Tensor alpha_F,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
+    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
+    torch::Tensor nn2, torch::Tensor coords1, torch::Tensor z1, torch::Tensor coords2,
+    torch::Tensor z2, torch::Tensor alpha_F, double sigma, double two_body_scaling,
+    double two_body_width, double two_body_power, double three_body_scaling,
+    double three_body_width, double three_body_power, double cut_start, double cut_distance,
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
     const int nm1 = static_cast<int>(x1.size(0));
@@ -1426,7 +1269,8 @@ torch::Tensor kernel_gaussian_hessian_matvec(
     const long long d_b_cols = fchl18_sum_d(n2, nm2, max_size2);
     TORCH_CHECK(d_a_rows > 0 && d_b_cols > 0, "kernel_gaussian_hessian_matvec: empty molecule set");
     TORCH_CHECK(
-        alpha_F.dim() == 1 && alpha_F.size(0) == d_b_cols, "alpha_F must have shape (D_B,)"
+        alpha_F.dim() == 1 && alpha_F.size(0) == d_b_cols,
+        "alpha_F must have shape (D_B,)"
     );
 
     auto F = torch::zeros({d_a_rows}, x1.options());
@@ -1505,28 +1349,12 @@ torch::Tensor kernel_gaussian_hessian_matvec(
 }
 
 torch::Tensor kernel_gaussian_jacobian_t_matvec(
-    torch::Tensor x_train,
-    torch::Tensor x_test,
-    torch::Tensor n_train,
-    torch::Tensor n_test,
-    torch::Tensor nn_train,
-    torch::Tensor nn_test,
-    torch::Tensor coords_train,
-    torch::Tensor z_train,
-    torch::Tensor alpha_F,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
+    torch::Tensor x_train, torch::Tensor x_test, torch::Tensor n_train, torch::Tensor n_test,
+    torch::Tensor nn_train, torch::Tensor nn_test, torch::Tensor coords_train,
+    torch::Tensor z_train, torch::Tensor alpha_F, double sigma, double two_body_scaling,
+    double two_body_width, double two_body_power, double three_body_scaling,
+    double three_body_width, double three_body_power, double cut_start, double cut_distance,
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
     const int nm_train = static_cast<int>(x_train.size(0));
@@ -1536,7 +1364,8 @@ torch::Tensor kernel_gaussian_jacobian_t_matvec(
     const long long d_train = fchl18_sum_d(n_train, nm_train, max_train);
     TORCH_CHECK(d_train > 0, "kernel_gaussian_jacobian_t_matvec: empty molecule set");
     TORCH_CHECK(
-        alpha_F.dim() == 1 && alpha_F.size(0) == d_train, "alpha_F must have shape (D_train,)"
+        alpha_F.dim() == 1 && alpha_F.size(0) == d_train,
+        "alpha_F must have shape (D_train,)"
     );
 
     auto E = torch::zeros({nm_test}, x_test.options());
@@ -1609,25 +1438,11 @@ torch::Tensor kernel_gaussian_jacobian_t_matvec(
 }
 
 torch::Tensor kernel_gaussian_full_symm(
-    torch::Tensor x,
-    torch::Tensor n,
-    torch::Tensor nn,
-    torch::Tensor coords,
-    torch::Tensor z,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    torch::Tensor x, torch::Tensor n, torch::Tensor nn, torch::Tensor coords, torch::Tensor z,
+    double sigma, double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     check_cuda_floating(x, "X");
     check_cuda_floating(coords, "coords");
@@ -1716,25 +1531,11 @@ torch::Tensor kernel_gaussian_full_symm(
 }
 
 torch::Tensor kernel_gaussian_full_symm_rfp(
-    torch::Tensor x,
-    torch::Tensor n,
-    torch::Tensor nn,
-    torch::Tensor coords,
-    torch::Tensor z,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    torch::Tensor x, torch::Tensor n, torch::Tensor nn, torch::Tensor coords, torch::Tensor z,
+    double sigma, double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     check_cuda_floating(x, "X");
     check_cuda_floating(coords, "coords");
@@ -1825,28 +1626,12 @@ torch::Tensor kernel_gaussian_full_symm_rfp(
 }
 
 torch::Tensor kernel_gaussian_gradient(
-    torch::Tensor x1,
-    torch::Tensor x2,
-    torch::Tensor n1,
-    torch::Tensor n2,
-    torch::Tensor nn1,
-    torch::Tensor nn2,
-    torch::Tensor coords1,
-    torch::Tensor z1,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    torch::Tensor x1, torch::Tensor x2, torch::Tensor n1, torch::Tensor n2, torch::Tensor nn1,
+    torch::Tensor nn2, torch::Tensor coords1, torch::Tensor z1, double sigma,
+    double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     // Single-query convenience wrapper around jacobian with CPU gradient layout
     // G[alpha, mu, b] = dK[A,b]/dR_A[alpha, mu].
@@ -1886,25 +1671,11 @@ torch::Tensor kernel_gaussian_gradient(
 }
 
 torch::Tensor kernel_gaussian_hessian_symm(
-    torch::Tensor x,
-    torch::Tensor n,
-    torch::Tensor nn,
-    torch::Tensor coords,
-    torch::Tensor z,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    torch::Tensor x, torch::Tensor n, torch::Tensor nn, torch::Tensor coords, torch::Tensor z,
+    double sigma, double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     check_cuda_floating(x, "X");
     check_cuda_floating(coords, "coords");
@@ -1993,25 +1764,11 @@ torch::Tensor kernel_gaussian_hessian_symm(
 }
 
 torch::Tensor kernel_gaussian_hessian_symm_rfp(
-    torch::Tensor x,
-    torch::Tensor n,
-    torch::Tensor nn,
-    torch::Tensor coords,
-    torch::Tensor z,
-    double sigma,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    torch::Tensor x, torch::Tensor n, torch::Tensor nn, torch::Tensor coords, torch::Tensor z,
+    double sigma, double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     check_cuda_floating(x, "X");
     check_cuda_floating(coords, "coords");

@@ -20,6 +20,8 @@
 
 #include "cuda/kernels/fchl18_kernel.hpp"
 
+#include <cuda_runtime.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -27,8 +29,6 @@
 #include <cstring>
 #include <stdexcept>
 #include <vector>
-
-#include <cuda_runtime.h>
 
 #include "cuda/kernels/fchl18_common.cuh"
 
@@ -44,7 +44,6 @@ constexpr int kHotBlockSize = 128;
 constexpr int kMaxNa3Local = 64;  // up to 21 atoms with register tiles (8*8)
 constexpr int kAmuTile = 8;
 constexpr int kNumTiles = kMaxNa3Local / kAmuTile;  // 8
-
 
 // Flat index into the CPU-layout Fourier arrays: [p][m][neigh].
 __device__ inline long long jac_fourier_idx(int p, int m, int neigh, int order, int max_size) {
@@ -82,14 +81,8 @@ struct JacParams {
 // robust in fp32.
 template <typename T>
 __device__ void build_nbr_atom_idx_device(
-    const T *atom_chan,
-    int max_size,
-    int n_neigh,
-    const T *coords_A,
-    const int *z_A,
-    int centre_idx,
-    int n_atoms_A,
-    int *nbr_out
+    const T *atom_chan, int max_size, int n_neigh, const T *coords_A, const int *z_A,
+    int centre_idx, int n_atoms_A, int *nbr_out
 ) {
     for (int k = 0; k < max_size; ++k) {
         nbr_out[k] = -1;
@@ -134,18 +127,8 @@ __device__ void build_nbr_atom_idx_device(
 // dksi/dri must be zero-initialised by the caller.
 template <typename T>
 __device__ void compute_ksi_and_grad_device(
-    const T *atom_chan,
-    int max_size,
-    int n_neigh,
-    T power,
-    T cut_start,
-    T cut_distance,
-    int centre_atom_idx,
-    int na3,
-    const int *nbr_atom_idx,
-    T *ksi,
-    T *dksi,
-    T *dri
+    const T *atom_chan, int max_size, int n_neigh, T power, T cut_start, T cut_distance,
+    int centre_atom_idx, int na3, const int *nbr_atom_idx, T *ksi, T *dksi, T *dri
 ) {
     for (int k = 0; k < max_size; ++k) {
         ksi[k] = Math<T>::zero();
@@ -201,22 +184,9 @@ __device__ void compute_ksi_and_grad_device(
 // cosp/sinp/dcosp/dsinp must be zero-initialised by the caller.
 template <typename T, bool UseAtm>
 __device__ void compute_threebody_fourier_and_grad_device(
-    const T *atom_chan,
-    int max_size,
-    int n_neigh,
-    T three_body_power,
-    T cut_start,
-    T cut_distance,
-    int order,
-    const int *z_to_idx,
-    int three_body_weight_mode,
-    int centre_atom_idx,
-    int na3,
-    const int *nbr_atom_idx,
-    T *cosp,
-    T *sinp,
-    T *dcosp,
-    T *dsinp
+    const T *atom_chan, int max_size, int n_neigh, T three_body_power, T cut_start, T cut_distance,
+    int order, const int *z_to_idx, int three_body_weight_mode, int centre_atom_idx, int na3,
+    const int *nbr_atom_idx, T *cosp, T *sinp, T *dcosp, T *dsinp
 ) {
     const T zero = Math<T>::zero();
     const T one = Math<T>::one();
@@ -268,8 +238,7 @@ __device__ void compute_threebody_fourier_and_grad_device(
             const T inv_dk = one / dk;
             const T ui_k[3] = {xc[k] * inv_dk, yc[k] * inv_dk, zc[k] * inv_dk};
 
-            const T cos_i =
-                clamp11(ui_j[0] * ui_k[0] + ui_j[1] * ui_k[1] + ui_j[2] * ui_k[2]);
+            const T cos_i = clamp11(ui_j[0] * ui_k[0] + ui_j[1] * ui_k[1] + ui_j[2] * ui_k[2]);
             const T theta = Math<T>::acos_(cos_i);
             const T sin_theta = Math<T>::sin_(theta);
 
@@ -305,7 +274,14 @@ __device__ void compute_threebody_fourier_and_grad_device(
             const T r0_ik = static_cast<T>(pair_bond_r0(zi, zk));
             const T r0_jk = static_cast<T>(pair_bond_r0(zj, zk));
             const auto radial = three_body_radial_weight(
-                three_body_weight_mode, dj, dk, di, r0_ij, r0_ik, r0_jk, three_body_power
+                three_body_weight_mode,
+                dj,
+                dk,
+                di,
+                r0_ij,
+                r0_ik,
+                r0_jk,
+                three_body_power
             );
             const T cut_prod = cutj * cutk * cut_jk;
             const T ksi3 = cut_prod * atm * radial.w;
@@ -358,7 +334,8 @@ __device__ void compute_threebody_fourier_and_grad_device(
                 gksi3[1][mu] += atm * (ui_j[mu] * fcp_j_w + (-ukj[mu]) * fcp_jk_w);
                 gksi3[2][mu] += atm * (ui_k[mu] * fcp_k_w + (ukj[mu]) * fcp_jk_w);
 
-                gksi3[0][mu] += cut_atm_w * (radial.dlog_dj * (-ui_j[mu]) + radial.dlog_dk * (-ui_k[mu]));
+                gksi3[0][mu] +=
+                    cut_atm_w * (radial.dlog_dj * (-ui_j[mu]) + radial.dlog_dk * (-ui_k[mu]));
                 gksi3[1][mu] +=
                     cut_atm_w * (radial.dlog_dj * (ui_j[mu]) + radial.dlog_di * (-ukj[mu]));
                 gksi3[2][mu] +=
@@ -452,17 +429,8 @@ __device__ void compute_ksi_value_device(
 
 template <typename T, bool UseAtm>
 __device__ void compute_threebody_fourier_value_device(
-    const T *atom_chan,
-    int max_size,
-    int n_neigh,
-    T three_body_power,
-    T cut_start,
-    T cut_distance,
-    int order,
-    const int *z_to_idx,
-    int three_body_weight_mode,
-    T *cosp,
-    T *sinp
+    const T *atom_chan, int max_size, int n_neigh, T three_body_power, T cut_start, T cut_distance,
+    int order, const int *z_to_idx, int three_body_weight_mode, T *cosp, T *sinp
 ) {
     const T zero = Math<T>::zero();
     const T one = Math<T>::one();
@@ -525,8 +493,7 @@ __device__ void compute_threebody_fourier_value_device(
                     (-dzjk * inv_di) * (-uzj)
                 );
                 const T cos_k = clamp11(
-                    (dxjk * inv_di) * (-uxk) + (dyjk * inv_di) * (-uyk) +
-                    (dzjk * inv_di) * (-uzk)
+                    (dxjk * inv_di) * (-uxk) + (dyjk * inv_di) * (-uyk) + (dzjk * inv_di) * (-uzk)
                 );
                 atm = one + T(3) * cos_i * cos_j * cos_k;
             }
@@ -543,7 +510,14 @@ __device__ void compute_threebody_fourier_value_device(
             const T r0_ik = static_cast<T>(pair_bond_r0(zi, zk));
             const T r0_jk = static_cast<T>(pair_bond_r0(zj, zk));
             const auto radial = three_body_radial_weight(
-                three_body_weight_mode, dj, dk, di, r0_ij, r0_ik, r0_jk, three_body_power
+                three_body_weight_mode,
+                dj,
+                dk,
+                di,
+                r0_ij,
+                r0_ik,
+                r0_jk,
+                three_body_power
             );
             const T ksi3 = cutj * cutk * cut_jk * atm * radial.w;
             if (ksi3 == zero) {
@@ -581,20 +555,9 @@ __device__ void compute_threebody_fourier_value_device(
 // ---------------------------------------------------------------------------
 template <typename T>
 __device__ T scalar_noalchemy_value(
-    const T *x1_chan,
-    int max_size1,
-    int n_neigh1,
-    const T *ksi1,
-    const T *cos1,
-    const T *sin1,
-    const T *x2_chan,
-    int max_size2,
-    int n_neigh2,
-    const T *ksi2,
-    const T *cos2,
-    const T *sin2,
-    const JacParams<T> &params,
-    const T *s_prefactor
+    const T *x1_chan, int max_size1, int n_neigh1, const T *ksi1, const T *cos1, const T *sin1,
+    const T *x2_chan, int max_size2, int n_neigh2, const T *ksi2, const T *cos2, const T *sin2,
+    const JacParams<T> &params, const T *s_prefactor
 ) {
     const int Z1 = static_cast<int>(x1_chan[max_size1]);
     const int Z2 = static_cast<int>(x2_chan[max_size2]);
@@ -656,28 +619,10 @@ __device__ T scalar_noalchemy_value(
 // smem_grad via atomicAdd. No per-thread dsij buffer → no local-memory spill.
 template <typename T>
 __device__ void scalar_noalchemy_grad_atomic(
-    const T *x1_chan,
-    int max_size1,
-    int n_neigh1,
-    const T *ksi1,
-    const T *dksi1,
-    const T *dri1,
-    const T *cos1,
-    const T *sin1,
-    const T *dcos1,
-    const T *dsin1,
-    const T *x2_chan,
-    int max_size2,
-    int n_neigh2,
-    const T *ksi2,
-    const T *cos2,
-    const T *sin2,
-    const JacParams<T> &params,
-    const T *s_prefactor,
-    int na3,
-    T coeff,
-    const T *dsii,
-    T *smem_grad
+    const T *x1_chan, int max_size1, int n_neigh1, const T *ksi1, const T *dksi1, const T *dri1,
+    const T *cos1, const T *sin1, const T *dcos1, const T *dsin1, const T *x2_chan, int max_size2,
+    int n_neigh2, const T *ksi2, const T *cos2, const T *sin2, const JacParams<T> &params,
+    const T *s_prefactor, int na3, T coeff, const T *dsii, T *smem_grad
 ) {
     const int Z1 = static_cast<int>(x1_chan[max_size1]);
     const int Z2 = static_cast<int>(x2_chan[max_size2]);
@@ -798,26 +743,10 @@ __device__ void scalar_noalchemy_grad_atomic(
 // ---------------------------------------------------------------------------
 template <typename T>
 __device__ T scalar_noalchemy_and_grad_full(
-    const T *x1_chan,
-    int max_size1,
-    int n_neigh1,
-    const T *ksi1,
-    const T *dksi1,
-    const T *dri1,
-    const T *cos1,
-    const T *sin1,
-    const T *dcos1,
-    const T *dsin1,
-    const T *x2_chan,
-    int max_size2,
-    int n_neigh2,
-    const T *ksi2,
-    const T *cos2,
-    const T *sin2,
-    const JacParams<T> &params,
-    const T *s_prefactor,
-    int na3,
-    T *ds_dR
+    const T *x1_chan, int max_size1, int n_neigh1, const T *ksi1, const T *dksi1, const T *dri1,
+    const T *cos1, const T *sin1, const T *dcos1, const T *dsin1, const T *x2_chan, int max_size2,
+    int n_neigh2, const T *ksi2, const T *cos2, const T *sin2, const JacParams<T> &params,
+    const T *s_prefactor, int na3, T *ds_dR
 ) {
     const bool want_grad = (ds_dR != nullptr);
     if (want_grad) {
@@ -924,8 +853,8 @@ __device__ T scalar_noalchemy_and_grad_full(
                         const T s2 = sin2[i2];
                         const long long gbase = i1 * na3;
                         for (int amu = 0; amu < na3; ++amu) {
-                            ds_dR[amu] += G_ang * spf *
-                                          (dcos1[gbase + amu] * c2 + dsin1[gbase + amu] * s2);
+                            ds_dR[amu] +=
+                                G_ang * spf * (dcos1[gbase + amu] * c2 + dsin1[gbase + amu] * s2);
                         }
                     }
                 }
@@ -940,27 +869,10 @@ __device__ T scalar_noalchemy_and_grad_full(
 // over amu). The hot pair kernel uses scalar_noalchemy_and_grad_full instead.
 template <typename T>
 __device__ T scalar_noalchemy_and_grad_amu(
-    const T *x1_chan,
-    int max_size1,
-    int n_neigh1,
-    const T *ksi1,
-    const T *dksi1,
-    const T *dri1,
-    const T *cos1,
-    const T *sin1,
-    const T *dcos1,
-    const T *dsin1,
-    const T *x2_chan,
-    int max_size2,
-    int n_neigh2,
-    const T *ksi2,
-    const T *cos2,
-    const T *sin2,
-    const JacParams<T> &params,
-    const T *s_prefactor,
-    int na3,
-    int amu,
-    T *ds_out
+    const T *x1_chan, int max_size1, int n_neigh1, const T *ksi1, const T *dksi1, const T *dri1,
+    const T *cos1, const T *sin1, const T *dcos1, const T *dsin1, const T *x2_chan, int max_size2,
+    int n_neigh2, const T *ksi2, const T *cos2, const T *sin2, const JacParams<T> &params,
+    const T *s_prefactor, int na3, int amu, T *ds_out
 ) {
     const bool want_grad = (amu >= 0 && amu < na3 && ds_out != nullptr);
     if (want_grad) {
@@ -1019,8 +931,8 @@ __device__ T scalar_noalchemy_and_grad_amu(
                 continue;
             }
 
-            const T G = alch ? Math<T>::exp_(r2 * inv_width) * pd_ij
-                             : Math<T>::exp_(r2 * inv_width);
+            const T G =
+                alch ? Math<T>::exp_(r2 * inv_width) * pd_ij : Math<T>::exp_(r2 * inv_width);
             const T dG_dri = G * T(2) * dr * inv_width;
 
             T angular = Math<T>::zero();
@@ -1106,16 +1018,8 @@ __global__ void jac_mark_elements_kernel(
 
 template <typename T>
 __global__ void jac_precompute_b_kernel(
-    const T *x2,
-    const int *n2,
-    const int *nn2,
-    T *ksi_all,
-    T *cosp_all,
-    T *sinp_all,
-    int nm2,
-    int max_size2,
-    JacParams<T> params,
-    const int *z_to_idx
+    const T *x2, const int *n2, const int *nn2, T *ksi_all, T *cosp_all, T *sinp_all, int nm2,
+    int max_size2, JacParams<T> params, const int *z_to_idx
 ) {
     const int flat_idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (flat_idx >= nm2 * max_size2) {
@@ -1127,8 +1031,7 @@ __global__ void jac_precompute_b_kernel(
         return;
     }
 
-    const long long fstride =
-        fourier_atom_stride(params.pmax, params.fourier_order, max_size2);
+    const long long fstride = fourier_atom_stride(params.pmax, params.fourier_order, max_size2);
     const T *atom_chan = atom_slice(x2, max_size2, b, j);
     const int n_neigh = nn2[flat_idx];
 
@@ -1174,23 +1077,9 @@ __global__ void jac_precompute_b_kernel(
 
 template <typename T>
 __global__ void jac_precompute_a_kernel(
-    const T *x1,
-    const int *n1,
-    const int *nn1,
-    const T *coords1,
-    const int *z1,
-    int *nbr_all,
-    T *ksi_all,
-    T *dksi_all,
-    T *dri_all,
-    T *cosp_all,
-    T *sinp_all,
-    T *dcosp_all,
-    T *dsinp_all,
-    int nm1,
-    int max_size1,
-    JacParams<T> params,
-    const int *z_to_idx
+    const T *x1, const int *n1, const int *nn1, const T *coords1, const int *z1, int *nbr_all,
+    T *ksi_all, T *dksi_all, T *dri_all, T *cosp_all, T *sinp_all, T *dcosp_all, T *dsinp_all,
+    int nm1, int max_size1, JacParams<T> params, const int *z_to_idx
 ) {
     const int flat_idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (flat_idx >= nm1 * max_size1) {
@@ -1205,8 +1094,7 @@ __global__ void jac_precompute_a_kernel(
 
     const int na3 = na * 3;
     const long long na3_max = 3LL * max_size1;
-    const long long fstride =
-        fourier_atom_stride(params.pmax, params.fourier_order, max_size1);
+    const long long fstride = fourier_atom_stride(params.pmax, params.fourier_order, max_size1);
 
     const T *atom_chan = atom_slice(x1, max_size1, a, i);
     const int n_neigh = nn1[flat_idx];
@@ -1289,19 +1177,9 @@ __global__ void jac_precompute_a_kernel(
 
 template <typename T>
 __global__ void jac_self_scalar_b_kernel(
-    const T *x2,
-    const int *n2,
-    const int *nn2,
-    const T *ksi_all,
-    const T *cosp_all,
-    const T *sinp_all,
-    const T *cosp_eff_all,
-    const T *sinp_eff_all,
-    T *ss_out,
-    int nm2,
-    int max_size2,
-    JacParams<T> params,
-    const T *s_prefactor
+    const T *x2, const int *n2, const int *nn2, const T *ksi_all, const T *cosp_all,
+    const T *sinp_all, const T *cosp_eff_all, const T *sinp_eff_all, T *ss_out, int nm2,
+    int max_size2, JacParams<T> params, const T *s_prefactor
 ) {
     const int flat_idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (flat_idx >= nm2 * max_size2) {
@@ -1314,8 +1192,7 @@ __global__ void jac_self_scalar_b_kernel(
         return;
     }
 
-    const long long fstride =
-        fourier_atom_stride(params.pmax, params.fourier_order, max_size2);
+    const long long fstride = fourier_atom_stride(params.pmax, params.fourier_order, max_size2);
     const T *x_chan = atom_slice(x2, max_size2, b, j);
     const int n_neigh = nn2[flat_idx];
     const T *ksi = ksi_all + static_cast<long long>(flat_idx) * max_size2;
@@ -1355,24 +1232,10 @@ __global__ void jac_self_scalar_b_kernel(
 // dss = 2 * d(s_ii)/dR, matching the CPU factor.
 template <typename T>
 __global__ void jac_self_scalar_a_kernel(
-    const T *x1,
-    const int *n1,
-    const int *nn1,
-    const T *ksi_all,
-    const T *dksi_all,
-    const T *dri_all,
-    const T *cosp_all,
-    const T *sinp_all,
-    const T *dcosp_all,
-    const T *dsinp_all,
-    const T *cosp_eff_all,
-    const T *sinp_eff_all,
-    T *ss_out,
-    T *dss_out,
-    int nm1,
-    int max_size1,
-    JacParams<T> params,
-    const T *s_prefactor
+    const T *x1, const int *n1, const int *nn1, const T *ksi_all, const T *dksi_all,
+    const T *dri_all, const T *cosp_all, const T *sinp_all, const T *dcosp_all, const T *dsinp_all,
+    const T *cosp_eff_all, const T *sinp_eff_all, T *ss_out, T *dss_out, int nm1, int max_size1,
+    JacParams<T> params, const T *s_prefactor
 ) {
     const int flat_idx = static_cast<int>(blockIdx.x);
     if (flat_idx >= nm1 * max_size1) {
@@ -1390,8 +1253,7 @@ __global__ void jac_self_scalar_a_kernel(
 
     const int na3 = na * 3;
     const long long na3_max = 3LL * max_size1;
-    const long long fstride =
-        fourier_atom_stride(params.pmax, params.fourier_order, max_size1);
+    const long long fstride = fourier_atom_stride(params.pmax, params.fourier_order, max_size1);
 
     const T *x_chan = atom_slice(x1, max_size1, a, i);
     const int n_neigh = nn1[flat_idx];
@@ -1407,8 +1269,7 @@ __global__ void jac_self_scalar_a_kernel(
     T *dss = dss_out + static_cast<long long>(flat_idx) * na3_max;
 
     T ss = Math<T>::zero();
-    for (int amu = static_cast<int>(threadIdx.x); amu < na3;
-         amu += static_cast<int>(blockDim.x)) {
+    for (int amu = static_cast<int>(threadIdx.x); amu < na3; amu += static_cast<int>(blockDim.x)) {
         T ds = Math<T>::zero();
         ss = scalar_noalchemy_and_grad_amu(
             x_chan,
@@ -1450,11 +1311,9 @@ __device__ inline long long jac_pack_bj(int b, int neigh, int atom, int max_size
 __device__ inline long long jac_pack_fourier(
     int b, int p, int m, int neigh, int atom, int pmax, int order, int max_size
 ) {
-    return ((((static_cast<long long>(b) * pmax + p) * order + m) * max_size + neigh) *
-            max_size) +
+    return ((((static_cast<long long>(b) * pmax + p) * order + m) * max_size + neigh) * max_size) +
            atom;
 }
-
 
 // Hot path: one block per (A,B) molecule pair.
 //
@@ -1466,14 +1325,7 @@ __device__ inline long long jac_pack_fourier(
 // na3 > kMaxNa3Local: amu-strided fallback.
 template <typename T>
 __device__ inline void jac_accum_tile8(
-    T ds[kAmuTile],
-    int amu_base,
-    int na3,
-    T dG_dri,
-    T W,
-    T G_dist,
-    T ksi2_j,
-    const T *dri1_row,
+    T ds[kAmuTile], int amu_base, int na3, T dG_dri, T W, T G_dist, T ksi2_j, const T *dri1_row,
     const T *dksi1_row
 ) {
 #pragma unroll
@@ -1487,14 +1339,7 @@ __device__ inline void jac_accum_tile8(
 
 template <typename T>
 __device__ inline void jac_accum_ang_tile8(
-    T ds[kAmuTile],
-    int amu_base,
-    int na3,
-    T scale,
-    const T *dcos_row,
-    const T *dsin_row,
-    T c2,
-    T s2
+    T ds[kAmuTile], int amu_base, int na3, T scale, const T *dcos_row, const T *dsin_row, T c2, T s2
 ) {
 #pragma unroll
     for (int t = 0; t < kAmuTile; ++t) {
@@ -1523,47 +1368,16 @@ __device__ inline void jac_warp_atomic_add(T *addr, T v) {
     }
 }
 
-
 // JacStoreLayout: 0 = RowsAreCoords J[d_a_rows, nm2]; 1 = ColsAreCoords J[nm2, d_a_rows].
 template <typename T>
 __global__ void __launch_bounds__(kHotBlockSize, 4) jac_hot_kernel(
-    const T *x1,
-    const T *x2,
-    const int *n1,
-    const int *n2,
-    const int *nn1,
-    const int *nn2,
-    const int *row_offset,
-    const T *ksi1,
-    const T *dksi1,
-    const T *dri1,
-    const T *cosp1,
-    const T *sinp1,
-    const T *dcosp1,
-    const T *dsinp1,
-    const T *ss1,
-    const T *dss1,
-    const T *ksi2,
-    const T *cosp2,
-    const T *sinp2,
-    const T *ss2,
-    const T *pack_dist2,
-    const T *pack_z2,
-    const T *pack_ksi2,
-    const T *pack_cos2,
-    const T *pack_sin2,
-    T *jac_out,
-    const T *alpha_vec,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    int d_a_rows,
-    int cols_are_coords,
-    int matvec_mode,
-    JacParams<T> params,
-    const T *s_prefactor,
-    T *d_E_k
+    const T *x1, const T *x2, const int *n1, const int *n2, const int *nn1, const int *nn2,
+    const int *row_offset, const T *ksi1, const T *dksi1, const T *dri1, const T *cosp1,
+    const T *sinp1, const T *dcosp1, const T *dsinp1, const T *ss1, const T *dss1, const T *ksi2,
+    const T *cosp2, const T *sinp2, const T *ss2, const T *pack_dist2, const T *pack_z2,
+    const T *pack_ksi2, const T *pack_cos2, const T *pack_sin2, T *jac_out, const T *alpha_vec,
+    int nm1, int nm2, int max_size1, int max_size2, int d_a_rows, int cols_are_coords,
+    int matvec_mode, JacParams<T> params, const T *s_prefactor, T *d_E_k
 ) {
     __shared__ T smem_grad[kMaxNa3Local];
     __shared__ T smem_K;
@@ -1610,10 +1424,8 @@ __global__ void __launch_bounds__(kHotBlockSize, 4) jac_hot_kernel(
     const int na3 = na * 3;
     const int tid = static_cast<int>(threadIdx.x);
     const long long na3_max = 3LL * max_size1;
-    const long long fstride1 =
-        fourier_atom_stride(params.pmax, params.fourier_order, max_size1);
-    const long long fstride2 =
-        fourier_atom_stride(params.pmax, params.fourier_order, max_size2);
+    const long long fstride1 = fourier_atom_stride(params.pmax, params.fourier_order, max_size1);
+    const long long fstride2 = fourier_atom_stride(params.pmax, params.fourier_order, max_size2);
     const long long row0 = row_offset[a];
 
     const bool use_tiles = (na3 <= kMaxNa3Local);
@@ -1655,8 +1467,7 @@ __global__ void __launch_bounds__(kHotBlockSize, 4) jac_hot_kernel(
                         amu,
                         &dsij
                     );
-                    const T kij =
-                        Math<T>::exp_(-(sii + ss2[fj] - T(2) * sij) * params.inv_sigma2);
+                    const T kij = Math<T>::exp_(-(sii + ss2[fj] - T(2) * sij) * params.inv_sigma2);
                     acc += kij * params.inv_sigma2 * (-dsii + T(2) * dsij);
                     if (amu == 0) {
                         ksum += kij;
@@ -1770,9 +1581,8 @@ __global__ void __launch_bounds__(kHotBlockSize, 4) jac_hot_kernel(
                         const long long bj = jac_pack_bj(b, jj, j, max_size2);
                         T pd_w = pd_central;
                         if (alch) {
-                            pd_w *= alch_pd(
-                                params.pd, params.emax, Zi, static_cast<int>(pack_z2[bj])
-                            );
+                            pd_w *=
+                                alch_pd(params.pd, params.emax, Zi, static_cast<int>(pack_z2[bj]));
                             if (pd_w == Math<T>::zero()) {
                                 continue;
                             }
@@ -1791,11 +1601,9 @@ __global__ void __launch_bounds__(kHotBlockSize, 4) jac_hot_kernel(
                         T angular = Math<T>::zero();
                         if (order2) {
                             for (int pp = 0; pp < pmax; ++pp) {
-                                const long long i1 =
-                                    jac_fourier_idx(pp, 0, ii, order, max_size1);
-                                const long long i2 = jac_pack_fourier(
-                                    b, pp, 0, jj, j, pmax, order, max_size2
-                                );
+                                const long long i1 = jac_fourier_idx(pp, 0, ii, order, max_size1);
+                                const long long i2 =
+                                    jac_pack_fourier(b, pp, 0, jj, j, pmax, order, max_size2);
                                 angular +=
                                     (cos_i[i1] * pack_cos2[i2] + sin_i[i1] * pack_sin2[i2]) * s0;
                             }
@@ -1806,11 +1614,9 @@ __global__ void __launch_bounds__(kHotBlockSize, 4) jac_hot_kernel(
                                 for (int pp = 0; pp < pmax; ++pp) {
                                     const long long i1 =
                                         jac_fourier_idx(pp, m, ii, order, max_size1);
-                                    const long long i2 = jac_pack_fourier(
-                                        b, pp, m, jj, j, pmax, order, max_size2
-                                    );
-                                    ang_m +=
-                                        cos_i[i1] * pack_cos2[i2] + sin_i[i1] * pack_sin2[i2];
+                                    const long long i2 =
+                                        jac_pack_fourier(b, pp, m, jj, j, pmax, order, max_size2);
+                                    ang_m += cos_i[i1] * pack_cos2[i2] + sin_i[i1] * pack_sin2[i2];
                                 }
                                 angular += ang_m * spf;
                             }
@@ -1822,66 +1628,86 @@ __global__ void __launch_bounds__(kHotBlockSize, 4) jac_hot_kernel(
                         const T G_dist = G * dist_scale;
                         const T G_ang = G * ang_scale;
 
-                        jac_accum_tile8(
-                            ds0, 0, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row
-                        );
-                        jac_accum_tile8(
-                            ds1, 8, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row
-                        );
-                        jac_accum_tile8(
-                            ds2, 16, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row
-                        );
-                        jac_accum_tile8(
-                            ds3, 24, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row
-                        );
-                        jac_accum_tile8(
-                            ds4, 32, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row
-                        );
-                        jac_accum_tile8(
-                            ds5, 40, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row
-                        );
-                        jac_accum_tile8(
-                            ds6, 48, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row
-                        );
-                        jac_accum_tile8(
-                            ds7, 56, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row
-                        );
+                        jac_accum_tile8(ds0, 0, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row);
+                        jac_accum_tile8(ds1, 8, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row);
+                        jac_accum_tile8(ds2, 16, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row);
+                        jac_accum_tile8(ds3, 24, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row);
+                        jac_accum_tile8(ds4, 32, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row);
+                        jac_accum_tile8(ds5, 40, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row);
+                        jac_accum_tile8(ds6, 48, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row);
+                        jac_accum_tile8(ds7, 56, na3, dG_dri, W, G_dist, ksi2_j, dri_row, dksi_row);
 
                         if (order2) {
                             for (int pp = 0; pp < pmax; ++pp) {
-                                const long long i1 =
-                                    jac_fourier_idx(pp, 0, ii, order, max_size1);
-                                const long long i2 = jac_pack_fourier(
-                                    b, pp, 0, jj, j, pmax, order, max_size2
-                                );
+                                const long long i1 = jac_fourier_idx(pp, 0, ii, order, max_size1);
+                                const long long i2 =
+                                    jac_pack_fourier(b, pp, 0, jj, j, pmax, order, max_size2);
                                 const T c2 = pack_cos2[i2];
                                 const T s2 = pack_sin2[i2];
                                 const T *dcos_row = dcos_i + i1 * na3;
                                 const T *dsin_row = dsin_i + i1 * na3;
                                 const T scale = G_ang * s0;
+                                jac_accum_ang_tile8(ds0, 0, na3, scale, dcos_row, dsin_row, c2, s2);
+                                jac_accum_ang_tile8(ds1, 8, na3, scale, dcos_row, dsin_row, c2, s2);
                                 jac_accum_ang_tile8(
-                                    ds0, 0, na3, scale, dcos_row, dsin_row, c2, s2
+                                    ds2,
+                                    16,
+                                    na3,
+                                    scale,
+                                    dcos_row,
+                                    dsin_row,
+                                    c2,
+                                    s2
                                 );
                                 jac_accum_ang_tile8(
-                                    ds1, 8, na3, scale, dcos_row, dsin_row, c2, s2
+                                    ds3,
+                                    24,
+                                    na3,
+                                    scale,
+                                    dcos_row,
+                                    dsin_row,
+                                    c2,
+                                    s2
                                 );
                                 jac_accum_ang_tile8(
-                                    ds2, 16, na3, scale, dcos_row, dsin_row, c2, s2
+                                    ds4,
+                                    32,
+                                    na3,
+                                    scale,
+                                    dcos_row,
+                                    dsin_row,
+                                    c2,
+                                    s2
                                 );
                                 jac_accum_ang_tile8(
-                                    ds3, 24, na3, scale, dcos_row, dsin_row, c2, s2
+                                    ds5,
+                                    40,
+                                    na3,
+                                    scale,
+                                    dcos_row,
+                                    dsin_row,
+                                    c2,
+                                    s2
                                 );
                                 jac_accum_ang_tile8(
-                                    ds4, 32, na3, scale, dcos_row, dsin_row, c2, s2
+                                    ds6,
+                                    48,
+                                    na3,
+                                    scale,
+                                    dcos_row,
+                                    dsin_row,
+                                    c2,
+                                    s2
                                 );
                                 jac_accum_ang_tile8(
-                                    ds5, 40, na3, scale, dcos_row, dsin_row, c2, s2
-                                );
-                                jac_accum_ang_tile8(
-                                    ds6, 48, na3, scale, dcos_row, dsin_row, c2, s2
-                                );
-                                jac_accum_ang_tile8(
-                                    ds7, 56, na3, scale, dcos_row, dsin_row, c2, s2
+                                    ds7,
+                                    56,
+                                    na3,
+                                    scale,
+                                    dcos_row,
+                                    dsin_row,
+                                    c2,
+                                    s2
                                 );
                             }
                         } else {
@@ -1890,37 +1716,92 @@ __global__ void __launch_bounds__(kHotBlockSize, 4) jac_hot_kernel(
                                 for (int pp = 0; pp < pmax; ++pp) {
                                     const long long i1 =
                                         jac_fourier_idx(pp, m, ii, order, max_size1);
-                                    const long long i2 = jac_pack_fourier(
-                                        b, pp, m, jj, j, pmax, order, max_size2
-                                    );
+                                    const long long i2 =
+                                        jac_pack_fourier(b, pp, m, jj, j, pmax, order, max_size2);
                                     const T c2 = pack_cos2[i2];
                                     const T s2 = pack_sin2[i2];
                                     const T *dcos_row = dcos_i + i1 * na3;
                                     const T *dsin_row = dsin_i + i1 * na3;
                                     const T scale = G_ang * spf;
                                     jac_accum_ang_tile8(
-                                        ds0, 0, na3, scale, dcos_row, dsin_row, c2, s2
+                                        ds0,
+                                        0,
+                                        na3,
+                                        scale,
+                                        dcos_row,
+                                        dsin_row,
+                                        c2,
+                                        s2
                                     );
                                     jac_accum_ang_tile8(
-                                        ds1, 8, na3, scale, dcos_row, dsin_row, c2, s2
+                                        ds1,
+                                        8,
+                                        na3,
+                                        scale,
+                                        dcos_row,
+                                        dsin_row,
+                                        c2,
+                                        s2
                                     );
                                     jac_accum_ang_tile8(
-                                        ds2, 16, na3, scale, dcos_row, dsin_row, c2, s2
+                                        ds2,
+                                        16,
+                                        na3,
+                                        scale,
+                                        dcos_row,
+                                        dsin_row,
+                                        c2,
+                                        s2
                                     );
                                     jac_accum_ang_tile8(
-                                        ds3, 24, na3, scale, dcos_row, dsin_row, c2, s2
+                                        ds3,
+                                        24,
+                                        na3,
+                                        scale,
+                                        dcos_row,
+                                        dsin_row,
+                                        c2,
+                                        s2
                                     );
                                     jac_accum_ang_tile8(
-                                        ds4, 32, na3, scale, dcos_row, dsin_row, c2, s2
+                                        ds4,
+                                        32,
+                                        na3,
+                                        scale,
+                                        dcos_row,
+                                        dsin_row,
+                                        c2,
+                                        s2
                                     );
                                     jac_accum_ang_tile8(
-                                        ds5, 40, na3, scale, dcos_row, dsin_row, c2, s2
+                                        ds5,
+                                        40,
+                                        na3,
+                                        scale,
+                                        dcos_row,
+                                        dsin_row,
+                                        c2,
+                                        s2
                                     );
                                     jac_accum_ang_tile8(
-                                        ds6, 48, na3, scale, dcos_row, dsin_row, c2, s2
+                                        ds6,
+                                        48,
+                                        na3,
+                                        scale,
+                                        dcos_row,
+                                        dsin_row,
+                                        c2,
+                                        s2
                                     );
                                     jac_accum_ang_tile8(
-                                        ds7, 56, na3, scale, dcos_row, dsin_row, c2, s2
+                                        ds7,
+                                        56,
+                                        na3,
+                                        scale,
+                                        dcos_row,
+                                        dsin_row,
+                                        c2,
+                                        s2
                                     );
                                 }
                             }
@@ -2017,21 +1898,9 @@ __global__ void __launch_bounds__(kHotBlockSize, 4) jac_hot_kernel(
 
 template <typename T>
 __global__ void jac_pack_b_kernel(
-    const T *x2,
-    const int *n2,
-    const int *nn2,
-    const T *ksi2,
-    const T *cosp2,
-    const T *sinp2,
-    T *pack_dist,
-    T *pack_z,
-    T *pack_ksi,
-    T *pack_cos,
-    T *pack_sin,
-    int nm2,
-    int max_size2,
-    int pmax,
-    int order
+    const T *x2, const int *n2, const int *nn2, const T *ksi2, const T *cosp2, const T *sinp2,
+    T *pack_dist, T *pack_z, T *pack_ksi, T *pack_cos, T *pack_sin, int nm2, int max_size2,
+    int pmax, int order
 ) {
     // Neighbour Z-sort permutation (centre fixed at slot 0). Caps tiled-path sizes.
     constexpr int kSortCap = kMaxNa3Local;  // covers na3 <= kMaxNa3Local molecules
@@ -2088,7 +1957,6 @@ __global__ void jac_pack_b_kernel(
         }
     }
 }
-
 
 // ---------------------------------------------------------------------------
 // Host driver
@@ -2229,38 +2097,13 @@ JacWorkspace<T> &jac_workspace() {
 
 template <typename T>
 void kernel_gaussian_jacobian_cu_impl(
-    const T *d_x1,
-    const T *d_x2,
-    const int *d_n1,
-    const int *d_n2,
-    const int *d_nn1,
-    const int *d_nn2,
-    const T *d_coords1,
-    const int *d_z1,
-    T *d_jac_out,
-    const T *d_alpha,
-    T sigma,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    int d_a_rows,
-    T two_body_scaling,
-    T two_body_width,
-    T two_body_power,
-    T three_body_scaling,
-    T three_body_width,
-    T three_body_power,
-    T cut_start,
-    T cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width,
-    bool cols_are_coords,
-    int matvec_mode,
-    T *d_E_k = nullptr
+    const T *d_x1, const T *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
+    const int *d_nn2, const T *d_coords1, const int *d_z1, T *d_jac_out, const T *d_alpha, T sigma,
+    int nm1, int nm2, int max_size1, int max_size2, int d_a_rows, T two_body_scaling,
+    T two_body_width, T two_body_power, T three_body_scaling, T three_body_width,
+    T three_body_power, T cut_start, T cut_distance, int fourier_order, bool use_atm,
+    bool use_alchemy, double alchemy_period_width, double alchemy_group_width, bool cols_are_coords,
+    int matvec_mode, T *d_E_k = nullptr
 ) {
     if (fourier_order <= 0 || fourier_order > kMaxFourierOrder) {
         throw std::invalid_argument("fourier_order must be in [1, 16] for cuda_fchl18_kernel");
@@ -2279,10 +2122,10 @@ void kernel_gaussian_jacobian_cu_impl(
 
     const bool cache_A = (nm1 > nm2);
     const bool cache_B = (nm2 > nm1);
-    const size_t x1_n =
-        static_cast<size_t>(nm1) * static_cast<size_t>(max_size1) * 5 * static_cast<size_t>(max_size1);
-    const size_t x2_n =
-        static_cast<size_t>(nm2) * static_cast<size_t>(max_size2) * 5 * static_cast<size_t>(max_size2);
+    const size_t x1_n = static_cast<size_t>(nm1) * static_cast<size_t>(max_size1) * 5 *
+                        static_cast<size_t>(max_size1);
+    const size_t x2_n = static_cast<size_t>(nm2) * static_cast<size_t>(max_size2) * 5 *
+                        static_cast<size_t>(max_size2);
     const int tb_mode = get_fchl18_three_body_weight_mode();
     const int use_atm_i = use_atm ? 1 : 0;
     const int alch_i = use_alchemy ? 1 : 0;
@@ -2292,13 +2135,13 @@ void kernel_gaussian_jacobian_cu_impl(
     // Fourier precompute depends on fourier_order / use_atm / three_body_weight_mode /
     // alchemy (+ widths) — stale cache after changing those params caused CUDA
     // illegal-memory (fo=1→2).
-    const bool ptr_A = cache_A && d_x1 == ws.tr_A_x && d_n1 == ws.tr_A_n &&
-                       d_nn1 == ws.tr_A_nn && nm1 == ws.tr_A_nm && max_size1 == ws.tr_A_max &&
+    const bool ptr_A = cache_A && d_x1 == ws.tr_A_x && d_n1 == ws.tr_A_n && d_nn1 == ws.tr_A_nn &&
+                       nm1 == ws.tr_A_nm && max_size1 == ws.tr_A_max &&
                        fourier_order == ws.tr_A_fourier_order && use_atm_i == ws.tr_A_use_atm &&
                        tb_mode == ws.tr_A_tb_weight_mode && alch_i == ws.tr_A_alch &&
                        alch_pw == ws.tr_A_alch_pw && alch_gw == ws.tr_A_alch_gw;
-    const bool ptr_B = cache_B && d_x2 == ws.tr_B_x && d_n2 == ws.tr_B_n &&
-                       d_nn2 == ws.tr_B_nn && nm2 == ws.tr_B_nm && max_size2 == ws.tr_B_max &&
+    const bool ptr_B = cache_B && d_x2 == ws.tr_B_x && d_n2 == ws.tr_B_n && d_nn2 == ws.tr_B_nn &&
+                       nm2 == ws.tr_B_nm && max_size2 == ws.tr_B_max &&
                        fourier_order == ws.tr_B_fourier_order && use_atm_i == ws.tr_B_use_atm &&
                        tb_mode == ws.tr_B_tb_weight_mode && alch_i == ws.tr_B_alch &&
                        alch_pw == ws.tr_B_alch_pw && alch_gw == ws.tr_B_alch_gw;
@@ -2327,16 +2170,27 @@ void kernel_gaussian_jacobian_cu_impl(
     } else {
         CUDA_CHECK(cudaMemset(ws.z_present, 0, 256 * sizeof(int)));
         jac_mark_elements_kernel<<<grid1, kPrecomputeBlockSize>>>(
-            d_x1, d_n1, d_nn1, nm1, max_size1, ws.z_present
+            d_x1,
+            d_n1,
+            d_nn1,
+            nm1,
+            max_size1,
+            ws.z_present
         );
         CUDA_CHECK(cudaGetLastError());
         jac_mark_elements_kernel<<<grid2, kPrecomputeBlockSize>>>(
-            d_x2, d_n2, d_nn2, nm2, max_size2, ws.z_present
+            d_x2,
+            d_n2,
+            d_nn2,
+            nm2,
+            max_size2,
+            ws.z_present
         );
         CUDA_CHECK(cudaGetLastError());
 
         int h_z_present[256];
-        CUDA_CHECK(cudaMemcpy(h_z_present, ws.z_present, 256 * sizeof(int), cudaMemcpyDeviceToHost));
+        CUDA_CHECK(cudaMemcpy(h_z_present, ws.z_present, 256 * sizeof(int), cudaMemcpyDeviceToHost)
+        );
         int h_z_to_idx[256];
         pmax = build_element_map_from_flags(h_z_present, h_z_to_idx);
         if (pmax > 0 && pmax <= kMaxElements) {
@@ -2346,9 +2200,9 @@ void kernel_gaussian_jacobian_cu_impl(
         }
     }
 
-    const size_t out_n = (matvec_mode == 1) ? static_cast<size_t>(d_a_rows)
-                        : (matvec_mode == 2) ? static_cast<size_t>(nm2)
-                                             : static_cast<size_t>(d_a_rows) * nm2;
+    const size_t out_n = (matvec_mode == 1)   ? static_cast<size_t>(d_a_rows)
+                         : (matvec_mode == 2) ? static_cast<size_t>(nm2)
+                                              : static_cast<size_t>(d_a_rows) * nm2;
     if (matvec_mode == 0) {
         CUDA_CHECK(cudaMemset(d_jac_out, 0, out_n * sizeof(T)));
     }
@@ -2600,12 +2454,36 @@ void kernel_gaussian_jacobian_cu_impl(
             ensure_capacity(&ws.sin_eff, &ws.sin_eff_cap, std::max(cosp1_need, cosp2_need));
             const long long chunk = static_cast<long long>(fourier_order) * max_size1;
             alchemy_mix_fourier(
-                cosp1, ws.cos_eff, d_pdc, d_n1, nm1, max_size1, pmax, static_cast<long long>(fstride1),
-                1, 0, chunk, false, true, 0
+                cosp1,
+                ws.cos_eff,
+                d_pdc,
+                d_n1,
+                nm1,
+                max_size1,
+                pmax,
+                static_cast<long long>(fstride1),
+                1,
+                0,
+                chunk,
+                false,
+                true,
+                0
             );
             alchemy_mix_fourier(
-                sinp1, ws.sin_eff, d_pdc, d_n1, nm1, max_size1, pmax, static_cast<long long>(fstride1),
-                1, 0, chunk, false, true, 0
+                sinp1,
+                ws.sin_eff,
+                d_pdc,
+                d_n1,
+                nm1,
+                max_size1,
+                pmax,
+                static_cast<long long>(fstride1),
+                1,
+                0,
+                chunk,
+                false,
+                true,
+                0
             );
             cosp1_e = ws.cos_eff;
             sinp1_e = ws.sin_eff;
@@ -2639,7 +2517,9 @@ void kernel_gaussian_jacobian_cu_impl(
             ws.tr_A_nm = nm1;
             ws.tr_A_max = max_size1;
             ws.tr_A_pmax = pmax;
-            CUDA_CHECK(cudaMemcpy(ws.tr_A_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost));
+            CUDA_CHECK(
+                cudaMemcpy(ws.tr_A_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost)
+            );
             ws.tr_A_fourier_order = fourier_order;
             ws.tr_A_use_atm = use_atm_i;
             ws.tr_A_tb_weight_mode = tb_mode;
@@ -2668,7 +2548,16 @@ void kernel_gaussian_jacobian_cu_impl(
             CUDA_CHECK(cudaMemset(cosp2, 0, cosp2_need * sizeof(T)));
             CUDA_CHECK(cudaMemset(sinp2, 0, cosp2_need * sizeof(T)));
             jac_precompute_b_kernel<<<grid2, kPrecomputeBlockSize>>>(
-                d_x2, d_n2, d_nn2, ksi2, cosp2, sinp2, nm2, max_size2, params, ws.z_to_idx
+                d_x2,
+                d_n2,
+                d_nn2,
+                ksi2,
+                cosp2,
+                sinp2,
+                nm2,
+                max_size2,
+                params,
+                ws.z_to_idx
             );
             CUDA_CHECK(cudaGetLastError());
             const T *cosp2_e = cosp2;
@@ -2678,12 +2567,36 @@ void kernel_gaussian_jacobian_cu_impl(
                 ensure_capacity(&ws.sin_eff, &ws.sin_eff_cap, std::max(cosp1_need, cosp2_need));
                 const long long chunk = static_cast<long long>(fourier_order) * max_size2;
                 alchemy_mix_fourier(
-                    cosp2, ws.cos_eff, d_pdc, d_n2, nm2, max_size2, pmax,
-                    static_cast<long long>(fstride2), 1, 0, chunk, false, true, 0
+                    cosp2,
+                    ws.cos_eff,
+                    d_pdc,
+                    d_n2,
+                    nm2,
+                    max_size2,
+                    pmax,
+                    static_cast<long long>(fstride2),
+                    1,
+                    0,
+                    chunk,
+                    false,
+                    true,
+                    0
                 );
                 alchemy_mix_fourier(
-                    sinp2, ws.sin_eff, d_pdc, d_n2, nm2, max_size2, pmax,
-                    static_cast<long long>(fstride2), 1, 0, chunk, false, true, 0
+                    sinp2,
+                    ws.sin_eff,
+                    d_pdc,
+                    d_n2,
+                    nm2,
+                    max_size2,
+                    pmax,
+                    static_cast<long long>(fstride2),
+                    1,
+                    0,
+                    chunk,
+                    false,
+                    true,
+                    0
                 );
                 cosp2_e = ws.cos_eff;
                 sinp2_e = ws.sin_eff;
@@ -2707,12 +2620,12 @@ void kernel_gaussian_jacobian_cu_impl(
             if (use_alchemy) {
                 // Keep the element-mixed Fourier in the (cached) B buffers: the pack and
                 // the amu-strided fallback read side-2 data from here.
-                CUDA_CHECK(cudaMemcpy(
-                    cosp2, ws.cos_eff, cosp2_need * sizeof(T), cudaMemcpyDeviceToDevice
-                ));
-                CUDA_CHECK(cudaMemcpy(
-                    sinp2, ws.sin_eff, cosp2_need * sizeof(T), cudaMemcpyDeviceToDevice
-                ));
+                CUDA_CHECK(
+                    cudaMemcpy(cosp2, ws.cos_eff, cosp2_need * sizeof(T), cudaMemcpyDeviceToDevice)
+                );
+                CUDA_CHECK(
+                    cudaMemcpy(sinp2, ws.sin_eff, cosp2_need * sizeof(T), cudaMemcpyDeviceToDevice)
+                );
             }
         }
         jac_pack_b_kernel<<<grid2, kPrecomputeBlockSize>>>(
@@ -2742,7 +2655,9 @@ void kernel_gaussian_jacobian_cu_impl(
             ws.tr_B_nm = nm2;
             ws.tr_B_max = max_size2;
             ws.tr_B_pmax = pmax;
-            CUDA_CHECK(cudaMemcpy(ws.tr_B_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost));
+            CUDA_CHECK(
+                cudaMemcpy(ws.tr_B_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost)
+            );
             ws.tr_B_fourier_order = fourier_order;
             ws.tr_B_use_atm = use_atm_i;
             ws.tr_B_tb_weight_mode = tb_mode;
@@ -2752,8 +2667,7 @@ void kernel_gaussian_jacobian_cu_impl(
         }
     }
 
-    const int n_hot =
-        (matvec_mode != 0) ? (nm1 * nm2 * max_size1) : (nm1 * nm2);
+    const int n_hot = (matvec_mode != 0) ? (nm1 * nm2 * max_size1) : (nm1 * nm2);
     jac_hot_kernel<<<n_hot, kHotBlockSize>>>(
         d_x1,
         d_x2,
@@ -2800,41 +2714,13 @@ void kernel_gaussian_jacobian_cu_impl(
 // then Jt / J / H hot launches (train-side caches unchanged).
 template <typename T>
 void kernel_gaussian_full_matvec_fused_cu_impl(
-    const T *d_x_q,
-    const T *d_x_tr,
-    const int *d_n_q,
-    const int *d_n_tr,
-    const int *d_nn_q,
-    const int *d_nn_tr,
-    const T *d_coords_q,
-    const int *d_z_q,
-    const T *d_coords_tr,
-    const int *d_z_tr,
-    const T *d_alpha_E,
-    const T *d_alpha_F,
-    T *d_E,
-    T *d_F,
-    T sigma,
-    int nm_q,
-    int nm_tr,
-    int max_size_q,
-    int max_size_tr,
-    int d_a_rows,
-    int d_b_cols,
-    T two_body_scaling,
-    T two_body_width,
-    T two_body_power,
-    T three_body_scaling,
-    T three_body_width,
-    T three_body_power,
-    T cut_start,
-    T cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width,
-    bool compute_energy
+    const T *d_x_q, const T *d_x_tr, const int *d_n_q, const int *d_n_tr, const int *d_nn_q,
+    const int *d_nn_tr, const T *d_coords_q, const int *d_z_q, const T *d_coords_tr,
+    const int *d_z_tr, const T *d_alpha_E, const T *d_alpha_F, T *d_E, T *d_F, T sigma, int nm_q,
+    int nm_tr, int max_size_q, int max_size_tr, int d_a_rows, int d_b_cols, T two_body_scaling,
+    T two_body_width, T two_body_power, T three_body_scaling, T three_body_width,
+    T three_body_power, T cut_start, T cut_distance, int fourier_order, bool use_atm,
+    bool use_alchemy, double alchemy_period_width, double alchemy_group_width, bool compute_energy
 ) {
     if (nm_q <= 0 || nm_tr <= 0 || d_a_rows <= 0 || d_b_cols <= 0) {
         return;
@@ -2857,11 +2743,21 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
 
     CUDA_CHECK(cudaMemset(ws.z_present, 0, 256 * sizeof(int)));
     jac_mark_elements_kernel<<<grid_q, kPrecomputeBlockSize>>>(
-        d_x_q, d_n_q, d_nn_q, nm_q, max_size_q, ws.z_present
+        d_x_q,
+        d_n_q,
+        d_nn_q,
+        nm_q,
+        max_size_q,
+        ws.z_present
     );
     CUDA_CHECK(cudaGetLastError());
     jac_mark_elements_kernel<<<grid_tr, kPrecomputeBlockSize>>>(
-        d_x_tr, d_n_tr, d_nn_tr, nm_tr, max_size_tr, ws.z_present
+        d_x_tr,
+        d_n_tr,
+        d_nn_tr,
+        nm_tr,
+        max_size_tr,
+        ws.z_present
     );
     CUDA_CHECK(cudaGetLastError());
 
@@ -2875,9 +2771,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
     if (pmax > kMaxElements) {
         throw std::invalid_argument("too many distinct elements for cuda_fchl18_kernel");
     }
-    CUDA_CHECK(
-        cudaMemcpy(ws.z_to_idx, h_z_to_idx, 256 * sizeof(int), cudaMemcpyHostToDevice)
-    );
+    CUDA_CHECK(cudaMemcpy(ws.z_to_idx, h_z_to_idx, 256 * sizeof(int), cudaMemcpyHostToDevice));
 
     JacParams<T> params{};
     params.two_body_width = two_body_width;
@@ -2961,11 +2855,11 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
     ensure_capacity(&ws.sinp2, &ws.sinp2_cap, std::max(cosp_q_need, cosp_tr_need));
     ensure_capacity(&ws.ss2, &ws.ss2_cap, std::max(n_atoms_q, n_atoms_tr));
 
-    const size_t pack_bj_tr =
-        static_cast<size_t>(nm_tr) * static_cast<size_t>(max_size_tr) * static_cast<size_t>(max_size_tr);
+    const size_t pack_bj_tr = static_cast<size_t>(nm_tr) * static_cast<size_t>(max_size_tr) *
+                              static_cast<size_t>(max_size_tr);
     const size_t pack_f_tr = pack_bj_tr * static_cast<size_t>(pmax) * fourier_order;
-    const size_t pack_bj_q =
-        static_cast<size_t>(nm_q) * static_cast<size_t>(max_size_q) * static_cast<size_t>(max_size_q);
+    const size_t pack_bj_q = static_cast<size_t>(nm_q) * static_cast<size_t>(max_size_q) *
+                             static_cast<size_t>(max_size_q);
     const size_t pack_f_q = pack_bj_q * static_cast<size_t>(pmax) * fourier_order;
     ensure_capacity(&ws.pack_dist2, &ws.pack_dist2_cap, std::max(pack_bj_q, pack_bj_tr));
     ensure_capacity(&ws.pack_z2, &ws.pack_z2_cap, std::max(pack_bj_q, pack_bj_tr));
@@ -2973,7 +2867,8 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
     ensure_capacity(&ws.pack_cos2, &ws.pack_cos2_cap, std::max(pack_f_q, pack_f_tr));
     ensure_capacity(&ws.pack_sin2, &ws.pack_sin2_cap, std::max(pack_f_q, pack_f_tr));
     if (use_alchemy) {
-        // Scratch for the element-mixed Fourier (consumed immediately by self scalars / copied back).
+        // Scratch for the element-mixed Fourier (consumed immediately by self scalars / copied
+        // back).
         ensure_capacity(&ws.cos_eff, &ws.cos_eff_cap, std::max(cosp_q_need, cosp_tr_need));
         ensure_capacity(&ws.sin_eff, &ws.sin_eff_cap, std::max(cosp_q_need, cosp_tr_need));
     }
@@ -2987,16 +2882,14 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
     const bool ptr_tr_A = cache_tr_A && d_x_tr == ws.tr_A_x && d_n_tr == ws.tr_A_n &&
                           d_nn_tr == ws.tr_A_nn && nm_tr == ws.tr_A_nm &&
                           max_size_tr == ws.tr_A_max && pmax == ws.tr_A_pmax &&
-                          fourier_order == ws.tr_A_fourier_order &&
-                          use_atm_jt == ws.tr_A_use_atm &&
+                          fourier_order == ws.tr_A_fourier_order && use_atm_jt == ws.tr_A_use_atm &&
                           tb_mode_jt == ws.tr_A_tb_weight_mode && alch_i == ws.tr_A_alch &&
                           alch_pw == ws.tr_A_alch_pw && alch_gw == ws.tr_A_alch_gw &&
                           std::memcmp(h_z_to_idx, ws.tr_A_map, sizeof(h_z_to_idx)) == 0;
     const bool ptr_tr_B = cache_tr_B && d_x_tr == ws.tr_B_x && d_n_tr == ws.tr_B_n &&
                           d_nn_tr == ws.tr_B_nn && nm_tr == ws.tr_B_nm &&
                           max_size_tr == ws.tr_B_max && pmax == ws.tr_B_pmax &&
-                          fourier_order == ws.tr_B_fourier_order &&
-                          use_atm_jt == ws.tr_B_use_atm &&
+                          fourier_order == ws.tr_B_fourier_order && use_atm_jt == ws.tr_B_use_atm &&
                           tb_mode_jt == ws.tr_B_tb_weight_mode && alch_i == ws.tr_B_alch &&
                           alch_pw == ws.tr_B_alch_pw && alch_gw == ws.tr_B_alch_gw &&
                           std::memcmp(h_z_to_idx, ws.tr_B_map, sizeof(h_z_to_idx)) == 0;
@@ -3036,10 +2929,36 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
             static_cast<long long>(pmax) * fourier_order * static_cast<long long>(max_size);
         const long long chunk = static_cast<long long>(fourier_order) * max_size;
         alchemy_mix_fourier(
-            cosp, ws.cos_eff, d_pdc, d_n, nm, max_size, pmax, fstride, 1, 0, chunk, false, true, 0
+            cosp,
+            ws.cos_eff,
+            d_pdc,
+            d_n,
+            nm,
+            max_size,
+            pmax,
+            fstride,
+            1,
+            0,
+            chunk,
+            false,
+            true,
+            0
         );
         alchemy_mix_fourier(
-            sinp, ws.sin_eff, d_pdc, d_n, nm, max_size, pmax, fstride, 1, 0, chunk, false, true, 0
+            sinp,
+            ws.sin_eff,
+            d_pdc,
+            d_n,
+            nm,
+            max_size,
+            pmax,
+            fstride,
+            1,
+            0,
+            chunk,
+            false,
+            true,
+            0
         );
     };
 
@@ -3142,12 +3061,12 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
         CUDA_CHECK(cudaGetLastError());
         if (use_alchemy) {
             // Pack (and the Jt hot kernel) read the element-mixed side-2 Fourier.
-            CUDA_CHECK(cudaMemcpy(
-                ws.cosp2, ws.cos_eff, cosp_q_need * sizeof(T), cudaMemcpyDeviceToDevice
-            ));
-            CUDA_CHECK(cudaMemcpy(
-                ws.sinp2, ws.sin_eff, cosp_q_need * sizeof(T), cudaMemcpyDeviceToDevice
-            ));
+            CUDA_CHECK(
+                cudaMemcpy(ws.cosp2, ws.cos_eff, cosp_q_need * sizeof(T), cudaMemcpyDeviceToDevice)
+            );
+            CUDA_CHECK(
+                cudaMemcpy(ws.sinp2, ws.sin_eff, cosp_q_need * sizeof(T), cudaMemcpyDeviceToDevice)
+            );
         }
         jac_pack_b_kernel<<<grid_q, kPrecomputeBlockSize>>>(
             d_x_q,
@@ -3288,7 +3207,9 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
             ws.tr_A_nm = nm_tr;
             ws.tr_A_max = max_size_tr;
             ws.tr_A_pmax = pmax;
-            CUDA_CHECK(cudaMemcpy(ws.tr_A_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost));
+            CUDA_CHECK(
+                cudaMemcpy(ws.tr_A_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost)
+            );
             ws.tr_A_fourier_order = fourier_order;
             ws.tr_A_use_atm = use_atm_jt;
             ws.tr_A_tb_weight_mode = tb_mode_jt;
@@ -3339,12 +3260,12 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
         CUDA_CHECK(cudaGetLastError());
         if (use_alchemy) {
             // Cached B buffers (and the pack below) hold the element-mixed Fourier.
-            CUDA_CHECK(cudaMemcpy(
-                tr_cosp2, ws.cos_eff, cosp_tr_need * sizeof(T), cudaMemcpyDeviceToDevice
-            ));
-            CUDA_CHECK(cudaMemcpy(
-                tr_sinp2, ws.sin_eff, cosp_tr_need * sizeof(T), cudaMemcpyDeviceToDevice
-            ));
+            CUDA_CHECK(
+                cudaMemcpy(tr_cosp2, ws.cos_eff, cosp_tr_need * sizeof(T), cudaMemcpyDeviceToDevice)
+            );
+            CUDA_CHECK(
+                cudaMemcpy(tr_sinp2, ws.sin_eff, cosp_tr_need * sizeof(T), cudaMemcpyDeviceToDevice)
+            );
         }
         jac_pack_b_kernel<<<grid_tr, kPrecomputeBlockSize>>>(
             d_x_tr,
@@ -3372,7 +3293,9 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
             ws.tr_B_nm = nm_tr;
             ws.tr_B_max = max_size_tr;
             ws.tr_B_pmax = pmax;
-            CUDA_CHECK(cudaMemcpy(ws.tr_B_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost));
+            CUDA_CHECK(
+                cudaMemcpy(ws.tr_B_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost)
+            );
             ws.tr_B_fourier_order = fourier_order;
             ws.tr_B_use_atm = use_atm_jt;
             ws.tr_B_tb_weight_mode = tb_mode_jt;
@@ -3518,41 +3441,14 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
 }  // namespace
 
 void kernel_gaussian_full_matvec_fused_cu(
-    const float *d_x_q,
-    const float *d_x_tr,
-    const int *d_n_q,
-    const int *d_n_tr,
-    const int *d_nn_q,
-    const int *d_nn_tr,
-    const float *d_coords_q,
-    const int *d_z_q,
-    const float *d_coords_tr,
-    const int *d_z_tr,
-    const float *d_alpha_E,
-    const float *d_alpha_F,
-    float *d_E,
-    float *d_F,
-    float sigma,
-    int nm_q,
-    int nm_tr,
-    int max_size_q,
-    int max_size_tr,
-    int d_a_rows,
-    int d_b_cols,
-    float two_body_scaling,
-    float two_body_width,
-    float two_body_power,
-    float three_body_scaling,
-    float three_body_width,
-    float three_body_power,
-    float cut_start,
-    float cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width,
-    bool compute_energy
+    const float *d_x_q, const float *d_x_tr, const int *d_n_q, const int *d_n_tr, const int *d_nn_q,
+    const int *d_nn_tr, const float *d_coords_q, const int *d_z_q, const float *d_coords_tr,
+    const int *d_z_tr, const float *d_alpha_E, const float *d_alpha_F, float *d_E, float *d_F,
+    float sigma, int nm_q, int nm_tr, int max_size_q, int max_size_tr, int d_a_rows, int d_b_cols,
+    float two_body_scaling, float two_body_width, float two_body_power, float three_body_scaling,
+    float three_body_width, float three_body_power, float cut_start, float cut_distance,
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
+    double alchemy_group_width, bool compute_energy
 ) {
     kernel_gaussian_full_matvec_fused_cu_impl(
         d_x_q,
@@ -3594,41 +3490,14 @@ void kernel_gaussian_full_matvec_fused_cu(
 }
 
 void kernel_gaussian_full_matvec_fused_cu(
-    const double *d_x_q,
-    const double *d_x_tr,
-    const int *d_n_q,
-    const int *d_n_tr,
-    const int *d_nn_q,
-    const int *d_nn_tr,
-    const double *d_coords_q,
-    const int *d_z_q,
-    const double *d_coords_tr,
-    const int *d_z_tr,
-    const double *d_alpha_E,
-    const double *d_alpha_F,
-    double *d_E,
-    double *d_F,
-    double sigma,
-    int nm_q,
-    int nm_tr,
-    int max_size_q,
-    int max_size_tr,
-    int d_a_rows,
-    int d_b_cols,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width,
-    bool compute_energy
+    const double *d_x_q, const double *d_x_tr, const int *d_n_q, const int *d_n_tr,
+    const int *d_nn_q, const int *d_nn_tr, const double *d_coords_q, const int *d_z_q,
+    const double *d_coords_tr, const int *d_z_tr, const double *d_alpha_E, const double *d_alpha_F,
+    double *d_E, double *d_F, double sigma, int nm_q, int nm_tr, int max_size_q, int max_size_tr,
+    int d_a_rows, int d_b_cols, double two_body_scaling, double two_body_width,
+    double two_body_power, double three_body_scaling, double three_body_width,
+    double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
+    bool use_alchemy, double alchemy_period_width, double alchemy_group_width, bool compute_energy
 ) {
     kernel_gaussian_full_matvec_fused_cu_impl(
         d_x_q,
@@ -3670,34 +3539,12 @@ void kernel_gaussian_full_matvec_fused_cu(
 }
 
 void kernel_gaussian_jacobian_cu(
-    const float *d_x1,
-    const float *d_x2,
-    const int *d_n1,
-    const int *d_n2,
-    const int *d_nn1,
-    const int *d_nn2,
-    const float *d_coords1,
-    const int *d_z1,
-    float *d_jac_out,
-    float sigma,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    int d_a_rows,
-    float two_body_scaling,
-    float two_body_width,
-    float two_body_power,
-    float three_body_scaling,
-    float three_body_width,
-    float three_body_power,
-    float cut_start,
-    float cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    const float *d_x1, const float *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
+    const int *d_nn2, const float *d_coords1, const int *d_z1, float *d_jac_out, float sigma,
+    int nm1, int nm2, int max_size1, int max_size2, int d_a_rows, float two_body_scaling,
+    float two_body_width, float two_body_power, float three_body_scaling, float three_body_width,
+    float three_body_power, float cut_start, float cut_distance, int fourier_order, bool use_atm,
+    bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
     kernel_gaussian_jacobian_cu_impl(
         d_x1,
@@ -3735,33 +3582,12 @@ void kernel_gaussian_jacobian_cu(
 }
 
 void kernel_gaussian_jacobian_cu(
-    const double *d_x1,
-    const double *d_x2,
-    const int *d_n1,
-    const int *d_n2,
-    const int *d_nn1,
-    const int *d_nn2,
-    const double *d_coords1,
-    const int *d_z1,
-    double *d_jac_out,
-    double sigma,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    int d_a_rows,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
+    const double *d_x1, const double *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
+    const int *d_nn2, const double *d_coords1, const int *d_z1, double *d_jac_out, double sigma,
+    int nm1, int nm2, int max_size1, int max_size2, int d_a_rows, double two_body_scaling,
+    double two_body_width, double two_body_power, double three_body_scaling,
+    double three_body_width, double three_body_power, double cut_start, double cut_distance,
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
     kernel_gaussian_jacobian_cu_impl(
@@ -3800,34 +3626,12 @@ void kernel_gaussian_jacobian_cu(
 }
 
 void kernel_gaussian_jacobian_t_cu(
-    const float *d_x1,
-    const float *d_x2,
-    const int *d_n1,
-    const int *d_n2,
-    const int *d_nn1,
-    const int *d_nn2,
-    const float *d_coords1,
-    const int *d_z1,
-    float *d_jac_out,
-    float sigma,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    int d_a_rows,
-    float two_body_scaling,
-    float two_body_width,
-    float two_body_power,
-    float three_body_scaling,
-    float three_body_width,
-    float three_body_power,
-    float cut_start,
-    float cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    const float *d_x1, const float *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
+    const int *d_nn2, const float *d_coords1, const int *d_z1, float *d_jac_out, float sigma,
+    int nm1, int nm2, int max_size1, int max_size2, int d_a_rows, float two_body_scaling,
+    float two_body_width, float two_body_power, float three_body_scaling, float three_body_width,
+    float three_body_power, float cut_start, float cut_distance, int fourier_order, bool use_atm,
+    bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
     kernel_gaussian_jacobian_cu_impl(
         d_x1,
@@ -3865,33 +3669,12 @@ void kernel_gaussian_jacobian_t_cu(
 }
 
 void kernel_gaussian_jacobian_t_cu(
-    const double *d_x1,
-    const double *d_x2,
-    const int *d_n1,
-    const int *d_n2,
-    const int *d_nn1,
-    const int *d_nn2,
-    const double *d_coords1,
-    const int *d_z1,
-    double *d_jac_out,
-    double sigma,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    int d_a_rows,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
+    const double *d_x1, const double *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
+    const int *d_nn2, const double *d_coords1, const int *d_z1, double *d_jac_out, double sigma,
+    int nm1, int nm2, int max_size1, int max_size2, int d_a_rows, double two_body_scaling,
+    double two_body_width, double two_body_power, double three_body_scaling,
+    double three_body_width, double three_body_power, double cut_start, double cut_distance,
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
     kernel_gaussian_jacobian_cu_impl(
@@ -3930,36 +3713,13 @@ void kernel_gaussian_jacobian_t_cu(
 }
 
 void kernel_gaussian_jacobian_matvec_cu(
-    const float *d_x1,
-    const float *d_x2,
-    const int *d_n1,
-    const int *d_n2,
-    const int *d_nn1,
-    const int *d_nn2,
-    const float *d_coords1,
-    const int *d_z1,
-    const float *d_alpha_E,
-    float *d_F_out,
-    float *d_E_out,
-    float sigma,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    int d_a_rows,
-    float two_body_scaling,
-    float two_body_width,
-    float two_body_power,
-    float three_body_scaling,
-    float three_body_width,
-    float three_body_power,
-    float cut_start,
-    float cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    const float *d_x1, const float *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
+    const int *d_nn2, const float *d_coords1, const int *d_z1, const float *d_alpha_E,
+    float *d_F_out, float *d_E_out, float sigma, int nm1, int nm2, int max_size1, int max_size2,
+    int d_a_rows, float two_body_scaling, float two_body_width, float two_body_power,
+    float three_body_scaling, float three_body_width, float three_body_power, float cut_start,
+    float cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     kernel_gaussian_jacobian_cu_impl(
         d_x1,
@@ -3998,36 +3758,13 @@ void kernel_gaussian_jacobian_matvec_cu(
 }
 
 void kernel_gaussian_jacobian_matvec_cu(
-    const double *d_x1,
-    const double *d_x2,
-    const int *d_n1,
-    const int *d_n2,
-    const int *d_nn1,
-    const int *d_nn2,
-    const double *d_coords1,
-    const int *d_z1,
-    const double *d_alpha_E,
-    double *d_F_out,
-    double *d_E_out,
-    double sigma,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    int d_a_rows,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    const double *d_x1, const double *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
+    const int *d_nn2, const double *d_coords1, const int *d_z1, const double *d_alpha_E,
+    double *d_F_out, double *d_E_out, double sigma, int nm1, int nm2, int max_size1, int max_size2,
+    int d_a_rows, double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     kernel_gaussian_jacobian_cu_impl(
         d_x1,
@@ -4066,34 +3803,12 @@ void kernel_gaussian_jacobian_matvec_cu(
 }
 
 void kernel_gaussian_jacobian_t_matvec_cu(
-    const float *d_x1,
-    const float *d_x2,
-    const int *d_n1,
-    const int *d_n2,
-    const int *d_nn1,
-    const int *d_nn2,
-    const float *d_coords1,
-    const int *d_z1,
-    const float *d_alpha_F,
-    float *d_E_out,
-    float sigma,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    int d_a_rows,
-    float two_body_scaling,
-    float two_body_width,
-    float two_body_power,
-    float three_body_scaling,
-    float three_body_width,
-    float three_body_power,
-    float cut_start,
-    float cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
+    const float *d_x1, const float *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
+    const int *d_nn2, const float *d_coords1, const int *d_z1, const float *d_alpha_F,
+    float *d_E_out, float sigma, int nm1, int nm2, int max_size1, int max_size2, int d_a_rows,
+    float two_body_scaling, float two_body_width, float two_body_power, float three_body_scaling,
+    float three_body_width, float three_body_power, float cut_start, float cut_distance,
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
     kernel_gaussian_jacobian_cu_impl(
@@ -4132,35 +3847,13 @@ void kernel_gaussian_jacobian_t_matvec_cu(
 }
 
 void kernel_gaussian_jacobian_t_matvec_cu(
-    const double *d_x1,
-    const double *d_x2,
-    const int *d_n1,
-    const int *d_n2,
-    const int *d_nn1,
-    const int *d_nn2,
-    const double *d_coords1,
-    const int *d_z1,
-    const double *d_alpha_F,
-    double *d_E_out,
-    double sigma,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    int d_a_rows,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    const double *d_x1, const double *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
+    const int *d_nn2, const double *d_coords1, const int *d_z1, const double *d_alpha_F,
+    double *d_E_out, double sigma, int nm1, int nm2, int max_size1, int max_size2, int d_a_rows,
+    double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     kernel_gaussian_jacobian_cu_impl(
         d_x1,

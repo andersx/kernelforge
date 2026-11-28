@@ -1,8 +1,9 @@
 #ifndef CURFP_H
 #define CURFP_H
 
-#include <cublas_v2.h>
 #include <cusolverDn.h>
+
+#include <cublas_v2.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -12,10 +13,10 @@ extern "C" {
  * Status codes
  * ---------------------------------------------------------------------------*/
 typedef enum {
-    CURFP_STATUS_SUCCESS          = 0,
-    CURFP_STATUS_NOT_INITIALIZED  = 1,
-    CURFP_STATUS_ALLOC_FAILED     = 2,
-    CURFP_STATUS_INVALID_VALUE    = 3,
+    CURFP_STATUS_SUCCESS = 0,
+    CURFP_STATUS_NOT_INITIALIZED = 1,
+    CURFP_STATUS_ALLOC_FAILED = 2,
+    CURFP_STATUS_INVALID_VALUE = 3,
     CURFP_STATUS_EXECUTION_FAILED = 4
 } curfpStatus_t;
 
@@ -23,33 +24,30 @@ typedef enum {
  * Operation type (controls TRANSR and TRANS parameters)
  * ---------------------------------------------------------------------------*/
 typedef enum {
-    CURFP_OP_N = 0,  /* Non-transpose */
-    CURFP_OP_T = 1   /* Transpose     */
+    CURFP_OP_N = 0, /* Non-transpose */
+    CURFP_OP_T = 1  /* Transpose     */
 } curfpOperation_t;
 
 /* ---------------------------------------------------------------------------
  * Fill mode (upper or lower triangle)
  * ---------------------------------------------------------------------------*/
-typedef enum {
-    CURFP_FILL_MODE_LOWER = 0,
-    CURFP_FILL_MODE_UPPER = 1
-} curfpFillMode_t;
+typedef enum { CURFP_FILL_MODE_LOWER = 0, CURFP_FILL_MODE_UPPER = 1 } curfpFillMode_t;
 
 /* ---------------------------------------------------------------------------
  * Side mode (left or right) for curfpSsfmm
  * ---------------------------------------------------------------------------*/
 typedef enum {
-    CURFP_SIDE_LEFT  = 0,  /* C = alpha * A * B + beta * C */
-    CURFP_SIDE_RIGHT = 1   /* C = alpha * B * A + beta * C */
+    CURFP_SIDE_LEFT = 0, /* C = alpha * A * B + beta * C */
+    CURFP_SIDE_RIGHT = 1 /* C = alpha * B * A + beta * C */
 } curfpSideMode_t;
 
 /* ---------------------------------------------------------------------------
  * Norm type for curfpSlansf
  * ---------------------------------------------------------------------------*/
 typedef enum {
-    CURFP_NORM_MAX = 0,  /* max(|A[i,j]|)             */
-    CURFP_NORM_ONE = 1,  /* max column sum = 1-norm   */
-    CURFP_NORM_FRO = 2   /* Frobenius norm             */
+    CURFP_NORM_MAX = 0, /* max(|A[i,j]|)             */
+    CURFP_NORM_ONE = 1, /* max column sum = 1-norm   */
+    CURFP_NORM_FRO = 2  /* Frobenius norm             */
 } curfpNormType_t;
 
 /* ---------------------------------------------------------------------------
@@ -77,17 +75,16 @@ curfpStatus_t curfpGetStream(curfpHandle_t handle, cudaStream_t *stream);
  * alpha and beta are host pointers; A and C are device pointers.
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpSsfrk(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,   /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
-    curfpFillMode_t  uplo,     /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
-    curfpOperation_t trans,    /* operation on A: CURFP_OP_N or CURFP_OP_T       */
-    int              n,        /* order of symmetric matrix C                    */
-    int              k,        /* number of columns (trans=N) or rows (trans=T)  */
-    const float     *alpha,    /* host pointer                                   */
-    const float     *A,        /* device pointer, leading dimension lda          */
-    int              lda,
-    const float     *beta,     /* host pointer                                   */
-    float           *C         /* device pointer, RFP format, N*(N+1)/2 floats  */
+    curfpHandle_t handle,
+    curfpOperation_t transr,    /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
+    curfpFillMode_t uplo,       /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
+    curfpOperation_t trans,     /* operation on A: CURFP_OP_N or CURFP_OP_T       */
+    int n,                      /* order of symmetric matrix C                    */
+    int k,                      /* number of columns (trans=N) or rows (trans=T)  */
+    const float *alpha,         /* host pointer                                   */
+    const float *A,             /* device pointer, leading dimension lda          */
+    int lda, const float *beta, /* host pointer                                   */
+    float *C                    /* device pointer, RFP format, N*(N+1)/2 floats  */
 );
 
 /* ---------------------------------------------------------------------------
@@ -103,12 +100,12 @@ curfpStatus_t curfpSsfrk(
  * not positive definite.
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpSpftrf(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,   /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
-    curfpFillMode_t  uplo,     /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
-    int              n,        /* order of matrix A                              */
-    float           *A,        /* device pointer, RFP format, N*(N+1)/2 floats  */
-    int             *info      /* host pointer: 0 = success                     */
+    curfpHandle_t handle,
+    curfpOperation_t transr, /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
+    curfpFillMode_t uplo,    /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
+    int n,                   /* order of matrix A                              */
+    float *A,                /* device pointer, RFP format, N*(N+1)/2 floats  */
+    int *info                /* host pointer: 0 = success                     */
 );
 
 /* ---------------------------------------------------------------------------
@@ -121,14 +118,10 @@ curfpStatus_t curfpSpftrf(
  * B is (n × nrhs) column-major with leading dimension ldb, overwritten with X.
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpSpftrs(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,
-    curfpFillMode_t  uplo,
-    int              n,
-    int              nrhs,
-    const float     *A,    /* device pointer, RFP Cholesky factor */
-    float           *B,    /* device pointer, (n × nrhs), overwritten with X */
-    int              ldb
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, int nrhs,
+    const float *A, /* device pointer, RFP Cholesky factor */
+    float *B,       /* device pointer, (n × nrhs), overwritten with X */
+    int ldb
 );
 
 /* ---------------------------------------------------------------------------
@@ -139,13 +132,13 @@ curfpStatus_t curfpSpftrs(
  * ARF is n*(n+1)/2 floats on device.
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpSstrttf(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,   /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
-    curfpFillMode_t  uplo,     /* which triangle of A to read                    */
-    int              n,        /* order of matrix A                              */
-    const float     *A,        /* device pointer, n×n row-major, lda=n          */
-    int              lda,      /* leading dimension of A (>= n)                  */
-    float           *arf       /* device pointer, RFP format, n*(n+1)/2 floats  */
+    curfpHandle_t handle,
+    curfpOperation_t transr, /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
+    curfpFillMode_t uplo,    /* which triangle of A to read                    */
+    int n,                   /* order of matrix A                              */
+    const float *A,          /* device pointer, n×n row-major, lda=n          */
+    int lda,                 /* leading dimension of A (>= n)                  */
+    float *arf               /* device pointer, RFP format, n*(n+1)/2 floats  */
 );
 
 /* ---------------------------------------------------------------------------
@@ -158,17 +151,17 @@ curfpStatus_t curfpSstrttf(
  * alpha and beta are host pointers.
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpSsfmv(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,   /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
-    curfpFillMode_t  uplo,     /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
-    int              n,        /* order of matrix A                              */
-    const float     *alpha,    /* host pointer                                   */
-    const float     *arf,      /* device pointer, RFP format, N*(N+1)/2 floats  */
-    const float     *x,        /* device pointer, vector of length n             */
-    int              incx,     /* stride for x (usually 1)                       */
-    const float     *beta,     /* host pointer                                   */
-    float           *y,        /* device pointer, vector of length n (in/out)    */
-    int              incy      /* stride for y (usually 1)                       */
+    curfpHandle_t handle,
+    curfpOperation_t transr, /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
+    curfpFillMode_t uplo,    /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
+    int n,                   /* order of matrix A                              */
+    const float *alpha,      /* host pointer                                   */
+    const float *arf,        /* device pointer, RFP format, N*(N+1)/2 floats  */
+    const float *x,          /* device pointer, vector of length n             */
+    int incx,                /* stride for x (usually 1)                       */
+    const float *beta,       /* host pointer                                   */
+    float *y,                /* device pointer, vector of length n (in/out)    */
+    int incy                 /* stride for y (usually 1)                       */
 );
 
 /* ---------------------------------------------------------------------------
@@ -178,11 +171,11 @@ curfpStatus_t curfpSsfmv(
  * A^{-1} in the same RFP storage (same transr/uplo convention).
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpSpftri(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,   /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
-    curfpFillMode_t  uplo,     /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
-    int              n,        /* order of matrix                                */
-    float           *arf       /* device pointer, RFP format, N*(N+1)/2 floats  */
+    curfpHandle_t handle,
+    curfpOperation_t transr, /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
+    curfpFillMode_t uplo,    /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
+    int n,                   /* order of matrix                                */
+    float *arf               /* device pointer, RFP format, N*(N+1)/2 floats  */
 );
 
 /* ---------------------------------------------------------------------------
@@ -195,13 +188,13 @@ curfpStatus_t curfpSpftri(
  * A is n×n row-major with leading dimension lda >= n.
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpSstfttr(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,   /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
-    curfpFillMode_t  uplo,     /* which triangle of A to write                   */
-    int              n,        /* order of matrix A                              */
-    const float     *arf,      /* device pointer, RFP format, n*(n+1)/2 floats  */
-    float           *A,        /* device pointer, n×n row-major, lda=n          */
-    int              lda       /* leading dimension of A (>= n)                  */
+    curfpHandle_t handle,
+    curfpOperation_t transr, /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
+    curfpFillMode_t uplo,    /* which triangle of A to write                   */
+    int n,                   /* order of matrix A                              */
+    const float *arf,        /* device pointer, RFP format, n*(n+1)/2 floats  */
+    float *A,                /* device pointer, n×n row-major, lda=n          */
+    int lda                  /* leading dimension of A (>= n)                  */
 );
 
 /* ---------------------------------------------------------------------------
@@ -217,13 +210,12 @@ curfpStatus_t curfpSstfttr(
  * *result is a host pointer output.
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpSlansf(
-    curfpHandle_t    handle,
-    curfpNormType_t  norm,     /* norm type: MAX, ONE, or FRO                   */
-    curfpOperation_t transr,   /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
-    curfpFillMode_t  uplo,     /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
-    int              n,        /* order of matrix A                              */
-    const float     *arf,      /* device pointer, RFP format, n*(n+1)/2 floats  */
-    float           *result    /* host pointer output: computed norm             */
+    curfpHandle_t handle, curfpNormType_t norm, /* norm type: MAX, ONE, or FRO                   */
+    curfpOperation_t transr,                    /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
+    curfpFillMode_t uplo,                       /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
+    int n,                                      /* order of matrix A                              */
+    const float *arf,                           /* device pointer, RFP format, n*(n+1)/2 floats  */
+    float *result                               /* host pointer output: computed norm             */
 );
 
 /* ---------------------------------------------------------------------------
@@ -240,13 +232,12 @@ curfpStatus_t curfpSlansf(
  * *rcond is a host pointer output: 0.0 if A is singular or anorm == 0.
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpSpfcon(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,   /* RFP storage variant — must match spftrf       */
-    curfpFillMode_t  uplo,     /* triangle stored — must match spftrf           */
-    int              n,        /* order of matrix                               */
-    const float     *arf,      /* device pointer, RFP Cholesky factor           */
-    float            anorm,    /* 1-norm of original matrix before factorization */
-    float           *rcond     /* host pointer output: reciprocal condition no. */
+    curfpHandle_t handle, curfpOperation_t transr, /* RFP storage variant — must match spftrf */
+    curfpFillMode_t uplo, /* triangle stored — must match spftrf           */
+    int n,                /* order of matrix                               */
+    const float *arf,     /* device pointer, RFP Cholesky factor           */
+    float anorm,          /* 1-norm of original matrix before factorization */
+    float *rcond          /* host pointer output: reciprocal condition no. */
 );
 
 /* ---------------------------------------------------------------------------
@@ -259,14 +250,14 @@ curfpStatus_t curfpSpfcon(
  * alpha is a host pointer; x and arf are device pointers.
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpSsfr(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,   /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
-    curfpFillMode_t  uplo,     /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
-    int              n,        /* order of symmetric matrix C                    */
-    const float     *alpha,    /* host pointer                                   */
-    const float     *x,        /* device pointer, vector of length n             */
-    int              incx,     /* stride for x (usually 1)                       */
-    float           *arf       /* device pointer, RFP format, n*(n+1)/2 floats  */
+    curfpHandle_t handle,
+    curfpOperation_t transr, /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
+    curfpFillMode_t uplo,    /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
+    int n,                   /* order of symmetric matrix C                    */
+    const float *alpha,      /* host pointer                                   */
+    const float *x,          /* device pointer, vector of length n             */
+    int incx,                /* stride for x (usually 1)                       */
+    float *arf               /* device pointer, RFP format, n*(n+1)/2 floats  */
 );
 
 /* ---------------------------------------------------------------------------
@@ -279,16 +270,16 @@ curfpStatus_t curfpSsfr(
  * alpha is a host pointer; x, y, and arf are device pointers.
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpSsfr2(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,   /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
-    curfpFillMode_t  uplo,     /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
-    int              n,        /* order of symmetric matrix C                    */
-    const float     *alpha,    /* host pointer                                   */
-    const float     *x,        /* device pointer, vector of length n             */
-    int              incx,     /* stride for x (usually 1)                       */
-    const float     *y,        /* device pointer, vector of length n             */
-    int              incy,     /* stride for y (usually 1)                       */
-    float           *arf       /* device pointer, RFP format, n*(n+1)/2 floats  */
+    curfpHandle_t handle,
+    curfpOperation_t transr, /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
+    curfpFillMode_t uplo,    /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
+    int n,                   /* order of symmetric matrix C                    */
+    const float *alpha,      /* host pointer                                   */
+    const float *x,          /* device pointer, vector of length n             */
+    int incx,                /* stride for x (usually 1)                       */
+    const float *y,          /* device pointer, vector of length n             */
+    int incy,                /* stride for y (usually 1)                       */
+    float *arf               /* device pointer, RFP format, n*(n+1)/2 floats  */
 );
 
 /* ---------------------------------------------------------------------------
@@ -303,19 +294,17 @@ curfpStatus_t curfpSsfr2(
  * alpha and beta are host pointers; A, B, and C are device pointers.
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpSsfr2k(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,   /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
-    curfpFillMode_t  uplo,     /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
-    curfpOperation_t trans,    /* operation on A and B: CURFP_OP_N or CURFP_OP_T */
-    int              n,        /* order of symmetric matrix C                    */
-    int              k,        /* inner dimension                                */
-    const float     *alpha,    /* host pointer                                   */
-    const float     *A,        /* device pointer, leading dimension lda          */
-    int              lda,
-    const float     *B,        /* device pointer, leading dimension ldb          */
-    int              ldb,
-    const float     *beta,     /* host pointer                                   */
-    float           *C         /* device pointer, RFP format, n*(n+1)/2 floats  */
+    curfpHandle_t handle,
+    curfpOperation_t transr,    /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
+    curfpFillMode_t uplo,       /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
+    curfpOperation_t trans,     /* operation on A and B: CURFP_OP_N or CURFP_OP_T */
+    int n,                      /* order of symmetric matrix C                    */
+    int k,                      /* inner dimension                                */
+    const float *alpha,         /* host pointer                                   */
+    const float *A,             /* device pointer, leading dimension lda          */
+    int lda, const float *B,    /* device pointer, leading dimension ldb          */
+    int ldb, const float *beta, /* host pointer                                   */
+    float *C                    /* device pointer, RFP format, n*(n+1)/2 floats  */
 );
 
 /* ---------------------------------------------------------------------------
@@ -332,19 +321,18 @@ curfpStatus_t curfpSsfr2k(
  * alpha and beta are host pointers; arf, B, and C are device pointers.
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpSsfmm(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,   /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
-    curfpFillMode_t  uplo,     /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
-    curfpSideMode_t  side,     /* CURFP_SIDE_LEFT or CURFP_SIDE_RIGHT            */
-    int              m,        /* rows of B and C                                */
-    int              n,        /* cols of B and C                                */
-    const float     *alpha,    /* host pointer                                   */
-    const float     *arf,      /* device pointer, RFP format                    */
-    const float     *B,        /* device pointer, m×n column-major, ldb >= m    */
-    int              ldb,
-    const float     *beta,     /* host pointer                                   */
-    float           *C,        /* device pointer, m×n column-major, ldc >= m    */
-    int              ldc
+    curfpHandle_t handle,
+    curfpOperation_t transr,    /* RFP storage variant: CURFP_OP_N or CURFP_OP_T */
+    curfpFillMode_t uplo,       /* CURFP_FILL_MODE_LOWER or CURFP_FILL_MODE_UPPER */
+    curfpSideMode_t side,       /* CURFP_SIDE_LEFT or CURFP_SIDE_RIGHT            */
+    int m,                      /* rows of B and C                                */
+    int n,                      /* cols of B and C                                */
+    const float *alpha,         /* host pointer                                   */
+    const float *arf,           /* device pointer, RFP format                    */
+    const float *B,             /* device pointer, m×n column-major, ldb >= m    */
+    int ldb, const float *beta, /* host pointer                                   */
+    float *C,                   /* device pointer, m×n column-major, ldc >= m    */
+    int ldc
 );
 
 /* ===========================================================================
@@ -355,110 +343,62 @@ curfpStatus_t curfpSsfmm(
  * curfpDsfrk — Symmetric Rank-K update in RFP format (double precision)
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpDsfrk(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,
-    curfpFillMode_t  uplo,
-    curfpOperation_t trans,
-    int              n,
-    int              k,
-    const double    *alpha,
-    const double    *A,
-    int              lda,
-    const double    *beta,
-    double          *C
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, curfpOperation_t trans,
+    int n, int k, const double *alpha, const double *A, int lda, const double *beta, double *C
 );
 
 /* ---------------------------------------------------------------------------
  * curfpDpftrf — Cholesky factorization in RFP format (double precision)
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpDpftrf(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,
-    curfpFillMode_t  uplo,
-    int              n,
-    double          *A,
-    int             *info
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, double *A, int *info
 );
 
 /* ---------------------------------------------------------------------------
  * curfpDpftrs — Triangular solve using RFP Cholesky factor (double precision)
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpDpftrs(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,
-    curfpFillMode_t  uplo,
-    int              n,
-    int              nrhs,
-    const double    *A,
-    double          *B,
-    int              ldb
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, int nrhs,
+    const double *A, double *B, int ldb
 );
 
 /* ---------------------------------------------------------------------------
  * curfpDstrttf — Copy triangular matrix from full format to RFP (double prec.)
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpDstrttf(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,
-    curfpFillMode_t  uplo,
-    int              n,
-    const double    *A,
-    int              lda,
-    double          *arf
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, const double *A,
+    int lda, double *arf
 );
 
 /* ---------------------------------------------------------------------------
  * curfpDsfmv — Symmetric matrix-vector multiply in RFP format (double prec.)
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpDsfmv(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,
-    curfpFillMode_t  uplo,
-    int              n,
-    const double    *alpha,
-    const double    *arf,
-    const double    *x,
-    int              incx,
-    const double    *beta,
-    double          *y,
-    int              incy
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, const double *alpha,
+    const double *arf, const double *x, int incx, const double *beta, double *y, int incy
 );
 
 /* ---------------------------------------------------------------------------
  * curfpDpftri — Compute inverse of SPD matrix from RFP Cholesky factor (d.p.)
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpDpftri(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,
-    curfpFillMode_t  uplo,
-    int              n,
-    double          *arf
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, double *arf
 );
 
 /* ---------------------------------------------------------------------------
  * curfpDstfttr — Copy triangular matrix from RFP format to full (double prec.)
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpDstfttr(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,
-    curfpFillMode_t  uplo,
-    int              n,
-    const double    *arf,
-    double          *A,
-    int              lda
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, const double *arf,
+    double *A, int lda
 );
 
 /* ---------------------------------------------------------------------------
  * curfpDlansf — Norm of a symmetric matrix in RFP format (double precision)
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpDlansf(
-    curfpHandle_t    handle,
-    curfpNormType_t  norm,
-    curfpOperation_t transr,
-    curfpFillMode_t  uplo,
-    int              n,
-    const double    *arf,
-    double          *result
+    curfpHandle_t handle, curfpNormType_t norm, curfpOperation_t transr, curfpFillMode_t uplo,
+    int n, const double *arf, double *result
 );
 
 /* ---------------------------------------------------------------------------
@@ -466,81 +406,42 @@ curfpStatus_t curfpDlansf(
  *               (double precision).
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpDpfcon(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,
-    curfpFillMode_t  uplo,
-    int              n,
-    const double    *arf,
-    double           anorm,
-    double          *rcond
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, const double *arf,
+    double anorm, double *rcond
 );
 
 /* ---------------------------------------------------------------------------
  * curfpDsfr — Symmetric Rank-1 update in RFP format (double precision)
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpDsfr(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,
-    curfpFillMode_t  uplo,
-    int              n,
-    const double    *alpha,
-    const double    *x,
-    int              incx,
-    double          *arf
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, const double *alpha,
+    const double *x, int incx, double *arf
 );
 
 /* ---------------------------------------------------------------------------
  * curfpDsfr2 — Symmetric Rank-2 update in RFP format (double precision)
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpDsfr2(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,
-    curfpFillMode_t  uplo,
-    int              n,
-    const double    *alpha,
-    const double    *x,
-    int              incx,
-    const double    *y,
-    int              incy,
-    double          *arf
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, const double *alpha,
+    const double *x, int incx, const double *y, int incy, double *arf
 );
 
 /* ---------------------------------------------------------------------------
  * curfpDsfr2k — Symmetric Rank-2K update in RFP format (double precision)
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpDsfr2k(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,
-    curfpFillMode_t  uplo,
-    curfpOperation_t trans,
-    int              n,
-    int              k,
-    const double    *alpha,
-    const double    *A,
-    int              lda,
-    const double    *B,
-    int              ldb,
-    const double    *beta,
-    double          *C
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, curfpOperation_t trans,
+    int n, int k, const double *alpha, const double *A, int lda, const double *B, int ldb,
+    const double *beta, double *C
 );
 
 /* ---------------------------------------------------------------------------
  * curfpDsfmm — Symmetric matrix-matrix multiply in RFP format (double prec.)
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpDsfmm(
-    curfpHandle_t    handle,
-    curfpOperation_t transr,
-    curfpFillMode_t  uplo,
-    curfpSideMode_t  side,
-    int              m,
-    int              n,
-    const double    *alpha,
-    const double    *arf,
-    const double    *B,
-    int              ldb,
-    const double    *beta,
-    double          *C,
-    int              ldc
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, curfpSideMode_t side,
+    int m, int n, const double *alpha, const double *arf, const double *B, int ldb,
+    const double *beta, double *C, int ldc
 );
 
 #ifdef __cplusplus

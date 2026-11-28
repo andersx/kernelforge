@@ -27,10 +27,10 @@
     #include <omp.h>
 #endif
 
-#include "core/kernels/fchl18_kernel.hpp"
 #include "bindings/cpu/fchl18_common.hpp"
-#include "core/representations/fchl18_repr.hpp"
 #include "common/rfp_utils.hpp"
+#include "core/kernels/fchl18_kernel.hpp"
+#include "core/representations/fchl18_repr.hpp"
 
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
@@ -329,8 +329,8 @@ py::array_t<double> kernel_gaussian_full_symm_py(
     const py::list &coords_list, const py::list &z_list, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
-    int fourier_order, bool use_atm,
-    bool use_alchemy, double alchemy_period_width, double alchemy_group_width
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
+    double alchemy_group_width
 ) {
     const int nm = static_cast<int>(coords_list.size());
     if (static_cast<int>(z_list.size()) != nm)
@@ -485,8 +485,8 @@ py::array_t<double> kernel_gaussian_full_symm_rfp_py(
     const py::list &coords_list, const py::list &z_list, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
-    int fourier_order, bool use_atm,
-    bool use_alchemy, double alchemy_period_width, double alchemy_group_width
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
+    double alchemy_group_width
 ) {
     const int nm = static_cast<int>(coords_list.size());
     if (static_cast<int>(z_list.size()) != nm)
@@ -646,8 +646,8 @@ py::tuple kernel_gaussian_full_matvec_py(
     const py::array_t<double> &alpha_F, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
-    int fourier_order, bool use_atm, bool compute_energy,
-    bool use_alchemy, double alchemy_period_width, double alchemy_group_width
+    int fourier_order, bool use_atm, bool compute_energy, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     const int N_A = static_cast<int>(coords_A_list.size());
     const int N_B = static_cast<int>(coords_B_list.size());

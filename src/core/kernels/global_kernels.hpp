@@ -101,8 +101,8 @@ void kernel_gaussian_full_symm_rfp(
 // Compute descriptor-space force coefficients: α̃[m,k] = J[m,d,k]^T · α[m,d]
 // Shapes: dX(N,D,M), alpha(N,D) -> alpha_desc(N,M)
 void kernel_gaussian_compute_alpha_desc(
-    const double *dX,  // (N, D, M) training Jacobians, row-major
-    const double *alpha,    // (N, D) KRR force coefficients, row-major
+    const double *dX,     // (N, D, M) training Jacobians, row-major
+    const double *alpha,  // (N, D) KRR force coefficients, row-major
     std::size_t N, std::size_t D, std::size_t M,
     double *alpha_desc  // (N, M) output descriptor-space coefficients
 );

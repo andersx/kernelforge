@@ -1,5 +1,7 @@
 #include "cuda/kernels/fchl18_kernel.hpp"
 
+#include <cuda_runtime.h>
+
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -7,8 +9,6 @@
 #include <limits>
 #include <stdexcept>
 #include <type_traits>
-
-#include <cuda_runtime.h>
 
 #include "cuda/kernels/fchl18_common.cuh"
 
@@ -29,13 +29,19 @@ void set_fchl18_three_body_weight_mode_impl(int mode) {
     fchl18_three_body_weight_mode_storage() = mode;
 }
 
-int get_fchl18_three_body_weight_mode_impl() { return fchl18_three_body_weight_mode_storage(); }
+int get_fchl18_three_body_weight_mode_impl() {
+    return fchl18_three_body_weight_mode_storage();
+}
 
 }  // namespace
 
-void set_fchl18_three_body_weight_mode(int mode) { set_fchl18_three_body_weight_mode_impl(mode); }
+void set_fchl18_three_body_weight_mode(int mode) {
+    set_fchl18_three_body_weight_mode_impl(mode);
+}
 
-int get_fchl18_three_body_weight_mode() { return get_fchl18_three_body_weight_mode_impl(); }
+int get_fchl18_three_body_weight_mode() {
+    return get_fchl18_three_body_weight_mode_impl();
+}
 
 namespace {
 
@@ -253,19 +259,12 @@ Workspace<T> &workspace() {
 // Atom-major Fourier layout: [neigh][p][m]
 // Makes the (p,m) angular loop contiguous for a fixed neighbour.
 __device__ inline long long fourier_idx(int p, int m, int neigh, int order, int pmax) {
-    return static_cast<long long>(neigh) * pmax * order +
-           static_cast<long long>(p) * order + m;
+    return static_cast<long long>(neigh) * pmax * order + static_cast<long long>(p) * order + m;
 }
 
 template <typename T>
 __device__ void compute_ksi_device(
-    const T *atom_chan,
-    int max_size,
-    int n_neigh,
-    T power,
-    T cut_start,
-    T cut_distance,
-    T *ksi_out
+    const T *atom_chan, int max_size, int n_neigh, T power, T cut_start, T cut_distance, T *ksi_out
 ) {
     for (int k = 0; k < max_size; ++k) {
         ksi_out[k] = Math<T>::zero();
@@ -281,18 +280,8 @@ __device__ void compute_ksi_device(
 
 template <typename T, bool UseAtm>
 __device__ void compute_threebody_fourier_device(
-    const T *atom_chan,
-    int max_size,
-    int n_neigh,
-    T three_body_power,
-    T cut_start,
-    T cut_distance,
-    int order,
-    int pmax,
-    const int *z_to_idx,
-    int three_body_weight_mode,
-    T *cosp,
-    T *sinp
+    const T *atom_chan, int max_size, int n_neigh, T three_body_power, T cut_start, T cut_distance,
+    int order, int pmax, const int *z_to_idx, int three_body_weight_mode, T *cosp, T *sinp
 ) {
     const long long sz = fourier_atom_stride(pmax, order, max_size);
     for (long long t = 0; t < sz; ++t) {
@@ -380,7 +369,14 @@ __device__ void compute_threebody_fourier_device(
             const T r0_ik = static_cast<T>(pair_bond_r0(zi, zk));
             const T r0_jk = static_cast<T>(pair_bond_r0(zj, zk));
             const auto radial = three_body_radial_weight(
-                three_body_weight_mode, dj, dk, di, r0_ij, r0_ik, r0_jk, three_body_power
+                three_body_weight_mode,
+                dj,
+                dk,
+                di,
+                r0_ij,
+                r0_ik,
+                r0_jk,
+                three_body_power
             );
             const T ksi3 = cutj * cutk * cut_jk * atm * radial.w;
             if (ksi3 == Math<T>::zero()) {
@@ -419,14 +415,7 @@ __device__ void compute_threebody_fourier_device(
 // Atom-major Fourier: neighbor i's (p,m) block is contiguous of length pmax*order.
 template <typename T>
 __device__ inline T angular_dot_generic(
-    const T *cos1,
-    const T *sin1,
-    const T *cos2,
-    const T *sin2,
-    int i,
-    int j,
-    int order,
-    int pmax,
+    const T *cos1, const T *sin1, const T *cos2, const T *sin2, int i, int j, int order, int pmax,
     const T *s_prefactor
 ) {
     const long long base1 = static_cast<long long>(i) * pmax * order;
@@ -465,13 +454,7 @@ __device__ inline T angular_dot_order1(
 // cos1/sin1 already point at neighbor-i's Fourier block; cos2/sin2 at neighbor-j.
 template <typename T>
 __device__ inline T angular_dot_order2(
-    const T *cos1,
-    const T *sin1,
-    const T *cos2,
-    const T *sin2,
-    int pmax,
-    T s0,
-    T s1
+    const T *cos1, const T *sin1, const T *cos2, const T *sin2, int pmax, T s0, T s1
 ) {
     T ang0 = Math<T>::zero();
     T ang1 = Math<T>::zero();
@@ -486,20 +469,9 @@ __device__ inline T angular_dot_order2(
 
 template <typename T>
 __device__ T scalar_noalchemy_precomputed(
-    const T *x1_chan,
-    int max_size1,
-    int n1,
-    const T *ksi1,
-    const T *cos1,
-    const T *sin1,
-    const T *x2_chan,
-    int max_size2,
-    int n2,
-    const T *ksi2,
-    const T *cos2,
-    const T *sin2,
-    const HotParams<T> &params,
-    const T *s_prefactor_full
+    const T *x1_chan, int max_size1, int n1, const T *ksi1, const T *cos1, const T *sin1,
+    const T *x2_chan, int max_size2, int n2, const T *ksi2, const T *cos2, const T *sin2,
+    const HotParams<T> &params, const T *s_prefactor_full
 ) {
     const int z1_center = static_cast<int>(x1_chan[1 * max_size1 + 0]);
     const int z2_center = static_cast<int>(x2_chan[1 * max_size2 + 0]);
@@ -571,7 +543,15 @@ __device__ T scalar_noalchemy_precomputed(
                     angular = angular_dot_order2(cos1_i, sin1_i, cos2_j, sin2_j, pmax, s0, s1);
                 } else {
                     angular = angular_dot_generic(
-                        cos1, sin1, cos2, sin2, ii, jj, order, pmax, s_prefactor_full
+                        cos1,
+                        sin1,
+                        cos2,
+                        sin2,
+                        ii,
+                        jj,
+                        order,
+                        pmax,
+                        s_prefactor_full
                     );
                 }
                 aadist += d * (ksi_i * ksi2[jj] * dist_scale + angular * ang_scale);
@@ -592,20 +572,9 @@ __device__ T scalar_noalchemy_precomputed(
 // is the plain per-element dot product against side-1's raw buffers.
 template <typename T>
 __device__ T scalar_alchemy_precomputed(
-    const T *x1_chan,
-    int max_size1,
-    int n1,
-    const T *ksi1,
-    const T *cos1,
-    const T *sin1,
-    const T *x2_chan,
-    int max_size2,
-    int n2,
-    const T *ksi2,
-    const T *cos2_eff,
-    const T *sin2_eff,
-    const HotParams<T> &params,
-    const T *s_prefactor_full
+    const T *x1_chan, int max_size1, int n1, const T *ksi1, const T *cos1, const T *sin1,
+    const T *x2_chan, int max_size2, int n2, const T *ksi2, const T *cos2_eff, const T *sin2_eff,
+    const HotParams<T> &params, const T *s_prefactor_full
 ) {
     const T *pd = params.pd;
     const int emax = params.emax;
@@ -658,7 +627,15 @@ __device__ T scalar_alchemy_precomputed(
                 angular = angular_dot_order2(cos1_i, sin1_i, cos2_j, sin2_j, pmax, s0, s1);
             } else {
                 angular = angular_dot_generic(
-                    cos1, sin1, cos2_eff, sin2_eff, ii, jj, order, pmax, s_prefactor_full
+                    cos1,
+                    sin1,
+                    cos2_eff,
+                    sin2_eff,
+                    ii,
+                    jj,
+                    order,
+                    pmax,
+                    s_prefactor_full
                 );
             }
             aadist += d * (ksi_i * ksi2[jj] * dist_scale + angular * ang_scale);
@@ -669,30 +646,43 @@ __device__ T scalar_alchemy_precomputed(
 
 template <typename T, bool Alch>
 __device__ inline T scalar_dispatch_precomputed(
-    const T *x1_chan,
-    int max_size1,
-    int n1,
-    const T *ksi1,
-    const T *cos1,
-    const T *sin1,
-    const T *x2_chan,
-    int max_size2,
-    int n2,
-    const T *ksi2,
-    const T *cos2,
-    const T *sin2,
-    const HotParams<T> &params,
-    const T *s_prefactor_full
+    const T *x1_chan, int max_size1, int n1, const T *ksi1, const T *cos1, const T *sin1,
+    const T *x2_chan, int max_size2, int n2, const T *ksi2, const T *cos2, const T *sin2,
+    const HotParams<T> &params, const T *s_prefactor_full
 ) {
     if constexpr (Alch) {
         return scalar_alchemy_precomputed(
-            x1_chan, max_size1, n1, ksi1, cos1, sin1, x2_chan, max_size2, n2, ksi2, cos2, sin2,
-            params, s_prefactor_full
+            x1_chan,
+            max_size1,
+            n1,
+            ksi1,
+            cos1,
+            sin1,
+            x2_chan,
+            max_size2,
+            n2,
+            ksi2,
+            cos2,
+            sin2,
+            params,
+            s_prefactor_full
         );
     } else {
         return scalar_noalchemy_precomputed(
-            x1_chan, max_size1, n1, ksi1, cos1, sin1, x2_chan, max_size2, n2, ksi2, cos2, sin2,
-            params, s_prefactor_full
+            x1_chan,
+            max_size1,
+            n1,
+            ksi1,
+            cos1,
+            sin1,
+            x2_chan,
+            max_size2,
+            n2,
+            ksi2,
+            cos2,
+            sin2,
+            params,
+            s_prefactor_full
         );
     }
 }
@@ -764,8 +754,7 @@ __global__ void sort_neighbors_by_z_kernel(
         int insert_at = k;
         while (insert_at > 1 && z_chan[insert_at - 1] > z) {
             for (int channel = 0; channel < 5; ++channel) {
-                dst[channel * max_size + insert_at] =
-                    dst[channel * max_size + insert_at - 1];
+                dst[channel * max_size + insert_at] = dst[channel * max_size + insert_at - 1];
             }
             --insert_at;
         }
@@ -777,14 +766,7 @@ __global__ void sort_neighbors_by_z_kernel(
 
 template <typename T>
 __global__ void precompute_atom_data_kernel(
-    const T *x,
-    const int *n,
-    const int *nn,
-    T *ksi,
-    T *cosp,
-    T *sinp,
-    int nm,
-    int max_size,
+    const T *x, const int *n, const int *nn, T *ksi, T *cosp, T *sinp, int nm, int max_size,
     KernelParams<T> params
 ) {
     const int flat_idx = blockIdx.x * blockDim.x + threadIdx.x;
@@ -852,18 +834,8 @@ __global__ void precompute_atom_data_kernel(
 
 template <typename T, bool Alch>
 __global__ void compute_self_scalars_precomputed_kernel(
-    const T *x,
-    const int *n,
-    const int *nn,
-    const T *ksi,
-    const T *cosp,
-    const T *sinp,
-    const T *cospe,
-    const T *sinpe,
-    T *ss,
-    int nm,
-    int max_size,
-    HotParams<T> params,
+    const T *x, const int *n, const int *nn, const T *ksi, const T *cosp, const T *sinp,
+    const T *cospe, const T *sinpe, T *ss, int nm, int max_size, HotParams<T> params,
     const T *s_prefactor_full
 ) {
     const int flat_idx = blockIdx.x * blockDim.x + threadIdx.x;
@@ -944,29 +916,10 @@ __device__ inline long long rfp_index_upper_N_dev(int n, int i, int j) {
 // Target >=8 warps/SM: minBlocksPerSM=8 forces fewer regs if possible.
 template <typename T, bool Alch>
 __global__ void __launch_bounds__(128, 8) kernel_gaussian_rect_precomputed_kernel(
-    const T *x1,
-    const T *x2,
-    const int *n1,
-    const int *n2,
-    const int *nn1,
-    const int *nn2,
-    const T *ss1,
-    const T *ss2,
-    const T *ksi1,
-    const T *ksi2,
-    const T *cosp1,
-    const T *sinp1,
-    const T *cosp2,
-    const T *sinp2,
-    const T *cosp2e,
-    const T *sinp2e,
-    T *kernel_out,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    HotParams<T> params,
-    const T *s_prefactor_full
+    const T *x1, const T *x2, const int *n1, const int *n2, const int *nn1, const int *nn2,
+    const T *ss1, const T *ss2, const T *ksi1, const T *ksi2, const T *cosp1, const T *sinp1,
+    const T *cosp2, const T *sinp2, const T *cosp2e, const T *sinp2e, T *kernel_out, int nm1,
+    int nm2, int max_size1, int max_size2, HotParams<T> params, const T *s_prefactor_full
 ) {
     const int pair = static_cast<int>(blockIdx.x);
     const int n_pairs = nm1 * nm2;
@@ -1039,30 +992,10 @@ __global__ void __launch_bounds__(128, 8) kernel_gaussian_rect_precomputed_kerne
 // rect kernel — then atomicAdd(E[a], kab * alpha[b]). Avoids forming K.
 template <typename T, bool Alch>
 __global__ void __launch_bounds__(128, 8) kernel_gaussian_rect_matvec_precomputed_kernel(
-    const T *x1,
-    const T *x2,
-    const int *n1,
-    const int *n2,
-    const int *nn1,
-    const int *nn2,
-    const T *ss1,
-    const T *ss2,
-    const T *ksi1,
-    const T *ksi2,
-    const T *cosp1,
-    const T *sinp1,
-    const T *cosp2,
-    const T *sinp2,
-    const T *cosp2e,
-    const T *sinp2e,
-    const T *alpha,
-    T *E_out,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    HotParams<T> params,
-    const T *s_prefactor_full
+    const T *x1, const T *x2, const int *n1, const int *n2, const int *nn1, const int *nn2,
+    const T *ss1, const T *ss2, const T *ksi1, const T *ksi2, const T *cosp1, const T *sinp1,
+    const T *cosp2, const T *sinp2, const T *cosp2e, const T *sinp2e, const T *alpha, T *E_out,
+    int nm1, int nm2, int max_size1, int max_size2, HotParams<T> params, const T *s_prefactor_full
 ) {
     const int pair = static_cast<int>(blockIdx.x);
     const int n_pairs = nm1 * nm2;
@@ -1132,20 +1065,9 @@ __global__ void __launch_bounds__(128, 8) kernel_gaussian_rect_matvec_precompute
 // K[a,b] and K[b,a]. Same precomputed buffers on both sides.
 template <typename T, bool Alch>
 __global__ void __launch_bounds__(128, 8) kernel_gaussian_symm_precomputed_kernel(
-    const T *x,
-    const int *n,
-    const int *nn,
-    const T *ss,
-    const T *ksi,
-    const T *cosp,
-    const T *sinp,
-    const T *cospe,
-    const T *sinpe,
-    T *kernel_out,
-    int nm,
-    int max_size,
-    HotParams<T> params,
-    const T *s_prefactor_full
+    const T *x, const int *n, const int *nn, const T *ss, const T *ksi, const T *cosp,
+    const T *sinp, const T *cospe, const T *sinpe, T *kernel_out, int nm, int max_size,
+    HotParams<T> params, const T *s_prefactor_full
 ) {
     const long long n_upper = static_cast<long long>(nm) * (nm + 1) / 2;
     const int pair = static_cast<int>(blockIdx.x);
@@ -1221,20 +1143,9 @@ __global__ void __launch_bounds__(128, 8) kernel_gaussian_symm_precomputed_kerne
 // One block per upper-triangle pair (a <= b); stores at rfp_index_upper_N(nm, a, b).
 template <typename T, bool Alch>
 __global__ void __launch_bounds__(128, 8) kernel_gaussian_symm_rfp_precomputed_kernel(
-    const T *x,
-    const int *n,
-    const int *nn,
-    const T *ss,
-    const T *ksi,
-    const T *cosp,
-    const T *sinp,
-    const T *cospe,
-    const T *sinpe,
-    T *kernel_rfp_out,
-    int nm,
-    int max_size,
-    HotParams<T> params,
-    const T *s_prefactor_full
+    const T *x, const int *n, const int *nn, const T *ss, const T *ksi, const T *cosp,
+    const T *sinp, const T *cospe, const T *sinpe, T *kernel_rfp_out, int nm, int max_size,
+    HotParams<T> params, const T *s_prefactor_full
 ) {
     const long long n_upper = static_cast<long long>(nm) * (nm + 1) / 2;
     const int pair = static_cast<int>(blockIdx.x);
@@ -1308,15 +1219,8 @@ __global__ void __launch_bounds__(128, 8) kernel_gaussian_symm_rfp_precomputed_k
 // Fourier buffers for one atom set. cosp/sinp are the raw atom-major buffers.
 template <typename T>
 void alchemy_mix_atom_major(
-    const T *cosp,
-    const T *sinp,
-    T *cosp_e,
-    T *sinp_e,
-    const T *pdc,
-    const int *d_n,
-    int nm,
-    int max_size,
-    const KernelParams<T> &params
+    const T *cosp, const T *sinp, T *cosp_e, T *sinp_e, const T *pdc, const int *d_n, int nm,
+    int max_size, const KernelParams<T> &params
 ) {
     const long long fstride = fourier_atom_stride(params.pmax, params.fourier_order, max_size);
     alchemy_mix_fourier(
@@ -1357,32 +1261,11 @@ enum class RectOutMode { Dense, Matvec };
 
 template <typename T>
 void kernel_gaussian_rect_cu_impl(
-    const T *d_x1,
-    const T *d_x2,
-    const int *d_n1,
-    const int *d_n2,
-    const int *d_nn1,
-    const int *d_nn2,
-    T *d_out,
-    const T *d_alpha,
-    RectOutMode mode,
-    T sigma,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    T two_body_scaling,
-    T two_body_width,
-    T two_body_power,
-    T three_body_scaling,
-    T three_body_width,
-    T three_body_power,
-    T cut_start,
-    T cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
+    const T *d_x1, const T *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
+    const int *d_nn2, T *d_out, const T *d_alpha, RectOutMode mode, T sigma, int nm1, int nm2,
+    int max_size1, int max_size2, T two_body_scaling, T two_body_width, T two_body_power,
+    T three_body_scaling, T three_body_width, T three_body_power, T cut_start, T cut_distance,
+    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
     if (fourier_order <= 0 || fourier_order > kMaxFourierOrder) {
@@ -1401,8 +1284,8 @@ void kernel_gaussian_rect_cu_impl(
     }
 
     // Identical query/train tensors (common in benches): share sorted + precomputed side.
-    const bool same_side = (d_x1 == d_x2 && d_n1 == d_n2 && d_nn1 == d_nn2 && nm1 == nm2 &&
-                            max_size1 == max_size2);
+    const bool same_side =
+        (d_x1 == d_x2 && d_n1 == d_n2 && d_nn1 == d_nn2 && nm1 == nm2 && max_size1 == max_size2);
 
     const int tb_mode = get_fchl18_three_body_weight_mode();
     const bool want_train_cache = (mode == RectOutMode::Matvec && !same_side);
@@ -1415,23 +1298,18 @@ void kernel_gaussian_rect_cu_impl(
 
     // Pointer + hyperparam keys first; fingerprint only on candidate hit (jac/hess style).
     const bool train_ptr_hit =
-        want_train_cache && ws.train_valid && ws.train_x_ptr == d_x2 &&
-        ws.train_n_ptr == d_n2 && ws.train_nn_ptr == d_nn2 && ws.train_nm == nm2 &&
-        ws.train_max_size == max_size2 && ws.train_sigma == sigma &&
-        ws.train_two_body_scaling == two_body_scaling &&
-        ws.train_two_body_width == two_body_width &&
-        ws.train_two_body_power == two_body_power &&
+        want_train_cache && ws.train_valid && ws.train_x_ptr == d_x2 && ws.train_n_ptr == d_n2 &&
+        ws.train_nn_ptr == d_nn2 && ws.train_nm == nm2 && ws.train_max_size == max_size2 &&
+        ws.train_sigma == sigma && ws.train_two_body_scaling == two_body_scaling &&
+        ws.train_two_body_width == two_body_width && ws.train_two_body_power == two_body_power &&
         ws.train_three_body_scaling == three_body_scaling &&
         ws.train_three_body_width == three_body_width &&
-        ws.train_three_body_power == three_body_power &&
-        ws.train_cut_start == cut_start && ws.train_cut_distance == cut_distance &&
-        ws.train_fourier_order == fourier_order && ws.train_use_atm == use_atm &&
-        ws.train_use_alchemy == use_alchemy &&
+        ws.train_three_body_power == three_body_power && ws.train_cut_start == cut_start &&
+        ws.train_cut_distance == cut_distance && ws.train_fourier_order == fourier_order &&
+        ws.train_use_atm == use_atm && ws.train_use_alchemy == use_alchemy &&
         ws.train_alchemy_period_width == alchemy_period_width &&
-        ws.train_alchemy_group_width == alchemy_group_width &&
-        ws.train_tb_weight_mode == tb_mode;
-    const unsigned long long x2_fp =
-        train_ptr_hit ? buffer_fingerprint(d_x2, x2_need) : 0ULL;
+        ws.train_alchemy_group_width == alchemy_group_width && ws.train_tb_weight_mode == tb_mode;
+    const unsigned long long x2_fp = train_ptr_hit ? buffer_fingerprint(d_x2, x2_need) : 0ULL;
     bool train_hit = train_ptr_hit && x2_fp == ws.train_x_fp;
     const int grid_ss1 = static_cast<int>((ss1_need + block_ss - 1) / block_ss);
     const int grid_ss2 = static_cast<int>((ss2_need + block_ss - 1) / block_ss);
@@ -1443,7 +1321,12 @@ void kernel_gaussian_rect_cu_impl(
     if (!use_alchemy) {
         ensure_capacity(&ws.x1_sorted, &ws.x1_sorted_cap, x1_need);
         sort_neighbors_by_z_kernel<<<grid_ss1, block_ss>>>(
-            d_x1, d_n1, d_nn1, ws.x1_sorted, nm1, max_size1
+            d_x1,
+            d_n1,
+            d_nn1,
+            ws.x1_sorted,
+            nm1,
+            max_size1
         );
         CUDA_CHECK(cudaGetLastError());
         x1_use = ws.x1_sorted;
@@ -1454,14 +1337,24 @@ void kernel_gaussian_rect_cu_impl(
             } else if (want_train_cache) {
                 ensure_capacity(&ws.train_x_sorted, &ws.train_x_sorted_cap, x2_need);
                 sort_neighbors_by_z_kernel<<<grid_ss2, block_ss>>>(
-                    d_x2, d_n2, d_nn2, ws.train_x_sorted, nm2, max_size2
+                    d_x2,
+                    d_n2,
+                    d_nn2,
+                    ws.train_x_sorted,
+                    nm2,
+                    max_size2
                 );
                 CUDA_CHECK(cudaGetLastError());
                 x2_use = ws.train_x_sorted;
             } else {
                 ensure_capacity(&ws.x2_sorted, &ws.x2_sorted_cap, x2_need);
                 sort_neighbors_by_z_kernel<<<grid_ss2, block_ss>>>(
-                    d_x2, d_n2, d_nn2, ws.x2_sorted, nm2, max_size2
+                    d_x2,
+                    d_n2,
+                    d_nn2,
+                    ws.x2_sorted,
+                    nm2,
+                    max_size2
                 );
                 CUDA_CHECK(cudaGetLastError());
                 x2_use = ws.x2_sorted;
@@ -1471,13 +1364,16 @@ void kernel_gaussian_rect_cu_impl(
         x2_use = x1_use;
     }
 
-    mark_elements_kernel<<<grid_ss1, block_ss>>>(
-        x1_use, d_n1, d_nn1, nm1, max_size1, ws.z_present
-    );
+    mark_elements_kernel<<<grid_ss1, block_ss>>>(x1_use, d_n1, d_nn1, nm1, max_size1, ws.z_present);
     CUDA_CHECK(cudaGetLastError());
     if (!same_side) {
         mark_elements_kernel<<<grid_ss2, block_ss>>>(
-            x2_use, d_n2, d_nn2, nm2, max_size2, ws.z_present
+            x2_use,
+            d_n2,
+            d_nn2,
+            nm2,
+            max_size2,
+            ws.z_present
         );
         CUDA_CHECK(cudaGetLastError());
     }
@@ -1532,10 +1428,8 @@ void kernel_gaussian_rect_cu_impl(
 
     const size_t ksi1_need = ss1_need * static_cast<size_t>(max_size1);
     const size_t ksi2_need = ss2_need * static_cast<size_t>(max_size2);
-    const size_t f1_need =
-        ss1_need * static_cast<size_t>(params.pmax) * fourier_order * max_size1;
-    const size_t f2_need =
-        ss2_need * static_cast<size_t>(params.pmax) * fourier_order * max_size2;
+    const size_t f1_need = ss1_need * static_cast<size_t>(params.pmax) * fourier_order * max_size1;
+    const size_t f2_need = ss2_need * static_cast<size_t>(params.pmax) * fourier_order * max_size2;
 
     ensure_capacity(&ws.ss1, &ws.ss1_cap, ss1_need);
     ensure_capacity(&ws.ksi1, &ws.ksi1_cap, ksi1_need);
@@ -1569,12 +1463,28 @@ void kernel_gaussian_rect_cu_impl(
     }
 
     precompute_atom_data_kernel<<<grid_ss1, block_ss>>>(
-        x1_use, d_n1, d_nn1, ws.ksi1, ws.cosp1, ws.sinp1, nm1, max_size1, params
+        x1_use,
+        d_n1,
+        d_nn1,
+        ws.ksi1,
+        ws.cosp1,
+        ws.sinp1,
+        nm1,
+        max_size1,
+        params
     );
     CUDA_CHECK(cudaGetLastError());
     if (!same_side && !train_hit) {
         precompute_atom_data_kernel<<<grid_ss2, block_ss>>>(
-            x2_use, d_n2, d_nn2, ksi2, cosp2, sinp2, nm2, max_size2, params
+            x2_use,
+            d_n2,
+            d_nn2,
+            ksi2,
+            cosp2,
+            sinp2,
+            nm2,
+            max_size2,
+            params
         );
         CUDA_CHECK(cudaGetLastError());
     }
@@ -1594,7 +1504,15 @@ void kernel_gaussian_rect_cu_impl(
         ensure_capacity(&ws.cosp1e, &ws.cosp1e_cap, f1_need);
         ensure_capacity(&ws.sinp1e, &ws.sinp1e_cap, f1_need);
         alchemy_mix_atom_major(
-            ws.cosp1, ws.sinp1, ws.cosp1e, ws.sinp1e, pdc, d_n1, nm1, max_size1, params
+            ws.cosp1,
+            ws.sinp1,
+            ws.cosp1e,
+            ws.sinp1e,
+            pdc,
+            d_n1,
+            nm1,
+            max_size1,
+            params
         );
         cosp1e = ws.cosp1e;
         sinp1e = ws.sinp1e;
@@ -1614,7 +1532,15 @@ void kernel_gaussian_rect_cu_impl(
             }
             if (!train_hit) {
                 alchemy_mix_atom_major(
-                    cosp2, sinp2, cosp2e, sinp2e, pdc, d_n2, nm2, max_size2, params
+                    cosp2,
+                    sinp2,
+                    cosp2e,
+                    sinp2e,
+                    pdc,
+                    d_n2,
+                    nm2,
+                    max_size2,
+                    params
                 );
             }
         }
@@ -1765,26 +1691,10 @@ enum class SymmOutMode { Dense, Rfp };
 
 template <typename T>
 void kernel_gaussian_symm_cu_impl(
-    const T *d_x,
-    const int *d_n,
-    const int *d_nn,
-    T *d_kernel_out,
-    T sigma,
-    int nm,
-    int max_size,
-    T two_body_scaling,
-    T two_body_width,
-    T two_body_power,
-    T three_body_scaling,
-    T three_body_width,
-    T three_body_power,
-    T cut_start,
-    T cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width,
+    const T *d_x, const int *d_n, const int *d_nn, T *d_kernel_out, T sigma, int nm, int max_size,
+    T two_body_scaling, T two_body_width, T two_body_power, T three_body_scaling,
+    T three_body_width, T three_body_power, T cut_start, T cut_distance, int fourier_order,
+    bool use_atm, bool use_alchemy, double alchemy_period_width, double alchemy_group_width,
     SymmOutMode out_mode
 ) {
     if (fourier_order <= 0 || fourier_order > kMaxFourierOrder) {
@@ -1811,7 +1721,12 @@ void kernel_gaussian_symm_cu_impl(
     if (!use_alchemy) {
         ensure_capacity(&ws.x1_sorted, &ws.x1_sorted_cap, x_need);
         sort_neighbors_by_z_kernel<<<grid_ss, block_ss>>>(
-            d_x, d_n, d_nn, ws.x1_sorted, nm, max_size
+            d_x,
+            d_n,
+            d_nn,
+            ws.x1_sorted,
+            nm,
+            max_size
         );
         CUDA_CHECK(cudaGetLastError());
         x_use = ws.x1_sorted;
@@ -1842,9 +1757,9 @@ void kernel_gaussian_symm_cu_impl(
     params.pmax = build_element_map_from_flags(h_z_present, params.z_to_idx);
 
     if (params.pmax == 0) {
-        const size_t n_out =
-            (out_mode == SymmOutMode::Rfp) ? static_cast<size_t>(n_upper)
-                                           : static_cast<size_t>(nm) * static_cast<size_t>(nm);
+        const size_t n_out = (out_mode == SymmOutMode::Rfp)
+                                 ? static_cast<size_t>(n_upper)
+                                 : static_cast<size_t>(nm) * static_cast<size_t>(nm);
         CUDA_CHECK(cudaMemset(d_kernel_out, 0, n_out * sizeof(T)));
         return;
     }
@@ -1861,8 +1776,7 @@ void kernel_gaussian_symm_cu_impl(
     }
 
     const size_t ksi_need = ss_need * static_cast<size_t>(max_size);
-    const size_t f_need =
-        ss_need * static_cast<size_t>(params.pmax) * fourier_order * max_size;
+    const size_t f_need = ss_need * static_cast<size_t>(params.pmax) * fourier_order * max_size;
 
     ensure_capacity(&ws.ss1, &ws.ss1_cap, ss_need);
     ensure_capacity(&ws.ksi1, &ws.ksi1_cap, ksi_need);
@@ -1870,7 +1784,15 @@ void kernel_gaussian_symm_cu_impl(
     ensure_capacity(&ws.sinp1, &ws.sinp1_cap, f_need);
 
     precompute_atom_data_kernel<<<grid_ss, block_ss>>>(
-        x_use, d_n, d_nn, ws.ksi1, ws.cosp1, ws.sinp1, nm, max_size, params
+        x_use,
+        d_n,
+        d_nn,
+        ws.ksi1,
+        ws.cosp1,
+        ws.sinp1,
+        nm,
+        max_size,
+        params
     );
     CUDA_CHECK(cudaGetLastError());
 
@@ -1886,7 +1808,15 @@ void kernel_gaussian_symm_cu_impl(
         ensure_capacity(&ws.cosp1e, &ws.cosp1e_cap, f_need);
         ensure_capacity(&ws.sinp1e, &ws.sinp1e_cap, f_need);
         alchemy_mix_atom_major(
-            ws.cosp1, ws.sinp1, ws.cosp1e, ws.sinp1e, pdc, d_n, nm, max_size, params
+            ws.cosp1,
+            ws.sinp1,
+            ws.cosp1e,
+            ws.sinp1e,
+            pdc,
+            d_n,
+            nm,
+            max_size,
+            params
         );
         cospe = ws.cosp1e;
         sinpe = ws.sinp1e;
@@ -1968,31 +1898,12 @@ void kernel_gaussian_symm_cu_impl(
 }  // namespace
 
 void kernel_gaussian_rect_cu(
-    const float *d_x1,
-    const float *d_x2,
-    const int *d_n1,
-    const int *d_n2,
-    const int *d_nn1,
-    const int *d_nn2,
-    float *d_kernel_out,
-    float sigma,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    float two_body_scaling,
-    float two_body_width,
-    float two_body_power,
-    float three_body_scaling,
-    float three_body_width,
-    float three_body_power,
-    float cut_start,
-    float cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    const float *d_x1, const float *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
+    const int *d_nn2, float *d_kernel_out, float sigma, int nm1, int nm2, int max_size1,
+    int max_size2, float two_body_scaling, float two_body_width, float two_body_power,
+    float three_body_scaling, float three_body_width, float three_body_power, float cut_start,
+    float cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     kernel_gaussian_rect_cu_impl(
         d_x1,
@@ -2026,31 +1937,12 @@ void kernel_gaussian_rect_cu(
 }
 
 void kernel_gaussian_rect_cu(
-    const double *d_x1,
-    const double *d_x2,
-    const int *d_n1,
-    const int *d_n2,
-    const int *d_nn1,
-    const int *d_nn2,
-    double *d_kernel_out,
-    double sigma,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    const double *d_x1, const double *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
+    const int *d_nn2, double *d_kernel_out, double sigma, int nm1, int nm2, int max_size1,
+    int max_size2, double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     kernel_gaussian_rect_cu_impl(
         d_x1,
@@ -2084,32 +1976,12 @@ void kernel_gaussian_rect_cu(
 }
 
 void kernel_gaussian_rect_matvec_cu(
-    const float *d_x1,
-    const float *d_x2,
-    const int *d_n1,
-    const int *d_n2,
-    const int *d_nn1,
-    const int *d_nn2,
-    const float *d_alpha,
-    float *d_E_out,
-    float sigma,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    float two_body_scaling,
-    float two_body_width,
-    float two_body_power,
-    float three_body_scaling,
-    float three_body_width,
-    float three_body_power,
-    float cut_start,
-    float cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    const float *d_x1, const float *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
+    const int *d_nn2, const float *d_alpha, float *d_E_out, float sigma, int nm1, int nm2,
+    int max_size1, int max_size2, float two_body_scaling, float two_body_width,
+    float two_body_power, float three_body_scaling, float three_body_width, float three_body_power,
+    float cut_start, float cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     kernel_gaussian_rect_cu_impl(
         d_x1,
@@ -2143,32 +2015,12 @@ void kernel_gaussian_rect_matvec_cu(
 }
 
 void kernel_gaussian_rect_matvec_cu(
-    const double *d_x1,
-    const double *d_x2,
-    const int *d_n1,
-    const int *d_n2,
-    const int *d_nn1,
-    const int *d_nn2,
-    const double *d_alpha,
-    double *d_E_out,
-    double sigma,
-    int nm1,
-    int nm2,
-    int max_size1,
-    int max_size2,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    const double *d_x1, const double *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
+    const int *d_nn2, const double *d_alpha, double *d_E_out, double sigma, int nm1, int nm2,
+    int max_size1, int max_size2, double two_body_scaling, double two_body_width,
+    double two_body_power, double three_body_scaling, double three_body_width,
+    double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
+    bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
     kernel_gaussian_rect_cu_impl(
         d_x1,
@@ -2202,26 +2054,11 @@ void kernel_gaussian_rect_matvec_cu(
 }
 
 void kernel_gaussian_symm_cu(
-    const float *d_x,
-    const int *d_n,
-    const int *d_nn,
-    float *d_kernel_out,
-    float sigma,
-    int nm,
-    int max_size,
-    float two_body_scaling,
-    float two_body_width,
-    float two_body_power,
-    float three_body_scaling,
-    float three_body_width,
-    float three_body_power,
-    float cut_start,
-    float cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    const float *d_x, const int *d_n, const int *d_nn, float *d_kernel_out, float sigma, int nm,
+    int max_size, float two_body_scaling, float two_body_width, float two_body_power,
+    float three_body_scaling, float three_body_width, float three_body_power, float cut_start,
+    float cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     kernel_gaussian_symm_cu_impl(
         d_x,
@@ -2249,26 +2086,11 @@ void kernel_gaussian_symm_cu(
 }
 
 void kernel_gaussian_symm_cu(
-    const double *d_x,
-    const int *d_n,
-    const int *d_nn,
-    double *d_kernel_out,
-    double sigma,
-    int nm,
-    int max_size,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    const double *d_x, const int *d_n, const int *d_nn, double *d_kernel_out, double sigma, int nm,
+    int max_size, double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     kernel_gaussian_symm_cu_impl(
         d_x,
@@ -2296,26 +2118,11 @@ void kernel_gaussian_symm_cu(
 }
 
 void kernel_gaussian_symm_rfp_cu(
-    const float *d_x,
-    const int *d_n,
-    const int *d_nn,
-    float *d_kernel_rfp_out,
-    float sigma,
-    int nm,
-    int max_size,
-    float two_body_scaling,
-    float two_body_width,
-    float two_body_power,
-    float three_body_scaling,
-    float three_body_width,
-    float three_body_power,
-    float cut_start,
-    float cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    const float *d_x, const int *d_n, const int *d_nn, float *d_kernel_rfp_out, float sigma, int nm,
+    int max_size, float two_body_scaling, float two_body_width, float two_body_power,
+    float three_body_scaling, float three_body_width, float three_body_power, float cut_start,
+    float cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     kernel_gaussian_symm_cu_impl(
         d_x,
@@ -2343,26 +2150,11 @@ void kernel_gaussian_symm_rfp_cu(
 }
 
 void kernel_gaussian_symm_rfp_cu(
-    const double *d_x,
-    const int *d_n,
-    const int *d_nn,
-    double *d_kernel_rfp_out,
-    double sigma,
-    int nm,
-    int max_size,
-    double two_body_scaling,
-    double two_body_width,
-    double two_body_power,
-    double three_body_scaling,
-    double three_body_width,
-    double three_body_power,
-    double cut_start,
-    double cut_distance,
-    int fourier_order,
-    bool use_atm,
-    bool use_alchemy,
-    double alchemy_period_width,
-    double alchemy_group_width
+    const double *d_x, const int *d_n, const int *d_nn, double *d_kernel_rfp_out, double sigma,
+    int nm, int max_size, double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
     kernel_gaussian_symm_cu_impl(
         d_x,

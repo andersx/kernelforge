@@ -160,9 +160,7 @@ inline double periodic_table_overlap(
     period_group(zb, pb, gb);
     const double dp = static_cast<double>(pa - pb);
     const double dg = static_cast<double>(ga - gb);
-    return std::exp(
-        -(dp * dp) / (4.0 * r_width * r_width) - (dg * dg) / (4.0 * c_width * c_width)
-    );
+    return std::exp(-(dp * dp) / (4.0 * r_width * r_width) - (dg * dg) / (4.0 * c_width * c_width));
 }
 
 // Dense pd matrix, row-major, size emax*emax, 0-based Z-1 indexing (Z=1 → row 0).
@@ -176,9 +174,8 @@ inline std::vector<double> build_periodic_table_pd(
     std::vector<double> pd(static_cast<std::size_t>(emax) * emax, 0.0);
     for (int i = 0; i < emax; ++i) {
         for (int j = 0; j < emax; ++j) {
-            pd[static_cast<std::size_t>(i) * emax + j] = periodic_table_overlap(
-                i + 1, j + 1, alchemy_period_width, alchemy_group_width
-            );
+            pd[static_cast<std::size_t>(i) * emax + j] =
+                periodic_table_overlap(i + 1, j + 1, alchemy_period_width, alchemy_group_width);
         }
     }
     return pd;

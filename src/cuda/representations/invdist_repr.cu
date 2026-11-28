@@ -53,9 +53,8 @@ __device__ static void pair_to_ij(int p, int n_atoms, int &ii, int &jj) {
 // ---------------------------------------------------------------------------
 __global__ void invdist_kernel(
     const float *__restrict__ coords,  // (nm, n_atoms, 3)
-    int nm,
-    int n_atoms,
-    int M,   // n_atoms*(n_atoms-1)/2
+    int nm, int n_atoms,
+    int M,  // n_atoms*(n_atoms-1)/2
     float eps2,
     float *__restrict__ X  // (nm, M)
 ) {
@@ -91,13 +90,12 @@ __global__ void invdist_kernel(
 // ---------------------------------------------------------------------------
 __global__ void invdist_jacobian_kernel(
     const float *__restrict__ coords,  // (nm, n_atoms, 3)
-    int nm,
-    int n_atoms,
-    int M,   // n_atoms*(n_atoms-1)/2
-    int D,   // 3*n_atoms
+    int nm, int n_atoms,
+    int M,  // n_atoms*(n_atoms-1)/2
+    int D,  // 3*n_atoms
     float eps2,
-    float *__restrict__ X,   // (nm, M)
-    float *__restrict__ dX   // (nm, D, M)
+    float *__restrict__ X,  // (nm, M)
+    float *__restrict__ dX  // (nm, D, M)
 ) {
     int m = blockIdx.x;
     if (m >= nm) return;
@@ -143,9 +141,7 @@ __global__ void invdist_jacobian_kernel(
 // Host drivers
 // ---------------------------------------------------------------------------
 
-torch::Tensor inverse_distance_upper_cuda(
-    const torch::Tensor &coords, int n_atoms, float eps
-) {
+torch::Tensor inverse_distance_upper_cuda(const torch::Tensor &coords, int n_atoms, float eps) {
     TORCH_CHECK(coords.is_cuda(), "coords must be a CUDA tensor");
     TORCH_CHECK(coords.dtype() == torch::kFloat32, "coords must be float32");
     TORCH_CHECK(
@@ -161,7 +157,12 @@ torch::Tensor inverse_distance_upper_cuda(
     torch::Tensor X = torch::zeros({nm, M}, opts);
 
     invdist_kernel<<<nm, BLOCK_SZ>>>(
-        coords.data_ptr<float>(), nm, n_atoms, M, eps * eps, X.data_ptr<float>()
+        coords.data_ptr<float>(),
+        nm,
+        n_atoms,
+        M,
+        eps * eps,
+        X.data_ptr<float>()
     );
     TORCH_CHECK(cudaGetLastError() == cudaSuccess, "invdist_kernel launch failed");
 

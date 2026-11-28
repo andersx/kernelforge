@@ -6,6 +6,10 @@
 // cuda_fchl18_jacobian.cu (dK/dR_A). Only small inline/template helpers live
 // here; __global__ entry points stay in their translation unit.
 
+#include "core/kernels/fchl18_alchemy.hpp"
+
+#include <cuda_runtime.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -13,20 +17,21 @@
 #include <cstring>
 #include <vector>
 
-#include <cuda_runtime.h>
-
-#include "core/kernels/fchl18_alchemy.hpp"
-
 #ifndef CUDA_CHECK
-#define CUDA_CHECK(call)                                                                  \
-    do {                                                                                  \
-        cudaError_t _e = (call);                                                          \
-        if (_e != cudaSuccess) {                                                          \
-            fprintf(stderr, "CUDA error at %s:%d - %s\n", __FILE__, __LINE__,             \
-                    cudaGetErrorString(_e));                                              \
-            std::abort();                                                                 \
-        }                                                                                 \
-    } while (0)
+    #define CUDA_CHECK(call)                      \
+        do {                                      \
+            cudaError_t _e = (call);              \
+            if (_e != cudaSuccess) {              \
+                fprintf(                          \
+                    stderr,                       \
+                    "CUDA error at %s:%d - %s\n", \
+                    __FILE__,                     \
+                    __LINE__,                     \
+                    cudaGetErrorString(_e)        \
+                );                                \
+                std::abort();                     \
+            }                                     \
+        } while (0)
 #endif
 
 namespace kf::cuda {
@@ -153,14 +158,7 @@ struct ThreeBodyRadial {
 
 template <typename T>
 __device__ inline ThreeBodyRadial<T> three_body_radial_weight(
-    int mode,
-    T dj,
-    T dk,
-    T di,
-    T r0_ij,
-    T r0_ik,
-    T r0_jk,
-    T power_or_alpha
+    int mode, T dj, T dk, T di, T r0_ij, T r0_ik, T r0_jk, T power_or_alpha
 ) {
     ThreeBodyRadial<T> out;
     const T one = Math<T>::one();
@@ -322,20 +320,23 @@ inline unsigned long long buffer_fingerprint(const T *d_ptr, size_t n_elem) {
     constexpr int kThreads = 256;
     constexpr int kMaxBlocks = 128;
     const int blocks = static_cast<int>(std::min(
-        static_cast<size_t>(kMaxBlocks), (n_elem + static_cast<size_t>(kThreads) - 1) /
-                                             static_cast<size_t>(kThreads)
+        static_cast<size_t>(kMaxBlocks),
+        (n_elem + static_cast<size_t>(kThreads) - 1) / static_cast<size_t>(kThreads)
     ));
     // Durable scratch for partials (one ull per block); sized for kMaxBlocks.
     static unsigned long long *d_partials = nullptr;
     if (d_partials == nullptr) {
-        CUDA_CHECK(cudaMalloc(&d_partials, static_cast<size_t>(kMaxBlocks) * sizeof(unsigned long long)));
+        CUDA_CHECK(
+            cudaMalloc(&d_partials, static_cast<size_t>(kMaxBlocks) * sizeof(unsigned long long))
+        );
     }
-    buffer_fingerprint_partial_kernel<T>
-        <<<blocks, kThreads>>>(d_ptr, n_elem, d_partials);
+    buffer_fingerprint_partial_kernel<T><<<blocks, kThreads>>>(d_ptr, n_elem, d_partials);
     CUDA_CHECK(cudaGetLastError());
     unsigned long long host[kMaxBlocks];
     CUDA_CHECK(cudaMemcpy(
-        host, d_partials, static_cast<size_t>(blocks) * sizeof(unsigned long long),
+        host,
+        d_partials,
+        static_cast<size_t>(blocks) * sizeof(unsigned long long),
         cudaMemcpyDeviceToHost
     ));
     unsigned long long fp = static_cast<unsigned long long>(n_elem);
@@ -351,7 +352,8 @@ inline unsigned long long buffer_fingerprint(const T *d_ptr, size_t n_elem) {
 // The scalar product with alchemy is
 //   s_ij = pd(Zc_i, Zc_j) * [ 1 + sum_{p,q} pd(Z_p, Z_q) G(r_p - r_q)
 //                                 * ( ksi_p ksi_q d_scale + a_scale * sum_m s_m
-//                                     sum_{e1,e2} pd(Z_e1, Z_e2) (c_p[e1] c_q[e2] + s_p[e1] s_q[e2]) ) ]
+//                                     sum_{e1,e2} pd(Z_e1, Z_e2) (c_p[e1] c_q[e2] + s_p[e1]
+//                                     s_q[e2]) ) ]
 // The element-channel mixing is linear and acts on one side only:
 //   F_eff[e1] = sum_e2 PD[e1, e2] F[e2]    (PD symmetric, compact pmax x pmax)
 // so the kernels keep the plain per-element dot product and are handed
@@ -421,7 +423,9 @@ inline const T *alchemy_upload_pdc(const int *z_to_idx, int pmax) {
     for (int p1 = 0; p1 < pmax; ++p1) {
         for (int p2 = 0; p2 < pmax; ++p2) {
             pdc[static_cast<size_t>(p1) * pmax + p2] = static_cast<T>(kf::fchl18::pd_lookup(
-                t.h_pd.data(), emax, idx_to_z[static_cast<size_t>(p1)],
+                t.h_pd.data(),
+                emax,
+                idx_to_z[static_cast<size_t>(p1)],
                 idx_to_z[static_cast<size_t>(p2)]
             ));
         }
@@ -440,21 +444,9 @@ inline const T *alchemy_upload_pdc(const int *z_to_idx, int pmax) {
 // atom-major layout [neigh][p][m] (n_outer = max_size).
 template <typename T>
 __global__ void alchemy_mix_fourier_kernel(
-    const T *in,
-    T *out,
-    const T *pdc,
-    const int *n,
-    int nm,
-    int max_size,
-    int pmax,
-    long long atom_stride,
-    int n_outer,
-    long long outer_stride,
-    long long n_inner_base,
-    int scale_by_na3,
-    int pstride_is_inner,
-    long long pstride_fixed,
-    long long n_inner_cap
+    const T *in, T *out, const T *pdc, const int *n, int nm, int max_size, int pmax,
+    long long atom_stride, int n_outer, long long outer_stride, long long n_inner_base,
+    int scale_by_na3, int pstride_is_inner, long long pstride_fixed, long long n_inner_cap
 ) {
     const long long per_atom = static_cast<long long>(n_outer) * n_inner_cap;
     const long long total = static_cast<long long>(nm) * max_size * per_atom;
@@ -492,20 +484,9 @@ __global__ void alchemy_mix_fourier_kernel(
 // Launch helper for alchemy_mix_fourier_kernel.
 template <typename T>
 inline void alchemy_mix_fourier(
-    const T *in,
-    T *out,
-    const T *pdc,
-    const int *n,
-    int nm,
-    int max_size,
-    int pmax,
-    long long atom_stride,
-    int n_outer,
-    long long outer_stride,
-    long long n_inner_base,
-    bool scale_by_na3,
-    bool pstride_is_inner,
-    long long pstride_fixed
+    const T *in, T *out, const T *pdc, const int *n, int nm, int max_size, int pmax,
+    long long atom_stride, int n_outer, long long outer_stride, long long n_inner_base,
+    bool scale_by_na3, bool pstride_is_inner, long long pstride_fixed
 ) {
     // Capacity of n_inner over atoms: na3 <= 3*max_size.
     const long long n_inner_cap = n_inner_base * (scale_by_na3 ? 3LL * max_size : 1LL);

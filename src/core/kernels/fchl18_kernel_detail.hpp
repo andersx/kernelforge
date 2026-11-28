@@ -3,9 +3,13 @@
 // (fchl18_scalar.cpp, fchl18_gradient.cpp, fchl18_hessian.cpp).
 // Not part of the public interface: include core/kernels/fchl18_kernel.hpp instead.
 
-#include "core/kernels/fchl18_alchemy.hpp"
-#include "core/representations/fchl18_repr.hpp"
 #include "common/rfp_utils.hpp"
+#include "core/kernels/fchl18_alchemy.hpp"
+#include "core/kernels/fchl18_kernel.hpp"
+#include "core/representations/fchl18_repr.hpp"
+
+#include <omp.h>
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -16,9 +20,6 @@
 #include <cstring>
 #include <stdexcept>
 #include <vector>
-#include <omp.h>
-
-#include "core/kernels/fchl18_kernel.hpp"
 
 namespace kf::fchl18 {
 
@@ -187,14 +188,13 @@ inline double scalar_noalchemy_and_grad_full(
     const double *dsin1, const double *x2_chan, int max_size2, int n2, const double *ksi2,
     const double *cos2, const double *sin2, double d_width, int order, int pmax,
     const double *s_prefactor, double distance_scale, double angular_scale, int n_atoms_A,
-    std::vector<double> &ds_dR, bool use_alchemy = false, const double *pd = nullptr,
-    int emax = 0, const int *idx_to_z = nullptr
+    std::vector<double> &ds_dR, bool use_alchemy = false, const double *pd = nullptr, int emax = 0,
+    const int *idx_to_z = nullptr
 ) {
     // No-alchemy: centrals must match. Alchemy: scale by pd(Zc1,Zc2) (R-independent).
     const int Z1 = static_cast<int>(x1_chan[1 * max_size1 + 0]);
     const int Z2 = static_cast<int>(x2_chan[1 * max_size2 + 0]);
-    const double pd_central =
-        use_alchemy ? pd_lookup(pd, emax, Z1, Z2) : (Z1 == Z2 ? 1.0 : 0.0);
+    const double pd_central = use_alchemy ? pd_lookup(pd, emax, Z1, Z2) : (Z1 == Z2 ? 1.0 : 0.0);
     if (pd_central == 0.0) {
         ds_dR.assign(static_cast<std::size_t>(n_atoms_A) * 3, 0.0);
         return 0.0;
@@ -220,8 +220,7 @@ inline double scalar_noalchemy_and_grad_full(
 
         for (int j = 1; j < n2; ++j) {
             const int Zj = static_cast<int>(x2_chan[1 * max_size2 + j]);
-            const double pd_ij =
-                use_alchemy ? pd_lookup(pd, emax, Zi, Zj) : (Zi == Zj ? 1.0 : 0.0);
+            const double pd_ij = use_alchemy ? pd_lookup(pd, emax, Zi, Zj) : (Zi == Zj ? 1.0 : 0.0);
             if (pd_ij == 0.0) continue;
 
             const double rj = x2_chan[j];
@@ -254,7 +253,8 @@ inline double scalar_noalchemy_and_grad_full(
                             const double pd_pp = pd_lookup(pd, emax, Zp1, idx_to_z[p2]);
                             if (pd_pp == 0.0) continue;
                             const std::size_t base2 = static_cast<std::size_t>(p2) * ord * ms2 + j;
-                            angular += (c1 * cos2[base2] + s1v * sin2[base2]) * pd_pp * s_prefactor[0];
+                            angular +=
+                                (c1 * cos2[base2] + s1v * sin2[base2]) * pd_pp * s_prefactor[0];
                         }
                     }
                 }
@@ -327,8 +327,8 @@ inline double scalar_noalchemy_and_grad_full(
     #pragma omp simd
 #endif
                         for (std::size_t amu = 0; amu < na3; ++amu) {
-                            ds_dR[amu] += G_ang * sp0 *
-                                          (dcos1[fi0 + amu] * c2_0 + dsin1[fi0 + amu] * s2_0);
+                            ds_dR[amu] +=
+                                G_ang * sp0 * (dcos1[fi0 + amu] * c2_0 + dsin1[fi0 + amu] * s2_0);
                         }
                     }
                 } else {
@@ -387,8 +387,8 @@ inline double scalar_noalchemy_and_grad_full(
                                 const double c2 = cos2[i2] * pd_pp;
                                 const double s2 = sin2[i2] * pd_pp;
                                 for (std::size_t amu = 0; amu < na3; ++amu) {
-                                    ds_dR[amu] += G_ang * spf *
-                                                  (dcos1[fi + amu] * c2 + dsin1[fi + amu] * s2);
+                                    ds_dR[amu] +=
+                                        G_ang * spf * (dcos1[fi + amu] * c2 + dsin1[fi + amu] * s2);
                                 }
                             }
                         }
@@ -412,8 +412,8 @@ GradBSide build_grad_b_side(
     std::vector<int> z_to_idx, int pmax, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
-    int fourier_order, bool use_atm, bool use_alchemy = false,
-    double alchemy_period_width = 1.6, double alchemy_group_width = 1.6
+    int fourier_order, bool use_atm, bool use_alchemy = false, double alchemy_period_width = 1.6,
+    double alchemy_group_width = 1.6
 );
 
 int build_element_map_zlists_and_repr(

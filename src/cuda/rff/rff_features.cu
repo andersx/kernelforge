@@ -1,15 +1,15 @@
 // cuda_rff_features.cu — CUDA Random Fourier Features for global descriptors (FP32)
 
+#include "cuda/curfp/curfp.h"
 #include "cuda/rff/rff_features.hpp"
 
-#include <cublas_v2.h>
 #include <cuda_runtime.h>
 
 #include <cmath>
 #include <cstdio>
 #include <vector>
 
-#include "cuda/curfp/curfp.h"
+#include <cublas_v2.h>
 
 namespace kf::cuda::rff {
 
@@ -19,22 +19,22 @@ namespace {
 // memory, more kernel launches.  1024 gives a 4x reduction at D=4096.
 static constexpr int D_TILE_DEFAULT = 1024;
 
-#define CUDA_CHECK(call)                                                                            \
-    do {                                                                                            \
-        cudaError_t _err = (call);                                                                  \
-        TORCH_CHECK(_err == cudaSuccess, "CUDA error: ", cudaGetErrorString(_err));                \
+#define CUDA_CHECK(call)                                                            \
+    do {                                                                            \
+        cudaError_t _err = (call);                                                  \
+        TORCH_CHECK(_err == cudaSuccess, "CUDA error: ", cudaGetErrorString(_err)); \
     } while (0)
 
-#define CUBLAS_CHECK(call)                                                                          \
-    do {                                                                                            \
-        cublasStatus_t _st = (call);                                                                \
-        TORCH_CHECK(_st == CUBLAS_STATUS_SUCCESS, "cuBLAS error: ", static_cast<int>(_st));        \
+#define CUBLAS_CHECK(call)                                                                  \
+    do {                                                                                    \
+        cublasStatus_t _st = (call);                                                        \
+        TORCH_CHECK(_st == CUBLAS_STATUS_SUCCESS, "cuBLAS error: ", static_cast<int>(_st)); \
     } while (0)
 
-#define CURFP_CHECK(call)                                                                           \
-    do {                                                                                            \
-        curfpStatus_t _st = (call);                                                                 \
-        TORCH_CHECK(_st == CURFP_STATUS_SUCCESS, "cuRFP error: ", static_cast<int>(_st));          \
+#define CURFP_CHECK(call)                                                                 \
+    do {                                                                                  \
+        curfpStatus_t _st = (call);                                                       \
+        TORCH_CHECK(_st == CURFP_STATUS_SUCCESS, "cuRFP error: ", static_cast<int>(_st)); \
     } while (0)
 
 cublasHandle_t s_cublas = nullptr;
@@ -107,20 +107,11 @@ __global__ void fill_rfp_diag_kernel(float *arf, int n, float value) {
 }
 
 __global__ void elemental_phase_kernel(
-    float *phase,
-    const float *X,
-    const int *Q,
-    const int *N,
-    const float *W,
-    const float *b,
-    int start,
-    int nmol,
-    int max_atoms,
-    int rep_size,
-    int nelements,
-    int D,          // full D (stride in W/b)
-    int D_tile,     // number of d-columns in this tile
-    int d_tile_start // first global d index of this tile
+    float *phase, const float *X, const int *Q, const int *N, const float *W, const float *b,
+    int start, int nmol, int max_atoms, int rep_size, int nelements,
+    int D,            // full D (stride in W/b)
+    int D_tile,       // number of d-columns in this tile
+    int d_tile_start  // first global d index of this tile
 ) {
     long long idx = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     long long total = (long long)nmol * max_atoms * D_tile;
@@ -141,7 +132,8 @@ __global__ void elemental_phase_kernel(
     const float *x = X + ((long long)m * max_atoms + a) * rep_size;
     const float *w = W + ((long long)q * rep_size * D) + d;
     float s = b[q * D + d];
-    for (int r = 0; r < rep_size; ++r) s += x[r] * w[(long long)r * D];
+    for (int r = 0; r < rep_size; ++r)
+        s += x[r] * w[(long long)r * D];
     phase[idx] = s;
 }
 
@@ -151,19 +143,8 @@ __global__ void elemental_phase_kernel(
 // Supports col-major output: when col_major=true writes Z[d, m_local] = d*nmol+m_local.
 // ---------------------------------------------------------------------------
 __global__ void elemental_features_fused_kernel(
-    float *LZ,
-    const float *X,
-    const int *Q,
-    const int *N,
-    const float *W,
-    const float *b,
-    int start,
-    int nmol,
-    int max_atoms,
-    int rep_size,
-    int nelements,
-    int D,
-    float scale,
+    float *LZ, const float *X, const int *Q, const int *N, const float *W, const float *b,
+    int start, int nmol, int max_atoms, int rep_size, int nelements, int D, float scale,
     bool col_major
 ) {
     long long idx = (long long)blockIdx.x * blockDim.x + threadIdx.x;
@@ -182,7 +163,8 @@ __global__ void elemental_features_fused_kernel(
         const float *x = X + ((long long)m * max_atoms + a) * rep_size;
         const float *w = W + ((long long)q * rep_size * D) + d;
         float phase = b[q * D + d];
-        for (int r = 0; r < rep_size; ++r) phase += x[r] * w[(long long)r * D];
+        for (int r = 0; r < rep_size; ++r)
+            phase += x[r] * w[(long long)r * D];
         s += cosf(phase) * scale;
     }
 
@@ -191,21 +173,9 @@ __global__ void elemental_features_fused_kernel(
 }
 
 __global__ void elemental_gradient_from_phase_kernel(
-    float *G,
-    const float *phase,
-    const float *dX,
-    const int *Q,
-    const int *N,
-    const int *offsets,
-    const float *W,
-    int start,
-    int nmol,
-    int max_atoms,
-    int rep_size,
-    int nelements,
-    int D,
-    float scale,
-    bool col_major
+    float *G, const float *phase, const float *dX, const int *Q, const int *N, const int *offsets,
+    const float *W, int start, int nmol, int max_atoms, int rep_size, int nelements, int D,
+    float scale, bool col_major
 ) {
     long long idx = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     int chunk_start = offsets[start];
@@ -218,7 +188,8 @@ __global__ void elemental_gradient_from_phase_kernel(
     int local_g = (int)(idx / D);
     int global_g = chunk_start + local_g;
     int m = start;
-    while (m + 1 <= start + nmol && offsets[m + 1] <= global_g) ++m;
+    while (m + 1 <= start + nmol && offsets[m + 1] <= global_g)
+        ++m;
     int m_local = m - start;
     int rel = global_g - offsets[m];
     int coord_atom = rel / 3;
@@ -239,9 +210,8 @@ __global__ void elemental_gradient_from_phase_kernel(
         if (q < 0 || q >= nelements) continue;
         float coeff = sinf(phase[((long long)m_local * max_atoms + center) * D + d]) * scale;
         const float *w = W + ((long long)q * rep_size * D) + d;
-        const float *dx =
-            dX + (((long long)m * max_atoms + center) * rep_size * max_atoms * 3) +
-            coord_atom * 3 + xyz;
+        const float *dx = dX + (((long long)m * max_atoms + center) * rep_size * max_atoms * 3) +
+                          coord_atom * 3 + xyz;
         for (int r = 0; r < rep_size; ++r) {
             s += coeff * w[(long long)r * D] * dx[(long long)r * max_atoms * 3];
         }
@@ -255,21 +225,18 @@ __global__ void elemental_gradient_from_phase_kernel(
 
 // Gather sin(phase[m_ci, a_ci, d]) * scale into sin_phase_q[ci, d].
 __global__ void gather_sin_phase_kernel(
-    float *sin_phase_q,      // (n_centers_q, D)
-    const float *phase,      // (nmol, max_atoms, D)
-    const float *weights,    // (D,)
-    const int *atom_map,     // (n_centers_q, 4): [m_local, a_center, row_offset, n_grads_mol]
-    int n_centers_q,
-    int max_atoms,
-    int D,
-    float scale
+    float *sin_phase_q,    // (n_centers_q, D)
+    const float *phase,    // (nmol, max_atoms, D)
+    const float *weights,  // (D,)
+    const int *atom_map,   // (n_centers_q, 4): [m_local, a_center, row_offset, n_grads_mol]
+    int n_centers_q, int max_atoms, int D, float scale
 ) {
     long long idx = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     long long total = (long long)n_centers_q * D;
     if (idx >= total) return;
     int ci = (int)(idx / D);
-    int d  = (int)(idx % D);
-    int m_local  = atom_map[ci * 4 + 0];
+    int d = (int)(idx % D);
+    int m_local = atom_map[ci * 4 + 0];
     int a_center = atom_map[ci * 4 + 1];
     float ph = phase[((long long)m_local * max_atoms + a_center) * D + d];
     sin_phase_q[idx] = sinf(ph) * scale * weights[d];
@@ -277,14 +244,12 @@ __global__ void gather_sin_phase_kernel(
 
 // Scatter-dot: for each row r of gathered_dX, dot with eff[ci(r), :] and atomicAdd into F[g_row].
 __global__ void scatter_dot_into_F_kernel(
-    float *F,                    // (total_grads,) — output forces (scalar per grad)
-    const float *gathered_dX,    // (total_rows_q, rep_size)
-    const float *eff,            // (n_centers_q, rep_size)
-    const int *atom_map,         // (n_centers_q, 4)
-    const int *offsets_chunk,    // (nmol+1,) grad offsets
-    int n_centers_q,
-    int rep_size,
-    int total_rows_q
+    float *F,                  // (total_grads,) — output forces (scalar per grad)
+    const float *gathered_dX,  // (total_rows_q, rep_size)
+    const float *eff,          // (n_centers_q, rep_size)
+    const int *atom_map,       // (n_centers_q, 4)
+    const int *offsets_chunk,  // (nmol+1,) grad offsets
+    int n_centers_q, int rep_size, int total_rows_q
 ) {
     long long row = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (row >= total_rows_q) return;
@@ -293,37 +258,37 @@ __global__ void scatter_dot_into_F_kernel(
     int lo = 0, hi = n_centers_q - 1;
     while (lo < hi) {
         int mid = (lo + hi + 1) / 2;
-        if (atom_map[mid * 4 + 2] <= (int)row) lo = mid;
-        else hi = mid - 1;
+        if (atom_map[mid * 4 + 2] <= (int)row)
+            lo = mid;
+        else
+            hi = mid - 1;
     }
-    int ci          = lo;
-    int row_offset  = atom_map[ci * 4 + 2];
-    int m_local     = atom_map[ci * 4 + 0];
+    int ci = lo;
+    int row_offset = atom_map[ci * 4 + 2];
+    int m_local = atom_map[ci * 4 + 0];
     int n_grads_mol = atom_map[ci * 4 + 3];
-    int n_atoms_m   = n_grads_mol / 3;
+    int n_atoms_m = n_grads_mol / 3;
 
     int coord_flat = (int)(row - row_offset);
     int coord_atom = coord_flat / 3;
     if (coord_atom >= n_atoms_m) return;
 
-    const float *dxrow  = gathered_dX + row * rep_size;
-    const float *effrow = eff         + ci  * rep_size;
+    const float *dxrow = gathered_dX + row * rep_size;
+    const float *effrow = eff + ci * rep_size;
     float s = 0.0f;
-    for (int r = 0; r < rep_size; ++r) s += dxrow[r] * effrow[r];
+    for (int r = 0; r < rep_size; ++r)
+        s += dxrow[r] * effrow[r];
 
     int g_row = offsets_chunk[m_local] + coord_flat;
     atomicAdd(&F[g_row], s);
 }
 
 __global__ void gather_dX_for_element_rowmeta_kernel(
-    float *out,              // (total_rows_q, rep_size)
-    const float *dX,         // (nmol_total, max_atoms, rep_size, max_atoms, 3)
-    const int *atom_map,     // (n_centers_q, 4): [m_local, a_center, row_offset, n_grads_mol]
-    const int *row_meta,     // (total_rows_q, 3): [ci, m_local, coord_flat]
-    int max_atoms,
-    int rep_size,
-    int total_rows_q,
-    int start
+    float *out,           // (total_rows_q, rep_size)
+    const float *dX,      // (nmol_total, max_atoms, rep_size, max_atoms, 3)
+    const int *atom_map,  // (n_centers_q, 4): [m_local, a_center, row_offset, n_grads_mol]
+    const int *row_meta,  // (total_rows_q, 3): [ci, m_local, coord_flat]
+    int max_atoms, int rep_size, int total_rows_q, int start
 ) {
     long long row = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     long long col = (long long)blockIdx.y * blockDim.y + threadIdx.y;
@@ -339,20 +304,18 @@ __global__ void gather_dX_for_element_rowmeta_kernel(
     int m_global = start + m_local;
     int ncoords_per_mol = max_atoms * 3;
     long long dX_idx =
-        ((long long)m_global * max_atoms + a_center) * (long long)rep_size * ncoords_per_mol
-        + col * ncoords_per_mol
-        + (long long)coord_atom * 3 + xyz;
+        ((long long)m_global * max_atoms + a_center) * (long long)rep_size * ncoords_per_mol +
+        col * ncoords_per_mol + (long long)coord_atom * 3 + xyz;
     out[row * rep_size + col] = dX[dX_idx];
 }
 
 __global__ void scatter_dot_into_F_rowmeta_kernel(
-    float *F,                    // (total_grads,) — output forces (scalar per grad)
-    const float *gathered_dX,    // (total_rows_q, rep_size)
-    const float *eff,            // (n_centers_q, rep_size)
-    const int *row_meta,         // (total_rows_q, 3): [ci, m_local, coord_flat]
-    const int *offsets_chunk,    // (nmol+1,) grad offsets
-    int rep_size,
-    int total_rows_q
+    float *F,                  // (total_grads,) — output forces (scalar per grad)
+    const float *gathered_dX,  // (total_rows_q, rep_size)
+    const float *eff,          // (n_centers_q, rep_size)
+    const int *row_meta,       // (total_rows_q, 3): [ci, m_local, coord_flat]
+    const int *offsets_chunk,  // (nmol+1,) grad offsets
+    int rep_size, int total_rows_q
 ) {
     long long row = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     if (row >= total_rows_q) return;
@@ -364,7 +327,8 @@ __global__ void scatter_dot_into_F_rowmeta_kernel(
     const float *dxrow = gathered_dX + row * rep_size;
     const float *effrow = eff + ci * rep_size;
     float s = 0.0f;
-    for (int r = 0; r < rep_size; ++r) s += dxrow[r] * effrow[r];
+    for (int r = 0; r < rep_size; ++r)
+        s += dxrow[r] * effrow[r];
 
     int g_row = offsets_chunk[m_local] + coord_flat;
     atomicAdd(&F[g_row], s);
@@ -390,14 +354,11 @@ __global__ void scatter_dot_into_F_rowmeta_kernel(
 // Kernel 1: gather dX rows for one element into a contiguous buffer.
 // total_rows_q = sum of atom_map[ci, 3] over all ci.
 __global__ void gather_dX_for_element_kernel(
-    float *out,              // (total_rows_q, rep_size)
-    const float *dX,         // (nmol_total, max_atoms, rep_size, max_atoms, 3)
-    const int *atom_map,     // (n_centers_q, 4): [m_local, a_center, row_offset, n_grads_mol]
-    int n_centers_q,
-    int max_atoms,
-    int rep_size,
-    int total_rows_q,
-    int start                // chunk start (m offset into full nmol_total)
+    float *out,           // (total_rows_q, rep_size)
+    const float *dX,      // (nmol_total, max_atoms, rep_size, max_atoms, 3)
+    const int *atom_map,  // (n_centers_q, 4): [m_local, a_center, row_offset, n_grads_mol]
+    int n_centers_q, int max_atoms, int rep_size, int total_rows_q,
+    int start  // chunk start (m offset into full nmol_total)
 ) {
     long long row = (long long)blockIdx.x * blockDim.x + threadIdx.x;
     long long col = (long long)blockIdx.y * blockDim.y + threadIdx.y;
@@ -407,29 +368,33 @@ __global__ void gather_dX_for_element_kernel(
     int lo = 0, hi = n_centers_q - 1;
     while (lo < hi) {
         int mid = (lo + hi + 1) / 2;
-        if (atom_map[mid * 4 + 2] <= (int)row) lo = mid;
-        else hi = mid - 1;
+        if (atom_map[mid * 4 + 2] <= (int)row)
+            lo = mid;
+        else
+            hi = mid - 1;
     }
-    int ci          = lo;
-    int row_offset  = atom_map[ci * 4 + 2];
-    int m_local     = atom_map[ci * 4 + 0];
-    int a_center    = atom_map[ci * 4 + 1];
+    int ci = lo;
+    int row_offset = atom_map[ci * 4 + 2];
+    int m_local = atom_map[ci * 4 + 0];
+    int a_center = atom_map[ci * 4 + 1];
     int n_grads_mol = atom_map[ci * 4 + 3];
-    int n_atoms_m   = n_grads_mol / 3;
+    int n_atoms_m = n_grads_mol / 3;
 
     int coord_flat = (int)(row - row_offset);
     int coord_atom = coord_flat / 3;
-    int xyz        = coord_flat % 3;
-    if (coord_atom >= n_atoms_m) { out[row * rep_size + col] = 0.0f; return; }
+    int xyz = coord_flat % 3;
+    if (coord_atom >= n_atoms_m) {
+        out[row * rep_size + col] = 0.0f;
+        return;
+    }
 
-    int m_global        = start + m_local;
+    int m_global = start + m_local;
     int ncoords_per_mol = max_atoms * 3;
 
     // dX[m_global, a_center, col, coord_atom, xyz]
     long long dX_idx =
-        ((long long)m_global * max_atoms + a_center) * (long long)rep_size * ncoords_per_mol
-        + col * ncoords_per_mol
-        + (long long)coord_atom * 3 + xyz;
+        ((long long)m_global * max_atoms + a_center) * (long long)rep_size * ncoords_per_mol +
+        col * ncoords_per_mol + (long long)coord_atom * 3 + xyz;
 
     out[row * rep_size + col] = dX[dX_idx];
 }
@@ -439,50 +404,45 @@ __global__ void gather_dX_for_element_kernel(
 // d_tile_start: first global d index of this tile (== 0 when not tiling).
 // When tiling: phase and P have stride D_tile; G col-major index uses d_tile_start + d.
 __global__ void scatter_add_sin_phase_kernel(
-    float *G,                // (ngrads, D_full) row-major  OR  (D_full, ngrads) col-major
-    const float *P,          // (total_rows_q, D_tile)
-    const float *phase,      // (nc, max_atoms, D_tile)
-    const int *atom_map,     // (n_centers_q, 4): [m_local, a_center, row_offset, n_grads_mol]
-    const int *offsets_chunk,// (nc+1,) grad offsets relative to chunk
-    int n_centers_q,
-    int max_atoms,
-    int total_rows_q,
-    int D_tile,
-    int D_full,
-    int ngrads,
-    float scale,
-    bool col_major,
-    int d_tile_start
+    float *G,                  // (ngrads, D_full) row-major  OR  (D_full, ngrads) col-major
+    const float *P,            // (total_rows_q, D_tile)
+    const float *phase,        // (nc, max_atoms, D_tile)
+    const int *atom_map,       // (n_centers_q, 4): [m_local, a_center, row_offset, n_grads_mol]
+    const int *offsets_chunk,  // (nc+1,) grad offsets relative to chunk
+    int n_centers_q, int max_atoms, int total_rows_q, int D_tile, int D_full, int ngrads,
+    float scale, bool col_major, int d_tile_start
 ) {
     long long row = (long long)blockIdx.x * blockDim.x + threadIdx.x;
-    long long d   = (long long)blockIdx.y * blockDim.y + threadIdx.y;
+    long long d = (long long)blockIdx.y * blockDim.y + threadIdx.y;
     if (row >= total_rows_q || d >= D_tile) return;
 
     // Binary-search for center ci.
     int lo = 0, hi = n_centers_q - 1;
     while (lo < hi) {
         int mid = (lo + hi + 1) / 2;
-        if (atom_map[mid * 4 + 2] <= (int)row) lo = mid;
-        else hi = mid - 1;
+        if (atom_map[mid * 4 + 2] <= (int)row)
+            lo = mid;
+        else
+            hi = mid - 1;
     }
-    int ci          = lo;
-    int row_offset  = atom_map[ci * 4 + 2];
-    int m_local     = atom_map[ci * 4 + 0];
-    int a_center    = atom_map[ci * 4 + 1];
+    int ci = lo;
+    int row_offset = atom_map[ci * 4 + 2];
+    int m_local = atom_map[ci * 4 + 0];
+    int a_center = atom_map[ci * 4 + 1];
     int n_grads_mol = atom_map[ci * 4 + 3];
-    int n_atoms_m   = n_grads_mol / 3;
+    int n_atoms_m = n_grads_mol / 3;
 
     int coord_flat = (int)(row - row_offset);
     int coord_atom = coord_flat / 3;
-    int xyz        = coord_flat % 3;
+    int xyz = coord_flat % 3;
     if (coord_atom >= n_atoms_m) return;
 
     // phase stride is D_tile (local tile dimension)
     float coeff = sinf(phase[((long long)m_local * max_atoms + a_center) * D_tile + d]) * scale;
-    int g_row   = offsets_chunk[m_local] + coord_atom * 3 + xyz;
+    int g_row = offsets_chunk[m_local] + coord_atom * 3 + xyz;
     long long d_global = d_tile_start + d;
-    long long out_idx = col_major ? (d_global * (long long)ngrads + g_row)
-                                  : (g_row * (long long)D_full + d_global);
+    long long out_idx =
+        col_major ? (d_global * (long long)ngrads + g_row) : (g_row * (long long)D_full + d_global);
     atomicAdd(&G[out_idx], coeff * P[row * D_tile + d]);
 }
 
@@ -490,17 +450,14 @@ __global__ void scatter_add_sin_phase_kernel(
 // Returns flat int32 vector of 4 ints per center.
 // Sets total_rows_out = total gathered rows for this element.
 static std::vector<int> build_atom_map(
-    const int *Q_cpu,
-    const int *N_cpu,
-    int start, int nc,
-    int max_atoms, int q_elem,
+    const int *Q_cpu, const int *N_cpu, int start, int nc, int max_atoms, int q_elem,
     int &total_rows_out
 ) {
     std::vector<int> map;
     map.reserve(nc * max_atoms * 4);
     int row_offset = 0;
     for (int m_local = 0; m_local < nc; ++m_local) {
-        int m       = start + m_local;
+        int m = start + m_local;
         int n_atoms = N_cpu[m];
         for (int a = 0; a < n_atoms; ++a) {
             if (Q_cpu[m * max_atoms + a] == q_elem) {
@@ -532,19 +489,11 @@ static std::vector<int> build_row_meta(const std::vector<int> &atom_map) {
 }
 
 static torch::Tensor rff_predict_force_elemental_cached_topology_impl(
-    const torch::Tensor &X,
-    const torch::Tensor &dX,
-    const torch::Tensor &Q,
-    const torch::Tensor &N,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    const torch::Tensor &weights,
-    const torch::Tensor &offsets,
-    const std::vector<torch::Tensor> &atom_maps,
-    const std::vector<torch::Tensor> &row_meta,
-    const std::vector<int> &total_rows_host,
-    int total_grads,
-    int chunk_size
+    const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &Q, const torch::Tensor &N,
+    const torch::Tensor &W, const torch::Tensor &b, const torch::Tensor &weights,
+    const torch::Tensor &offsets, const std::vector<torch::Tensor> &atom_maps,
+    const std::vector<torch::Tensor> &row_meta, const std::vector<int> &total_rows_host,
+    int total_grads, int chunk_size
 ) {
     check_cuda_float32(X, "X");
     check_cuda_float32(dX, "dX");
@@ -566,7 +515,10 @@ static torch::Tensor rff_predict_force_elemental_cached_topology_impl(
     TORCH_CHECK(offsets.dim() == 1 && offsets.size(0) == nmol + 1, "offsets must be 1D (nmol+1,)");
     TORCH_CHECK((int)atom_maps.size() == nelements, "atom_maps must have one tensor per element");
     TORCH_CHECK((int)row_meta.size() == nelements, "row_meta must have one tensor per element");
-    TORCH_CHECK((int)total_rows_host.size() == nelements, "total_rows_host must have one entry per element");
+    TORCH_CHECK(
+        (int)total_rows_host.size() == nelements,
+        "total_rows_host must have one entry per element"
+    );
     TORCH_CHECK(total_grads >= 0, "total_grads must be non-negative");
 
     auto F = torch::zeros({total_grads}, X.options());
@@ -582,7 +534,14 @@ static torch::Tensor rff_predict_force_elemental_cached_topology_impl(
             N.data_ptr<int>(),
             W.data_ptr<float>(),
             b.data_ptr<float>(),
-            0, nmol, max_atoms, rep_size, nelements, D, D, 0
+            0,
+            nmol,
+            max_atoms,
+            rep_size,
+            nelements,
+            D,
+            D,
+            0
         );
         CUDA_CHECK(cudaGetLastError());
     }
@@ -625,13 +584,19 @@ static torch::Tensor rff_predict_force_elemental_cached_topology_impl(
         auto eff = torch::empty({n_centers_q, rep_size}, X.options());
         CUBLAS_CHECK(cublasSgemm(
             s_cublas,
-            CUBLAS_OP_T, CUBLAS_OP_N,
-            rep_size, n_centers_q, D,
+            CUBLAS_OP_T,
+            CUBLAS_OP_N,
+            rep_size,
+            n_centers_q,
+            D,
             &one,
-            W.data_ptr<float>() + (long long)q * rep_size * D, D,
-            sin_phase_q.data_ptr<float>(), D,
+            W.data_ptr<float>() + (long long)q * rep_size * D,
+            D,
+            sin_phase_q.data_ptr<float>(),
+            D,
             &zero,
-            eff.data_ptr<float>(), rep_size
+            eff.data_ptr<float>(),
+            rep_size
         ));
 
         auto gathered_dX = torch::empty({total_rows_q, rep_size}, X.options());
@@ -674,43 +639,39 @@ static torch::Tensor rff_predict_force_elemental_cached_topology_impl(
 }
 
 torch::Tensor rff_gradient_elemental_chunk_sgemm(
-    const torch::Tensor &X,
-    const torch::Tensor &dX,
-    const torch::Tensor &Q,
-    const torch::Tensor &N,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    int start,
-    int nc,
-    const int *Q_cpu,
-    const int *N_cpu,
-    const int *offsets_cpu_ptr,
-    bool col_major = false
+    const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &Q, const torch::Tensor &N,
+    const torch::Tensor &W, const torch::Tensor &b, int start, int nc, const int *Q_cpu,
+    const int *N_cpu, const int *offsets_cpu_ptr, bool col_major = false
 ) {
     int max_atoms = (int)X.size(1);
-    int rep_size  = (int)X.size(2);
+    int rep_size = (int)X.size(2);
     int nelements = (int)W.size(0);
-    int D         = (int)b.size(1);
+    int D = (int)b.size(1);
 
     int chunk_start = offsets_cpu_ptr[start];
-    int chunk_end   = offsets_cpu_ptr[start + nc];
-    int ngrads      = chunk_end - chunk_start;
+    int chunk_end = offsets_cpu_ptr[start + nc];
+    int ngrads = chunk_end - chunk_start;
 
     // row-major: (ngrads, D);  col-major: (D, ngrads) — same bytes
-    auto G = col_major ? torch::zeros({D, ngrads}, X.options())
-                       : torch::zeros({ngrads, D}, X.options());
+    auto G =
+        col_major ? torch::zeros({D, ngrads}, X.options()) : torch::zeros({ngrads, D}, X.options());
 
     // Build chunk-local mol offsets (0-based within chunk).
     std::vector<int> off_chunk(nc + 1);
-    for (int i = 0; i <= nc; ++i) off_chunk[i] = offsets_cpu_ptr[start + i] - chunk_start;
+    for (int i = 0; i <= nc; ++i)
+        off_chunk[i] = offsets_cpu_ptr[start + i] - chunk_start;
     auto off_chunk_dev = torch::empty({nc + 1}, Q.options());
-    CUDA_CHECK(cudaMemcpy(off_chunk_dev.data_ptr<int>(), off_chunk.data(),
-                          (size_t)(nc + 1) * sizeof(int), cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaMemcpy(
+        off_chunk_dev.data_ptr<int>(),
+        off_chunk.data(),
+        (size_t)(nc + 1) * sizeof(int),
+        cudaMemcpyHostToDevice
+    ));
 
     const float scale = std::sqrt(2.0f / (float)D);
-    const float one   = 1.0f;
-    const float zero  = 0.0f;
-    const int D_tile  = std::min(D, D_TILE_DEFAULT);
+    const float one = 1.0f;
+    const float zero = 0.0f;
+    const int D_tile = std::min(D, D_TILE_DEFAULT);
 
     // Build atom maps once (shared across D-tiles and elements).
     std::vector<std::vector<int>> atom_maps(nelements);
@@ -735,7 +696,11 @@ torch::Tensor rff_gradient_elemental_chunk_sgemm(
                 N.data_ptr<int>(),
                 W.data_ptr<float>(),
                 b.data_ptr<float>(),
-                start, nc, max_atoms, rep_size, nelements,
+                start,
+                nc,
+                max_atoms,
+                rep_size,
+                nelements,
                 D,   // full D (stride in W/b)
                 dt,  // D_tile
                 d0   // d_tile_start
@@ -746,13 +711,16 @@ torch::Tensor rff_gradient_elemental_chunk_sgemm(
         // Inner loop: elements.
         for (int q = 0; q < nelements; ++q) {
             int total_rows_q = total_rows[q];
-            int n_centers_q  = (int)(atom_maps[q].size() / 4);
+            int n_centers_q = (int)(atom_maps[q].size() / 4);
             if (n_centers_q == 0 || total_rows_q == 0) continue;
 
             auto atom_map_dev = torch::empty({n_centers_q * 4}, Q.options());
-            CUDA_CHECK(cudaMemcpy(atom_map_dev.data_ptr<int>(), atom_maps[q].data(),
-                                  (size_t)atom_maps[q].size() * sizeof(int),
-                                  cudaMemcpyHostToDevice));
+            CUDA_CHECK(cudaMemcpy(
+                atom_map_dev.data_ptr<int>(),
+                atom_maps[q].data(),
+                (size_t)atom_maps[q].size() * sizeof(int),
+                cudaMemcpyHostToDevice
+            ));
 
             // Step 1: gather dX rows → gathered_dX (total_rows_q, rep_size)
             auto gathered_dX = torch::empty({total_rows_q, rep_size}, X.options());
@@ -782,18 +750,19 @@ torch::Tensor rff_gradient_elemental_chunk_sgemm(
             auto P = torch::empty({total_rows_q, dt}, X.options());
             CUBLAS_CHECK(cublasSgemm(
                 s_cublas,
-                CUBLAS_OP_N, CUBLAS_OP_N,
-                dt,           // m = tile width
-                total_rows_q, // n
-                rep_size,     // k
+                CUBLAS_OP_N,
+                CUBLAS_OP_N,
+                dt,            // m = tile width
+                total_rows_q,  // n
+                rep_size,      // k
                 &one,
                 W.data_ptr<float>() + (long long)q * rep_size * D + d0,
-                D,            // lda (full stride)
+                D,  // lda (full stride)
                 gathered_dX.data_ptr<float>(),
-                rep_size,     // ldb
+                rep_size,  // ldb
                 &zero,
                 P.data_ptr<float>(),
-                dt            // ldc
+                dt  // ldc
             ));
 
             // Step 3: scatter-add P * sin(phase_tile) into G (tile columns d0..d0+dt)
@@ -812,12 +781,12 @@ torch::Tensor rff_gradient_elemental_chunk_sgemm(
                     n_centers_q,
                     max_atoms,
                     total_rows_q,
-                    dt,       // D_tile
-                    D,        // D_full
+                    dt,  // D_tile
+                    D,   // D_full
                     ngrads,
                     scale,
                     col_major,
-                    d0        // d_tile_start
+                    d0  // d_tile_start
                 );
                 CUDA_CHECK(cudaGetLastError());
             }
@@ -829,11 +798,22 @@ torch::Tensor rff_gradient_elemental_chunk_sgemm(
 torch::Tensor make_offsets_cuda(const torch::Tensor &N) {
     int nmol = (int)N.size(0);
     std::vector<int> sizes(nmol);
-    CUDA_CHECK(cudaMemcpy(sizes.data(), N.data_ptr<int>(), (size_t)nmol * sizeof(int), cudaMemcpyDeviceToHost));
+    CUDA_CHECK(cudaMemcpy(
+        sizes.data(),
+        N.data_ptr<int>(),
+        (size_t)nmol * sizeof(int),
+        cudaMemcpyDeviceToHost
+    ));
     std::vector<int> offsets(nmol + 1, 0);
-    for (int i = 0; i < nmol; ++i) offsets[i + 1] = offsets[i] + 3 * sizes[i];
+    for (int i = 0; i < nmol; ++i)
+        offsets[i + 1] = offsets[i] + 3 * sizes[i];
     auto offsets_cuda = torch::empty({nmol + 1}, N.options());
-    CUDA_CHECK(cudaMemcpy(offsets_cuda.data_ptr<int>(), offsets.data(), (size_t)(nmol + 1) * sizeof(int), cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaMemcpy(
+        offsets_cuda.data_ptr<int>(),
+        offsets.data(),
+        (size_t)(nmol + 1) * sizeof(int),
+        cudaMemcpyHostToDevice
+    ));
     return offsets_cuda;
 }
 
@@ -871,18 +851,20 @@ torch::Tensor rff_features_chunk(
     const float scale = std::sqrt(2.0f / (float)D);
     int threads = 256;
     int blocks = (int)(((long long)nc * D + threads - 1) / threads);
-    add_bias_cos_scale_kernel<<<blocks, threads>>>(Z.data_ptr<float>(), b.data_ptr<float>(), nc, D, scale);
+    add_bias_cos_scale_kernel<<<blocks, threads>>>(
+        Z.data_ptr<float>(),
+        b.data_ptr<float>(),
+        nc,
+        D,
+        scale
+    );
     CUDA_CHECK(cudaGetLastError());
     return Z;
 }
 
 torch::Tensor rff_gradient_chunk(
-    const torch::Tensor &X,
-    const torch::Tensor &dX,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    int start,
-    int nc
+    const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &W, const torch::Tensor &b,
+    int start, int nc
 ) {
     ensure_cublas();
 
@@ -919,7 +901,11 @@ torch::Tensor rff_gradient_chunk(
     int threads = 256;
     int blocks = (int)(((long long)nc * D + threads - 1) / threads);
     add_bias_sin_neg_scale_kernel<<<blocks, threads>>>(
-        phase.data_ptr<float>(), b.data_ptr<float>(), nc, D, scale
+        phase.data_ptr<float>(),
+        b.data_ptr<float>(),
+        nc,
+        D,
+        scale
     );
     CUDA_CHECK(cudaGetLastError());
 
@@ -947,22 +933,15 @@ torch::Tensor rff_gradient_chunk(
 }
 
 torch::Tensor rff_features_elemental_chunk(
-    const torch::Tensor &X,
-    const torch::Tensor &Q,
-    const torch::Tensor &N,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    int start,
-    int nc,
-    bool col_major = false
+    const torch::Tensor &X, const torch::Tensor &Q, const torch::Tensor &N, const torch::Tensor &W,
+    const torch::Tensor &b, int start, int nc, bool col_major = false
 ) {
     int max_atoms = (int)X.size(1);
     int rep_size = (int)X.size(2);
     int nelements = (int)W.size(0);
     int D = (int)b.size(1);
     // row-major: (nc, D);  col-major: (D, nc) — same bytes, different logical shape
-    auto LZ = col_major ? torch::empty({D, nc}, X.options())
-                        : torch::empty({nc, D}, X.options());
+    auto LZ = col_major ? torch::empty({D, nc}, X.options()) : torch::empty({nc, D}, X.options());
     int threads = 256;
     int lz_blocks = (int)(((long long)nc * D + threads - 1) / threads);
     const float scale = std::sqrt(2.0f / (float)D);
@@ -987,51 +966,64 @@ torch::Tensor rff_features_elemental_chunk(
 }
 
 torch::Tensor rff_gradient_elemental_chunk(
-    const torch::Tensor &X,
-    const torch::Tensor &dX,
-    const torch::Tensor &Q,
-    const torch::Tensor &N,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    int start,
-    int nc,
-    const int *Q_cpu,
-    const int *N_cpu,
-    const int *offsets_cpu_ptr,
-    bool col_major = false
+    const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &Q, const torch::Tensor &N,
+    const torch::Tensor &W, const torch::Tensor &b, int start, int nc, const int *Q_cpu,
+    const int *N_cpu, const int *offsets_cpu_ptr, bool col_major = false
 ) {
     return rff_gradient_elemental_chunk_sgemm(
-        X, dX, Q, N, W, b,
-        start, nc, Q_cpu, N_cpu, offsets_cpu_ptr, col_major
+        X,
+        dX,
+        Q,
+        N,
+        W,
+        b,
+        start,
+        nc,
+        Q_cpu,
+        N_cpu,
+        offsets_cpu_ptr,
+        col_major
     );
 }
 
 // Legacy overload (no CPU mirrors): used by rff_full_gramian_elemental_rfp_cuda.
 // Copies Q, N to host then delegates.
 torch::Tensor rff_gradient_elemental_chunk(
-    const torch::Tensor &X,
-    const torch::Tensor &dX,
-    const torch::Tensor &Q,
-    const torch::Tensor &N,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    int start,
-    int nc
+    const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &Q, const torch::Tensor &N,
+    const torch::Tensor &W, const torch::Tensor &b, int start, int nc
 ) {
     int nmol_total = (int)N.size(0);
-    int max_atoms  = (int)X.size(1);
+    int max_atoms = (int)X.size(1);
     std::vector<int> Q_cpu((size_t)nmol_total * max_atoms);
     std::vector<int> N_cpu((size_t)nmol_total);
-    CUDA_CHECK(cudaMemcpy(Q_cpu.data(), Q.data_ptr<int>(),
-                          (size_t)nmol_total * max_atoms * sizeof(int), cudaMemcpyDeviceToHost));
-    CUDA_CHECK(cudaMemcpy(N_cpu.data(), N.data_ptr<int>(),
-                          (size_t)nmol_total * sizeof(int), cudaMemcpyDeviceToHost));
+    CUDA_CHECK(cudaMemcpy(
+        Q_cpu.data(),
+        Q.data_ptr<int>(),
+        (size_t)nmol_total * max_atoms * sizeof(int),
+        cudaMemcpyDeviceToHost
+    ));
+    CUDA_CHECK(cudaMemcpy(
+        N_cpu.data(),
+        N.data_ptr<int>(),
+        (size_t)nmol_total * sizeof(int),
+        cudaMemcpyDeviceToHost
+    ));
     // Build offsets on CPU
     std::vector<int> off_cpu(nmol_total + 1, 0);
-    for (int i = 0; i < nmol_total; ++i) off_cpu[i + 1] = off_cpu[i] + 3 * N_cpu[i];
+    for (int i = 0; i < nmol_total; ++i)
+        off_cpu[i + 1] = off_cpu[i] + 3 * N_cpu[i];
     return rff_gradient_elemental_chunk(
-        X, dX, Q, N, W, b, start, nc,
-        Q_cpu.data(), N_cpu.data(), off_cpu.data()
+        X,
+        dX,
+        Q,
+        N,
+        W,
+        b,
+        start,
+        nc,
+        Q_cpu.data(),
+        N_cpu.data(),
+        off_cpu.data()
     );
 }
 
@@ -1054,10 +1046,7 @@ torch::Tensor rff_features_cuda(
 }
 
 std::tuple<torch::Tensor, torch::Tensor> rff_gramian_symm_rfp_cuda(
-    const torch::Tensor &X,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    const torch::Tensor &Y,
+    const torch::Tensor &X, const torch::Tensor &W, const torch::Tensor &b, const torch::Tensor &Y,
     int chunk_size
 ) {
     check_cuda_float32(X, "X");
@@ -1150,14 +1139,8 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_symm_rfp_cuda(
 }
 
 std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
-    const torch::Tensor &X,
-    const torch::Tensor &dX,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    const torch::Tensor &Y,
-    const torch::Tensor &F,
-    int energy_chunk,
-    int force_chunk
+    const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &W, const torch::Tensor &b,
+    const torch::Tensor &Y, const torch::Tensor &F, int energy_chunk, int force_chunk
 ) {
     check_cuda_float32(X, "X");
     check_cuda_float32(dX, "dX");
@@ -1308,11 +1291,8 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
 }
 
 torch::Tensor rff_predict_energy_cuda(
-    const torch::Tensor &X,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    const torch::Tensor &weights,
-    int chunk_size
+    const torch::Tensor &X, const torch::Tensor &W, const torch::Tensor &b,
+    const torch::Tensor &weights, int chunk_size
 ) {
     check_cuda_float32(X, "X");
     check_cuda_float32(W, "W");
@@ -1358,12 +1338,8 @@ torch::Tensor rff_predict_energy_cuda(
 }
 
 torch::Tensor rff_predict_force_cuda(
-    const torch::Tensor &X,
-    const torch::Tensor &dX,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    const torch::Tensor &weights,
-    int chunk_size
+    const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &W, const torch::Tensor &b,
+    const torch::Tensor &weights, int chunk_size
 ) {
     check_cuda_float32(X, "X");
     check_cuda_float32(dX, "dX");
@@ -1415,10 +1391,7 @@ torch::Tensor rff_predict_force_cuda(
 }
 
 torch::Tensor rff_features_elemental_cuda(
-    const torch::Tensor &X,
-    const torch::Tensor &Q,
-    const torch::Tensor &N,
-    const torch::Tensor &W,
+    const torch::Tensor &X, const torch::Tensor &Q, const torch::Tensor &N, const torch::Tensor &W,
     const torch::Tensor &b
 ) {
     check_cuda_float32(X, "X");
@@ -1442,10 +1415,7 @@ torch::Tensor rff_features_elemental_cuda(
 // Same as rff_features_elemental_cuda but returns Z in column-major layout (D, nmol).
 // Used internally by the SVD/QR solver path to avoid an extra transpose.
 torch::Tensor rff_features_elemental_col_major_cuda(
-    const torch::Tensor &X,
-    const torch::Tensor &Q,
-    const torch::Tensor &N,
-    const torch::Tensor &W,
+    const torch::Tensor &X, const torch::Tensor &Q, const torch::Tensor &N, const torch::Tensor &W,
     const torch::Tensor &b
 ) {
     check_cuda_float32(X, "X");
@@ -1470,13 +1440,8 @@ torch::Tensor rff_features_elemental_col_major_cuda(
 // total_naq = sum_i(3 * N[i]).  Rows are laid out molecule-by-molecule in the
 // same order as the compact force vector used elsewhere in the codebase.
 torch::Tensor rff_gradient_elemental_cuda(
-    const torch::Tensor &X,
-    const torch::Tensor &dX,
-    const torch::Tensor &Q,
-    const torch::Tensor &N,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    int chunk_size
+    const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &Q, const torch::Tensor &N,
+    const torch::Tensor &W, const torch::Tensor &b, int chunk_size
 ) {
     check_cuda_float32(X, "X");
     check_cuda_float32(dX, "dX");
@@ -1497,33 +1462,49 @@ torch::Tensor rff_gradient_elemental_cuda(
 
     ensure_cublas();
 
-    int nmol   = (int)X.size(0);
-    int D      = (int)b.size(1);
+    int nmol = (int)X.size(0);
+    int D = (int)b.size(1);
 
     // Build offsets on CPU: off[i] = sum_{j<i} 3*N[j]
     std::vector<int> N_cpu((size_t)nmol);
     CUDA_CHECK(cudaMemcpy(
-        N_cpu.data(), N.data_ptr<int>(), (size_t)nmol * sizeof(int), cudaMemcpyDeviceToHost
+        N_cpu.data(),
+        N.data_ptr<int>(),
+        (size_t)nmol * sizeof(int),
+        cudaMemcpyDeviceToHost
     ));
     std::vector<int> off_cpu(nmol + 1, 0);
-    for (int i = 0; i < nmol; ++i) off_cpu[i + 1] = off_cpu[i] + 3 * N_cpu[i];
+    for (int i = 0; i < nmol; ++i)
+        off_cpu[i + 1] = off_cpu[i] + 3 * N_cpu[i];
     int total_naq = off_cpu[nmol];
 
     int max_atoms = (int)X.size(1);
     std::vector<int> Q_cpu((size_t)nmol * max_atoms);
     CUDA_CHECK(cudaMemcpy(
-        Q_cpu.data(), Q.data_ptr<int>(), (size_t)nmol * max_atoms * sizeof(int),
+        Q_cpu.data(),
+        Q.data_ptr<int>(),
+        (size_t)nmol * max_atoms * sizeof(int),
         cudaMemcpyDeviceToHost
     ));
 
     auto G_full = torch::empty({total_naq, D}, X.options());
 
     for (int cs = 0; cs < nmol; cs += chunk_size) {
-        int nc      = std::min(chunk_size, nmol - cs);
+        int nc = std::min(chunk_size, nmol - cs);
         auto G_chunk = rff_gradient_elemental_chunk(
-            X, dX, Q, N, W, b, cs, nc, Q_cpu.data(), N_cpu.data(), off_cpu.data()
+            X,
+            dX,
+            Q,
+            N,
+            W,
+            b,
+            cs,
+            nc,
+            Q_cpu.data(),
+            N_cpu.data(),
+            off_cpu.data()
         );
-        int ngrads   = (int)G_chunk.size(0);
+        int ngrads = (int)G_chunk.size(0);
         // Copy chunk rows into the correct position in G_full
         G_full.narrow(0, off_cpu[cs], ngrads).copy_(G_chunk);
     }
@@ -1534,13 +1515,8 @@ torch::Tensor rff_gradient_elemental_cuda(
 // Same as rff_gradient_elemental_cuda but returns G in column-major layout (D, total_naq).
 // Used internally by the SVD/QR solver path to avoid an extra transpose.
 torch::Tensor rff_gradient_elemental_col_major_cuda(
-    const torch::Tensor &X,
-    const torch::Tensor &dX,
-    const torch::Tensor &Q,
-    const torch::Tensor &N,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    int chunk_size
+    const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &Q, const torch::Tensor &N,
+    const torch::Tensor &W, const torch::Tensor &b, int chunk_size
 ) {
     check_cuda_float32(X, "X");
     check_cuda_float32(dX, "dX");
@@ -1562,22 +1538,28 @@ torch::Tensor rff_gradient_elemental_col_major_cuda(
 
     ensure_cublas();
 
-    int nmol   = (int)X.size(0);
-    int D      = (int)b.size(1);
+    int nmol = (int)X.size(0);
+    int D = (int)b.size(1);
 
     // Build offsets and Q/N CPU mirrors once.
     std::vector<int> N_cpu((size_t)nmol);
     CUDA_CHECK(cudaMemcpy(
-        N_cpu.data(), N.data_ptr<int>(), (size_t)nmol * sizeof(int), cudaMemcpyDeviceToHost
+        N_cpu.data(),
+        N.data_ptr<int>(),
+        (size_t)nmol * sizeof(int),
+        cudaMemcpyDeviceToHost
     ));
     std::vector<int> off_cpu(nmol + 1, 0);
-    for (int i = 0; i < nmol; ++i) off_cpu[i + 1] = off_cpu[i] + 3 * N_cpu[i];
+    for (int i = 0; i < nmol; ++i)
+        off_cpu[i + 1] = off_cpu[i] + 3 * N_cpu[i];
     int total_naq = off_cpu[nmol];
 
     int max_atoms = (int)X.size(1);
     std::vector<int> Q_cpu((size_t)nmol * max_atoms);
     CUDA_CHECK(cudaMemcpy(
-        Q_cpu.data(), Q.data_ptr<int>(), (size_t)nmol * max_atoms * sizeof(int),
+        Q_cpu.data(),
+        Q.data_ptr<int>(),
+        (size_t)nmol * max_atoms * sizeof(int),
         cudaMemcpyDeviceToHost
     ));
 
@@ -1585,11 +1567,21 @@ torch::Tensor rff_gradient_elemental_col_major_cuda(
     auto G_full = torch::empty({D, total_naq}, X.options());
 
     for (int cs = 0; cs < nmol; cs += chunk_size) {
-        int nc      = std::min(chunk_size, nmol - cs);
+        int nc = std::min(chunk_size, nmol - cs);
         // G_chunk is (D, ngrads_chunk) col-major.
         auto G_chunk = rff_gradient_elemental_chunk(
-            X, dX, Q, N, W, b, cs, nc,
-            Q_cpu.data(), N_cpu.data(), off_cpu.data(), /*col_major=*/true
+            X,
+            dX,
+            Q,
+            N,
+            W,
+            b,
+            cs,
+            nc,
+            Q_cpu.data(),
+            N_cpu.data(),
+            off_cpu.data(),
+            /*col_major=*/true
         );
         int ngrads = (int)G_chunk.size(1);  // col-major: dim 1 = ngrads
         // Copy chunk columns into the correct position in G_full.
@@ -1600,13 +1592,8 @@ torch::Tensor rff_gradient_elemental_col_major_cuda(
 }
 
 std::tuple<torch::Tensor, torch::Tensor> rff_gramian_elemental_rfp_cuda(
-    const torch::Tensor &X,
-    const torch::Tensor &Q,
-    const torch::Tensor &N,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    const torch::Tensor &Y,
-    int chunk_size
+    const torch::Tensor &X, const torch::Tensor &Q, const torch::Tensor &N, const torch::Tensor &W,
+    const torch::Tensor &b, const torch::Tensor &Y, int chunk_size
 ) {
     check_cuda_float32(X, "X");
     check_cuda_int32(Q, "Q");
@@ -1687,13 +1674,8 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_elemental_rfp_cuda(
 }
 
 torch::Tensor rff_predict_energy_elemental_cuda(
-    const torch::Tensor &X,
-    const torch::Tensor &Q,
-    const torch::Tensor &N,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    const torch::Tensor &weights,
-    int chunk_size
+    const torch::Tensor &X, const torch::Tensor &Q, const torch::Tensor &N, const torch::Tensor &W,
+    const torch::Tensor &b, const torch::Tensor &weights, int chunk_size
 ) {
     check_cuda_float32(X, "X");
     check_cuda_int32(Q, "Q");
@@ -1732,16 +1714,9 @@ torch::Tensor rff_predict_energy_elemental_cuda(
 }
 
 std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_elemental_rfp_cuda(
-    const torch::Tensor &X,
-    const torch::Tensor &dX,
-    const torch::Tensor &Q,
-    const torch::Tensor &N,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    const torch::Tensor &Y,
-    const torch::Tensor &F,
-    int energy_chunk,
-    int force_chunk
+    const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &Q, const torch::Tensor &N,
+    const torch::Tensor &W, const torch::Tensor &b, const torch::Tensor &Y, const torch::Tensor &F,
+    int energy_chunk, int force_chunk
 ) {
     check_cuda_float32(X, "X");
     check_cuda_float32(dX, "dX");
@@ -1877,14 +1852,8 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_elemental_rfp_cuda(
 }
 
 torch::Tensor rff_predict_force_elemental_cuda(
-    const torch::Tensor &X,
-    const torch::Tensor &dX,
-    const torch::Tensor &Q,
-    const torch::Tensor &N,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    const torch::Tensor &weights,
-    int chunk_size
+    const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &Q, const torch::Tensor &N,
+    const torch::Tensor &W, const torch::Tensor &b, const torch::Tensor &weights, int chunk_size
 ) {
     check_cuda_float32(X, "X");
     check_cuda_float32(dX, "dX");
@@ -1896,25 +1865,38 @@ torch::Tensor rff_predict_force_elemental_cuda(
     TORCH_CHECK(chunk_size > 0, "chunk_size must be positive");
     ensure_cublas();
 
-    int nmol       = (int)X.size(0);
-    int max_atoms  = (int)X.size(1);
-    int rep_size   = (int)X.size(2);
-    int nelements  = (int)W.size(0);
-    int D          = (int)b.size(1);
+    int nmol = (int)X.size(0);
+    int max_atoms = (int)X.size(1);
+    int rep_size = (int)X.size(2);
+    int nelements = (int)W.size(0);
+    int D = (int)b.size(1);
 
     // Build CPU mirrors of Q, N, offsets once.
     std::vector<int> Q_cpu((size_t)nmol * max_atoms);
     std::vector<int> N_cpu((size_t)nmol);
-    CUDA_CHECK(cudaMemcpy(Q_cpu.data(), Q.data_ptr<int>(),
-                          (size_t)nmol * max_atoms * sizeof(int), cudaMemcpyDeviceToHost));
-    CUDA_CHECK(cudaMemcpy(N_cpu.data(), N.data_ptr<int>(),
-                          (size_t)nmol * sizeof(int), cudaMemcpyDeviceToHost));
+    CUDA_CHECK(cudaMemcpy(
+        Q_cpu.data(),
+        Q.data_ptr<int>(),
+        (size_t)nmol * max_atoms * sizeof(int),
+        cudaMemcpyDeviceToHost
+    ));
+    CUDA_CHECK(cudaMemcpy(
+        N_cpu.data(),
+        N.data_ptr<int>(),
+        (size_t)nmol * sizeof(int),
+        cudaMemcpyDeviceToHost
+    ));
     std::vector<int> offsets_cpu(nmol + 1, 0);
-    for (int i = 0; i < nmol; ++i) offsets_cpu[i + 1] = offsets_cpu[i] + 3 * N_cpu[i];
+    for (int i = 0; i < nmol; ++i)
+        offsets_cpu[i + 1] = offsets_cpu[i] + 3 * N_cpu[i];
     int total_grads = offsets_cpu[nmol];
     auto off_dev = torch::empty({nmol + 1}, Q.options());
-    CUDA_CHECK(cudaMemcpy(off_dev.data_ptr<int>(), offsets_cpu.data(),
-                          (size_t)(nmol + 1) * sizeof(int), cudaMemcpyHostToDevice));
+    CUDA_CHECK(cudaMemcpy(
+        off_dev.data_ptr<int>(),
+        offsets_cpu.data(),
+        (size_t)(nmol + 1) * sizeof(int),
+        cudaMemcpyHostToDevice
+    ));
     std::vector<torch::Tensor> atom_maps_dev;
     std::vector<torch::Tensor> row_meta_dev;
     atom_maps_dev.reserve((size_t)nelements);
@@ -1922,8 +1904,15 @@ torch::Tensor rff_predict_force_elemental_cuda(
     std::vector<int> total_rows_cpu((size_t)nelements, 0);
 
     for (int q = 0; q < nelements; ++q) {
-        std::vector<int> atom_map_cpu =
-            build_atom_map(Q_cpu.data(), N_cpu.data(), 0, nmol, max_atoms, q, total_rows_cpu[(size_t)q]);
+        std::vector<int> atom_map_cpu = build_atom_map(
+            Q_cpu.data(),
+            N_cpu.data(),
+            0,
+            nmol,
+            max_atoms,
+            q,
+            total_rows_cpu[(size_t)q]
+        );
         int n_centers_q = (int)(atom_map_cpu.size() / 4);
         if (n_centers_q == 0 || total_rows_cpu[(size_t)q] == 0) {
             atom_maps_dev.push_back(torch::empty({0}, Q.options()));
@@ -1931,14 +1920,22 @@ torch::Tensor rff_predict_force_elemental_cuda(
             continue;
         }
         auto atom_map_dev = torch::empty({n_centers_q * 4}, Q.options());
-        CUDA_CHECK(cudaMemcpy(atom_map_dev.data_ptr<int>(), atom_map_cpu.data(),
-                              (size_t)atom_map_cpu.size() * sizeof(int), cudaMemcpyHostToDevice));
+        CUDA_CHECK(cudaMemcpy(
+            atom_map_dev.data_ptr<int>(),
+            atom_map_cpu.data(),
+            (size_t)atom_map_cpu.size() * sizeof(int),
+            cudaMemcpyHostToDevice
+        ));
         atom_maps_dev.push_back(atom_map_dev);
 
         std::vector<int> row_meta_cpu = build_row_meta(atom_map_cpu);
         auto row_meta_tensor = torch::empty({(long long)row_meta_cpu.size()}, Q.options());
-        CUDA_CHECK(cudaMemcpy(row_meta_tensor.data_ptr<int>(), row_meta_cpu.data(),
-                              (size_t)row_meta_cpu.size() * sizeof(int), cudaMemcpyHostToDevice));
+        CUDA_CHECK(cudaMemcpy(
+            row_meta_tensor.data_ptr<int>(),
+            row_meta_cpu.data(),
+            (size_t)row_meta_cpu.size() * sizeof(int),
+            cudaMemcpyHostToDevice
+        ));
         row_meta_dev.push_back(row_meta_tensor);
     }
     return rff_predict_force_elemental_cached_topology_impl(
@@ -1959,19 +1956,11 @@ torch::Tensor rff_predict_force_elemental_cuda(
 }
 
 torch::Tensor rff_predict_force_elemental_cached_topology_cuda(
-    const torch::Tensor &X,
-    const torch::Tensor &dX,
-    const torch::Tensor &Q,
-    const torch::Tensor &N,
-    const torch::Tensor &W,
-    const torch::Tensor &b,
-    const torch::Tensor &weights,
-    const torch::Tensor &offsets,
-    const std::vector<torch::Tensor> &atom_maps,
-    const std::vector<torch::Tensor> &row_meta,
-    const std::vector<int> &total_rows_host,
-    int total_grads,
-    int chunk_size
+    const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &Q, const torch::Tensor &N,
+    const torch::Tensor &W, const torch::Tensor &b, const torch::Tensor &weights,
+    const torch::Tensor &offsets, const std::vector<torch::Tensor> &atom_maps,
+    const std::vector<torch::Tensor> &row_meta, const std::vector<int> &total_rows_host,
+    int total_grads, int chunk_size
 ) {
     return rff_predict_force_elemental_cached_topology_impl(
         X,

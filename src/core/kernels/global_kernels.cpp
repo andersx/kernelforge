@@ -2185,8 +2185,18 @@ void kernel_gaussian_compute_alpha_desc(
         double *alpha_desc_m = alpha_desc + m * M;
 
         cblas_dgemv(
-            CblasRowMajor, CblasTrans, static_cast<blas_int>(D), static_cast<blas_int>(M), 1.0,
-            dX_m, static_cast<blas_int>(M), alpha_m, 1, 0.0, alpha_desc_m, 1
+            CblasRowMajor,
+            CblasTrans,
+            static_cast<blas_int>(D),
+            static_cast<blas_int>(M),
+            1.0,
+            dX_m,
+            static_cast<blas_int>(M),
+            alpha_m,
+            1,
+            0.0,
+            alpha_desc_m,
+            1
         );
     }
 
@@ -2208,12 +2218,11 @@ void kernel_gaussian_compute_alpha_desc(
 //           − (Σ_m C4[a,m] · inner[a,m]) · x_a       (term 2b: factored x_a part)
 // where inner[a,m] = x_a · α̃_m − x_m · α̃_m  (= δ_am · α̃_m as a scalar).
 void kernel_gaussian_hessian_matvec(
-    const double *__restrict X_q, const double *__restrict dX_q,
-    const double *__restrict X_t, const double *__restrict alpha_desc, std::size_t N_q,
-    std::size_t N_t, std::size_t M, std::size_t D, double sigma, double *__restrict F_out
+    const double *__restrict X_q, const double *__restrict dX_q, const double *__restrict X_t,
+    const double *__restrict alpha_desc, std::size_t N_q, std::size_t N_t, std::size_t M,
+    std::size_t D, double sigma, double *__restrict F_out
 ) {
-    if (!X_q || !dX_q || !X_t || !alpha_desc || !F_out)
-        throw std::invalid_argument("null pointer");
+    if (!X_q || !dX_q || !X_t || !alpha_desc || !F_out) throw std::invalid_argument("null pointer");
     if (N_q == 0 || N_t == 0 || M == 0 || D == 0) throw std::invalid_argument("empty dimension");
     if (!(sigma > 0.0)) throw std::invalid_argument("sigma must be > 0");
 
@@ -2224,8 +2233,7 @@ void kernel_gaussian_hessian_matvec(
     std::vector<double> self_cross(N_t);
 #pragma omp parallel for schedule(static)
     for (std::size_t m = 0; m < N_t; ++m) {
-        self_cross[m] =
-            cblas_ddot(static_cast<blas_int>(M), X_t + m * M, 1, alpha_desc + m * M, 1);
+        self_cross[m] = cblas_ddot(static_cast<blas_int>(M), X_t + m * M, 1, alpha_desc + m * M, 1);
     }
 
     // Phase 2: Squared norms
@@ -2235,7 +2243,8 @@ void kernel_gaussian_hessian_matvec(
         const double *x = X_q + a * M;
         double s = 0.0;
 #pragma omp simd reduction(+ : s)
-        for (std::size_t i = 0; i < M; ++i) s += x[i] * x[i];
+        for (std::size_t i = 0; i < M; ++i)
+            s += x[i] * x[i];
         nq[a] = s;
     }
 #pragma omp parallel for schedule(static)
@@ -2243,16 +2252,27 @@ void kernel_gaussian_hessian_matvec(
         const double *x = X_t + m * M;
         double s = 0.0;
 #pragma omp simd reduction(+ : s)
-        for (std::size_t i = 0; i < M; ++i) s += x[i] * x[i];
+        for (std::size_t i = 0; i < M; ++i)
+            s += x[i] * x[i];
         nt[m] = s;
     }
 
     // Phase 3: C_raw(N_q × N_t) = X_q @ X_t^T, then transform to C = K/σ²
     double *C = aligned_alloc_64(N_q * N_t);
     cblas_dgemm(
-        CblasRowMajor, CblasNoTrans, CblasTrans, static_cast<blas_int>(N_q),
-        static_cast<blas_int>(N_t), static_cast<blas_int>(M), -2.0, X_q,
-        static_cast<blas_int>(M), X_t, static_cast<blas_int>(M), 0.0, C,
+        CblasRowMajor,
+        CblasNoTrans,
+        CblasTrans,
+        static_cast<blas_int>(N_q),
+        static_cast<blas_int>(N_t),
+        static_cast<blas_int>(M),
+        -2.0,
+        X_q,
+        static_cast<blas_int>(M),
+        X_t,
+        static_cast<blas_int>(M),
+        0.0,
+        C,
         static_cast<blas_int>(N_t)
     );
 
@@ -2267,9 +2287,19 @@ void kernel_gaussian_hessian_matvec(
     // Phase 4: cross(N_q × N_t) = X_q @ α̃^T, then compute weight
     double *cross = aligned_alloc_64(N_q * N_t);
     cblas_dgemm(
-        CblasRowMajor, CblasNoTrans, CblasTrans, static_cast<blas_int>(N_q),
-        static_cast<blas_int>(N_t), static_cast<blas_int>(M), 1.0, X_q,
-        static_cast<blas_int>(M), alpha_desc, static_cast<blas_int>(M), 0.0, cross,
+        CblasRowMajor,
+        CblasNoTrans,
+        CblasTrans,
+        static_cast<blas_int>(N_q),
+        static_cast<blas_int>(N_t),
+        static_cast<blas_int>(M),
+        1.0,
+        X_q,
+        static_cast<blas_int>(M),
+        alpha_desc,
+        static_cast<blas_int>(M),
+        0.0,
+        cross,
         static_cast<blas_int>(N_t)
     );
 
@@ -2296,17 +2326,37 @@ void kernel_gaussian_hessian_matvec(
 
     // 5a: G_all += C @ α̃
     cblas_dgemm(
-        CblasRowMajor, CblasNoTrans, CblasNoTrans, static_cast<blas_int>(N_q),
-        static_cast<blas_int>(M), static_cast<blas_int>(N_t), 1.0, C,
-        static_cast<blas_int>(N_t), alpha_desc, static_cast<blas_int>(M), 0.0, G_all.data(),
+        CblasRowMajor,
+        CblasNoTrans,
+        CblasNoTrans,
+        static_cast<blas_int>(N_q),
+        static_cast<blas_int>(M),
+        static_cast<blas_int>(N_t),
+        1.0,
+        C,
+        static_cast<blas_int>(N_t),
+        alpha_desc,
+        static_cast<blas_int>(M),
+        0.0,
+        G_all.data(),
         static_cast<blas_int>(M)
     );
 
     // 5b: G_all += weight @ X_t
     cblas_dgemm(
-        CblasRowMajor, CblasNoTrans, CblasNoTrans, static_cast<blas_int>(N_q),
-        static_cast<blas_int>(M), static_cast<blas_int>(N_t), 1.0, weight,
-        static_cast<blas_int>(N_t), X_t, static_cast<blas_int>(M), 1.0, G_all.data(),
+        CblasRowMajor,
+        CblasNoTrans,
+        CblasNoTrans,
+        static_cast<blas_int>(N_q),
+        static_cast<blas_int>(M),
+        static_cast<blas_int>(N_t),
+        1.0,
+        weight,
+        static_cast<blas_int>(N_t),
+        X_t,
+        static_cast<blas_int>(M),
+        1.0,
+        G_all.data(),
         static_cast<blas_int>(M)
     );
 
@@ -2314,7 +2364,12 @@ void kernel_gaussian_hessian_matvec(
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N_q; ++a) {
         cblas_daxpy(
-            static_cast<blas_int>(M), -term2_scalars[a], X_q + a * M, 1, G_all.data() + a * M, 1
+            static_cast<blas_int>(M),
+            -term2_scalars[a],
+            X_q + a * M,
+            1,
+            G_all.data() + a * M,
+            1
         );
     }
 
@@ -2331,8 +2386,18 @@ void kernel_gaussian_hessian_matvec(
         double *F_a = F_out + a * D;
 
         cblas_dgemv(
-            CblasRowMajor, CblasNoTrans, static_cast<blas_int>(D), static_cast<blas_int>(M), 1.0,
-            J_a, static_cast<blas_int>(M), G_a, 1, 0.0, F_a, 1
+            CblasRowMajor,
+            CblasNoTrans,
+            static_cast<blas_int>(D),
+            static_cast<blas_int>(M),
+            1.0,
+            J_a,
+            static_cast<blas_int>(M),
+            G_a,
+            1,
+            0.0,
+            F_a,
+            1
         );
     }
 
@@ -2358,11 +2423,10 @@ void kernel_gaussian_hessian_matvec(
 //     G_a      = Σ_m C[a,m] · α̃_m  (weighted sum of α̃, shape M)
 //     self_cross[m] = x_m · α̃_m  (scalar per training point)
 void kernel_gaussian_jacobian_t_matvec(
-    const double *__restrict X_q,        // (N_q, M) query descriptors
-    const double *__restrict X_t,        // (N_t, M) training descriptors
-    const double *__restrict alpha_desc, // (N_t, M) pre-computed J^T·α coefficients
-    std::size_t N_q, std::size_t N_t, std::size_t M,
-    double sigma,
+    const double *__restrict X_q,         // (N_q, M) query descriptors
+    const double *__restrict X_t,         // (N_t, M) training descriptors
+    const double *__restrict alpha_desc,  // (N_t, M) pre-computed J^T·α coefficients
+    std::size_t N_q, std::size_t N_t, std::size_t M, double sigma,
     double *__restrict E_out  // (N_q,) output energies
 ) {
     if (!X_q || !X_t || !alpha_desc || !E_out) throw std::invalid_argument("null pointer");
@@ -2375,8 +2439,7 @@ void kernel_gaussian_jacobian_t_matvec(
     std::vector<double> self_cross(N_t);
 #pragma omp parallel for schedule(static)
     for (std::size_t m = 0; m < N_t; ++m) {
-        self_cross[m] =
-            cblas_ddot(static_cast<blas_int>(M), X_t + m * M, 1, alpha_desc + m * M, 1);
+        self_cross[m] = cblas_ddot(static_cast<blas_int>(M), X_t + m * M, 1, alpha_desc + m * M, 1);
     }
 
     // Phase 2: Squared norms
@@ -2386,7 +2449,8 @@ void kernel_gaussian_jacobian_t_matvec(
         const double *x = X_q + a * M;
         double s = 0.0;
 #pragma omp simd reduction(+ : s)
-        for (std::size_t i = 0; i < M; ++i) s += x[i] * x[i];
+        for (std::size_t i = 0; i < M; ++i)
+            s += x[i] * x[i];
         nq[a] = s;
     }
 #pragma omp parallel for schedule(static)
@@ -2394,16 +2458,27 @@ void kernel_gaussian_jacobian_t_matvec(
         const double *x = X_t + m * M;
         double s = 0.0;
 #pragma omp simd reduction(+ : s)
-        for (std::size_t i = 0; i < M; ++i) s += x[i] * x[i];
+        for (std::size_t i = 0; i < M; ++i)
+            s += x[i] * x[i];
         nt[m] = s;
     }
 
     // Phase 3: C_raw(N_q × N_t) = X_q @ X_t^T, then transform to C = K/σ²
     double *C = aligned_alloc_64(N_q * N_t);
     cblas_dgemm(
-        CblasRowMajor, CblasNoTrans, CblasTrans, static_cast<blas_int>(N_q),
-        static_cast<blas_int>(N_t), static_cast<blas_int>(M), -2.0, X_q,
-        static_cast<blas_int>(M), X_t, static_cast<blas_int>(M), 0.0, C,
+        CblasRowMajor,
+        CblasNoTrans,
+        CblasTrans,
+        static_cast<blas_int>(N_q),
+        static_cast<blas_int>(N_t),
+        static_cast<blas_int>(M),
+        -2.0,
+        X_q,
+        static_cast<blas_int>(M),
+        X_t,
+        static_cast<blas_int>(M),
+        0.0,
+        C,
         static_cast<blas_int>(N_t)
     );
 
@@ -2418,17 +2493,37 @@ void kernel_gaussian_jacobian_t_matvec(
     // Phase 4: G_all(N_q × M) = C @ α̃
     std::vector<double> G_all(N_q * M);
     cblas_dgemm(
-        CblasRowMajor, CblasNoTrans, CblasNoTrans, static_cast<blas_int>(N_q),
-        static_cast<blas_int>(M), static_cast<blas_int>(N_t), 1.0, C,
-        static_cast<blas_int>(N_t), alpha_desc, static_cast<blas_int>(M), 0.0, G_all.data(),
+        CblasRowMajor,
+        CblasNoTrans,
+        CblasNoTrans,
+        static_cast<blas_int>(N_q),
+        static_cast<blas_int>(M),
+        static_cast<blas_int>(N_t),
+        1.0,
+        C,
+        static_cast<blas_int>(N_t),
+        alpha_desc,
+        static_cast<blas_int>(M),
+        0.0,
+        G_all.data(),
         static_cast<blas_int>(M)
     );
 
     // Phase 5: E_term2(N_q) = C @ self_cross
     std::vector<double> E_term2(N_q);
     cblas_dgemv(
-        CblasRowMajor, CblasNoTrans, static_cast<blas_int>(N_q), static_cast<blas_int>(N_t), 1.0,
-        C, static_cast<blas_int>(N_t), self_cross.data(), 1, 0.0, E_term2.data(), 1
+        CblasRowMajor,
+        CblasNoTrans,
+        static_cast<blas_int>(N_q),
+        static_cast<blas_int>(N_t),
+        1.0,
+        C,
+        static_cast<blas_int>(N_t),
+        self_cross.data(),
+        1,
+        0.0,
+        E_term2.data(),
+        1
     );
 
     // Phase 6: E[a] = X_q[a] · G_all[a] − E_term2[a]
@@ -2437,9 +2532,7 @@ void kernel_gaussian_jacobian_t_matvec(
 
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N_q; ++a) {
-        E_out[a] = cblas_ddot(
-                       static_cast<blas_int>(M), X_q + a * M, 1, G_all.data() + a * M, 1
-                   ) -
+        E_out[a] = cblas_ddot(static_cast<blas_int>(M), X_q + a * M, 1, G_all.data() + a * M, 1) -
                    E_term2[a];
     }
 
@@ -2476,8 +2569,7 @@ void kernel_gaussian_full_matvec(
     const double *__restrict X_t,           // (N_t, M) training descriptors
     const double *__restrict alpha_E,       // (N_t,) energy coefficients
     const double *__restrict alpha_desc_F,  // (N_t, M) pre-computed J^T·alpha_F coefficients
-    std::size_t N_q, std::size_t N_t, std::size_t M, std::size_t D,
-    double sigma,
+    std::size_t N_q, std::size_t N_t, std::size_t M, std::size_t D, double sigma,
     double *__restrict E_out,  // (N_q,) output energies
     double *__restrict F_out   // (N_q, D) output forces
 ) {
@@ -2505,7 +2597,8 @@ void kernel_gaussian_full_matvec(
         const double *x = X_q + a * M;
         double s = 0.0;
 #pragma omp simd reduction(+ : s)
-        for (std::size_t i = 0; i < M; ++i) s += x[i] * x[i];
+        for (std::size_t i = 0; i < M; ++i)
+            s += x[i] * x[i];
         nq[a] = s;
     }
 #pragma omp parallel for schedule(static)
@@ -2513,16 +2606,27 @@ void kernel_gaussian_full_matvec(
         const double *x = X_t + m * M;
         double s = 0.0;
 #pragma omp simd reduction(+ : s)
-        for (std::size_t i = 0; i < M; ++i) s += x[i] * x[i];
+        for (std::size_t i = 0; i < M; ++i)
+            s += x[i] * x[i];
         nt[m] = s;
     }
 
     // Phase 3: C(N_q × N_t) = K/σ²
     double *C = aligned_alloc_64(N_q * N_t);
     cblas_dgemm(
-        CblasRowMajor, CblasNoTrans, CblasTrans, static_cast<blas_int>(N_q),
-        static_cast<blas_int>(N_t), static_cast<blas_int>(M), -2.0, X_q,
-        static_cast<blas_int>(M), X_t, static_cast<blas_int>(M), 0.0, C,
+        CblasRowMajor,
+        CblasNoTrans,
+        CblasTrans,
+        static_cast<blas_int>(N_q),
+        static_cast<blas_int>(N_t),
+        static_cast<blas_int>(M),
+        -2.0,
+        X_q,
+        static_cast<blas_int>(M),
+        X_t,
+        static_cast<blas_int>(M),
+        0.0,
+        C,
         static_cast<blas_int>(N_t)
     );
 
@@ -2537,9 +2641,19 @@ void kernel_gaussian_full_matvec(
     // Phase 4: cross_F(N_q × N_t) = X_q @ α̃_F^T
     double *cross_F = aligned_alloc_64(N_q * N_t);
     cblas_dgemm(
-        CblasRowMajor, CblasNoTrans, CblasTrans, static_cast<blas_int>(N_q),
-        static_cast<blas_int>(N_t), static_cast<blas_int>(M), 1.0, X_q,
-        static_cast<blas_int>(M), alpha_desc_F, static_cast<blas_int>(M), 0.0, cross_F,
+        CblasRowMajor,
+        CblasNoTrans,
+        CblasTrans,
+        static_cast<blas_int>(N_q),
+        static_cast<blas_int>(N_t),
+        static_cast<blas_int>(M),
+        1.0,
+        X_q,
+        static_cast<blas_int>(M),
+        alpha_desc_F,
+        static_cast<blas_int>(M),
+        0.0,
+        cross_F,
         static_cast<blas_int>(N_t)
     );
 
@@ -2566,16 +2680,36 @@ void kernel_gaussian_full_matvec(
     // G_alpha_F(N_q × M) = C @ α̃_F   (used for energy term1 and reused for forces)
     std::vector<double> G_alpha_F(N_q * M);
     cblas_dgemm(
-        CblasRowMajor, CblasNoTrans, CblasNoTrans, static_cast<blas_int>(N_q),
-        static_cast<blas_int>(M), static_cast<blas_int>(N_t), 1.0, C,
-        static_cast<blas_int>(N_t), alpha_desc_F, static_cast<blas_int>(M), 0.0,
-        G_alpha_F.data(), static_cast<blas_int>(M)
+        CblasRowMajor,
+        CblasNoTrans,
+        CblasNoTrans,
+        static_cast<blas_int>(N_q),
+        static_cast<blas_int>(M),
+        static_cast<blas_int>(N_t),
+        1.0,
+        C,
+        static_cast<blas_int>(N_t),
+        alpha_desc_F,
+        static_cast<blas_int>(M),
+        0.0,
+        G_alpha_F.data(),
+        static_cast<blas_int>(M)
     );
     // E_jt_term2(N_q) = C @ self_cross_F
     std::vector<double> E_jt_term2(N_q);
     cblas_dgemv(
-        CblasRowMajor, CblasNoTrans, static_cast<blas_int>(N_q), static_cast<blas_int>(N_t), 1.0,
-        C, static_cast<blas_int>(N_t), self_cross_F.data(), 1, 0.0, E_jt_term2.data(), 1
+        CblasRowMajor,
+        CblasNoTrans,
+        static_cast<blas_int>(N_q),
+        static_cast<blas_int>(N_t),
+        1.0,
+        C,
+        static_cast<blas_int>(N_t),
+        self_cross_F.data(),
+        1,
+        0.0,
+        E_jt_term2.data(),
+        1
     );
 
     int saved_blas_threads = kf_blas_get_num_threads();
@@ -2584,11 +2718,10 @@ void kernel_gaussian_full_matvec(
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N_q; ++a) {
         // E[a] = σ²·w_E[a] + x_a·G_α[a] − E_jt_term2[a]
-        E_out[a] = sigma2 * w_E[a] +
-                   cblas_ddot(
-                       static_cast<blas_int>(M), X_q + a * M, 1, G_alpha_F.data() + a * M, 1
-                   ) -
-                   E_jt_term2[a];
+        E_out[a] =
+            sigma2 * w_E[a] +
+            cblas_ddot(static_cast<blas_int>(M), X_q + a * M, 1, G_alpha_F.data() + a * M, 1) -
+            E_jt_term2[a];
     }
 
     kf_blas_set_num_threads(saved_blas_threads);
@@ -2614,17 +2747,37 @@ void kernel_gaussian_full_matvec(
 
     // G_full += C @ alpha_E_Xt
     cblas_dgemm(
-        CblasRowMajor, CblasNoTrans, CblasNoTrans, static_cast<blas_int>(N_q),
-        static_cast<blas_int>(M), static_cast<blas_int>(N_t), 1.0, C,
-        static_cast<blas_int>(N_t), alpha_E_Xt.data(), static_cast<blas_int>(M), 1.0,
-        G_full.data(), static_cast<blas_int>(M)
+        CblasRowMajor,
+        CblasNoTrans,
+        CblasNoTrans,
+        static_cast<blas_int>(N_q),
+        static_cast<blas_int>(M),
+        static_cast<blas_int>(N_t),
+        1.0,
+        C,
+        static_cast<blas_int>(N_t),
+        alpha_E_Xt.data(),
+        static_cast<blas_int>(M),
+        1.0,
+        G_full.data(),
+        static_cast<blas_int>(M)
     );
 
     // G_full += weight_F @ X_t
     cblas_dgemm(
-        CblasRowMajor, CblasNoTrans, CblasNoTrans, static_cast<blas_int>(N_q),
-        static_cast<blas_int>(M), static_cast<blas_int>(N_t), 1.0, weight_F,
-        static_cast<blas_int>(N_t), X_t, static_cast<blas_int>(M), 1.0, G_full.data(),
+        CblasRowMajor,
+        CblasNoTrans,
+        CblasNoTrans,
+        static_cast<blas_int>(N_q),
+        static_cast<blas_int>(M),
+        static_cast<blas_int>(N_t),
+        1.0,
+        weight_F,
+        static_cast<blas_int>(N_t),
+        X_t,
+        static_cast<blas_int>(M),
+        1.0,
+        G_full.data(),
         static_cast<blas_int>(M)
     );
 
@@ -2632,8 +2785,12 @@ void kernel_gaussian_full_matvec(
 #pragma omp parallel for schedule(static)
     for (std::size_t a = 0; a < N_q; ++a) {
         cblas_daxpy(
-            static_cast<blas_int>(M), -(sum_F[a] + w_E[a]), X_q + a * M, 1,
-            G_full.data() + a * M, 1
+            static_cast<blas_int>(M),
+            -(sum_F[a] + w_E[a]),
+            X_q + a * M,
+            1,
+            G_full.data() + a * M,
+            1
         );
     }
 
@@ -2648,8 +2805,18 @@ void kernel_gaussian_full_matvec(
         double *F_a = F_out + a * D;
 
         cblas_dgemv(
-            CblasRowMajor, CblasNoTrans, static_cast<blas_int>(D), static_cast<blas_int>(M), 1.0,
-            J_a, static_cast<blas_int>(M), G_a, 1, 0.0, F_a, 1
+            CblasRowMajor,
+            CblasNoTrans,
+            static_cast<blas_int>(D),
+            static_cast<blas_int>(M),
+            1.0,
+            J_a,
+            static_cast<blas_int>(M),
+            G_a,
+            1,
+            0.0,
+            F_a,
+            1
         );
     }
 

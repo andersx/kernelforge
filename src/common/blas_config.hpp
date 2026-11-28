@@ -39,7 +39,7 @@
     #endif
     #include <cblas.h>
 
-#if defined(KF_HAVE_OPENBLAS_THREADS)
+    #if defined(KF_HAVE_OPENBLAS_THREADS)
 // Forward-declare OpenBLAS threading helpers.  These are declared in
 // OpenBLAS's own cblas.h, but CMake's BLAS::BLAS imported target does
 // not propagate include directories, so the wrong (or missing) cblas.h
@@ -49,7 +49,7 @@ extern "C" {
 int openblas_get_num_threads(void);
 void openblas_set_num_threads(int num_threads);
 }
-#endif
+    #endif
 
 // OpenBLAS does not export LAPACKE_dsfrk; declare the Fortran symbol directly.
 // (MKL and Accelerate already declare dsfrk_ in their own headers.)
@@ -121,9 +121,7 @@ inline void kf_dsfrk(
 #elif defined(__APPLE__)
     // Accelerate's clapack.h takes non-const pointers.
     double alpha_mut = alpha, beta_mut = beta;
-    dsfrk_(
-        &transr, &uplo, &trans, &n, &k, &alpha_mut, const_cast<double *>(a), &lda, &beta_mut, c
-    );
+    dsfrk_(&transr, &uplo, &trans, &n, &k, &alpha_mut, const_cast<double *>(a), &lda, &beta_mut, c);
 #else
     dsfrk_(&transr, &uplo, &trans, &n, &k, &alpha, a, &lda, &beta, c);
 #endif

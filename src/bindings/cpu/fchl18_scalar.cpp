@@ -13,10 +13,10 @@
     #include <omp.h>
 #endif
 
-#include "core/kernels/fchl18_kernel.hpp"
 #include "bindings/cpu/fchl18_common.hpp"
-#include "core/representations/fchl18_repr.hpp"
 #include "common/rfp_utils.hpp"
+#include "core/kernels/fchl18_kernel.hpp"
+#include "core/representations/fchl18_repr.hpp"
 
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>

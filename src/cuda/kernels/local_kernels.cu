@@ -24,43 +24,47 @@
 
 #include "cuda/kernels/local_kernels.hpp"
 
+#include <cuda_runtime.h>
+
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <cmath>
 #include <unordered_map>
 #include <vector>
 
-#include <cuda_runtime.h>
 #include <cublas_v2.h>
 
 // ============================================================================
 // Error-checking macros
 // ============================================================================
 
-#define CUDA_CHECK(call)                                                    \
-    do {                                                                    \
-        cudaError_t _e = (call);                                            \
-        if (_e != cudaSuccess) {                                            \
-            fprintf(stderr, "CUDA error at %s:%d — %s\n",                  \
-                    __FILE__, __LINE__, cudaGetErrorString(_e));            \
-            abort();                                                        \
-        }                                                                   \
+#define CUDA_CHECK(call)                      \
+    do {                                      \
+        cudaError_t _e = (call);              \
+        if (_e != cudaSuccess) {              \
+            fprintf(                          \
+                stderr,                       \
+                "CUDA error at %s:%d — %s\n", \
+                __FILE__,                     \
+                __LINE__,                     \
+                cudaGetErrorString(_e)        \
+            );                                \
+            abort();                          \
+        }                                     \
     } while (0)
 
-#define CUBLAS_CHECK(call)                                                  \
-    do {                                                                    \
-        cublasStatus_t _s = (call);                                         \
-        if (_s != CUBLAS_STATUS_SUCCESS) {                                  \
-            fprintf(stderr, "cuBLAS error at %s:%d — status %d\n",         \
-                    __FILE__, __LINE__, (int)_s);                           \
-            abort();                                                        \
-        }                                                                   \
+#define CUBLAS_CHECK(call)                                                                       \
+    do {                                                                                         \
+        cublasStatus_t _s = (call);                                                              \
+        if (_s != CUBLAS_STATUS_SUCCESS) {                                                       \
+            fprintf(stderr, "cuBLAS error at %s:%d — status %d\n", __FILE__, __LINE__, (int)_s); \
+            abort();                                                                             \
+        }                                                                                        \
     } while (0)
 
 #define CUDA_LAUNCH(kernel, grid, block, shmem, stream, ...) \
     kernel<<<(grid), (block), (shmem), (stream)>>>(__VA_ARGS__)
-
 
 // ============================================================================
 // Module-level cuBLAS handle
@@ -71,12 +75,12 @@ static cublasHandle_t s_cublas = nullptr;
 #define KF_UNUSED_GLOBAL __attribute__((unused))
 
 __global__ static void gather_rows_kernel(
-    const float *X_in, float *X_out,
-    const int *indices, int R, int rep);
+    const float *X_in, float *X_out, const int *indices, int R, int rep
+);
 
 __global__ static void gather_scalars_kernel(
-    const float *in, float *out,
-    const int *indices, int R);
+    const float *in, float *out, const int *indices, int R
+);
 
 struct CachedLocalMatvecScratch {
     int *d_offs_q = nullptr;
@@ -163,77 +167,109 @@ struct CachedLocalTrainingElementCache {
 static CachedLocalTrainingElementCache s_cached_local_training_element_cache;
 
 template <typename T>
-static void ensure_device_capacity(T **ptr, size_t *cap, size_t count)
-{
+static void ensure_device_capacity(T **ptr, size_t *cap, size_t count) {
     if (*cap >= count) return;
     if (*ptr) cudaFree(*ptr);
     CUDA_CHECK(cudaMalloc(ptr, count * sizeof(T)));
     *cap = count;
 }
 
-static void ensure_cached_local_matvec_scratch(int nm_q, int max_atoms_q, int rep_size, int nm_t,
-                                               int max_atoms_t)
-{
+static void ensure_cached_local_matvec_scratch(
+    int nm_q, int max_atoms_q, int rep_size, int nm_t, int max_atoms_t
+) {
     size_t N_q = (size_t)nm_q * (size_t)max_atoms_q;
     size_t N_t = (size_t)nm_t * (size_t)max_atoms_t;
     size_t q_rep = N_q * (size_t)rep_size;
     size_t q_t = N_q * N_t;
 
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_offs_q,
-                           &s_cached_local_matvec_scratch.offs_q_cap,
-                           (size_t)nm_q);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_E_partial,
-                           &s_cached_local_matvec_scratch.E_partial_cap,
-                           N_q);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_G_acc,
-                           &s_cached_local_matvec_scratch.G_acc_cap,
-                           q_rep);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_wE_arr,
-                           &s_cached_local_matvec_scratch.wE_arr_cap,
-                           N_q);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_norms_q,
-                           &s_cached_local_matvec_scratch.norms_q_cap,
-                           N_q);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_C_qt,
-                           &s_cached_local_matvec_scratch.C_qt_cap,
-                           q_t);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_inner_F,
-                           &s_cached_local_matvec_scratch.inner_F_cap,
-                           q_t);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_row_expd_iF,
-                           &s_cached_local_matvec_scratch.row_expd_iF_cap,
-                           N_q);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_query_indices,
-                           &s_cached_local_matvec_scratch.query_indices_cap,
-                           N_q);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_query_count,
-                           &s_cached_local_matvec_scratch.query_count_cap,
-                           (size_t)1);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_X_q_elem,
-                           &s_cached_local_matvec_scratch.X_q_elem_cap,
-                           q_rep);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_norms_q_elem,
-                           &s_cached_local_matvec_scratch.norms_q_elem_cap,
-                           N_q);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_C_elem,
-                           &s_cached_local_matvec_scratch.C_elem_cap,
-                           q_t);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_inner_F_elem,
-                           &s_cached_local_matvec_scratch.inner_F_elem_cap,
-                           q_t);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_expd_iF_elem,
-                           &s_cached_local_matvec_scratch.expd_iF_elem_cap,
-                           q_t);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_G_acc_elem,
-                           &s_cached_local_matvec_scratch.G_acc_elem_cap,
-                           q_rep);
-    ensure_device_capacity(&s_cached_local_matvec_scratch.d_row_expd_iF_elem,
-                           &s_cached_local_matvec_scratch.row_expd_iF_elem_cap,
-                           N_q);
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_offs_q,
+        &s_cached_local_matvec_scratch.offs_q_cap,
+        (size_t)nm_q
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_E_partial,
+        &s_cached_local_matvec_scratch.E_partial_cap,
+        N_q
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_G_acc,
+        &s_cached_local_matvec_scratch.G_acc_cap,
+        q_rep
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_wE_arr,
+        &s_cached_local_matvec_scratch.wE_arr_cap,
+        N_q
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_norms_q,
+        &s_cached_local_matvec_scratch.norms_q_cap,
+        N_q
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_C_qt,
+        &s_cached_local_matvec_scratch.C_qt_cap,
+        q_t
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_inner_F,
+        &s_cached_local_matvec_scratch.inner_F_cap,
+        q_t
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_row_expd_iF,
+        &s_cached_local_matvec_scratch.row_expd_iF_cap,
+        N_q
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_query_indices,
+        &s_cached_local_matvec_scratch.query_indices_cap,
+        N_q
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_query_count,
+        &s_cached_local_matvec_scratch.query_count_cap,
+        (size_t)1
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_X_q_elem,
+        &s_cached_local_matvec_scratch.X_q_elem_cap,
+        q_rep
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_norms_q_elem,
+        &s_cached_local_matvec_scratch.norms_q_elem_cap,
+        N_q
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_C_elem,
+        &s_cached_local_matvec_scratch.C_elem_cap,
+        q_t
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_inner_F_elem,
+        &s_cached_local_matvec_scratch.inner_F_elem_cap,
+        q_t
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_expd_iF_elem,
+        &s_cached_local_matvec_scratch.expd_iF_elem_cap,
+        q_t
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_G_acc_elem,
+        &s_cached_local_matvec_scratch.G_acc_elem_cap,
+        q_rep
+    );
+    ensure_device_capacity(
+        &s_cached_local_matvec_scratch.d_row_expd_iF_elem,
+        &s_cached_local_matvec_scratch.row_expd_iF_elem_cap,
+        N_q
+    );
 }
 
-static void free_cached_local_training_element_cache()
-{
+static void free_cached_local_training_element_cache() {
     for (CachedLocalTrainingElementGroup &group : s_cached_local_training_element_cache.groups) {
         cudaFree(group.d_indices);
         cudaFree(group.d_X_t);
@@ -248,36 +284,23 @@ static void free_cached_local_training_element_cache()
 }
 
 static void ensure_cached_local_training_element_cache(
-    const int *d_Q_t,
-    const int *d_N_t,
-    const float *d_X_t,
-    const float *d_alpha_desc,
-    const float *d_norms_t,
-    const float *d_S_adF,
-    const float *d_alpha_E_t,
-    const float *d_combined_t,
-    int nm_t, int max_atoms_t, int rep_size)
-{
+    const int *d_Q_t, const int *d_N_t, const float *d_X_t, const float *d_alpha_desc,
+    const float *d_norms_t, const float *d_S_adF, const float *d_alpha_E_t,
+    const float *d_combined_t, int nm_t, int max_atoms_t, int rep_size
+) {
     CachedLocalTrainingElementCache &cache = s_cached_local_training_element_cache;
-    bool matches =
-        cache.d_Q_t == d_Q_t &&
-        cache.d_N_t == d_N_t &&
-        cache.d_X_t == d_X_t &&
-        cache.d_alpha_desc == d_alpha_desc &&
-        cache.d_norms_t == d_norms_t &&
-        cache.d_S_adF == d_S_adF &&
-        cache.d_alpha_E_t == d_alpha_E_t &&
-        cache.d_combined_t == d_combined_t &&
-        cache.nm_t == nm_t &&
-        cache.max_atoms_t == max_atoms_t &&
-        cache.rep_size == rep_size;
+    bool matches = cache.d_Q_t == d_Q_t && cache.d_N_t == d_N_t && cache.d_X_t == d_X_t &&
+                   cache.d_alpha_desc == d_alpha_desc && cache.d_norms_t == d_norms_t &&
+                   cache.d_S_adF == d_S_adF && cache.d_alpha_E_t == d_alpha_E_t &&
+                   cache.d_combined_t == d_combined_t && cache.nm_t == nm_t &&
+                   cache.max_atoms_t == max_atoms_t && cache.rep_size == rep_size;
     if (matches) return;
 
     free_cached_local_training_element_cache();
 
     int N_t = nm_t * max_atoms_t;
-    int *h_Q = (int*)malloc((size_t)N_t * sizeof(int));
-    int *h_N = (int*)malloc((size_t)nm_t * sizeof(int));
+    int *h_Q = (int *)malloc((size_t)N_t * sizeof(int));
+    int *h_N = (int *)malloc((size_t)nm_t * sizeof(int));
     CUDA_CHECK(cudaMemcpy(h_Q, d_Q_t, (size_t)N_t * sizeof(int), cudaMemcpyDeviceToHost));
     CUDA_CHECK(cudaMemcpy(h_N, d_N_t, (size_t)nm_t * sizeof(int), cudaMemcpyDeviceToHost));
 
@@ -300,8 +323,7 @@ static void ensure_cached_local_training_element_cache(
         std::vector<int> atom_indices;
         for (int m = 0; m < nm_t; m++) {
             for (int i = 0; i < h_N[m]; i++) {
-                if (h_Q[m * max_atoms_t + i] == label)
-                    atom_indices.push_back(m * max_atoms_t + i);
+                if (h_Q[m * max_atoms_t + i] == label) atom_indices.push_back(m * max_atoms_t + i);
             }
         }
         int R_t = (int)atom_indices.size();
@@ -311,8 +333,12 @@ static void ensure_cached_local_training_element_cache(
         group.label = label;
         group.count = R_t;
         CUDA_CHECK(cudaMalloc(&group.d_indices, (size_t)R_t * sizeof(int)));
-        CUDA_CHECK(cudaMemcpy(group.d_indices, atom_indices.data(), (size_t)R_t * sizeof(int),
-                              cudaMemcpyHostToDevice));
+        CUDA_CHECK(cudaMemcpy(
+            group.d_indices,
+            atom_indices.data(),
+            (size_t)R_t * sizeof(int),
+            cudaMemcpyHostToDevice
+        ));
 
         CUDA_CHECK(cudaMalloc(&group.d_X_t, (size_t)R_t * rep_size * sizeof(float)));
         CUDA_CHECK(cudaMalloc(&group.d_alpha_desc, (size_t)R_t * rep_size * sizeof(float)));
@@ -322,17 +348,44 @@ static void ensure_cached_local_training_element_cache(
         CUDA_CHECK(cudaMalloc(&group.d_combined_t, (size_t)R_t * rep_size * sizeof(float)));
 
         gather_rows_kernel<<<(int)(((long long)R_t * rep_size + 255) / 256), 256>>>(
-            d_X_t, group.d_X_t, group.d_indices, R_t, rep_size);
+            d_X_t,
+            group.d_X_t,
+            group.d_indices,
+            R_t,
+            rep_size
+        );
         gather_rows_kernel<<<(int)(((long long)R_t * rep_size + 255) / 256), 256>>>(
-            d_alpha_desc, group.d_alpha_desc, group.d_indices, R_t, rep_size);
+            d_alpha_desc,
+            group.d_alpha_desc,
+            group.d_indices,
+            R_t,
+            rep_size
+        );
         gather_rows_kernel<<<(int)(((long long)R_t * rep_size + 255) / 256), 256>>>(
-            d_combined_t, group.d_combined_t, group.d_indices, R_t, rep_size);
+            d_combined_t,
+            group.d_combined_t,
+            group.d_indices,
+            R_t,
+            rep_size
+        );
         gather_scalars_kernel<<<(R_t + 255) / 256, 256>>>(
-            d_norms_t, group.d_norms_t, group.d_indices, R_t);
+            d_norms_t,
+            group.d_norms_t,
+            group.d_indices,
+            R_t
+        );
         gather_scalars_kernel<<<(R_t + 255) / 256, 256>>>(
-            d_S_adF, group.d_S_adF, group.d_indices, R_t);
+            d_S_adF,
+            group.d_S_adF,
+            group.d_indices,
+            R_t
+        );
         gather_scalars_kernel<<<(R_t + 255) / 256, 256>>>(
-            d_alpha_E_t, group.d_alpha_E_t, group.d_indices, R_t);
+            d_alpha_E_t,
+            group.d_alpha_E_t,
+            group.d_indices,
+            R_t
+        );
         CUDA_CHECK(cudaGetLastError());
         CUDA_CHECK(cudaDeviceSynchronize());
         cache.groups.push_back(group);
@@ -354,8 +407,7 @@ static void ensure_cached_local_training_element_cache(
     cache.rep_size = rep_size;
 }
 
-static void ensure_cublas()
-{
+static void ensure_cublas() {
     if (!s_cublas) {
         if (cublasCreate(&s_cublas) != CUBLAS_STATUS_SUCCESS) {
             fprintf(stderr, "cublasCreate failed\n");
@@ -363,7 +415,6 @@ static void ensure_cublas()
         }
     }
 }
-
 
 // ============================================================================
 // Device kernels
@@ -376,21 +427,21 @@ static void ensure_cublas()
 // serial within each thread — rep_size ≤ ~200 and ncols_b ≤ ~90 in practice.
 // ---------------------------------------------------------------------------
 __global__ static void compute_alpha_desc_kernel(
-    const float *d_dX,         // (nm, max_atoms, rep, lda)  lda = 3*max_atoms
-    const float *d_alpha_F,    // (naq,)
-    const int   *d_N,          // (nm,)
-    const int   *d_offs,       // (nm,) Cartesian prefix-sum offsets
-    float       *d_alpha_desc, // (nm, max_atoms, rep) output
-    int nm, int max_atoms, int rep_size)
-{
+    const float *d_dX,       // (nm, max_atoms, rep, lda)  lda = 3*max_atoms
+    const float *d_alpha_F,  // (naq,)
+    const int *d_N,          // (nm,)
+    const int *d_offs,       // (nm,) Cartesian prefix-sum offsets
+    float *d_alpha_desc,     // (nm, max_atoms, rep) output
+    int nm, int max_atoms, int rep_size
+) {
     int flat = (int)(blockIdx.x * blockDim.x) + threadIdx.x;
-    int b  = flat / max_atoms;
+    int b = flat / max_atoms;
     int i2 = flat % max_atoms;
     if (b >= nm) return;
     int nb = d_N[b];
     if (i2 >= nb) return;
 
-    int lda    = 3 * max_atoms;
+    int lda = 3 * max_atoms;
     int offs_b = d_offs[b];
     int ncols_b = 3 * nb;
 
@@ -400,19 +451,17 @@ __global__ static void compute_alpha_desc_kernel(
     for (int k = 0; k < rep_size; k++) {
         float s = 0.0f;
         const float *row = d_dX + base_dX + (long long)k * lda;
-        const float *aF  = d_alpha_F + offs_b;
+        const float *aF = d_alpha_F + offs_b;
         for (int c = 0; c < ncols_b; c++)
             s += row[c] * aF[c];
         d_alpha_desc[base_out + k] = s;
     }
 }
 
-
 // Maximum number of Cartesian DOFs per molecule supported by the training
 // kernel (= 3 * max_atoms_per_molecule).  This bounds the per-thread
 // local-memory arrays VA[], VB[], and sff[].  Increase if needed.
-#define LOCAL_MAX_NCOLS 96   // covers up to 32 atoms/mol
-
+#define LOCAL_MAX_NCOLS 96  // covers up to 32 atoms/mol
 
 // ---------------------------------------------------------------------------
 // precompute_self_dots_kernel: S[flat_atom, c] = Σ_k dX[atom,k,c] * X[atom,k]
@@ -420,12 +469,12 @@ __global__ static void compute_alpha_desc_kernel(
 // Grid: ceil(N_total / block), Block: 256
 // ---------------------------------------------------------------------------
 __global__ static void precompute_self_dots_kernel(
-    const float *d_X,    // (N_total, rep) row-major
-    const float *d_dX,   // (N_total, rep, lda) row-major
-    const int   *d_N,    // (nm,) active atom counts
-    float       *d_S,    // (N_total, lda) output
-    int nm, int max_atoms, int rep_size, int lda)
-{
+    const float *d_X,   // (N_total, rep) row-major
+    const float *d_dX,  // (N_total, rep, lda) row-major
+    const int *d_N,     // (nm,) active atom counts
+    float *d_S,         // (N_total, lda) output
+    int nm, int max_atoms, int rep_size, int lda
+) {
     int flat = blockIdx.x * blockDim.x + threadIdx.x;
     int mol = flat / max_atoms;
     int atom = flat % max_atoms;
@@ -437,7 +486,7 @@ __global__ static void precompute_self_dots_kernel(
         return;
     }
 
-    const float *x_ptr  = d_X  + (long long)flat * rep_size;
+    const float *x_ptr = d_X + (long long)flat * rep_size;
     const float *dx_ptr = d_dX + (long long)flat * rep_size * lda;
 
     for (int c = 0; c < lda; c++) {
@@ -448,27 +497,12 @@ __global__ static void precompute_self_dots_kernel(
     }
 }
 
-
 __global__ static void build_stage3_pointer_arrays_kernel(
-    const float *d_X,
-    const float *d_dX,
-    float *d_P_ab,
-    float *d_P_ba,
-    const int *d_pair_a,
-    const int *d_pair_b,
-    const float **d_Aptr_ab,
-    const float **d_Bptr_ab,
-    float **d_Cptr_ab,
-    const float **d_Aptr_ba,
-    const float **d_Bptr_ba,
-    float **d_Cptr_ba,
-    int rep_size,
-    int lda,
-    int max_atoms,
-    int ncols_max,
-    int chunk_start,
-    int chunk_sz)
-{
+    const float *d_X, const float *d_dX, float *d_P_ab, float *d_P_ba, const int *d_pair_a,
+    const int *d_pair_b, const float **d_Aptr_ab, const float **d_Bptr_ab, float **d_Cptr_ab,
+    const float **d_Aptr_ba, const float **d_Bptr_ba, float **d_Cptr_ba, int rep_size, int lda,
+    int max_atoms, int ncols_max, int chunk_start, int chunk_sz
+) {
     int idx = (int)(blockIdx.x * blockDim.x + threadIdx.x);
     int total = chunk_sz * max_atoms;
     if (idx >= total) return;
@@ -488,7 +522,6 @@ __global__ static void build_stage3_pointer_arrays_kernel(
     d_Cptr_ba[idx] = d_P_ba + (long long)(local * max_atoms + atom) * ncols_max * max_atoms;
 }
 
-
 // ---------------------------------------------------------------------------
 // prepare_WA_VB_and_scalars_kernel: prepares WA/VB matrices for rank-1 SGEMM,
 // and computes K_EE, K_FE, K_EF from precomputed P_ab, P_ba, S, C_label.
@@ -502,27 +535,27 @@ __global__ static void build_stage3_pointer_arrays_kernel(
 // Grid: (nm, nm), Block: (128)
 // ---------------------------------------------------------------------------
 __global__ static void prepare_WA_VB_and_scalars_kernel(
-    const float *d_C,       // (N_total, N_total) col-major — C_label
-    const float *d_S,       // (N_total, lda) self-dot products
-    const float *d_P_ab,    // precomputed cross-terms (host convention)
-    const float *d_P_ba,    // precomputed cross-terms (host convention)
-    const int   *d_N,
-    const int   *d_offs,
-    float       *d_K_full,  // (BIG, BIG) — for K_EE, K_FE, K_EF output
-    float       *d_WA,      // (chunk_pairs, na*nb, ncols_a) col-major per pair
-    float       *d_VB,      // (chunk_pairs, na*nb, ncols_b) col-major per pair
-    float sigma2, float inv_s2,
-    int nm, int max_atoms, int lda, int N_total, int BIG,
-    int na_uniform, int nb_uniform,   // uniform atom counts
-    int chunk_start_pair, int chunk_n_pairs)
-{
+    const float *d_C,     // (N_total, N_total) col-major — C_label
+    const float *d_S,     // (N_total, lda) self-dot products
+    const float *d_P_ab,  // precomputed cross-terms (host convention)
+    const float *d_P_ba,  // precomputed cross-terms (host convention)
+    const int *d_N, const int *d_offs,
+    float *d_K_full,  // (BIG, BIG) — for K_EE, K_FE, K_EF output
+    float *d_WA,      // (chunk_pairs, na*nb, ncols_a) col-major per pair
+    float *d_VB,      // (chunk_pairs, na*nb, ncols_b) col-major per pair
+    float sigma2, float inv_s2, int nm, int max_atoms, int lda, int N_total, int BIG,
+    int na_uniform, int nb_uniform,  // uniform atom counts
+    int chunk_start_pair, int chunk_n_pairs
+) {
     int local_pair = (int)blockIdx.x;
     if (local_pair < 0 || local_pair >= chunk_n_pairs) return;
 
     int pair_idx = chunk_start_pair + local_pair;
     int b = (int)(sqrtf(2.0f * (float)pair_idx + 0.25f));
-    while ((long long)(b + 1) * (b + 2) / 2 <= pair_idx) ++b;
-    while ((long long)b * (b + 1) / 2 > pair_idx) --b;
+    while ((long long)(b + 1) * (b + 2) / 2 <= pair_idx)
+        ++b;
+    while ((long long)b * (b + 1) / 2 > pair_idx)
+        --b;
     int a = pair_idx - b * (b + 1) / 2;
     if (a > b || b >= nm || a >= nm) return;
 
@@ -530,25 +563,25 @@ __global__ static void prepare_WA_VB_and_scalars_kernel(
     int nb = d_N[b];
     if (na <= 0 || nb <= 0) return;
 
-    int ncols_a   = 3 * na;
-    int ncols_b   = 3 * nb;
+    int ncols_a = 3 * na;
+    int ncols_b = 3 * nb;
     int col_off_a = d_offs[a];
     int row_off_b = d_offs[b];
-    int ncM       = 3 * max_atoms;
+    int ncM = 3 * max_atoms;
 
     // Padded dimensions for buffer addressing (buffers allocated with max_atoms)
     int nap = na_uniform;  // padded atom count (= max_atoms)
     int nbp = nb_uniform;
     int ncols_ap = 3 * nap;
     int ncols_bp = 3 * nbp;
-    int nab_p    = nap * nbp;  // padded atom pairs
+    int nab_p = nap * nbp;  // padded atom pairs
 
     // Shared memory for K_EE, K_FE, K_Kjact accumulators
     extern __shared__ float sh[];
     int scalar_acc_sz = 1 + 2 * ncM;
 
-    float *sh_KEE   = sh;
-    float *sh_KFE   = sh + 1;
+    float *sh_KEE = sh;
+    float *sh_KFE = sh + 1;
     float *sh_Kjact = sh + 1 + ncM;
 
     // Zero accumulators
@@ -591,15 +624,17 @@ __global__ static void prepare_WA_VB_and_scalars_kernel(
         }
 
         float exp_base = expdiag * sigma2;
-        float expd     = -expdiag * inv_s2;
+        float expd = -expdiag * inv_s2;
 
         // P_ab/P_ba use PADDED strides (ncols_ap, nbp, nap, ncols_bp)
         // P_ba batch i1: output (ncols_bp, nap) col-major at (local*nap + i1)*ncols_bp*nap
         // Element [c, j2] at j2*ncols_bp + c
-        long long pba_for_va = P_ba_base + (long long)i1 * ncols_bp * nap + (long long)j2 * ncols_bp;
+        long long pba_for_va =
+            P_ba_base + (long long)i1 * ncols_bp * nap + (long long)j2 * ncols_bp;
         // P_ab batch j2: output (ncols_ap, nbp) col-major at (local*nbp + j2)*ncols_ap*nbp
         // Element [c, i1] at i1*ncols_ap + c
-        long long pab_for_vb = P_ab_base + (long long)j2 * ncols_ap * nbp + (long long)i1 * ncols_ap;
+        long long pab_for_vb =
+            P_ab_base + (long long)j2 * ncols_ap * nbp + (long long)i1 * ncols_ap;
 
         // Write WA (col-major: element [pair, c] at c*nab_p + pair)
         for (int c = 0; c < ncols_ap; c++) {
@@ -629,8 +664,7 @@ __global__ static void prepare_WA_VB_and_scalars_kernel(
     if (threadIdx.x == 0) {
         float kee = sh_KEE[0];
         d_K_full[(long long)a * BIG + b] = kee;
-        if (a != b)
-            d_K_full[(long long)b * BIG + a] = kee;
+        if (a != b) d_K_full[(long long)b * BIG + a] = kee;
     }
 
     // Write K_FE
@@ -650,7 +684,6 @@ __global__ static void prepare_WA_VB_and_scalars_kernel(
     }
 }
 
-
 // ---------------------------------------------------------------------------
 // assemble_from_precomputed_kernel: K_EE, K_FE, K_EF, rank-1 K_FF correction
 // using precomputed P_ab, P_ba, S arrays. No inner k-loop needed.
@@ -666,17 +699,15 @@ __global__ static void prepare_WA_VB_and_scalars_kernel(
 // Grid: (nm, nm), Block: (128)
 // ---------------------------------------------------------------------------
 __global__ static KF_UNUSED_GLOBAL void assemble_from_precomputed_kernel(
-    const float *d_C,       // (N_total, N_total) col-major — C_label
-    const float *d_S,       // (N_total, lda) self-dot products
-    const float *d_P_ab,    // precomputed cross-terms for VA
-    const float *d_P_ba,    // precomputed cross-terms for VB
-    const int   *d_N,
-    const int   *d_offs,
-    float       *d_K_full,
-    float sigma2, float inv_s2,
-    int nm, int max_atoms, int lda, int N_total, int BIG,
-    int chunk_start_pair,   // first pair index in this chunk
-    int chunk_n_pairs)      // number of pairs in this chunk
+    const float *d_C,     // (N_total, N_total) col-major — C_label
+    const float *d_S,     // (N_total, lda) self-dot products
+    const float *d_P_ab,  // precomputed cross-terms for VA
+    const float *d_P_ba,  // precomputed cross-terms for VB
+    const int *d_N, const int *d_offs, float *d_K_full, float sigma2, float inv_s2, int nm,
+    int max_atoms, int lda, int N_total, int BIG,
+    int chunk_start_pair,  // first pair index in this chunk
+    int chunk_n_pairs
+)  // number of pairs in this chunk
 {
     int b = blockIdx.x;
     int a = blockIdx.y;
@@ -692,18 +723,18 @@ __global__ static KF_UNUSED_GLOBAL void assemble_from_precomputed_kernel(
     int nb = d_N[b];
     if (na <= 0 || nb <= 0) return;
 
-    int ncols_a   = 3 * na;
-    int ncols_b   = 3 * nb;
+    int ncols_a = 3 * na;
+    int ncols_b = 3 * nb;
     int col_off_a = d_offs[a];
     int row_off_b = d_offs[b];
-    int ncM       = 3 * max_atoms;
+    int ncM = 3 * max_atoms;
 
     // Shared memory for K_EE, K_FE, K_Kjact accumulators
     extern __shared__ float sh[];
     int scalar_acc_sz = 1 + 2 * ncM;
 
-    float *sh_KEE   = sh;
-    float *sh_KFE   = sh + 1;
+    float *sh_KEE = sh;
+    float *sh_KFE = sh + 1;
     float *sh_Kjact = sh + 1 + ncM;
 
     // Zero accumulators
@@ -730,7 +761,7 @@ __global__ static KF_UNUSED_GLOBAL void assemble_from_precomputed_kernel(
         if (expdiag == 0.0f) continue;
 
         float exp_base = expdiag * sigma2;
-        float expd     = -expdiag * inv_s2;
+        float expd = -expdiag * inv_s2;
 
         // Read VA = S_a - cross_term, VB = cross_term - S_b from precomputed arrays.
         //
@@ -769,7 +800,10 @@ __global__ static KF_UNUSED_GLOBAL void assemble_from_precomputed_kernel(
                 float correction = ev * VB[c2];
                 atomicAdd(&d_K_full[row + (nm + row_off_b + c2)], correction);
                 if (a != b) {
-                    atomicAdd(&d_K_full[(long long)(nm + row_off_b + c2) * BIG + (nm + col_off_a + c1)], correction);
+                    atomicAdd(
+                        &d_K_full[(long long)(nm + row_off_b + c2) * BIG + (nm + col_off_a + c1)],
+                        correction
+                    );
                 }
             }
         }
@@ -781,8 +815,7 @@ __global__ static KF_UNUSED_GLOBAL void assemble_from_precomputed_kernel(
     if (threadIdx.x == 0) {
         float kee = sh_KEE[0];
         d_K_full[(long long)a * BIG + b] = kee;
-        if (a != b)
-            d_K_full[(long long)b * BIG + a] = kee;
+        if (a != b) d_K_full[(long long)b * BIG + a] = kee;
     }
 
     // Write K_FE
@@ -802,7 +835,6 @@ __global__ static KF_UNUSED_GLOBAL void assemble_from_precomputed_kernel(
     }
 }
 
-
 // ============================================================================
 // Batched SGEMM kernels for full-symmetric kernel build
 // ============================================================================
@@ -811,8 +843,7 @@ __global__ static KF_UNUSED_GLOBAL void assemble_from_precomputed_kernel(
 // mirror_lower_to_upper_f_kernel: copy lower triangle to upper for a col-major
 // N×N float matrix.  A[col, row] = A[row, col] for row > col.
 // ---------------------------------------------------------------------------
-__global__ static KF_UNUSED_GLOBAL void mirror_lower_to_upper_f_kernel(float *A, int N)
-{
+__global__ static KF_UNUSED_GLOBAL void mirror_lower_to_upper_f_kernel(float *A, int N) {
     int col = blockIdx.x * blockDim.x + threadIdx.x;
     int row = blockIdx.y * blockDim.y + threadIdx.y;
     if (col >= N || row >= N || row <= col) return;
@@ -820,18 +851,16 @@ __global__ static KF_UNUSED_GLOBAL void mirror_lower_to_upper_f_kernel(float *A,
     A[col + (long long)row * N] = A[row + (long long)col * N];
 }
 
-
 // ---------------------------------------------------------------------------
 // compute_sqnorms_kernel: norms[i] = ||X[i,:]||²
 // ---------------------------------------------------------------------------
-__global__ static void compute_sqnorms_kernel(
-    const float *X, float *norms, int M, int N)
-{
+__global__ static void compute_sqnorms_kernel(const float *X, float *norms, int M, int N) {
     int col = blockIdx.x * blockDim.x + threadIdx.x;
     if (col >= N) return;
     const float *x = X + (long long)col * M;
     float s = 0.0f;
-    for (int i = 0; i < M; i++) s += x[i] * x[i];
+    for (int i = 0; i < M; i++)
+        s += x[i] * x[i];
     norms[col] = s;
 }
 
@@ -842,10 +871,9 @@ __global__ static void compute_sqnorms_kernel(
 // G already contains -2*X^T*X; add norms then exp.
 // ---------------------------------------------------------------------------
 __global__ static void build_C_label_kernel(
-    float *G, const float *norms,
-    const int *Q, const int *N_arr,
-    float inv_s2, int N_total, int max_atoms)
-{
+    float *G, const float *norms, const int *Q, const int *N_arr, float inv_s2, int N_total,
+    int max_atoms
+) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     if (i >= N_total || j >= N_total) return;
@@ -870,10 +898,9 @@ __global__ static void build_C_label_kernel(
 // build_C_label_lower_kernel: same as build_C_label_kernel but only processes
 // the lower triangle (i >= j).  Used after cublasSsyrk which only fills lower.
 __global__ static KF_UNUSED_GLOBAL void build_C_label_lower_kernel(
-    float *G, const float *norms,
-    const int *Q, const int *N_arr,
-    float inv_s2, int N_total, int max_atoms)
-{
+    float *G, const float *norms, const int *Q, const int *N_arr, float inv_s2, int N_total,
+    int max_atoms
+) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     if (i >= N_total || j >= N_total || i < j) return;  // lower triangle only
@@ -901,18 +928,18 @@ __global__ static KF_UNUSED_GLOBAL void build_C_label_lower_kernel(
 // d_K_FF_pairs: (n_pairs, ncols_max, ncols_max) row-major per pair
 // ---------------------------------------------------------------------------
 __global__ static void scatter_K_FF_kernel(
-    const float *d_K_FF_pairs,   // (n_pairs, ncols_max, ncols_max) row-major
-    const int   *d_N,
-    const int   *d_offs,
-    float       *d_K_full,
-    int nm, int max_atoms, int ncols_max, int BIG)
-{
+    const float *d_K_FF_pairs,  // (n_pairs, ncols_max, ncols_max) row-major
+    const int *d_N, const int *d_offs, float *d_K_full, int nm, int max_atoms, int ncols_max,
+    int BIG
+) {
     int pair_idx = blockIdx.x;
 
     // Decode lower-triangular index (a >= b)
     int a = (int)(sqrtf(2.0f * (float)pair_idx + 0.25f));
-    while ((long long)(a + 1) * (a + 2) / 2 <= pair_idx) ++a;
-    while ((long long)a       * (a + 1) / 2 >  pair_idx) --a;
+    while ((long long)(a + 1) * (a + 2) / 2 <= pair_idx)
+        ++a;
+    while ((long long)a * (a + 1) / 2 > pair_idx)
+        --a;
     int b = pair_idx - a * (a + 1) / 2;
     if (a >= nm) return;
 
@@ -949,16 +976,16 @@ __global__ static void scatter_K_FF_kernel(
 // Grid: (nm, nm), Block: (128)
 // ---------------------------------------------------------------------------
 __global__ static KF_UNUSED_GLOBAL void assemble_scalar_kernel(
-    const float *d_X,       // (nm, max_atoms, rep)
-    const float *d_dX,      // (nm, max_atoms, rep, 3*max_atoms)
-    const float *d_C,       // (N_total, N_total) col-major — C_label from Stage 1
-    const int   *d_N,       // (nm,)
-    const int   *d_offs,    // (nm,) Cartesian offsets
-    float       *d_K_full,  // (BIG, BIG) row-major — K_FF already has static part
-    float sigma2,           // σ²
-    float inv_s2,           // 1/σ²
-    int nm, int max_atoms, int rep_size, int N_total, int BIG)
-{
+    const float *d_X,   // (nm, max_atoms, rep)
+    const float *d_dX,  // (nm, max_atoms, rep, 3*max_atoms)
+    const float *d_C,   // (N_total, N_total) col-major — C_label from Stage 1
+    const int *d_N,     // (nm,)
+    const int *d_offs,  // (nm,) Cartesian offsets
+    float *d_K_full,    // (BIG, BIG) row-major — K_FF already has static part
+    float sigma2,       // σ²
+    float inv_s2,       // 1/σ²
+    int nm, int max_atoms, int rep_size, int N_total, int BIG
+) {
     int b = blockIdx.x;
     int a = blockIdx.y;
     if (a > b || b >= nm || a >= nm) return;
@@ -967,12 +994,12 @@ __global__ static KF_UNUSED_GLOBAL void assemble_scalar_kernel(
     int nb = d_N[b];
     if (na <= 0 || nb <= 0) return;
 
-    int ncols_a   = 3 * na;
-    int ncols_b   = 3 * nb;
+    int ncols_a = 3 * na;
+    int ncols_b = 3 * nb;
     int col_off_a = d_offs[a];
     int row_off_b = d_offs[b];
-    int lda       = 3 * max_atoms;
-    int ncM       = 3 * max_atoms;
+    int lda = 3 * max_atoms;
+    int ncM = 3 * max_atoms;
 
     // Shared memory layout:
     //   sh_KEE   (1 float)
@@ -983,11 +1010,11 @@ __global__ static KF_UNUSED_GLOBAL void assemble_scalar_kernel(
     extern __shared__ float sh[];
     int scalar_acc_sz = 1 + 2 * ncM;
 
-    float *sh_KEE   = sh;
-    float *sh_KFE   = sh + 1;
+    float *sh_KEE = sh;
+    float *sh_KFE = sh + 1;
     float *sh_Kjact = sh + 1 + ncM;
-    float *sh_Xa    = sh + scalar_acc_sz;
-    float *sh_Xb    = sh + scalar_acc_sz + na * rep_size;
+    float *sh_Xa = sh + scalar_acc_sz;
+    float *sh_Xb = sh + scalar_acc_sz + na * rep_size;
 
     // Zero accumulators
     for (int t = threadIdx.x; t < scalar_acc_sz; t += blockDim.x)
@@ -1014,15 +1041,17 @@ __global__ static KF_UNUSED_GLOBAL void assemble_scalar_kernel(
         if (expdiag == 0.0f) continue;
 
         float exp_base = expdiag * sigma2;
-        float expd     = -expdiag * inv_s2;
+        float expd = -expdiag * inv_s2;
 
         const float *dxa = d_dX + (long long)(a * max_atoms + i1) * rep_size * lda;
         const float *dxb = d_dX + (long long)(b * max_atoms + j2) * rep_size * lda;
 
         float VA[LOCAL_MAX_NCOLS];
         float VB[LOCAL_MAX_NCOLS];
-        for (int c = 0; c < ncols_a; c++) VA[c] = 0.0f;
-        for (int c = 0; c < ncols_b; c++) VB[c] = 0.0f;
+        for (int c = 0; c < ncols_a; c++)
+            VA[c] = 0.0f;
+        for (int c = 0; c < ncols_b; c++)
+            VB[c] = 0.0f;
 
         const float *sh_xa = sh_Xa + i1 * rep_size;
         const float *sh_xb = sh_Xb + j2 * rep_size;
@@ -1057,7 +1086,10 @@ __global__ static KF_UNUSED_GLOBAL void assemble_scalar_kernel(
                 float correction = ev * VB[c2];
                 atomicAdd(&d_K_full[row + (nm + row_off_b + c2)], correction);
                 if (a != b) {
-                    atomicAdd(&d_K_full[(long long)(nm + row_off_b + c2) * BIG + (nm + col_off_a + c1)], correction);
+                    atomicAdd(
+                        &d_K_full[(long long)(nm + row_off_b + c2) * BIG + (nm + col_off_a + c1)],
+                        correction
+                    );
                 }
             }
         }
@@ -1069,8 +1101,7 @@ __global__ static KF_UNUSED_GLOBAL void assemble_scalar_kernel(
     if (threadIdx.x == 0) {
         float kee = sh_KEE[0];
         d_K_full[(long long)a * BIG + b] = kee;
-        if (a != b)
-            d_K_full[(long long)b * BIG + a] = kee;
+        if (a != b) d_K_full[(long long)b * BIG + a] = kee;
     }
 
     // Write K_FE
@@ -1092,7 +1123,6 @@ __global__ static KF_UNUSED_GLOBAL void assemble_scalar_kernel(
 
 // (assemble_full_symm_local_kernel removed — replaced by batched SGEMM + assemble_scalar_kernel)
 
-
 // ---------------------------------------------------------------------------
 // build_KEE_from_C_label_kernel: reduce C_label (N×N) to K_EE (nm×nm) by
 // summing max_atoms×max_atoms blocks, scaling by sigma².
@@ -1105,12 +1135,11 @@ __global__ static KF_UNUSED_GLOBAL void assemble_scalar_kernel(
 // Grid: (nm, nm), Block: (256)
 // ---------------------------------------------------------------------------
 __global__ static KF_UNUSED_GLOBAL void build_KEE_from_C_label_kernel(
-    const float *d_C,      // (N_total, N_total) col-major — lower triangle valid
-    const int   *d_N,      // (nm,) active atom counts
-    float       *d_KEE,    // (nm, nm) col-major output
-    float sigma2,
-    int nm, int max_atoms, int N_total)
-{
+    const float *d_C,  // (N_total, N_total) col-major — lower triangle valid
+    const int *d_N,    // (nm,) active atom counts
+    float *d_KEE,      // (nm, nm) col-major output
+    float sigma2, int nm, int max_atoms, int N_total
+) {
     int a = blockIdx.x;
     int b = blockIdx.y;
     if (a >= nm || b >= nm) return;
@@ -1142,11 +1171,11 @@ __global__ static KF_UNUSED_GLOBAL void build_KEE_from_C_label_kernel(
     if (threadIdx.x == 0) {
         float s = 0.0f;
         int n_warps = ((int)blockDim.x + 31) / 32;
-        for (int w = 0; w < n_warps; w++) s += sh[w];
+        for (int w = 0; w < n_warps; w++)
+            s += sh[w];
         d_KEE[a + (long long)b * nm] = s * sigma2;
     }
 }
-
 
 // ---------------------------------------------------------------------------
 // build_KEE_rect_kernel: reduce rectangular C_qt (N_q × N_t) to K_EE (nm_q × nm_t)
@@ -1157,13 +1186,11 @@ __global__ static KF_UNUSED_GLOBAL void build_KEE_from_C_label_kernel(
 // Grid: (nm_q, nm_t), Block: (256)
 // ---------------------------------------------------------------------------
 __global__ static void build_KEE_rect_kernel(
-    const float *d_C,      // (N_q, N_t) col-major
-    const int   *d_N_q,
-    const int   *d_N_t,
-    float       *d_KEE,    // (nm_q, nm_t) col-major output
-    float sigma2,
-    int nm_q, int nm_t, int max_atoms_q, int max_atoms_t, int N_q)
-{
+    const float *d_C,  // (N_q, N_t) col-major
+    const int *d_N_q, const int *d_N_t,
+    float *d_KEE,  // (nm_q, nm_t) col-major output
+    float sigma2, int nm_q, int nm_t, int max_atoms_q, int max_atoms_t, int N_q
+) {
     int a = blockIdx.x;
     int b = blockIdx.y;
     if (a >= nm_q || b >= nm_t) return;
@@ -1194,20 +1221,19 @@ __global__ static void build_KEE_rect_kernel(
     if (threadIdx.x == 0) {
         float s = 0.0f;
         int n_warps = ((int)blockDim.x + 31) / 32;
-        for (int w = 0; w < n_warps; w++) s += sh[w];
+        for (int w = 0; w < n_warps; w++)
+            s += sh[w];
         d_KEE[(long long)a * nm_t + b] = s * sigma2;  // row-major for PyTorch
     }
 }
-
 
 // ---------------------------------------------------------------------------
 // gather_rows_kernel: X_out[r, :] = X_in[indices[r], :]
 // Grid: ceil(R * rep / 256)
 // ---------------------------------------------------------------------------
 __global__ static void gather_rows_kernel(
-    const float *X_in, float *X_out,
-    const int *indices, int R, int rep)
-{
+    const float *X_in, float *X_out, const int *indices, int R, int rep
+) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (idx >= R * rep) return;
     int r = idx / rep;
@@ -1217,9 +1243,8 @@ __global__ static void gather_rows_kernel(
 
 // gather_scalars_kernel: out[r] = in[indices[r]]
 __global__ static void gather_scalars_kernel(
-    const float *in, float *out,
-    const int *indices, int R)
-{
+    const float *in, float *out, const int *indices, int R
+) {
     int r = blockIdx.x * blockDim.x + threadIdx.x;
     if (r >= R) return;
     out[r] = in[indices[r]];
@@ -1231,9 +1256,9 @@ __global__ static void gather_scalars_kernel(
 // No label check — used for per-element C tiles where all atoms match.
 // ---------------------------------------------------------------------------
 __global__ static void apply_norms_exp_kernel(
-    float *G, const float *norms_i, const float *norms_j,
-    float inv_s2, int ni, int nj, int lower_only)
-{
+    float *G, const float *norms_i, const float *norms_j, float inv_s2, int ni, int nj,
+    int lower_only
+) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     if (i >= ni || j >= nj) return;
@@ -1247,14 +1272,9 @@ __global__ static void apply_norms_exp_kernel(
 }
 
 __global__ static void gather_active_query_indices_kernel(
-    const int *d_Q_q,
-    const int *d_N_q,
-    int *d_indices,
-    int *d_count,
-    int label,
-    int nm_q,
-    int max_atoms_q)
-{
+    const int *d_Q_q, const int *d_N_q, int *d_indices, int *d_count, int label, int nm_q,
+    int max_atoms_q
+) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
     int N_q = nm_q * max_atoms_q;
     if (idx >= N_q) return;
@@ -1269,15 +1289,9 @@ __global__ static void gather_active_query_indices_kernel(
 }
 
 __global__ static void scatter_rect_tile_kernel(
-    const float *src,
-    float *dst,
-    const int *row_indices,
-    const int *col_indices,
-    int row_count,
-    int col_count,
-    int ld_src,
-    int ld_dst)
-{
+    const float *src, float *dst, const int *row_indices, const int *col_indices, int row_count,
+    int col_count, int ld_src, int ld_dst
+) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     if (i >= row_count || j >= col_count) return;
@@ -1288,12 +1302,8 @@ __global__ static void scatter_rect_tile_kernel(
 }
 
 __global__ static void scatter_g_acc_tile_kernel(
-    const float *src,
-    float *dst,
-    const int *row_indices,
-    int row_count,
-    int rep_size)
-{
+    const float *src, float *dst, const int *row_indices, int row_count, int rep_size
+) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (idx >= row_count * rep_size) return;
 
@@ -1304,16 +1314,12 @@ __global__ static void scatter_g_acc_tile_kernel(
 }
 
 __global__ static void scatter_row_sums_kernel(
-    const float *src,
-    float *dst,
-    const int *row_indices,
-    int row_count)
-{
+    const float *src, float *dst, const int *row_indices, int row_count
+) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     if (i >= row_count) return;
     dst[row_indices[i]] += src[i];
 }
-
 
 // ---------------------------------------------------------------------------
 // scatter_C_to_KEE_kernel: atomically add C_elem values to K_EE.
@@ -1321,14 +1327,12 @@ __global__ static void scatter_row_sums_kernel(
 // K_EE is row-major (nm × nm).
 // ---------------------------------------------------------------------------
 __global__ static void scatter_C_to_KEE_kernel(
-    const float *d_C,          // (ni, nj) col-major
-    const int   *d_mol_i,      // (ni,) molecule index for each row
-    const int   *d_mol_j,      // (nj,) molecule index for each col
-    float       *d_KEE,        // (nm, nm) row-major output
-    float sigma2,
-    int ni, int nj, int nm,
-    int do_mirror)
-{
+    const float *d_C,    // (ni, nj) col-major
+    const int *d_mol_i,  // (ni,) molecule index for each row
+    const int *d_mol_j,  // (nj,) molecule index for each col
+    float *d_KEE,        // (nm, nm) row-major output
+    float sigma2, int ni, int nj, int nm, int do_mirror
+) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     if (i >= ni || j >= nj) return;
@@ -1338,10 +1342,8 @@ __global__ static void scatter_C_to_KEE_kernel(
     int ma = d_mol_i[i];
     int mb = d_mol_j[j];
     atomicAdd(&d_KEE[(long long)ma * nm + mb], val);
-    if (do_mirror)
-        atomicAdd(&d_KEE[(long long)mb * nm + ma], val);
+    if (do_mirror) atomicAdd(&d_KEE[(long long)mb * nm + ma], val);
 }
-
 
 // ---------------------------------------------------------------------------
 // reduce_C_tile_to_KEE_kernel: reduce a C_tile (Na × Nb col-major) into the
@@ -1351,17 +1353,16 @@ __global__ static void scatter_C_to_KEE_kernel(
 // Grid: (na_mols, nb_mols), Block: (256)
 // ---------------------------------------------------------------------------
 __global__ static KF_UNUSED_GLOBAL void reduce_C_tile_to_KEE_kernel(
-    const float *d_C,         // (Na, Nb) col-major tile
-    const int   *d_N_a,       // (na_mols,) — N array offset to tile_a start
-    const int   *d_N_b,       // (nb_mols,) — N array offset to tile_b start
-    float       *d_KEE,       // (nm, nm) row-major — full output matrix
-    float sigma2,
-    int na_mols, int nb_mols,
-    int max_atoms_a, int max_atoms_b,
-    int Na,                   // = na_mols * max_atoms_a (leading dim of C_tile)
-    int ta, int tb,           // molecule offsets into full K_EE
-    int nm,                   // full K_EE dimension (stride)
-    int do_mirror)            // 1 if ta != tb, 0 otherwise
+    const float *d_C,  // (Na, Nb) col-major tile
+    const int *d_N_a,  // (na_mols,) — N array offset to tile_a start
+    const int *d_N_b,  // (nb_mols,) — N array offset to tile_b start
+    float *d_KEE,      // (nm, nm) row-major — full output matrix
+    float sigma2, int na_mols, int nb_mols, int max_atoms_a, int max_atoms_b,
+    int Na,          // = na_mols * max_atoms_a (leading dim of C_tile)
+    int ta, int tb,  // molecule offsets into full K_EE
+    int nm,          // full K_EE dimension (stride)
+    int do_mirror
+)  // 1 if ta != tb, 0 otherwise
 {
     int a = blockIdx.x;
     int b = blockIdx.y;
@@ -1392,14 +1393,13 @@ __global__ static KF_UNUSED_GLOBAL void reduce_C_tile_to_KEE_kernel(
     if (threadIdx.x == 0) {
         float s = 0.0f;
         int n_warps = ((int)blockDim.x + 31) / 32;
-        for (int w = 0; w < n_warps; w++) s += sh[w];
+        for (int w = 0; w < n_warps; w++)
+            s += sh[w];
         float val = s * sigma2;
         d_KEE[(long long)(ta + a) * nm + (tb + b)] = val;
-        if (do_mirror)
-            d_KEE[(long long)(tb + b) * nm + (ta + a)] = val;
+        if (do_mirror) d_KEE[(long long)(tb + b) * nm + (ta + a)] = val;
     }
 }
-
 
 // ---------------------------------------------------------------------------
 // build_C_qt_kernel: build rectangular query×train Gaussian kernel with label
@@ -1407,11 +1407,10 @@ __global__ static KF_UNUSED_GLOBAL void reduce_C_tile_to_KEE_kernel(
 // G is col-major (N_q, N_t): G[i + j*N_q].
 // ---------------------------------------------------------------------------
 __global__ static void build_C_qt_kernel(
-    float *G, const float *norms_q, const float *norms_t,
-    const int *Q_q, const int *Q_t,
-    const int *N_q_arr, const int *N_t_arr,
-    float inv_s2, int N_q, int N_t, int max_atoms_q, int max_atoms_t)
-{
+    float *G, const float *norms_q, const float *norms_t, const int *Q_q, const int *Q_t,
+    const int *N_q_arr, const int *N_t_arr, float inv_s2, int N_q, int N_t, int max_atoms_q,
+    int max_atoms_t
+) {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
     if (i >= N_q || j >= N_t) return;
@@ -1430,7 +1429,6 @@ __global__ static void build_C_qt_kernel(
     G[idx] = expf(-0.5f * inv_s2 * dist2) * inv_s2;
 }
 
-
 // ---------------------------------------------------------------------------
 // inference_scalars_kernel: compute E_partial, wE, row_sum_expd_iF, and
 // build the expd_iF matrix from C_qt and inner_F.
@@ -1441,14 +1439,13 @@ __global__ static void build_C_qt_kernel(
 // Grid: ceil(N_q * N_t / block)
 // ---------------------------------------------------------------------------
 __global__ static void inference_build_expd_iF_kernel(
-    const float *d_C_qt,      // (N_q, N_t) col-major — C_qt[i,j] = expdiag
-    float       *d_inner_F,   // (N_q, N_t) col-major — on entry: X_q @ adF^T, on exit: corrected
-    const float *d_S_adF,     // (N_t,) self-dots x_t · adF[t]
-    float       *d_expd_iF,   // (N_q, N_t) col-major output — expd * inner_F
-    float       *d_row_expd_iF, // (N_q,) output accumulator
-    float inv_s2,
-    int N_q, int N_t)
-{
+    const float *d_C_qt,   // (N_q, N_t) col-major — C_qt[i,j] = expdiag
+    float *d_inner_F,      // (N_q, N_t) col-major — on entry: X_q @ adF^T, on exit: corrected
+    const float *d_S_adF,  // (N_t,) self-dots x_t · adF[t]
+    float *d_expd_iF,      // (N_q, N_t) col-major output — expd * inner_F
+    float *d_row_expd_iF,  // (N_q,) output accumulator
+    float inv_s2, int N_q, int N_t
+) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (idx >= N_q * N_t) return;
 
@@ -1465,7 +1462,6 @@ __global__ static void inference_build_expd_iF_kernel(
     d_expd_iF[idx] = expd_iF;
     atomicAdd(&d_row_expd_iF[q], expd_iF);
 }
-
 
 // ---------------------------------------------------------------------------
 // inference_E_and_diag_kernel: compute E_partial[q] and wE[q] from
@@ -1497,32 +1493,31 @@ __global__ static void inference_E_and_diag_kernel(
     const float *d_C_qt,       // (N_q, N_t) col-major
     const float *d_inner_F,    // (N_q, N_t) col-major (corrected)
     const float *d_alpha_E_t,  // (N_t,) atom-expanded alpha_E
-    float       *d_E_partial,  // (N_q,) output
-    float       *d_wE,         // (N_q,) output
-    float       *d_row_expd_iF,// (N_q,) output — row sum of expd_iF
-    float sigma2,
-    int N_q, int N_t)
-{
+    float *d_E_partial,        // (N_q,) output
+    float *d_wE,               // (N_q,) output
+    float *d_row_expd_iF,      // (N_q,) output — row sum of expd_iF
+    float sigma2, int N_q, int N_t
+) {
     (void)d_row_expd_iF;
 
     int tq = threadIdx.x;  // 0..TILE_Q-1
-    int q  = blockIdx.x * TILE_Q + tq;
+    int q = blockIdx.x * TILE_Q + tq;
     bool valid_q = (q < N_q);
 
     int t0 = blockIdx.y * TILE_T;
     int t1 = t0 + TILE_T;
     if (t1 > N_t) t1 = N_t;
 
-    float E_loc     = 0.0f;
-    float wE_loc    = 0.0f;
+    float E_loc = 0.0f;
+    float wE_loc = 0.0f;
     if (valid_q) {
         for (int t = t0; t < t1; t++) {
             long long idx = q + (long long)t * N_q;
             float c = d_C_qt[idx];
             if (c != 0.0f) {
-                float aE  = d_alpha_E_t[t];
-                E_loc   += c * (sigma2 * aE + d_inner_F[idx]);
-                wE_loc  += c * aE;
+                float aE = d_alpha_E_t[t];
+                E_loc += c * (sigma2 * aE + d_inner_F[idx]);
+                wE_loc += c * aE;
             }
         }
     }
@@ -1535,7 +1530,6 @@ __global__ static void inference_E_and_diag_kernel(
 #undef TILE_Q
 #undef TILE_T
 
-
 // ---------------------------------------------------------------------------
 // inference_G_diag_correction_kernel: apply diagonal corrections to G_acc.
 // G_acc[q,k] += (row_expd_iF[q] - wE[q]) * X_q[q,k]
@@ -1543,12 +1537,12 @@ __global__ static void inference_E_and_diag_kernel(
 // One thread per (q, k) element.
 // ---------------------------------------------------------------------------
 __global__ static void inference_G_diag_correction_kernel(
-    float       *d_G_acc,           // (N_q, rep) row-major — modified in-place
-    const float *d_X_q,             // (N_q, rep) row-major
-    const float *d_row_expd_iF,     // (N_q,)
-    const float *d_wE,              // (N_q,)
-    int N_q, int rep_size)
-{
+    float *d_G_acc,              // (N_q, rep) row-major — modified in-place
+    const float *d_X_q,          // (N_q, rep) row-major
+    const float *d_row_expd_iF,  // (N_q,)
+    const float *d_wE,           // (N_q,)
+    int N_q, int rep_size
+) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (idx >= N_q * rep_size) return;
 
@@ -1559,7 +1553,6 @@ __global__ static void inference_G_diag_correction_kernel(
     d_G_acc[idx] += scale * d_X_q[(long long)q * rep_size + k];
 }
 
-
 // ---------------------------------------------------------------------------
 // precompute_combined_train_kernel: build combined = adF + alpha_E_expand * X_t
 // combined[t, k] = alpha_desc[t, k] + alpha_E[mol_of_t] * X_t[t, k]
@@ -1569,10 +1562,10 @@ __global__ static void precompute_combined_train_kernel(
     const float *d_alpha_desc,  // (N_t, rep) row-major (flat view of (nm_t, max_atoms_t, rep))
     const float *d_X_t,         // (N_t, rep) row-major
     const float *d_alpha_E_t,   // (N_t,) atom-expanded alpha_E
-    const int   *d_N_t,         // (nm_t,)
-    float       *d_combined,    // (N_t, rep) row-major output
-    int N_t, int max_atoms_t, int rep_size, int nm_t)
-{
+    const int *d_N_t,           // (nm_t,)
+    float *d_combined,          // (N_t, rep) row-major output
+    int N_t, int max_atoms_t, int rep_size, int nm_t
+) {
     int idx = blockIdx.x * blockDim.x + threadIdx.x;
     if (idx >= N_t * rep_size) return;
 
@@ -1588,16 +1581,12 @@ __global__ static void precompute_combined_train_kernel(
     d_combined[idx] = d_alpha_desc[idx] + d_alpha_E_t[t] * d_X_t[idx];
 }
 
-
 // ---------------------------------------------------------------------------
 // precompute_alpha_E_expand_kernel: alpha_E_t[t] = alpha_E[mol(t)]
 // ---------------------------------------------------------------------------
 __global__ static void precompute_alpha_E_expand_kernel(
-    const float *d_alpha_E,
-    const int   *d_N_t,
-    float       *d_alpha_E_t,
-    int N_t, int max_atoms_t, int nm_t)
-{
+    const float *d_alpha_E, const int *d_N_t, float *d_alpha_E_t, int N_t, int max_atoms_t, int nm_t
+) {
     int t = blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= N_t) return;
 
@@ -1610,17 +1599,13 @@ __global__ static void precompute_alpha_E_expand_kernel(
     d_alpha_E_t[t] = d_alpha_E[mol];
 }
 
-
 // ---------------------------------------------------------------------------
 // precompute_S_adF_kernel: S_adF[t] = Σ_k X_t[t,k] * alpha_desc[t,k]
 // ---------------------------------------------------------------------------
 __global__ static void precompute_S_adF_kernel(
-    const float *d_X_t,
-    const float *d_alpha_desc,
-    const int   *d_N_t,
-    float       *d_S_adF,
-    int N_t, int max_atoms_t, int rep_size, int nm_t)
-{
+    const float *d_X_t, const float *d_alpha_desc, const int *d_N_t, float *d_S_adF, int N_t,
+    int max_atoms_t, int rep_size, int nm_t
+) {
     int t = blockIdx.x * blockDim.x + threadIdx.x;
     if (t >= N_t) return;
 
@@ -1639,7 +1624,6 @@ __global__ static void precompute_S_adF_kernel(
     d_S_adF[t] = s;
 }
 
-
 // ---------------------------------------------------------------------------
 // local_inference_accumulate_kernel
 //
@@ -1653,22 +1637,22 @@ __global__ static void precompute_S_adF_kernel(
 // Block: BLOCK threads
 // ---------------------------------------------------------------------------
 __global__ static KF_UNUSED_GLOBAL void local_inference_accumulate_kernel(
-    const float *d_X_q,       // (nm_q, max_atoms_q, rep)
-    const float *d_X_t,       // (nm_t, max_atoms_t, rep)
-    const float *d_alpha_E,   // (nm_t,)
-    const float *d_alpha_desc,// (nm_t, max_atoms_t, rep)
-    const int   *d_Q_q,       // (nm_q, max_atoms_q)
-    const int   *d_Q_t,       // (nm_t, max_atoms_t)
-    const int   *d_N_q,       // (nm_q,)
-    const int   *d_N_t,       // (nm_t,)
-    float       *d_E_partial, // (nm_q * max_atoms_q,) per-atom energy
-    float       *d_G_acc,     // (nm_q * max_atoms_q, rep) force accumulator
-    float       *d_wE_arr,    // (nm_q * max_atoms_q,) w_E for self-correction
-    float inv_2s2, float inv_s2, float inv_s4,
-    int nm_q, int nm_t, int max_atoms_q, int max_atoms_t, int rep_size)
-{
+    const float *d_X_q,         // (nm_q, max_atoms_q, rep)
+    const float *d_X_t,         // (nm_t, max_atoms_t, rep)
+    const float *d_alpha_E,     // (nm_t,)
+    const float *d_alpha_desc,  // (nm_t, max_atoms_t, rep)
+    const int *d_Q_q,           // (nm_q, max_atoms_q)
+    const int *d_Q_t,           // (nm_t, max_atoms_t)
+    const int *d_N_q,           // (nm_q,)
+    const int *d_N_t,           // (nm_t,)
+    float *d_E_partial,         // (nm_q * max_atoms_q,) per-atom energy
+    float *d_G_acc,             // (nm_q * max_atoms_q, rep) force accumulator
+    float *d_wE_arr,            // (nm_q * max_atoms_q,) w_E for self-correction
+    float inv_2s2, float inv_s2, float inv_s4, int nm_q, int nm_t, int max_atoms_q, int max_atoms_t,
+    int rep_size
+) {
     int flat_q = (int)(blockIdx.x * blockDim.x) + threadIdx.x;
-    int a  = flat_q / max_atoms_q;
+    int a = flat_q / max_atoms_q;
     int i1 = flat_q % max_atoms_q;
     if (a >= nm_q) return;
     int na = d_N_q[a];
@@ -1683,41 +1667,39 @@ __global__ static KF_UNUSED_GLOBAL void local_inference_accumulate_kernel(
     float *G_out = d_G_acc + (long long)flat_q * rep_size;
 
     float E_loc = 0.0f;
-    float wE    = 0.0f;
+    float wE = 0.0f;
 
     for (int b = 0; b < nm_t; b++) {
-        int nb_t   = d_N_t[b];
+        int nb_t = d_N_t[b];
         float aE_b = d_alpha_E[b];
 
         for (int i2 = 0; i2 < nb_t; i2++) {
             if (d_Q_t[b * max_atoms_t + i2] != lbl) continue;
 
-            const float *xb  = d_X_t      + (long long)(b * max_atoms_t + i2) * rep_size;
+            const float *xb = d_X_t + (long long)(b * max_atoms_t + i2) * rep_size;
             const float *adF = d_alpha_desc + (long long)(b * max_atoms_t + i2) * rep_size;
 
             // Pass 1: l2 and inner_F (iterate k once)
             float l2 = 0.0f, inner_F = 0.0f;
             for (int k = 0; k < rep_size; k++) {
                 float dk = xa[k] - xb[k];
-                l2      += dk * dk;
+                l2 += dk * dk;
                 inner_F += dk * adF[k];
             }
 
-            float exp_base   = expf(l2 * inv_2s2);
-            float expdiag    = exp_base * inv_s2;
-            float expd       = -(exp_base * inv_s4);
-            float expd_iF    = expd * inner_F;
+            float exp_base = expf(l2 * inv_2s2);
+            float expdiag = exp_base * inv_s2;
+            float expd = -(exp_base * inv_s4);
+            float expd_iF = expd * inner_F;
             float expdiag_aE = expdiag * aE_b;
 
             E_loc += exp_base * aE_b + expdiag * inner_F;
-            wE    += expdiag_aE;
+            wE += expdiag_aE;
 
             // Pass 2: accumulate G_acc[k] (iterate k again, recomputing dk)
             for (int k = 0; k < rep_size; k++) {
                 float dk = xa[k] - xb[k];
-                G_out[k] += expdiag * adF[k]
-                           + expd_iF  * dk
-                           + expdiag_aE * xb[k];
+                G_out[k] += expdiag * adF[k] + expd_iF * dk + expdiag_aE * xb[k];
             }
         }
     }
@@ -1727,9 +1709,8 @@ __global__ static KF_UNUSED_GLOBAL void local_inference_accumulate_kernel(
         G_out[k] -= wE * xa[k];
 
     d_E_partial[flat_q] = E_loc;
-    d_wE_arr[flat_q]    = wE;
+    d_wE_arr[flat_q] = wE;
 }
-
 
 // ---------------------------------------------------------------------------
 // local_energy_reduce_kernel
@@ -1738,11 +1719,11 @@ __global__ static KF_UNUSED_GLOBAL void local_inference_accumulate_kernel(
 // Grid: nm_q, Block: max_atoms_q (or 1 if small)
 // ---------------------------------------------------------------------------
 __global__ static void local_energy_reduce_kernel(
-    const float *d_E_partial, // (nm_q * max_atoms_q,)
-    const int   *d_N_q,       // (nm_q,)
-    float       *d_E_pred,    // (nm_q,)
-    int nm_q, int max_atoms_q)
-{
+    const float *d_E_partial,  // (nm_q * max_atoms_q,)
+    const int *d_N_q,          // (nm_q,)
+    float *d_E_pred,           // (nm_q,)
+    int nm_q, int max_atoms_q
+) {
     int a = blockIdx.x;
     if (a >= nm_q) return;
     int na = d_N_q[a];
@@ -1757,14 +1738,11 @@ __global__ static void local_energy_reduce_kernel(
 
     // Simple tree reduction
     for (int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
-        if (threadIdx.x < stride)
-            sh_e[threadIdx.x] += sh_e[threadIdx.x + stride];
+        if (threadIdx.x < stride) sh_e[threadIdx.x] += sh_e[threadIdx.x + stride];
         __syncthreads();
     }
-    if (threadIdx.x == 0)
-        d_E_pred[a] = sh_e[0];
+    if (threadIdx.x == 0) d_E_pred[a] = sh_e[0];
 }
-
 
 // ---------------------------------------------------------------------------
 // local_force_backproject_kernel
@@ -1775,19 +1753,19 @@ __global__ static void local_energy_reduce_kernel(
 // Block: reduction threads over the flattened (atom, descriptor) space.
 // ---------------------------------------------------------------------------
 __global__ static void local_force_backproject_kernel(
-    const float *d_dX_q,    // (nm_q, max_atoms_q, rep, lda)  lda=3*max_atoms_q
-    const float *d_G_acc,   // (nm_q * max_atoms_q, rep)
-    const int   *d_N_q,     // (nm_q,)
-    const int   *d_offs_q,  // (nm_q,) Cartesian offsets in F_pred
-    float       *d_F_pred,  // (naq_q,)
-    int nm_q, int max_atoms_q, int rep_size)
-{
+    const float *d_dX_q,   // (nm_q, max_atoms_q, rep, lda)  lda=3*max_atoms_q
+    const float *d_G_acc,  // (nm_q * max_atoms_q, rep)
+    const int *d_N_q,      // (nm_q,)
+    const int *d_offs_q,   // (nm_q,) Cartesian offsets in F_pred
+    float *d_F_pred,       // (naq_q,)
+    int nm_q, int max_atoms_q, int rep_size
+) {
     int a = blockIdx.y;
     if (a >= nm_q) return;
-    int na  = d_N_q[a];
+    int na = d_N_q[a];
     int lda = 3 * max_atoms_q;
     int ncols_a = 3 * na;
-    int off_a   = d_offs_q[a];
+    int off_a = d_offs_q[a];
 
     int c = blockIdx.x;
     if (c >= ncols_a) return;
@@ -1796,9 +1774,9 @@ __global__ static void local_force_backproject_kernel(
     float sum = 0.0f;
     for (long long idx = threadIdx.x; idx < nterms; idx += blockDim.x) {
         int i1 = (int)(idx / rep_size);
-        int k  = (int)(idx - (long long)i1 * rep_size);
+        int k = (int)(idx - (long long)i1 * rep_size);
         const float *dxa = d_dX_q + (long long)(a * max_atoms_q + i1) * rep_size * lda;
-        const float *G   = d_G_acc + (long long)(a * max_atoms_q + i1) * rep_size;
+        const float *G = d_G_acc + (long long)(a * max_atoms_q + i1) * rep_size;
         sum += dxa[(long long)k * lda + c] * G[k];
     }
 
@@ -1807,22 +1785,18 @@ __global__ static void local_force_backproject_kernel(
     __syncthreads();
 
     for (int stride = blockDim.x / 2; stride > 0; stride >>= 1) {
-        if (threadIdx.x < stride)
-            sh[threadIdx.x] += sh[threadIdx.x + stride];
+        if (threadIdx.x < stride) sh[threadIdx.x] += sh[threadIdx.x + stride];
         __syncthreads();
     }
 
-    if (threadIdx.x == 0)
-        d_F_pred[off_a + c] = sh[0];
+    if (threadIdx.x == 0) d_F_pred[off_a + c] = sh[0];
 }
-
 
 // ============================================================================
 // Host-side helper: build Cartesian offset array from N
 // ============================================================================
-static void build_offsets_from_host(const int *h_N, int *d_offs, int nm)
-{
-    int *h_offs = (int*)malloc(nm * sizeof(int));
+static void build_offsets_from_host(const int *h_N, int *d_offs, int nm) {
+    int *h_offs = (int *)malloc(nm * sizeof(int));
     int acc = 0;
     for (int m = 0; m < nm; m++) {
         h_offs[m] = acc;
@@ -1834,16 +1808,14 @@ static void build_offsets_from_host(const int *h_N, int *d_offs, int nm)
     free(h_offs);
 }
 
-static void build_offsets(const int *d_N, int *d_offs, int nm)
-{
-    int *h_N = (int*)malloc(nm * sizeof(int));
+static void build_offsets(const int *d_N, int *d_offs, int nm) {
+    int *h_N = (int *)malloc(nm * sizeof(int));
     CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
     build_offsets_from_host(h_N, d_offs, nm);
     free(h_N);
 }
 
-static void build_pair_indices(std::vector<int> &pair_a, std::vector<int> &pair_b, int nm)
-{
+static void build_pair_indices(std::vector<int> &pair_a, std::vector<int> &pair_b, int nm) {
     long long n_pairs = (long long)nm * (nm + 1) / 2;
     pair_a.resize((size_t)n_pairs);
     pair_b.resize((size_t)n_pairs);
@@ -1857,7 +1829,6 @@ static void build_pair_indices(std::vector<int> &pair_a, std::vector<int> &pair_
     }
 }
 
-
 // ============================================================================
 // Public functions in namespace kf::fchl19
 // ============================================================================
@@ -1869,26 +1840,21 @@ namespace local {
 // kernel_gaussian_full_symm_local_cu
 // ---------------------------------------------------------------------------
 void kernel_gaussian_full_symm_local_cu(
-    const float *d_X,
-    const float *d_dX,
-    const int   *d_Q,
-    const int   *d_N,
-    float       *d_K_full,
-    float        sigma,
-    int nm, int max_atoms, int rep_size, int naq)
-{
+    const float *d_X, const float *d_dX, const int *d_Q, const int *d_N, float *d_K_full,
+    float sigma, int nm, int max_atoms, int rep_size, int naq
+) {
     ensure_cublas();
 
     int BIG = nm + naq;
-    int N   = nm * max_atoms;   // total atoms (padded)
+    int N = nm * max_atoms;  // total atoms (padded)
     float inv_2s2 = -0.5f / (sigma * sigma);
-    float inv_s2  =  1.0f / (sigma * sigma);
-    float inv_s4  =  inv_s2 * inv_s2;
+    float inv_s2 = 1.0f / (sigma * sigma);
+    float inv_s4 = inv_s2 * inv_s2;
     int ncols_max = 3 * max_atoms;
     const float neg2 = -2.0f, zero_f = 0.0f, one_f = 1.0f;
 
     // Download N for host-side pair iteration and offset construction.
-    int *h_N = (int*)malloc(nm * sizeof(int));
+    int *h_N = (int *)malloc(nm * sizeof(int));
     CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
 
     // Build Cartesian offset array
@@ -1922,17 +1888,29 @@ void kernel_gaussian_full_symm_local_cu(
     // cublasSgemm(T, N, N, N, rep, -2, X, rep, X, rep, 0, C, N)
 
     float *d_C, *d_norms;
-    CUDA_CHECK(cudaMalloc(&d_C,     (long long)N * N * sizeof(float)));
+    CUDA_CHECK(cudaMalloc(&d_C, (long long)N * N * sizeof(float)));
     CUDA_CHECK(cudaMalloc(&d_norms, (long long)N * sizeof(float)));
 
     // Squared norms of each atom's descriptor
     compute_sqnorms_kernel<<<(N + 255) / 256, 256>>>(d_X, d_norms, rep_size, N);
 
     // C = -2 * X^T @ X  (col-major; d_X is rep_size × N col-major)
-    CUBLAS_CHECK(cublasSgemm(s_cublas, CUBLAS_OP_T, CUBLAS_OP_N,
-        N, N, rep_size,
-        &neg2, d_X, rep_size, d_X, rep_size,
-        &zero_f, d_C, N));
+    CUBLAS_CHECK(cublasSgemm(
+        s_cublas,
+        CUBLAS_OP_T,
+        CUBLAS_OP_N,
+        N,
+        N,
+        rep_size,
+        &neg2,
+        d_X,
+        rep_size,
+        d_X,
+        rep_size,
+        &zero_f,
+        d_C,
+        N
+    ));
 
     // In-place: C[i,j] = exp(-0.5*inv_s2*(C[i,j]+n[i]+n[j])) * inv_s2
     // with label screening (zero for non-matching labels or inactive atoms)
@@ -1971,10 +1949,11 @@ void kernel_gaussian_full_symm_local_cu(
 
     // Allocate K_FF accumulator per pair (ncols_max × ncols_max per pair)
     float *d_K_FF_pairs;
-    CUDA_CHECK(cudaMalloc(&d_K_FF_pairs,
-        n_pairs * (long long)ncols_max * ncols_max * sizeof(float)));
-    CUDA_CHECK(cudaMemset(d_K_FF_pairs, 0,
-        n_pairs * (long long)ncols_max * ncols_max * sizeof(float)));
+    CUDA_CHECK(cudaMalloc(&d_K_FF_pairs, n_pairs * (long long)ncols_max * ncols_max * sizeof(float))
+    );
+    CUDA_CHECK(
+        cudaMemset(d_K_FF_pairs, 0, n_pairs * (long long)ncols_max * ncols_max * sizeof(float))
+    );
 
     // Workspace W for per-pair intermediate.
     long long W_per_pair = (long long)max_atoms * rl;
@@ -1998,7 +1977,10 @@ void kernel_gaussian_full_symm_local_cu(
     bool uniform = true;
     int na0 = h_N[0];
     for (int m = 1; m < nm; m++) {
-        if (h_N[m] != na0) { uniform = false; break; }
+        if (h_N[m] != na0) {
+            uniform = false;
+            break;
+        }
     }
 
     if (uniform && na0 > 0) {
@@ -2012,22 +1994,22 @@ void kernel_gaussian_full_symm_local_cu(
         float **d_Cptr1;
         const float **d_Aptr2, **d_Bptr2;
         float **d_Cptr2;
-        CUDA_CHECK(cudaMalloc(&d_Aptr1, max_batch * sizeof(float*)));
-        CUDA_CHECK(cudaMalloc(&d_Bptr1, max_batch * sizeof(float*)));
-        CUDA_CHECK(cudaMalloc(&d_Cptr1, max_batch * sizeof(float*)));
-        CUDA_CHECK(cudaMalloc(&d_Aptr2, max_batch * sizeof(float*)));
-        CUDA_CHECK(cudaMalloc(&d_Bptr2, max_batch * sizeof(float*)));
-        CUDA_CHECK(cudaMalloc(&d_Cptr2, max_batch * sizeof(float*)));
+        CUDA_CHECK(cudaMalloc(&d_Aptr1, max_batch * sizeof(float *)));
+        CUDA_CHECK(cudaMalloc(&d_Bptr1, max_batch * sizeof(float *)));
+        CUDA_CHECK(cudaMalloc(&d_Cptr1, max_batch * sizeof(float *)));
+        CUDA_CHECK(cudaMalloc(&d_Aptr2, max_batch * sizeof(float *)));
+        CUDA_CHECK(cudaMalloc(&d_Bptr2, max_batch * sizeof(float *)));
+        CUDA_CHECK(cudaMalloc(&d_Cptr2, max_batch * sizeof(float *)));
 
         // Process pairs in chunks of max_batch to limit W memory
         for (long long chunk_start = 0; chunk_start < n_pairs; chunk_start += max_batch) {
             int chunk_sz = (int)std::min((long long)max_batch, n_pairs - chunk_start);
 
             // Build pointer arrays for this chunk
-            std::vector<const float*> h_A1(chunk_sz), h_B1(chunk_sz);
-            std::vector<float*> h_C1(chunk_sz);
-            std::vector<const float*> h_A2(chunk_sz), h_B2(chunk_sz);
-            std::vector<float*> h_C2(chunk_sz);
+            std::vector<const float *> h_A1(chunk_sz), h_B1(chunk_sz);
+            std::vector<float *> h_C1(chunk_sz);
+            std::vector<const float *> h_A2(chunk_sz), h_B2(chunk_sz);
+            std::vector<float *> h_C2(chunk_sz);
 
             for (int cidx = 0; cidx < chunk_sz; ++cidx) {
                 int pidx = (int)chunk_start + cidx;
@@ -2043,29 +2025,68 @@ void kernel_gaussian_full_symm_local_cu(
                 h_C2[cidx] = d_K_FF_pairs + (long long)pidx * ncols_max * ncols_max;
             }
 
-            CUDA_CHECK(cudaMemcpy(d_Aptr1, h_A1.data(), chunk_sz * sizeof(float*), cudaMemcpyHostToDevice));
-            CUDA_CHECK(cudaMemcpy(d_Bptr1, h_B1.data(), chunk_sz * sizeof(float*), cudaMemcpyHostToDevice));
-            CUDA_CHECK(cudaMemcpy(d_Cptr1, h_C1.data(), chunk_sz * sizeof(float*), cudaMemcpyHostToDevice));
-            CUDA_CHECK(cudaMemcpy(d_Aptr2, h_A2.data(), chunk_sz * sizeof(float*), cudaMemcpyHostToDevice));
-            CUDA_CHECK(cudaMemcpy(d_Bptr2, h_B2.data(), chunk_sz * sizeof(float*), cudaMemcpyHostToDevice));
-            CUDA_CHECK(cudaMemcpy(d_Cptr2, h_C2.data(), chunk_sz * sizeof(float*), cudaMemcpyHostToDevice));
+            CUDA_CHECK(
+                cudaMemcpy(d_Aptr1, h_A1.data(), chunk_sz * sizeof(float *), cudaMemcpyHostToDevice)
+            );
+            CUDA_CHECK(
+                cudaMemcpy(d_Bptr1, h_B1.data(), chunk_sz * sizeof(float *), cudaMemcpyHostToDevice)
+            );
+            CUDA_CHECK(
+                cudaMemcpy(d_Cptr1, h_C1.data(), chunk_sz * sizeof(float *), cudaMemcpyHostToDevice)
+            );
+            CUDA_CHECK(
+                cudaMemcpy(d_Aptr2, h_A2.data(), chunk_sz * sizeof(float *), cudaMemcpyHostToDevice)
+            );
+            CUDA_CHECK(
+                cudaMemcpy(d_Bptr2, h_B2.data(), chunk_sz * sizeof(float *), cudaMemcpyHostToDevice)
+            );
+            CUDA_CHECK(
+                cudaMemcpy(d_Cptr2, h_C2.data(), chunk_sz * sizeof(float *), cudaMemcpyHostToDevice)
+            );
 
-            CUBLAS_CHECK(cublasSgemmBatched(s_cublas, CUBLAS_OP_N, CUBLAS_OP_T,
-                rl, na, nb,
-                &one_f, d_Aptr1, rl, d_Bptr1, N,
-                &zero_f, d_Cptr1, rl,
-                chunk_sz));
+            CUBLAS_CHECK(cublasSgemmBatched(
+                s_cublas,
+                CUBLAS_OP_N,
+                CUBLAS_OP_T,
+                rl,
+                na,
+                nb,
+                &one_f,
+                d_Aptr1,
+                rl,
+                d_Bptr1,
+                N,
+                &zero_f,
+                d_Cptr1,
+                rl,
+                chunk_sz
+            ));
 
-            CUBLAS_CHECK(cublasSgemmBatched(s_cublas, CUBLAS_OP_N, CUBLAS_OP_T,
-                ncols_b, ncols_a, K2,
-                &one_f, d_Aptr2, lda, d_Bptr2, lda,
-                &zero_f, d_Cptr2, ncols_max,
-                chunk_sz));
-
+            CUBLAS_CHECK(cublasSgemmBatched(
+                s_cublas,
+                CUBLAS_OP_N,
+                CUBLAS_OP_T,
+                ncols_b,
+                ncols_a,
+                K2,
+                &one_f,
+                d_Aptr2,
+                lda,
+                d_Bptr2,
+                lda,
+                &zero_f,
+                d_Cptr2,
+                ncols_max,
+                chunk_sz
+            ));
         }
 
-        cudaFree(d_Aptr1); cudaFree(d_Bptr1); cudaFree(d_Cptr1);
-        cudaFree(d_Aptr2); cudaFree(d_Bptr2); cudaFree(d_Cptr2);
+        cudaFree(d_Aptr1);
+        cudaFree(d_Bptr1);
+        cudaFree(d_Cptr1);
+        cudaFree(d_Aptr2);
+        cudaFree(d_Bptr2);
+        cudaFree(d_Cptr2);
 
     } else {
         // Non-uniform atom counts -> batch pairs by (na, nb) so we still use
@@ -2112,13 +2133,14 @@ void kernel_gaussian_full_symm_local_cu(
         float **d_Cptr2 = nullptr;
 
         if (max_group_pairs > 0) {
-            CUDA_CHECK(cudaMalloc(&d_W_nu, (long long)max_group_pairs * max_group_W * sizeof(float)));
-            CUDA_CHECK(cudaMalloc(&d_Aptr1, max_group_pairs * sizeof(float*)));
-            CUDA_CHECK(cudaMalloc(&d_Bptr1, max_group_pairs * sizeof(float*)));
-            CUDA_CHECK(cudaMalloc(&d_Cptr1, max_group_pairs * sizeof(float*)));
-            CUDA_CHECK(cudaMalloc(&d_Aptr2, max_group_pairs * sizeof(float*)));
-            CUDA_CHECK(cudaMalloc(&d_Bptr2, max_group_pairs * sizeof(float*)));
-            CUDA_CHECK(cudaMalloc(&d_Cptr2, max_group_pairs * sizeof(float*)));
+            CUDA_CHECK(cudaMalloc(&d_W_nu, (long long)max_group_pairs * max_group_W * sizeof(float))
+            );
+            CUDA_CHECK(cudaMalloc(&d_Aptr1, max_group_pairs * sizeof(float *)));
+            CUDA_CHECK(cudaMalloc(&d_Bptr1, max_group_pairs * sizeof(float *)));
+            CUDA_CHECK(cudaMalloc(&d_Cptr1, max_group_pairs * sizeof(float *)));
+            CUDA_CHECK(cudaMalloc(&d_Aptr2, max_group_pairs * sizeof(float *)));
+            CUDA_CHECK(cudaMalloc(&d_Bptr2, max_group_pairs * sizeof(float *)));
+            CUDA_CHECK(cudaMalloc(&d_Cptr2, max_group_pairs * sizeof(float *)));
         }
 
         for (const auto &kv : groups) {
@@ -2131,10 +2153,10 @@ void kernel_gaussian_full_symm_local_cu(
             int group_pairs = (int)group.pair_indices.size();
             long long W_group_stride = (long long)na * rl;
 
-            std::vector<const float*> h_A1(group_pairs), h_B1(group_pairs);
-            std::vector<float*> h_C1(group_pairs);
-            std::vector<const float*> h_A2(group_pairs), h_B2(group_pairs);
-            std::vector<float*> h_C2(group_pairs);
+            std::vector<const float *> h_A1(group_pairs), h_B1(group_pairs);
+            std::vector<float *> h_C1(group_pairs);
+            std::vector<const float *> h_A2(group_pairs), h_B2(group_pairs);
+            std::vector<float *> h_C2(group_pairs);
 
             for (int idx = 0; idx < group_pairs; ++idx) {
                 int p = group.pair_indices[idx];
@@ -2150,29 +2172,87 @@ void kernel_gaussian_full_symm_local_cu(
                 h_C2[idx] = d_K_FF_pairs + (long long)p * ncols_max * ncols_max;
             }
 
-            CUDA_CHECK(cudaMemcpy(d_Aptr1, h_A1.data(), group_pairs * sizeof(float*), cudaMemcpyHostToDevice));
-            CUDA_CHECK(cudaMemcpy(d_Bptr1, h_B1.data(), group_pairs * sizeof(float*), cudaMemcpyHostToDevice));
-            CUDA_CHECK(cudaMemcpy(d_Cptr1, h_C1.data(), group_pairs * sizeof(float*), cudaMemcpyHostToDevice));
-            CUDA_CHECK(cudaMemcpy(d_Aptr2, h_A2.data(), group_pairs * sizeof(float*), cudaMemcpyHostToDevice));
-            CUDA_CHECK(cudaMemcpy(d_Bptr2, h_B2.data(), group_pairs * sizeof(float*), cudaMemcpyHostToDevice));
-            CUDA_CHECK(cudaMemcpy(d_Cptr2, h_C2.data(), group_pairs * sizeof(float*), cudaMemcpyHostToDevice));
+            CUDA_CHECK(cudaMemcpy(
+                d_Aptr1,
+                h_A1.data(),
+                group_pairs * sizeof(float *),
+                cudaMemcpyHostToDevice
+            ));
+            CUDA_CHECK(cudaMemcpy(
+                d_Bptr1,
+                h_B1.data(),
+                group_pairs * sizeof(float *),
+                cudaMemcpyHostToDevice
+            ));
+            CUDA_CHECK(cudaMemcpy(
+                d_Cptr1,
+                h_C1.data(),
+                group_pairs * sizeof(float *),
+                cudaMemcpyHostToDevice
+            ));
+            CUDA_CHECK(cudaMemcpy(
+                d_Aptr2,
+                h_A2.data(),
+                group_pairs * sizeof(float *),
+                cudaMemcpyHostToDevice
+            ));
+            CUDA_CHECK(cudaMemcpy(
+                d_Bptr2,
+                h_B2.data(),
+                group_pairs * sizeof(float *),
+                cudaMemcpyHostToDevice
+            ));
+            CUDA_CHECK(cudaMemcpy(
+                d_Cptr2,
+                h_C2.data(),
+                group_pairs * sizeof(float *),
+                cudaMemcpyHostToDevice
+            ));
 
-            CUBLAS_CHECK(cublasSgemmBatched(s_cublas, CUBLAS_OP_N, CUBLAS_OP_T,
-                rl, na, nb,
-                &one_f, d_Aptr1, rl, d_Bptr1, N,
-                &zero_f, d_Cptr1, rl,
-                group_pairs));
+            CUBLAS_CHECK(cublasSgemmBatched(
+                s_cublas,
+                CUBLAS_OP_N,
+                CUBLAS_OP_T,
+                rl,
+                na,
+                nb,
+                &one_f,
+                d_Aptr1,
+                rl,
+                d_Bptr1,
+                N,
+                &zero_f,
+                d_Cptr1,
+                rl,
+                group_pairs
+            ));
 
-            CUBLAS_CHECK(cublasSgemmBatched(s_cublas, CUBLAS_OP_N, CUBLAS_OP_T,
-                ncols_b, ncols_a, K2,
-                &one_f, d_Aptr2, lda, d_Bptr2, lda,
-                &zero_f, d_Cptr2, ncols_max,
-                group_pairs));
+            CUBLAS_CHECK(cublasSgemmBatched(
+                s_cublas,
+                CUBLAS_OP_N,
+                CUBLAS_OP_T,
+                ncols_b,
+                ncols_a,
+                K2,
+                &one_f,
+                d_Aptr2,
+                lda,
+                d_Bptr2,
+                lda,
+                &zero_f,
+                d_Cptr2,
+                ncols_max,
+                group_pairs
+            ));
         }
         if (max_group_pairs > 0) {
             cudaFree(d_W_nu);
-            cudaFree(d_Aptr1); cudaFree(d_Bptr1); cudaFree(d_Cptr1);
-            cudaFree(d_Aptr2); cudaFree(d_Bptr2); cudaFree(d_Cptr2);
+            cudaFree(d_Aptr1);
+            cudaFree(d_Bptr1);
+            cudaFree(d_Cptr1);
+            cudaFree(d_Aptr2);
+            cudaFree(d_Bptr2);
+            cudaFree(d_Cptr2);
         }
     }
     CUDA_CHECK(cudaEventRecord(ev_s2));
@@ -2195,24 +2275,33 @@ void kernel_gaussian_full_symm_local_cu(
         float *d_S;
         CUDA_CHECK(cudaMalloc(&d_S, (long long)N * lda * sizeof(float)));
         precompute_self_dots_kernel<<<(N + 255) / 256, 256>>>(
-            d_X, d_dX, d_N, d_S, nm, max_atoms, rep_size, lda);
+            d_X,
+            d_dX,
+            d_N,
+            d_S,
+            nm,
+            max_atoms,
+            rep_size,
+            lda
+        );
 
         // Memory per pair (padded to max_atoms): P_ab + P_ba + WA + VB
         long long P_ab_per_pair = (long long)max_atoms * ncols_max * max_atoms;
         long long P_ba_per_pair = (long long)max_atoms * ncols_max * max_atoms;
         long long WA_per_pair = (long long)nab * ncols_max;
         long long VB_per_pair = (long long)nab * ncols_max;
-        long long mem_per_pair = (P_ab_per_pair + P_ba_per_pair + WA_per_pair + VB_per_pair) * sizeof(float);
+        long long mem_per_pair =
+            (P_ab_per_pair + P_ba_per_pair + WA_per_pair + VB_per_pair) * sizeof(float);
 
         long long max_chunk_mem = 2LL * 1024 * 1024 * 1024;  // 2 GB
-        int max_chunk_pairs = (int)std::min((long long)n_pairs,
-                                             max_chunk_mem / std::max(mem_per_pair, 1LL));
+        int max_chunk_pairs =
+            (int)std::min((long long)n_pairs, max_chunk_mem / std::max(mem_per_pair, 1LL));
         if (max_chunk_pairs < 1) max_chunk_pairs = 1;
 
         float *d_P_ab, *d_P_ba, *d_WA, *d_VB_buf;
-        CUDA_CHECK(cudaMalloc(&d_P_ab,   (long long)max_chunk_pairs * P_ab_per_pair * sizeof(float)));
-        CUDA_CHECK(cudaMalloc(&d_P_ba,   (long long)max_chunk_pairs * P_ba_per_pair * sizeof(float)));
-        CUDA_CHECK(cudaMalloc(&d_WA,     (long long)max_chunk_pairs * WA_per_pair * sizeof(float)));
+        CUDA_CHECK(cudaMalloc(&d_P_ab, (long long)max_chunk_pairs * P_ab_per_pair * sizeof(float)));
+        CUDA_CHECK(cudaMalloc(&d_P_ba, (long long)max_chunk_pairs * P_ba_per_pair * sizeof(float)));
+        CUDA_CHECK(cudaMalloc(&d_WA, (long long)max_chunk_pairs * WA_per_pair * sizeof(float)));
         CUDA_CHECK(cudaMalloc(&d_VB_buf, (long long)max_chunk_pairs * VB_per_pair * sizeof(float)));
 
         int scalar_acc_sz = 1 + 2 * ncM;
@@ -2220,7 +2309,7 @@ void kernel_gaussian_full_symm_local_cu(
 
         int max_atom_pairs = max_atoms * max_atoms;
         int block_sz = ((max_atom_pairs + 31) / 32) * 32;
-        if (block_sz < 32)  block_sz = 32;
+        if (block_sz < 32) block_sz = 32;
         if (block_sz > 128) block_sz = 128;
 
         // Pre-allocate device pointer arrays once (reused across chunks)
@@ -2230,12 +2319,12 @@ void kernel_gaussian_full_symm_local_cu(
         const float **d_Aptr_ba, **d_Bptr_ba;
         float **d_Cptr_ba;
 
-        CUDA_CHECK(cudaMalloc(&d_Aptr_ab, max_batch_pab * sizeof(float*)));
-        CUDA_CHECK(cudaMalloc(&d_Bptr_ab, max_batch_pab * sizeof(float*)));
-        CUDA_CHECK(cudaMalloc(&d_Cptr_ab, max_batch_pab * sizeof(float*)));
-        CUDA_CHECK(cudaMalloc(&d_Aptr_ba, max_batch_pab * sizeof(float*)));
-        CUDA_CHECK(cudaMalloc(&d_Bptr_ba, max_batch_pab * sizeof(float*)));
-        CUDA_CHECK(cudaMalloc(&d_Cptr_ba, max_batch_pab * sizeof(float*)));
+        CUDA_CHECK(cudaMalloc(&d_Aptr_ab, max_batch_pab * sizeof(float *)));
+        CUDA_CHECK(cudaMalloc(&d_Bptr_ab, max_batch_pab * sizeof(float *)));
+        CUDA_CHECK(cudaMalloc(&d_Cptr_ab, max_batch_pab * sizeof(float *)));
+        CUDA_CHECK(cudaMalloc(&d_Aptr_ba, max_batch_pab * sizeof(float *)));
+        CUDA_CHECK(cudaMalloc(&d_Bptr_ba, max_batch_pab * sizeof(float *)));
+        CUDA_CHECK(cudaMalloc(&d_Cptr_ba, max_batch_pab * sizeof(float *)));
 
         for (long long chunk_start = 0; chunk_start < n_pairs; chunk_start += max_chunk_pairs) {
             int chunk_sz = (int)std::min((long long)max_chunk_pairs, n_pairs - chunk_start);
@@ -2244,56 +2333,121 @@ void kernel_gaussian_full_symm_local_cu(
             int batch_pba = chunk_sz * max_atoms;
 
             build_stage3_pointer_arrays_kernel<<<(batch_pab + 255) / 256, 256>>>(
-                d_X, d_dX, d_P_ab, d_P_ba,
-                d_pair_a, d_pair_b,
-                d_Aptr_ab, d_Bptr_ab, d_Cptr_ab,
-                d_Aptr_ba, d_Bptr_ba, d_Cptr_ba,
-                rep_size, lda, max_atoms, ncols_max,
-                (int)chunk_start, chunk_sz);
+                d_X,
+                d_dX,
+                d_P_ab,
+                d_P_ba,
+                d_pair_a,
+                d_pair_b,
+                d_Aptr_ab,
+                d_Bptr_ab,
+                d_Cptr_ab,
+                d_Aptr_ba,
+                d_Bptr_ba,
+                d_Cptr_ba,
+                rep_size,
+                lda,
+                max_atoms,
+                ncols_max,
+                (int)chunk_start,
+                chunk_sz
+            );
 
             // P_ab GEMMs (padded to max_atoms/ncols_max)
-            CUBLAS_CHECK(cublasSgemmBatched(s_cublas, CUBLAS_OP_N, CUBLAS_OP_N,
-                ncols_max, max_atoms, rep_size,
-                &one_f, d_Aptr_ab, lda, d_Bptr_ab, rep_size,
-                &zero_f, d_Cptr_ab, ncols_max,
-                batch_pab));
+            CUBLAS_CHECK(cublasSgemmBatched(
+                s_cublas,
+                CUBLAS_OP_N,
+                CUBLAS_OP_N,
+                ncols_max,
+                max_atoms,
+                rep_size,
+                &one_f,
+                d_Aptr_ab,
+                lda,
+                d_Bptr_ab,
+                rep_size,
+                &zero_f,
+                d_Cptr_ab,
+                ncols_max,
+                batch_pab
+            ));
 
             // P_ba GEMMs
-            CUBLAS_CHECK(cublasSgemmBatched(s_cublas, CUBLAS_OP_N, CUBLAS_OP_N,
-                ncols_max, max_atoms, rep_size,
-                &one_f, d_Aptr_ba, lda, d_Bptr_ba, rep_size,
-                &zero_f, d_Cptr_ba, ncols_max,
-                batch_pba));
+            CUBLAS_CHECK(cublasSgemmBatched(
+                s_cublas,
+                CUBLAS_OP_N,
+                CUBLAS_OP_N,
+                ncols_max,
+                max_atoms,
+                rep_size,
+                &one_f,
+                d_Aptr_ba,
+                lda,
+                d_Bptr_ba,
+                rep_size,
+                &zero_f,
+                d_Cptr_ba,
+                ncols_max,
+                batch_pba
+            ));
 
             // Prepare WA/VB + K_EE/K_FE/K_EF
             {
                 prepare_WA_VB_and_scalars_kernel<<<chunk_sz, block_sz, smem_precomp>>>(
-                    d_C, d_S, d_P_ab, d_P_ba,
-                    d_N, d_offs, d_K_full,
-                    d_WA, d_VB_buf,
-                    sigma2, inv_s2,
-                    nm, max_atoms, lda, N, BIG,
-                    max_atoms, max_atoms,
-                    (int)chunk_start, chunk_sz);
+                    d_C,
+                    d_S,
+                    d_P_ab,
+                    d_P_ba,
+                    d_N,
+                    d_offs,
+                    d_K_full,
+                    d_WA,
+                    d_VB_buf,
+                    sigma2,
+                    inv_s2,
+                    nm,
+                    max_atoms,
+                    lda,
+                    N,
+                    BIG,
+                    max_atoms,
+                    max_atoms,
+                    (int)chunk_start,
+                    chunk_sz
+                );
             }
 
             // Rank-1 SGEMM: K_FF_pairs += WA^T @ VB
             {
-                CUBLAS_CHECK(cublasSgemmStridedBatched(s_cublas, CUBLAS_OP_T, CUBLAS_OP_N,
-                    ncols_max, ncols_max, nab,
+                CUBLAS_CHECK(cublasSgemmStridedBatched(
+                    s_cublas,
+                    CUBLAS_OP_T,
+                    CUBLAS_OP_N,
+                    ncols_max,
+                    ncols_max,
+                    nab,
                     &one_f,
-                    d_WA, nab, WA_per_pair,
-                    d_VB_buf, nab, VB_per_pair,
+                    d_WA,
+                    nab,
+                    WA_per_pair,
+                    d_VB_buf,
+                    nab,
+                    VB_per_pair,
                     &one_f,
                     d_K_FF_pairs + (long long)chunk_start * ncols_max * ncols_max,
-                    ncols_max, (long long)ncols_max * ncols_max,
-                    chunk_sz));
-
+                    ncols_max,
+                    (long long)ncols_max * ncols_max,
+                    chunk_sz
+                ));
             }
         }
 
-        cudaFree(d_Aptr_ab); cudaFree(d_Bptr_ab); cudaFree(d_Cptr_ab);
-        cudaFree(d_Aptr_ba); cudaFree(d_Bptr_ba); cudaFree(d_Cptr_ba);
+        cudaFree(d_Aptr_ab);
+        cudaFree(d_Bptr_ab);
+        cudaFree(d_Cptr_ab);
+        cudaFree(d_Aptr_ba);
+        cudaFree(d_Bptr_ba);
+        cudaFree(d_Cptr_ba);
 
         cudaFree(d_S);
         cudaFree(d_P_ab);
@@ -2308,8 +2462,15 @@ void kernel_gaussian_full_symm_local_cu(
     // ================================================================
     // Scatter K_FF (static + rank-1) into K_full
     scatter_K_FF_kernel<<<(int)n_pairs, 256>>>(
-        d_K_FF_pairs, d_N, d_offs, d_K_full,
-        nm, max_atoms, ncols_max, BIG);
+        d_K_FF_pairs,
+        d_N,
+        d_offs,
+        d_K_full,
+        nm,
+        max_atoms,
+        ncols_max,
+        BIG
+    );
     CUDA_CHECK(cudaDeviceSynchronize());
     CUDA_CHECK(cudaEventRecord(ev_s4));
     CUDA_CHECK(cudaEventSynchronize(ev_s4));
@@ -2321,9 +2482,16 @@ void kernel_gaussian_full_symm_local_cu(
         cudaEventElapsedTime(&t2, ev_s1, ev_s2);
         cudaEventElapsedTime(&t3, ev_s2, ev_s3);
         cudaEventElapsedTime(&t4, ev_s3, ev_s4);
-        fprintf(stderr,
-            "  [kernel_symm stages]  S1=%.1f ms  S2=%.1f ms  S3=%.1f ms  S4=%.1f ms  total=%.1f ms\n",
-            t1, t2, t3, t4, t1+t2+t3+t4);
+        fprintf(
+            stderr,
+            "  [kernel_symm stages]  S1=%.1f ms  S2=%.1f ms  S3=%.1f ms  S4=%.1f ms  total=%.1f "
+            "ms\n",
+            t1,
+            t2,
+            t3,
+            t4,
+            t1 + t2 + t3 + t4
+        );
     }
     cudaEventDestroy(ev_start);
     cudaEventDestroy(ev_s1);
@@ -2341,64 +2509,54 @@ void kernel_gaussian_full_symm_local_cu(
     free(h_N);
 }
 
-
 // ---------------------------------------------------------------------------
 // compute_alpha_desc_local_cu
 // ---------------------------------------------------------------------------
 void compute_alpha_desc_local_cu(
-    const float *d_dX,
-    const float *d_alpha_F,
-    const int   *d_N,
-    float       *d_alpha_desc,
-    int nm, int max_atoms, int rep_size, int /*naq*/)
-{
+    const float *d_dX, const float *d_alpha_F, const int *d_N, float *d_alpha_desc, int nm,
+    int max_atoms, int rep_size, int /*naq*/
+) {
     // Build offset array
     int *d_offs;
     CUDA_CHECK(cudaMalloc(&d_offs, nm * sizeof(int)));
     build_offsets(d_N, d_offs, nm);
 
     // Zero output
-    CUDA_CHECK(cudaMemset(d_alpha_desc,
-        0, (long long)nm * max_atoms * rep_size * sizeof(float)));
+    CUDA_CHECK(cudaMemset(d_alpha_desc, 0, (long long)nm * max_atoms * rep_size * sizeof(float)));
 
     int total = nm * max_atoms;
-    int block  = 256;
-    int grid   = (total + block - 1) / block;
+    int block = 256;
+    int grid = (total + block - 1) / block;
 
     compute_alpha_desc_kernel<<<grid, block>>>(
-        d_dX, d_alpha_F, d_N, d_offs, d_alpha_desc,
-        nm, max_atoms, rep_size);
+        d_dX,
+        d_alpha_F,
+        d_N,
+        d_offs,
+        d_alpha_desc,
+        nm,
+        max_atoms,
+        rep_size
+    );
     CUDA_CHECK(cudaDeviceSynchronize());
 
     cudaFree(d_offs);
 }
 
-
 // ---------------------------------------------------------------------------
 // kernel_gaussian_full_matvec_local_cu
 // ---------------------------------------------------------------------------
 void kernel_gaussian_full_matvec_local_cu(
-    const float *d_X_q,
-    const float *d_dX_q,
-    const int   *d_Q_q,
-    const int   *d_N_q,
-    const float *d_X_t,
-    const int   *d_Q_t,
-    const int   *d_N_t,
-    const float *d_alpha_E,
-    const float *d_alpha_desc,
-    float       *d_E_pred,
-    float       *d_F_pred,
-    float        sigma,
-    int nm_q, int nm_t,
-    int max_atoms_q, int max_atoms_t,
-    int rep_size, int naq_q)
-{
+    const float *d_X_q, const float *d_dX_q, const int *d_Q_q, const int *d_N_q, const float *d_X_t,
+    const int *d_Q_t, const int *d_N_t, const float *d_alpha_E, const float *d_alpha_desc,
+    float *d_E_pred, float *d_F_pred, float sigma, int nm_q, int nm_t, int max_atoms_q,
+    int max_atoms_t, int rep_size, int naq_q
+) {
     ensure_cublas();
 
     float inv_2s2 = -0.5f / (sigma * sigma);
-    float inv_s2  =  1.0f / (sigma * sigma);
-    float inv_s4  =  inv_s2 * inv_s2;
+    float inv_s2 = 1.0f / (sigma * sigma);
+    float inv_s4 = inv_s2 * inv_s2;
 
     // Build query Cartesian offset array
     int *d_offs_q;
@@ -2409,8 +2567,8 @@ void kernel_gaussian_full_matvec_local_cu(
     long long n_q_atoms = (long long)nm_q * max_atoms_q;
     float *d_E_partial, *d_G_acc, *d_wE_arr;
     CUDA_CHECK(cudaMalloc(&d_E_partial, n_q_atoms * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_G_acc,     n_q_atoms * rep_size * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_wE_arr,    n_q_atoms * sizeof(float)));
+    CUDA_CHECK(cudaMalloc(&d_G_acc, n_q_atoms * rep_size * sizeof(float)));
+    CUDA_CHECK(cudaMalloc(&d_wE_arr, n_q_atoms * sizeof(float)));
     CUDA_CHECK(cudaMemset(d_E_partial, 0, n_q_atoms * sizeof(float)));
     CUDA_CHECK(cudaMemset(d_G_acc, 0, n_q_atoms * rep_size * sizeof(float)));
     CUDA_CHECK(cudaMemset(d_wE_arr, 0, n_q_atoms * sizeof(float)));
@@ -2445,18 +2603,40 @@ void kernel_gaussian_full_matvec_local_cu(
         // 1b. C_qt = -2 * X_q^T @ X_t  (col-major: (N_q, N_t))
         float *d_C_qt;
         CUDA_CHECK(cudaMalloc(&d_C_qt, (long long)N_q * N_t * sizeof(float)));
-        CUBLAS_CHECK(cublasSgemm(s_cublas, CUBLAS_OP_T, CUBLAS_OP_N,
-            N_q, N_t, rep_size,
-            &neg2, d_X_q, rep_size, d_X_t, rep_size,
-            &zero_f, d_C_qt, N_q));
+        CUBLAS_CHECK(cublasSgemm(
+            s_cublas,
+            CUBLAS_OP_T,
+            CUBLAS_OP_N,
+            N_q,
+            N_t,
+            rep_size,
+            &neg2,
+            d_X_q,
+            rep_size,
+            d_X_t,
+            rep_size,
+            &zero_f,
+            d_C_qt,
+            N_q
+        ));
 
         // 1c. Apply norms + exp + label screening
         {
             dim3 blk(16, 16), grd((N_q + 15) / 16, (N_t + 15) / 16);
             build_C_qt_kernel<<<grd, blk>>>(
-                d_C_qt, d_norms_q, d_norms_t,
-                d_Q_q, d_Q_t, d_N_q, d_N_t,
-                inv_s2, N_q, N_t, max_atoms_q, max_atoms_t);
+                d_C_qt,
+                d_norms_q,
+                d_norms_t,
+                d_Q_q,
+                d_Q_t,
+                d_N_q,
+                d_N_t,
+                inv_s2,
+                N_q,
+                N_t,
+                max_atoms_q,
+                max_atoms_t
+            );
         }
         CUDA_CHECK(cudaDeviceSynchronize());
         cudaFree(d_norms_q);
@@ -2466,16 +2646,35 @@ void kernel_gaussian_full_matvec_local_cu(
         float *d_S_adF;
         CUDA_CHECK(cudaMalloc(&d_S_adF, N_t * sizeof(float)));
         precompute_S_adF_kernel<<<(N_t + 255) / 256, 256>>>(
-            d_X_t, d_alpha_desc, d_N_t, d_S_adF,
-            N_t, max_atoms_t, rep_size, nm_t);
+            d_X_t,
+            d_alpha_desc,
+            d_N_t,
+            d_S_adF,
+            N_t,
+            max_atoms_t,
+            rep_size,
+            nm_t
+        );
 
         // 3. inner_F(Nq, Nt) = X_q @ adF^T
         float *d_inner_F;
         CUDA_CHECK(cudaMalloc(&d_inner_F, (long long)N_q * N_t * sizeof(float)));
-        CUBLAS_CHECK(cublasSgemm(s_cublas, CUBLAS_OP_T, CUBLAS_OP_N,
-            N_q, N_t, rep_size,
-            &one_f, d_X_q, rep_size, d_alpha_desc, rep_size,
-            &zero_f, d_inner_F, N_q));
+        CUBLAS_CHECK(cublasSgemm(
+            s_cublas,
+            CUBLAS_OP_T,
+            CUBLAS_OP_N,
+            N_q,
+            N_t,
+            rep_size,
+            &one_f,
+            d_X_q,
+            rep_size,
+            d_alpha_desc,
+            rep_size,
+            &zero_f,
+            d_inner_F,
+            N_q
+        ));
 
         // 4. Allocate row-sum buffer and build expd_iF = -(C_qt/σ²) *
         //    (inner_F - S_adF broadcast). Also corrects inner_F in-place.
@@ -2490,8 +2689,15 @@ void kernel_gaussian_full_matvec_local_cu(
             int blk = 256;
             int grd = (int)((total + blk - 1) / blk);
             inference_build_expd_iF_kernel<<<grd, blk>>>(
-                d_C_qt, d_inner_F, d_S_adF, d_expd_iF, d_row_expd_iF,
-                inv_s2, N_q, N_t);
+                d_C_qt,
+                d_inner_F,
+                d_S_adF,
+                d_expd_iF,
+                d_row_expd_iF,
+                inv_s2,
+                N_q,
+                N_t
+            );
         }
         CUDA_CHECK(cudaDeviceSynchronize());
         cudaFree(d_S_adF);
@@ -2501,30 +2707,67 @@ void kernel_gaussian_full_matvec_local_cu(
         float *d_alpha_E_t;
         CUDA_CHECK(cudaMalloc(&d_alpha_E_t, N_t * sizeof(float)));
         precompute_alpha_E_expand_kernel<<<(N_t + 255) / 256, 256>>>(
-            d_alpha_E, d_N_t, d_alpha_E_t,
-            N_t, max_atoms_t, nm_t);
+            d_alpha_E,
+            d_N_t,
+            d_alpha_E_t,
+            N_t,
+            max_atoms_t,
+            nm_t
+        );
 
         float *d_combined_t;
         CUDA_CHECK(cudaMalloc(&d_combined_t, (long long)N_t * rep_size * sizeof(float)));
         {
             long long total = (long long)N_t * rep_size;
             precompute_combined_train_kernel<<<(int)((total + 255) / 256), 256>>>(
-                d_alpha_desc, d_X_t, d_alpha_E_t, d_N_t, d_combined_t,
-                N_t, max_atoms_t, rep_size, nm_t);
+                d_alpha_desc,
+                d_X_t,
+                d_alpha_E_t,
+                d_N_t,
+                d_combined_t,
+                N_t,
+                max_atoms_t,
+                rep_size,
+                nm_t
+            );
         }
 
         // 6. G_acc = C_qt @ combined_t  (col-major NT)
-        CUBLAS_CHECK(cublasSgemm(s_cublas, CUBLAS_OP_N, CUBLAS_OP_T,
-            rep_size, N_q, N_t,
-            &one_f, d_combined_t, rep_size, d_C_qt, N_q,
-            &zero_f, d_G_acc, rep_size));
+        CUBLAS_CHECK(cublasSgemm(
+            s_cublas,
+            CUBLAS_OP_N,
+            CUBLAS_OP_T,
+            rep_size,
+            N_q,
+            N_t,
+            &one_f,
+            d_combined_t,
+            rep_size,
+            d_C_qt,
+            N_q,
+            &zero_f,
+            d_G_acc,
+            rep_size
+        ));
         cudaFree(d_combined_t);
 
         // 7. G_acc -= expd_iF @ X_t  (col-major NT, beta=1 accumulate)
-        CUBLAS_CHECK(cublasSgemm(s_cublas, CUBLAS_OP_N, CUBLAS_OP_T,
-            rep_size, N_q, N_t,
-            &neg1, d_X_t, rep_size, d_expd_iF, N_q,
-            &one_f, d_G_acc, rep_size));
+        CUBLAS_CHECK(cublasSgemm(
+            s_cublas,
+            CUBLAS_OP_N,
+            CUBLAS_OP_T,
+            rep_size,
+            N_q,
+            N_t,
+            &neg1,
+            d_X_t,
+            rep_size,
+            d_expd_iF,
+            N_q,
+            &one_f,
+            d_G_acc,
+            rep_size
+        ));
 
         CUDA_CHECK(cudaDeviceSynchronize());
 
@@ -2533,18 +2776,29 @@ void kernel_gaussian_full_matvec_local_cu(
             dim3 blk_e(32, 1);
             dim3 grd_e((N_q + 31) / 32, (N_t + 255) / 256);
             inference_E_and_diag_kernel<<<grd_e, blk_e>>>(
-                d_C_qt, d_inner_F, d_alpha_E_t,
-                d_E_partial, d_wE_arr, d_row_expd_iF,
+                d_C_qt,
+                d_inner_F,
+                d_alpha_E_t,
+                d_E_partial,
+                d_wE_arr,
+                d_row_expd_iF,
                 sigma * sigma,
-                N_q, N_t);
+                N_q,
+                N_t
+            );
         }
 
         // 9. Diagonal correction: G_acc[q,k] += (row_expd_iF[q] - wE[q]) * X_q[q,k]
         {
             long long total = (long long)N_q * rep_size;
             inference_G_diag_correction_kernel<<<(int)((total + 255) / 256), 256>>>(
-                d_G_acc, d_X_q, d_row_expd_iF, d_wE_arr,
-                N_q, rep_size);
+                d_G_acc,
+                d_X_q,
+                d_row_expd_iF,
+                d_wE_arr,
+                N_q,
+                rep_size
+            );
         }
         CUDA_CHECK(cudaDeviceSynchronize());
 
@@ -2559,11 +2813,16 @@ void kernel_gaussian_full_matvec_local_cu(
     // Phase 2: reduce E_partial → E_pred (sum over query atoms per molecule)
     {
         int reduce_block = ((max_atoms_q + 31) / 32) * 32;
-        if (reduce_block < 32)  reduce_block = 32;
+        if (reduce_block < 32) reduce_block = 32;
         if (reduce_block > 256) reduce_block = 256;
         size_t smem_r = (size_t)reduce_block * sizeof(float);
         local_energy_reduce_kernel<<<nm_q, reduce_block, smem_r>>>(
-            d_E_partial, d_N_q, d_E_pred, nm_q, max_atoms_q);
+            d_E_partial,
+            d_N_q,
+            d_E_pred,
+            nm_q,
+            max_atoms_q
+        );
         CUDA_CHECK(cudaDeviceSynchronize());
     }
     CUDA_CHECK(cudaEventRecord(ev_mv2));
@@ -2571,11 +2830,18 @@ void kernel_gaussian_full_matvec_local_cu(
     // Phase 3: back-project G_acc → F_pred via dX_q^T @ G_acc per query molecule
     {
         int ncols_max = 3 * max_atoms_q;
-        int bp_block  = 256;
+        int bp_block = 256;
         dim3 bp_grid(ncols_max, nm_q);
         local_force_backproject_kernel<<<bp_grid, bp_block>>>(
-            d_dX_q, d_G_acc, d_N_q, d_offs_q,
-            d_F_pred, nm_q, max_atoms_q, rep_size);
+            d_dX_q,
+            d_G_acc,
+            d_N_q,
+            d_offs_q,
+            d_F_pred,
+            nm_q,
+            max_atoms_q,
+            rep_size
+        );
         CUDA_CHECK(cudaDeviceSynchronize());
     }
     CUDA_CHECK(cudaEventRecord(ev_mv3));
@@ -2586,9 +2852,15 @@ void kernel_gaussian_full_matvec_local_cu(
         cudaEventElapsedTime(&t1, ev_mv0, ev_mv1);
         cudaEventElapsedTime(&t2, ev_mv1, ev_mv2);
         cudaEventElapsedTime(&t3, ev_mv2, ev_mv3);
-        fprintf(stderr,
-            "  [matvec phases]  P1_accum=%.1f ms  P2_reduce=%.1f ms  P3_backproj=%.1f ms  total=%.1f ms\n",
-            t1, t2, t3, t1+t2+t3);
+        fprintf(
+            stderr,
+            "  [matvec phases]  P1_accum=%.1f ms  P2_reduce=%.1f ms  P3_backproj=%.1f ms  "
+            "total=%.1f ms\n",
+            t1,
+            t2,
+            t3,
+            t1 + t2 + t3
+        );
     }
     cudaEventDestroy(ev_mv0);
     cudaEventDestroy(ev_mv1);
@@ -2618,39 +2890,51 @@ void kernel_gaussian_full_matvec_local_cu(
 // All three output buffers must be pre-allocated by the caller.
 // ---------------------------------------------------------------------------
 void kernel_gaussian_precompute_train_local_cu(
-    const float *d_X_t,
-    const float *d_alpha_desc,
-    const float *d_alpha_E,
-    const int   *d_N_t,
-    float       *d_norms_t,
-    float       *d_S_adF,
-    float       *d_alpha_E_t,
-    float       *d_combined_t,
-    int nm_t, int max_atoms_t, int rep_size)
-{
+    const float *d_X_t, const float *d_alpha_desc, const float *d_alpha_E, const int *d_N_t,
+    float *d_norms_t, float *d_S_adF, float *d_alpha_E_t, float *d_combined_t, int nm_t,
+    int max_atoms_t, int rep_size
+) {
     int N_t = nm_t * max_atoms_t;
 
-    compute_sqnorms_kernel<<<(N_t + 255) / 256, 256>>>(
-        d_X_t, d_norms_t, rep_size, N_t);
+    compute_sqnorms_kernel<<<(N_t + 255) / 256, 256>>>(d_X_t, d_norms_t, rep_size, N_t);
 
     precompute_S_adF_kernel<<<(N_t + 255) / 256, 256>>>(
-        d_X_t, d_alpha_desc, d_N_t, d_S_adF,
-        N_t, max_atoms_t, rep_size, nm_t);
+        d_X_t,
+        d_alpha_desc,
+        d_N_t,
+        d_S_adF,
+        N_t,
+        max_atoms_t,
+        rep_size,
+        nm_t
+    );
 
     precompute_alpha_E_expand_kernel<<<(N_t + 255) / 256, 256>>>(
-        d_alpha_E, d_N_t, d_alpha_E_t,
-        N_t, max_atoms_t, nm_t);
+        d_alpha_E,
+        d_N_t,
+        d_alpha_E_t,
+        N_t,
+        max_atoms_t,
+        nm_t
+    );
 
     {
         long long total = (long long)N_t * rep_size;
         precompute_combined_train_kernel<<<(int)((total + 255) / 256), 256>>>(
-            d_alpha_desc, d_X_t, d_alpha_E_t, d_N_t, d_combined_t,
-            N_t, max_atoms_t, rep_size, nm_t);
+            d_alpha_desc,
+            d_X_t,
+            d_alpha_E_t,
+            d_N_t,
+            d_combined_t,
+            N_t,
+            max_atoms_t,
+            rep_size,
+            nm_t
+        );
     }
 
     CUDA_CHECK(cudaDeviceSynchronize());
 }
-
 
 // ===========================================================================
 // kernel_gaussian_full_matvec_cached_local_cu
@@ -2669,54 +2953,46 @@ void kernel_gaussian_precompute_train_local_cu(
 // match the current d_X_t, d_alpha_desc, d_alpha_E, d_N_t.
 // ---------------------------------------------------------------------------
 static void kernel_gaussian_full_matvec_cached_local_impl(
-    const float *d_X_q,
-    const float *d_dX_q,
-    const int   *d_Q_q,
-    const int   *d_N_q,
-    const int   *d_offs_q_in,
-    const float *d_X_t,
-    const int   *d_Q_t,
-    const int   *d_N_t,
-    const float *d_alpha_E,
-    const float *d_alpha_desc,
-    const float *d_norms_t,
-    const float *d_S_adF,
-    const float *d_alpha_E_t,
-    const float *d_combined_t,
-    const int   *const *d_query_indices_by_group,
-    const int   *d_query_counts_by_group,
-    int          n_query_groups,
-    bool         use_precomputed_query_groups,
-    float       *d_E_pred,
-    float       *d_F_pred,
-    cudaStream_t stream,
-    float        sigma,
-    int nm_q, int nm_t,
-    int max_atoms_q, int max_atoms_t,
-    int rep_size, int naq_q)
-{
+    const float *d_X_q, const float *d_dX_q, const int *d_Q_q, const int *d_N_q,
+    const int *d_offs_q_in, const float *d_X_t, const int *d_Q_t, const int *d_N_t,
+    const float *d_alpha_E, const float *d_alpha_desc, const float *d_norms_t, const float *d_S_adF,
+    const float *d_alpha_E_t, const float *d_combined_t, const int *const *d_query_indices_by_group,
+    const int *d_query_counts_by_group, int n_query_groups, bool use_precomputed_query_groups,
+    float *d_E_pred, float *d_F_pred, cudaStream_t stream, float sigma, int nm_q, int nm_t,
+    int max_atoms_q, int max_atoms_t, int rep_size, int naq_q
+) {
     ensure_cublas();
     CUBLAS_CHECK(cublasSetStream(s_cublas, stream));
 
     float inv_s2 = 1.0f / (sigma * sigma);
     ensure_cached_local_matvec_scratch(nm_q, max_atoms_q, rep_size, nm_t, max_atoms_t);
     ensure_cached_local_training_element_cache(
-        d_Q_t, d_N_t, d_X_t, d_alpha_desc, d_norms_t, d_S_adF, d_alpha_E_t, d_combined_t,
-        nm_t, max_atoms_t, rep_size);
+        d_Q_t,
+        d_N_t,
+        d_X_t,
+        d_alpha_desc,
+        d_norms_t,
+        d_S_adF,
+        d_alpha_E_t,
+        d_combined_t,
+        nm_t,
+        max_atoms_t,
+        rep_size
+    );
 
     // Build query Cartesian offset array
     int *d_offs_q = s_cached_local_matvec_scratch.d_offs_q;
     if (d_offs_q_in) {
         d_offs_q = const_cast<int *>(d_offs_q_in);
     } else {
-    build_offsets(d_N_q, d_offs_q, nm_q);
+        build_offsets(d_N_q, d_offs_q, nm_q);
     }
 
     // Reuse per-call scratch buffers to avoid allocator overhead in MD inference.
     long long n_q_atoms = (long long)nm_q * max_atoms_q;
     float *d_E_partial = s_cached_local_matvec_scratch.d_E_partial;
-    float *d_G_acc     = s_cached_local_matvec_scratch.d_G_acc;
-    float *d_wE_arr    = s_cached_local_matvec_scratch.d_wE_arr;
+    float *d_G_acc = s_cached_local_matvec_scratch.d_G_acc;
+    float *d_wE_arr = s_cached_local_matvec_scratch.d_wE_arr;
     CUDA_CHECK(cudaMemset(d_E_partial, 0, n_q_atoms * sizeof(float)));
     CUDA_CHECK(cudaMemset(d_G_acc, 0, n_q_atoms * rep_size * sizeof(float)));
     CUDA_CHECK(cudaMemset(d_wE_arr, 0, n_q_atoms * sizeof(float)));
@@ -2731,15 +3007,34 @@ static void kernel_gaussian_full_matvec_cached_local_impl(
 
         // 1a. Query squared norms only (training norms are precomputed)
         float *d_norms_q = s_cached_local_matvec_scratch.d_norms_q;
-        CUDA_LAUNCH(compute_sqnorms_kernel, (N_q + 255) / 256, 256, 0, stream,
-            d_X_q, d_norms_q, rep_size, N_q);
+        CUDA_LAUNCH(
+            compute_sqnorms_kernel,
+            (N_q + 255) / 256,
+            256,
+            0,
+            stream,
+            d_X_q,
+            d_norms_q,
+            rep_size,
+            N_q
+        );
 
         // 1b. Element-blocked SGEMMs to avoid cross-element work.
         float *d_C_qt = s_cached_local_matvec_scratch.d_C_qt;
         float *d_inner_F = s_cached_local_matvec_scratch.d_inner_F;
         float *d_row_expd_iF = s_cached_local_matvec_scratch.d_row_expd_iF;
-        CUDA_CHECK(cudaMemsetAsync(d_C_qt, 0, (long long)N_q * (long long)(nm_t * max_atoms_t) * sizeof(float), stream));
-        CUDA_CHECK(cudaMemsetAsync(d_inner_F, 0, (long long)N_q * (long long)(nm_t * max_atoms_t) * sizeof(float), stream));
+        CUDA_CHECK(cudaMemsetAsync(
+            d_C_qt,
+            0,
+            (long long)N_q * (long long)(nm_t * max_atoms_t) * sizeof(float),
+            stream
+        ));
+        CUDA_CHECK(cudaMemsetAsync(
+            d_inner_F,
+            0,
+            (long long)N_q * (long long)(nm_t * max_atoms_t) * sizeof(float),
+            stream
+        ));
         CUDA_CHECK(cudaMemsetAsync(d_row_expd_iF, 0, N_q * sizeof(float), stream));
 
         float *d_X_q_elem = s_cached_local_matvec_scratch.d_X_q_elem;
@@ -2760,75 +3055,228 @@ static void kernel_gaussian_full_matvec_cached_local_impl(
                 d_query_indices = const_cast<int *>(d_query_indices_by_group[group_idx]);
             } else {
                 CUDA_CHECK(cudaMemsetAsync(d_query_count, 0, sizeof(int), stream));
-                CUDA_LAUNCH(gather_active_query_indices_kernel, (N_q + 255) / 256, 256, 0, stream,
-                    d_Q_q, d_N_q, d_query_indices, d_query_count,
-                    group.label, nm_q, max_atoms_q);
-                CUDA_CHECK(cudaMemcpy(&query_count, d_query_count, sizeof(int), cudaMemcpyDeviceToHost));
+                CUDA_LAUNCH(
+                    gather_active_query_indices_kernel,
+                    (N_q + 255) / 256,
+                    256,
+                    0,
+                    stream,
+                    d_Q_q,
+                    d_N_q,
+                    d_query_indices,
+                    d_query_count,
+                    group.label,
+                    nm_q,
+                    max_atoms_q
+                );
+                CUDA_CHECK(
+                    cudaMemcpy(&query_count, d_query_count, sizeof(int), cudaMemcpyDeviceToHost)
+                );
             }
             if (query_count == 0) continue;
 
-            CUDA_CHECK(cudaMemsetAsync(d_G_acc_elem, 0, (size_t)query_count * rep_size * sizeof(float), stream));
-            CUDA_CHECK(cudaMemsetAsync(d_row_expd_iF_elem, 0, (size_t)query_count * sizeof(float), stream));
+            CUDA_CHECK(cudaMemsetAsync(
+                d_G_acc_elem,
+                0,
+                (size_t)query_count * rep_size * sizeof(float),
+                stream
+            ));
+            CUDA_CHECK(
+                cudaMemsetAsync(d_row_expd_iF_elem, 0, (size_t)query_count * sizeof(float), stream)
+            );
 
-            CUDA_LAUNCH(gather_rows_kernel, (int)(((long long)query_count * rep_size + 255) / 256), 256, 0, stream,
-                d_X_q, d_X_q_elem, d_query_indices, query_count, rep_size);
-            CUDA_LAUNCH(gather_scalars_kernel, (query_count + 255) / 256, 256, 0, stream,
-                d_norms_q, d_norms_q_elem, d_query_indices, query_count);
+            CUDA_LAUNCH(
+                gather_rows_kernel,
+                (int)(((long long)query_count * rep_size + 255) / 256),
+                256,
+                0,
+                stream,
+                d_X_q,
+                d_X_q_elem,
+                d_query_indices,
+                query_count,
+                rep_size
+            );
+            CUDA_LAUNCH(
+                gather_scalars_kernel,
+                (query_count + 255) / 256,
+                256,
+                0,
+                stream,
+                d_norms_q,
+                d_norms_q_elem,
+                d_query_indices,
+                query_count
+            );
 
-            CUBLAS_CHECK(cublasSgemm(s_cublas, CUBLAS_OP_T, CUBLAS_OP_N,
-                query_count, group.count, rep_size,
-                &neg2, d_X_q_elem, rep_size, group.d_X_t, rep_size,
-                &zero_f, d_C_elem, query_count));
+            CUBLAS_CHECK(cublasSgemm(
+                s_cublas,
+                CUBLAS_OP_T,
+                CUBLAS_OP_N,
+                query_count,
+                group.count,
+                rep_size,
+                &neg2,
+                d_X_q_elem,
+                rep_size,
+                group.d_X_t,
+                rep_size,
+                &zero_f,
+                d_C_elem,
+                query_count
+            ));
 
             {
                 dim3 blk(16, 16), grd((query_count + 15) / 16, (group.count + 15) / 16);
-                CUDA_LAUNCH(apply_norms_exp_kernel, grd, blk, 0, stream,
-                    d_C_elem, d_norms_q_elem, group.d_norms_t,
-                    inv_s2, query_count, group.count, 0);
+                CUDA_LAUNCH(
+                    apply_norms_exp_kernel,
+                    grd,
+                    blk,
+                    0,
+                    stream,
+                    d_C_elem,
+                    d_norms_q_elem,
+                    group.d_norms_t,
+                    inv_s2,
+                    query_count,
+                    group.count,
+                    0
+                );
             }
 
-            CUBLAS_CHECK(cublasSgemm(s_cublas, CUBLAS_OP_T, CUBLAS_OP_N,
-                query_count, group.count, rep_size,
-                &one_f, d_X_q_elem, rep_size, group.d_alpha_desc, rep_size,
-                &zero_f, d_inner_F_elem, query_count));
+            CUBLAS_CHECK(cublasSgemm(
+                s_cublas,
+                CUBLAS_OP_T,
+                CUBLAS_OP_N,
+                query_count,
+                group.count,
+                rep_size,
+                &one_f,
+                d_X_q_elem,
+                rep_size,
+                group.d_alpha_desc,
+                rep_size,
+                &zero_f,
+                d_inner_F_elem,
+                query_count
+            ));
 
             {
                 long long total = (long long)query_count * group.count;
                 int blk = 256;
                 int grd = (int)((total + blk - 1) / blk);
-                CUDA_LAUNCH(inference_build_expd_iF_kernel, grd, blk, 0, stream,
-                    d_C_elem, d_inner_F_elem, group.d_S_adF, d_expd_iF_elem, d_row_expd_iF_elem,
-                    inv_s2, query_count, group.count);
+                CUDA_LAUNCH(
+                    inference_build_expd_iF_kernel,
+                    grd,
+                    blk,
+                    0,
+                    stream,
+                    d_C_elem,
+                    d_inner_F_elem,
+                    group.d_S_adF,
+                    d_expd_iF_elem,
+                    d_row_expd_iF_elem,
+                    inv_s2,
+                    query_count,
+                    group.count
+                );
             }
 
-            CUBLAS_CHECK(cublasSgemm(s_cublas, CUBLAS_OP_N, CUBLAS_OP_T,
-                rep_size, query_count, group.count,
-                &one_f, group.d_combined_t, rep_size, d_C_elem, query_count,
-                &zero_f, d_G_acc_elem, rep_size));
+            CUBLAS_CHECK(cublasSgemm(
+                s_cublas,
+                CUBLAS_OP_N,
+                CUBLAS_OP_T,
+                rep_size,
+                query_count,
+                group.count,
+                &one_f,
+                group.d_combined_t,
+                rep_size,
+                d_C_elem,
+                query_count,
+                &zero_f,
+                d_G_acc_elem,
+                rep_size
+            ));
 
-            CUBLAS_CHECK(cublasSgemm(s_cublas, CUBLAS_OP_N, CUBLAS_OP_T,
-                rep_size, query_count, group.count,
-                &neg1, group.d_X_t, rep_size, d_expd_iF_elem, query_count,
-                &one_f, d_G_acc_elem, rep_size));
+            CUBLAS_CHECK(cublasSgemm(
+                s_cublas,
+                CUBLAS_OP_N,
+                CUBLAS_OP_T,
+                rep_size,
+                query_count,
+                group.count,
+                &neg1,
+                group.d_X_t,
+                rep_size,
+                d_expd_iF_elem,
+                query_count,
+                &one_f,
+                d_G_acc_elem,
+                rep_size
+            ));
 
             {
                 dim3 blk(16, 16), grd((query_count + 15) / 16, (group.count + 15) / 16);
-                CUDA_LAUNCH(scatter_rect_tile_kernel, grd, blk, 0, stream,
-                    d_C_elem, d_C_qt, d_query_indices, group.d_indices,
-                    query_count, group.count, query_count, N_q);
-                CUDA_LAUNCH(scatter_rect_tile_kernel, grd, blk, 0, stream,
-                    d_inner_F_elem, d_inner_F, d_query_indices, group.d_indices,
-                    query_count, group.count, query_count, N_q);
+                CUDA_LAUNCH(
+                    scatter_rect_tile_kernel,
+                    grd,
+                    blk,
+                    0,
+                    stream,
+                    d_C_elem,
+                    d_C_qt,
+                    d_query_indices,
+                    group.d_indices,
+                    query_count,
+                    group.count,
+                    query_count,
+                    N_q
+                );
+                CUDA_LAUNCH(
+                    scatter_rect_tile_kernel,
+                    grd,
+                    blk,
+                    0,
+                    stream,
+                    d_inner_F_elem,
+                    d_inner_F,
+                    d_query_indices,
+                    group.d_indices,
+                    query_count,
+                    group.count,
+                    query_count,
+                    N_q
+                );
             }
 
             {
                 long long total = (long long)query_count * rep_size;
-                CUDA_LAUNCH(scatter_g_acc_tile_kernel, (int)((total + 255) / 256), 256, 0, stream,
-                    d_G_acc_elem, d_G_acc, d_query_indices, query_count, rep_size);
+                CUDA_LAUNCH(
+                    scatter_g_acc_tile_kernel,
+                    (int)((total + 255) / 256),
+                    256,
+                    0,
+                    stream,
+                    d_G_acc_elem,
+                    d_G_acc,
+                    d_query_indices,
+                    query_count,
+                    rep_size
+                );
             }
 
-            CUDA_LAUNCH(scatter_row_sums_kernel, (query_count + 255) / 256, 256, 0, stream,
-                d_row_expd_iF_elem, d_row_expd_iF, d_query_indices, query_count);
+            CUDA_LAUNCH(
+                scatter_row_sums_kernel,
+                (query_count + 255) / 256,
+                256,
+                0,
+                stream,
+                d_row_expd_iF_elem,
+                d_row_expd_iF,
+                d_query_indices,
+                query_count
+            );
         }
 
         // 4. G_acc = C_qt @ combined_t   (uses precomputed d_combined_t)
@@ -2836,149 +3284,206 @@ static void kernel_gaussian_full_matvec_cached_local_impl(
         {
             dim3 blk_e(32, 1);
             dim3 grd_e((N_q + 31) / 32, ((nm_t * max_atoms_t) + 255) / 256);
-            CUDA_LAUNCH(inference_E_and_diag_kernel, grd_e, blk_e, 0, stream,
-                d_C_qt, d_inner_F, d_alpha_E_t,
-                d_E_partial, d_wE_arr, d_row_expd_iF,
+            CUDA_LAUNCH(
+                inference_E_and_diag_kernel,
+                grd_e,
+                blk_e,
+                0,
+                stream,
+                d_C_qt,
+                d_inner_F,
+                d_alpha_E_t,
+                d_E_partial,
+                d_wE_arr,
+                d_row_expd_iF,
                 sigma * sigma,
-                N_q, nm_t * max_atoms_t);
+                N_q,
+                nm_t * max_atoms_t
+            );
         }
 
         // 6. Diagonal correction: G_acc[q,k] += (row_expd_iF[q] - wE[q]) * X_q[q,k]
         {
             long long total = (long long)N_q * rep_size;
-            CUDA_LAUNCH(inference_G_diag_correction_kernel, (int)((total + 255) / 256), 256, 0, stream,
-                d_G_acc, d_X_q, d_row_expd_iF, d_wE_arr,
-                N_q, rep_size);
+            CUDA_LAUNCH(
+                inference_G_diag_correction_kernel,
+                (int)((total + 255) / 256),
+                256,
+                0,
+                stream,
+                d_G_acc,
+                d_X_q,
+                d_row_expd_iF,
+                d_wE_arr,
+                N_q,
+                rep_size
+            );
         }
     }
 
     // Phase 2: reduce E_partial → E_pred (sum over query atoms per molecule)
     {
         int reduce_block = ((max_atoms_q + 31) / 32) * 32;
-        if (reduce_block < 32)  reduce_block = 32;
+        if (reduce_block < 32) reduce_block = 32;
         if (reduce_block > 256) reduce_block = 256;
         size_t smem_r = (size_t)reduce_block * sizeof(float);
-        CUDA_LAUNCH(local_energy_reduce_kernel, nm_q, reduce_block, smem_r, stream,
-            d_E_partial, d_N_q, d_E_pred, nm_q, max_atoms_q);
+        CUDA_LAUNCH(
+            local_energy_reduce_kernel,
+            nm_q,
+            reduce_block,
+            smem_r,
+            stream,
+            d_E_partial,
+            d_N_q,
+            d_E_pred,
+            nm_q,
+            max_atoms_q
+        );
     }
 
     // Phase 3: back-project G_acc → F_pred via dX_q^T @ G_acc per query molecule
     {
         int ncols_max = 3 * max_atoms_q;
-        int bp_block  = 256;
+        int bp_block = 256;
         dim3 bp_grid(ncols_max, nm_q);
-        CUDA_LAUNCH(local_force_backproject_kernel, bp_grid, bp_block, 0, stream,
-            d_dX_q, d_G_acc, d_N_q, d_offs_q,
-            d_F_pred, nm_q, max_atoms_q, rep_size);
+        CUDA_LAUNCH(
+            local_force_backproject_kernel,
+            bp_grid,
+            bp_block,
+            0,
+            stream,
+            d_dX_q,
+            d_G_acc,
+            d_N_q,
+            d_offs_q,
+            d_F_pred,
+            nm_q,
+            max_atoms_q,
+            rep_size
+        );
     }
 }
 
 void kernel_gaussian_full_matvec_cached_local_cu(
-    const float *d_X_q,
-    const float *d_dX_q,
-    const int   *d_Q_q,
-    const int   *d_N_q,
-    const float *d_X_t,
-    const int   *d_Q_t,
-    const int   *d_N_t,
-    const float *d_alpha_E,
-    const float *d_alpha_desc,
-    const float *d_norms_t,
-    const float *d_S_adF,
-    const float *d_alpha_E_t,
-    const float *d_combined_t,
-    float       *d_E_pred,
-    float       *d_F_pred,
-    cudaStream_t stream,
-    float        sigma,
-    int nm_q, int nm_t,
-    int max_atoms_q, int max_atoms_t,
-    int rep_size, int naq_q)
-{
+    const float *d_X_q, const float *d_dX_q, const int *d_Q_q, const int *d_N_q, const float *d_X_t,
+    const int *d_Q_t, const int *d_N_t, const float *d_alpha_E, const float *d_alpha_desc,
+    const float *d_norms_t, const float *d_S_adF, const float *d_alpha_E_t,
+    const float *d_combined_t, float *d_E_pred, float *d_F_pred, cudaStream_t stream, float sigma,
+    int nm_q, int nm_t, int max_atoms_q, int max_atoms_t, int rep_size, int naq_q
+) {
     kernel_gaussian_full_matvec_cached_local_impl(
-        d_X_q, d_dX_q, d_Q_q, d_N_q, nullptr,
-        d_X_t, d_Q_t, d_N_t,
-        d_alpha_E, d_alpha_desc,
-        d_norms_t, d_S_adF, d_alpha_E_t, d_combined_t,
-        nullptr, nullptr, 0, false,
-        d_E_pred, d_F_pred,
+        d_X_q,
+        d_dX_q,
+        d_Q_q,
+        d_N_q,
+        nullptr,
+        d_X_t,
+        d_Q_t,
+        d_N_t,
+        d_alpha_E,
+        d_alpha_desc,
+        d_norms_t,
+        d_S_adF,
+        d_alpha_E_t,
+        d_combined_t,
+        nullptr,
+        nullptr,
+        0,
+        false,
+        d_E_pred,
+        d_F_pred,
         stream,
-        sigma, nm_q, nm_t, max_atoms_q, max_atoms_t, rep_size, naq_q);
+        sigma,
+        nm_q,
+        nm_t,
+        max_atoms_q,
+        max_atoms_t,
+        rep_size,
+        naq_q
+    );
 }
 
 void kernel_gaussian_full_matvec_cached_graph_local_cu(
-    const float *d_X_q,
-    const float *d_dX_q,
-    const int   *d_Q_q,
-    const int   *d_N_q,
-    const float *d_X_t,
-    const int   *d_Q_t,
-    const int   *d_N_t,
-    const float *d_alpha_E,
-    const float *d_alpha_desc,
-    const float *d_norms_t,
-    const float *d_S_adF,
-    const float *d_alpha_E_t,
-    const float *d_combined_t,
-    const int   *const *d_query_indices_by_group,
-    const int   *d_query_counts_by_group,
-    int          n_query_groups,
-    float       *d_E_pred,
-    float       *d_F_pred,
-    cudaStream_t stream,
-    float        sigma,
-    int nm_q, int nm_t,
-    int max_atoms_q, int max_atoms_t,
-    int rep_size, int naq_q)
-{
+    const float *d_X_q, const float *d_dX_q, const int *d_Q_q, const int *d_N_q, const float *d_X_t,
+    const int *d_Q_t, const int *d_N_t, const float *d_alpha_E, const float *d_alpha_desc,
+    const float *d_norms_t, const float *d_S_adF, const float *d_alpha_E_t,
+    const float *d_combined_t, const int *const *d_query_indices_by_group,
+    const int *d_query_counts_by_group, int n_query_groups, float *d_E_pred, float *d_F_pred,
+    cudaStream_t stream, float sigma, int nm_q, int nm_t, int max_atoms_q, int max_atoms_t,
+    int rep_size, int naq_q
+) {
     kernel_gaussian_full_matvec_cached_local_impl(
-        d_X_q, d_dX_q, d_Q_q, d_N_q, nullptr,
-        d_X_t, d_Q_t, d_N_t,
-        d_alpha_E, d_alpha_desc,
-        d_norms_t, d_S_adF, d_alpha_E_t, d_combined_t,
-        d_query_indices_by_group, d_query_counts_by_group, n_query_groups, true,
-        d_E_pred, d_F_pred,
+        d_X_q,
+        d_dX_q,
+        d_Q_q,
+        d_N_q,
+        nullptr,
+        d_X_t,
+        d_Q_t,
+        d_N_t,
+        d_alpha_E,
+        d_alpha_desc,
+        d_norms_t,
+        d_S_adF,
+        d_alpha_E_t,
+        d_combined_t,
+        d_query_indices_by_group,
+        d_query_counts_by_group,
+        n_query_groups,
+        true,
+        d_E_pred,
+        d_F_pred,
         stream,
-        sigma, nm_q, nm_t, max_atoms_q, max_atoms_t, rep_size, naq_q);
+        sigma,
+        nm_q,
+        nm_t,
+        max_atoms_q,
+        max_atoms_t,
+        rep_size,
+        naq_q
+    );
 }
 
 void kernel_gaussian_full_matvec_cached_graph_local_offsets_cu(
-    const float *d_X_q,
-    const float *d_dX_q,
-    const int   *d_Q_q,
-    const int   *d_N_q,
-    const int   *d_offs_q_in,
-    const float *d_X_t,
-    const int   *d_Q_t,
-    const int   *d_N_t,
-    const float *d_alpha_E,
-    const float *d_alpha_desc,
-    const float *d_norms_t,
-    const float *d_S_adF,
-    const float *d_alpha_E_t,
-    const float *d_combined_t,
-    const int   *const *d_query_indices_by_group,
-    const int   *d_query_counts_by_group,
-    int          n_query_groups,
-    float       *d_E_pred,
-    float       *d_F_pred,
-    cudaStream_t stream,
-    float        sigma,
-    int nm_q, int nm_t,
-    int max_atoms_q, int max_atoms_t,
-    int rep_size, int naq_q)
-{
+    const float *d_X_q, const float *d_dX_q, const int *d_Q_q, const int *d_N_q,
+    const int *d_offs_q_in, const float *d_X_t, const int *d_Q_t, const int *d_N_t,
+    const float *d_alpha_E, const float *d_alpha_desc, const float *d_norms_t, const float *d_S_adF,
+    const float *d_alpha_E_t, const float *d_combined_t, const int *const *d_query_indices_by_group,
+    const int *d_query_counts_by_group, int n_query_groups, float *d_E_pred, float *d_F_pred,
+    cudaStream_t stream, float sigma, int nm_q, int nm_t, int max_atoms_q, int max_atoms_t,
+    int rep_size, int naq_q
+) {
     kernel_gaussian_full_matvec_cached_local_impl(
-        d_X_q, d_dX_q, d_Q_q, d_N_q, d_offs_q_in,
-        d_X_t, d_Q_t, d_N_t,
-        d_alpha_E, d_alpha_desc,
-        d_norms_t, d_S_adF, d_alpha_E_t, d_combined_t,
-        d_query_indices_by_group, d_query_counts_by_group, n_query_groups, true,
-        d_E_pred, d_F_pred,
+        d_X_q,
+        d_dX_q,
+        d_Q_q,
+        d_N_q,
+        d_offs_q_in,
+        d_X_t,
+        d_Q_t,
+        d_N_t,
+        d_alpha_E,
+        d_alpha_desc,
+        d_norms_t,
+        d_S_adF,
+        d_alpha_E_t,
+        d_combined_t,
+        d_query_indices_by_group,
+        d_query_counts_by_group,
+        n_query_groups,
+        true,
+        d_E_pred,
+        d_F_pred,
         stream,
-        sigma, nm_q, nm_t, max_atoms_q, max_atoms_t, rep_size, naq_q);
+        sigma,
+        nm_q,
+        nm_t,
+        max_atoms_q,
+        max_atoms_t,
+        rep_size,
+        naq_q
+    );
 }
-
 
 // ---------------------------------------------------------------------------
 // kernel_gaussian_symm_local_cu — energy-only K_EE (nm × nm)
@@ -2987,13 +3492,9 @@ void kernel_gaussian_full_matvec_cached_graph_local_offsets_cu(
 // Much cheaper than kernel_gaussian_full_symm which builds the full (nm+naq)².
 // ---------------------------------------------------------------------------
 void kernel_gaussian_symm_local_cu(
-    const float *d_X,
-    const int   *d_Q,
-    const int   *d_N,
-    float       *d_KEE,
-    float        sigma,
-    int nm, int max_atoms, int rep_size)
-{
+    const float *d_X, const int *d_Q, const int *d_N, float *d_KEE, float sigma, int nm,
+    int max_atoms, int rep_size
+) {
     ensure_cublas();
 
     int N = nm * max_atoms;
@@ -3011,8 +3512,8 @@ void kernel_gaussian_symm_local_cu(
     CUDA_CHECK(cudaDeviceSynchronize());
 
     // Download Q and N to host for element screening
-    int *h_Q = (int*)malloc(N * sizeof(int));
-    int *h_N = (int*)malloc(nm * sizeof(int));
+    int *h_Q = (int *)malloc(N * sizeof(int));
+    int *h_N = (int *)malloc(nm * sizeof(int));
     CUDA_CHECK(cudaMemcpy(h_Q, d_Q, N * sizeof(int), cudaMemcpyDeviceToHost));
     CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
 
@@ -3022,7 +3523,11 @@ void kernel_gaussian_symm_local_cu(
         for (int i = 0; i < h_N[m]; i++) {
             int q = h_Q[m * max_atoms + i];
             bool found = false;
-            for (int l : labels) if (l == q) { found = true; break; }
+            for (int l : labels)
+                if (l == q) {
+                    found = true;
+                    break;
+                }
             if (!found) labels.push_back(q);
         }
 
@@ -3031,8 +3536,8 @@ void kernel_gaussian_symm_local_cu(
     // This avoids computing cross-element inner products entirely.
     for (int label : labels) {
         // Gather flat indices of atoms with this label
-        std::vector<int> atom_indices;        // flat atom index in d_X
-        std::vector<int> mol_of_atom;         // which molecule this atom belongs to
+        std::vector<int> atom_indices;  // flat atom index in d_X
+        std::vector<int> mol_of_atom;   // which molecule this atom belongs to
         for (int m = 0; m < nm; m++)
             for (int i = 0; i < h_N[m]; i++)
                 if (h_Q[m * max_atoms + i] == label) {
@@ -3045,17 +3550,23 @@ void kernel_gaussian_symm_local_cu(
         // Upload atom indices to GPU and gather X rows + norms via GPU kernels
         int *d_atom_indices;
         CUDA_CHECK(cudaMalloc(&d_atom_indices, R * sizeof(int)));
-        CUDA_CHECK(cudaMemcpy(d_atom_indices, atom_indices.data(), R * sizeof(int), cudaMemcpyHostToDevice));
+        CUDA_CHECK(
+            cudaMemcpy(d_atom_indices, atom_indices.data(), R * sizeof(int), cudaMemcpyHostToDevice)
+        );
 
         float *d_X_elem;
         CUDA_CHECK(cudaMalloc(&d_X_elem, (long long)R * rep_size * sizeof(float)));
         gather_rows_kernel<<<((long long)R * rep_size + 255) / 256, 256>>>(
-            d_X, d_X_elem, d_atom_indices, R, rep_size);
+            d_X,
+            d_X_elem,
+            d_atom_indices,
+            R,
+            rep_size
+        );
 
         float *d_norms_elem;
         CUDA_CHECK(cudaMalloc(&d_norms_elem, R * sizeof(float)));
-        gather_scalars_kernel<<<(R + 255) / 256, 256>>>(
-            d_norms, d_norms_elem, d_atom_indices, R);
+        gather_scalars_kernel<<<(R + 255) / 256, 256>>>(d_norms, d_norms_elem, d_atom_indices, R);
 
         cudaFree(d_atom_indices);
 
@@ -3078,12 +3589,22 @@ void kernel_gaussian_symm_local_cu(
                 int nj = std::min(tile_R, R - rj);
                 if (rj + nj > ri + ni) nj = ri + ni - rj;
 
-                CUBLAS_CHECK(cublasSgemm(s_cublas, CUBLAS_OP_T, CUBLAS_OP_N,
-                    ni, nj, rep_size,
+                CUBLAS_CHECK(cublasSgemm(
+                    s_cublas,
+                    CUBLAS_OP_T,
+                    CUBLAS_OP_N,
+                    ni,
+                    nj,
+                    rep_size,
                     &neg2,
-                    d_X_elem + (long long)ri * rep_size, rep_size,
-                    d_X_elem + (long long)rj * rep_size, rep_size,
-                    &zero_f, d_C_elem, ni));
+                    d_X_elem + (long long)ri * rep_size,
+                    rep_size,
+                    d_X_elem + (long long)rj * rep_size,
+                    rep_size,
+                    &zero_f,
+                    d_C_elem,
+                    ni
+                ));
 
                 // Apply norms + exp (no label check needed — all same element)
                 // Apply norms and exponentiate in-place:
@@ -3092,8 +3613,14 @@ void kernel_gaussian_symm_local_cu(
                 {
                     dim3 blk(16, 16), grd((ni + 15) / 16, (nj + 15) / 16);
                     apply_norms_exp_kernel<<<grd, blk>>>(
-                        d_C_elem, d_norms_elem + ri, d_norms_elem + rj,
-                        inv_s2, ni, nj, 0);
+                        d_C_elem,
+                        d_norms_elem + ri,
+                        d_norms_elem + rj,
+                        inv_s2,
+                        ni,
+                        nj,
+                        0
+                    );
                 }
 
                 // Reduce to K_EE: for each (i_local, j_local) in the tile,
@@ -3102,17 +3629,34 @@ void kernel_gaussian_symm_local_cu(
                 // Need mol_of_atom on GPU.
                 // Upload mol_of_atom indices for this tile.
                 {
-                    CUDA_CHECK(cudaMemcpy(d_mol_elem, mol_of_atom.data() + ri, ni * sizeof(int), cudaMemcpyHostToDevice));
-                    CUDA_CHECK(cudaMemcpy(d_mol_elem + tile_R, mol_of_atom.data() + rj, nj * sizeof(int), cudaMemcpyHostToDevice));
+                    CUDA_CHECK(cudaMemcpy(
+                        d_mol_elem,
+                        mol_of_atom.data() + ri,
+                        ni * sizeof(int),
+                        cudaMemcpyHostToDevice
+                    ));
+                    CUDA_CHECK(cudaMemcpy(
+                        d_mol_elem + tile_R,
+                        mol_of_atom.data() + rj,
+                        nj * sizeof(int),
+                        cudaMemcpyHostToDevice
+                    ));
 
                     // Off-diagonal tiles represent only one half of the symmetric
                     // atom-pair space, so mirror them into K_EE. Diagonal tiles are
                     // computed as full dense blocks here, so mirroring would double-count.
                     dim3 blk2(16, 16), grd2((ni + 15) / 16, (nj + 15) / 16);
                     scatter_C_to_KEE_kernel<<<grd2, blk2>>>(
-                        d_C_elem, d_mol_elem, d_mol_elem + tile_R,
-                        d_KEE, sigma2,
-                        ni, nj, nm, ri != rj ? 1 : 0);
+                        d_C_elem,
+                        d_mol_elem,
+                        d_mol_elem + tile_R,
+                        d_KEE,
+                        sigma2,
+                        ni,
+                        nj,
+                        nm,
+                        ri != rj ? 1 : 0
+                    );
 
                     CUDA_CHECK(cudaDeviceSynchronize());
                 }
@@ -3143,9 +3687,8 @@ void kernel_gaussian_symm_local_cu(
 //   j < n1  →  i + j*n
 //   j >= n1 →  n + (j-n1) + (i-n1)*n
 // ---------------------------------------------------------------------------
-__device__ static long long rfp_index_lower_N_local(int n, int row, int col)
-{
-    int i = row, j = col;   /* lower triangle: i >= j */
+__device__ static long long rfp_index_lower_N_local(int n, int row, int col) {
+    int i = row, j = col; /* lower triangle: i >= j */
     if (n & 1) {
         int n1 = (n + 1) / 2;
         if (j < n1)
@@ -3160,7 +3703,6 @@ __device__ static long long rfp_index_lower_N_local(int n, int row, int col)
             return (long long)(j - nk) + (long long)(i - nk) * (n + 1);
     }
 }
-
 
 // ---------------------------------------------------------------------------
 // scatter_C_to_KEE_rfp_kernel — scatter C_elem tile directly into RFP buffer.
@@ -3180,13 +3722,13 @@ __device__ static long long rfp_index_lower_N_local(int n, int row, int col)
 //   distinct contributions and must all accumulate, so no guard is applied.
 // ---------------------------------------------------------------------------
 __global__ static void scatter_C_to_KEE_rfp_kernel(
-    const float *d_C,          // (ni, nj) col-major
-    const int   *d_mol_i,      // (ni,) molecule index for each row atom
-    const int   *d_mol_j,      // (nj,) molecule index for each col atom
-    float       *d_K_rfp,      // nm*(nm+1)/2 RFP output (TRANSR=N, UPLO=L)
-    float        sigma2,
-    int ni, int nj, int nm,
-    int diagonal_tile)         // 1 if ri==rj, 0 for off-diagonal tiles
+    const float *d_C,    // (ni, nj) col-major
+    const int *d_mol_i,  // (ni,) molecule index for each row atom
+    const int *d_mol_j,  // (nj,) molecule index for each col atom
+    float *d_K_rfp,      // nm*(nm+1)/2 RFP output (TRANSR=N, UPLO=L)
+    float sigma2, int ni, int nj, int nm,
+    int diagonal_tile
+)  // 1 if ri==rj, 0 for off-diagonal tiles
 {
     int i = blockIdx.x * blockDim.x + threadIdx.x;
     int j = blockIdx.y * blockDim.y + threadIdx.y;
@@ -3207,7 +3749,6 @@ __global__ static void scatter_C_to_KEE_rfp_kernel(
     atomicAdd(&d_K_rfp[rfp_index_lower_N_local(nm, row, col)], val);
 }
 
-
 // ---------------------------------------------------------------------------
 // kernel_gaussian_symm_rfp_local_cu — energy-only K_EE in RFP packed format.
 //
@@ -3222,13 +3763,9 @@ __global__ static void scatter_C_to_KEE_rfp_kernel(
 // d_K_rfp must point to nm*(nm+1)/2 floats.
 // ---------------------------------------------------------------------------
 void kernel_gaussian_symm_rfp_local_cu(
-    const float *d_X,
-    const int   *d_Q,
-    const int   *d_N,
-    float       *d_K_rfp,
-    float        sigma,
-    int nm, int max_atoms, int rep_size)
-{
+    const float *d_X, const int *d_Q, const int *d_N, float *d_K_rfp, float sigma, int nm,
+    int max_atoms, int rep_size
+) {
     ensure_cublas();
 
     int N = nm * max_atoms;
@@ -3247,8 +3784,8 @@ void kernel_gaussian_symm_rfp_local_cu(
     CUDA_CHECK(cudaDeviceSynchronize());
 
     /* Download Q and N to host for element screening */
-    int *h_Q = (int*)malloc(N * sizeof(int));
-    int *h_N = (int*)malloc(nm * sizeof(int));
+    int *h_Q = (int *)malloc(N * sizeof(int));
+    int *h_N = (int *)malloc(nm * sizeof(int));
     CUDA_CHECK(cudaMemcpy(h_Q, d_Q, N * sizeof(int), cudaMemcpyDeviceToHost));
     CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
 
@@ -3258,7 +3795,11 @@ void kernel_gaussian_symm_rfp_local_cu(
         for (int i = 0; i < h_N[m]; i++) {
             int q = h_Q[m * max_atoms + i];
             bool found = false;
-            for (int l : labels) if (l == q) { found = true; break; }
+            for (int l : labels)
+                if (l == q) {
+                    found = true;
+                    break;
+                }
             if (!found) labels.push_back(q);
         }
 
@@ -3278,17 +3819,23 @@ void kernel_gaussian_symm_rfp_local_cu(
         /* Upload atom indices; gather X rows and norms on GPU */
         int *d_atom_indices;
         CUDA_CHECK(cudaMalloc(&d_atom_indices, R * sizeof(int)));
-        CUDA_CHECK(cudaMemcpy(d_atom_indices, atom_indices.data(), R * sizeof(int), cudaMemcpyHostToDevice));
+        CUDA_CHECK(
+            cudaMemcpy(d_atom_indices, atom_indices.data(), R * sizeof(int), cudaMemcpyHostToDevice)
+        );
 
         float *d_X_elem;
         CUDA_CHECK(cudaMalloc(&d_X_elem, (long long)R * rep_size * sizeof(float)));
         gather_rows_kernel<<<((long long)R * rep_size + 255) / 256, 256>>>(
-            d_X, d_X_elem, d_atom_indices, R, rep_size);
+            d_X,
+            d_X_elem,
+            d_atom_indices,
+            R,
+            rep_size
+        );
 
         float *d_norms_elem;
         CUDA_CHECK(cudaMalloc(&d_norms_elem, R * sizeof(float)));
-        gather_scalars_kernel<<<(R + 255) / 256, 256>>>(
-            d_norms, d_norms_elem, d_atom_indices, R);
+        gather_scalars_kernel<<<(R + 255) / 256, 256>>>(d_norms, d_norms_elem, d_atom_indices, R);
 
         cudaFree(d_atom_indices);
 
@@ -3311,19 +3858,35 @@ void kernel_gaussian_symm_rfp_local_cu(
                 if (rj + nj > ri + ni) nj = ri + ni - rj;
 
                 /* SGEMM: C_elem = -2 * X[ri-group]^T * X[rj-group] (col-major, ni×nj) */
-                CUBLAS_CHECK(cublasSgemm(s_cublas, CUBLAS_OP_T, CUBLAS_OP_N,
-                    ni, nj, rep_size,
+                CUBLAS_CHECK(cublasSgemm(
+                    s_cublas,
+                    CUBLAS_OP_T,
+                    CUBLAS_OP_N,
+                    ni,
+                    nj,
+                    rep_size,
                     &neg2,
-                    d_X_elem + (long long)ri * rep_size, rep_size,
-                    d_X_elem + (long long)rj * rep_size, rep_size,
-                    &zero_f, d_C_elem, ni));
+                    d_X_elem + (long long)ri * rep_size,
+                    rep_size,
+                    d_X_elem + (long long)rj * rep_size,
+                    rep_size,
+                    &zero_f,
+                    d_C_elem,
+                    ni
+                ));
 
                 /* Apply squared norms + exp: C_elem[i,j] = exp(-0.5*inv_s2*(C+n_i+n_j))*inv_s2 */
                 {
                     dim3 blk(16, 16), grd((ni + 15) / 16, (nj + 15) / 16);
                     apply_norms_exp_kernel<<<grd, blk>>>(
-                        d_C_elem, d_norms_elem + ri, d_norms_elem + rj,
-                        inv_s2, ni, nj, 0);
+                        d_C_elem,
+                        d_norms_elem + ri,
+                        d_norms_elem + rj,
+                        inv_s2,
+                        ni,
+                        nj,
+                        0
+                    );
                 }
 
                 /* Scatter directly to RFP.
@@ -3333,14 +3896,31 @@ void kernel_gaussian_symm_rfp_local_cu(
                  * Off-diagonal tiles: always scatter; the transposed tile (rj,ri)
                  *   is never computed (loop rj<=ri), so no double-counting. */
                 {
-                    CUDA_CHECK(cudaMemcpy(d_mol_elem,          mol_of_atom.data() + ri, ni * sizeof(int), cudaMemcpyHostToDevice));
-                    CUDA_CHECK(cudaMemcpy(d_mol_elem + tile_R, mol_of_atom.data() + rj, nj * sizeof(int), cudaMemcpyHostToDevice));
+                    CUDA_CHECK(cudaMemcpy(
+                        d_mol_elem,
+                        mol_of_atom.data() + ri,
+                        ni * sizeof(int),
+                        cudaMemcpyHostToDevice
+                    ));
+                    CUDA_CHECK(cudaMemcpy(
+                        d_mol_elem + tile_R,
+                        mol_of_atom.data() + rj,
+                        nj * sizeof(int),
+                        cudaMemcpyHostToDevice
+                    ));
 
                     dim3 blk2(16, 16), grd2((ni + 15) / 16, (nj + 15) / 16);
                     scatter_C_to_KEE_rfp_kernel<<<grd2, blk2>>>(
-                        d_C_elem, d_mol_elem, d_mol_elem + tile_R,
-                        d_K_rfp, sigma2,
-                        ni, nj, nm, ri == rj ? 1 : 0);
+                        d_C_elem,
+                        d_mol_elem,
+                        d_mol_elem + tile_R,
+                        d_K_rfp,
+                        sigma2,
+                        ni,
+                        nj,
+                        nm,
+                        ri == rj ? 1 : 0
+                    );
 
                     CUDA_CHECK(cudaDeviceSynchronize());
                 }
@@ -3358,23 +3938,14 @@ void kernel_gaussian_symm_rfp_local_cu(
     cudaFree(d_norms);
 }
 
-
 // ---------------------------------------------------------------------------
 // kernel_gaussian_rect_local_cu — rectangular energy-only K_EE (nm_q × nm_t)
 // ---------------------------------------------------------------------------
 void kernel_gaussian_rect_local_cu(
-    const float *d_X_q,
-    const int   *d_Q_q,
-    const int   *d_N_q,
-    const float *d_X_t,
-    const int   *d_Q_t,
-    const int   *d_N_t,
-    float       *d_KEE,
-    float        sigma,
-    int nm_q, int nm_t,
-    int max_atoms_q, int max_atoms_t,
-    int rep_size)
-{
+    const float *d_X_q, const int *d_Q_q, const int *d_N_q, const float *d_X_t, const int *d_Q_t,
+    const int *d_N_t, float *d_KEE, float sigma, int nm_q, int nm_t, int max_atoms_q,
+    int max_atoms_t, int rep_size
+) {
     ensure_cublas();
 
     int N_q = nm_q * max_atoms_q;
@@ -3384,24 +3955,46 @@ void kernel_gaussian_rect_local_cu(
     const float neg2 = -2.0f, zero_f = 0.0f;
 
     float *d_C, *d_norms_q, *d_norms_t;
-    CUDA_CHECK(cudaMalloc(&d_C,       (long long)N_q * N_t * sizeof(float)));
+    CUDA_CHECK(cudaMalloc(&d_C, (long long)N_q * N_t * sizeof(float)));
     CUDA_CHECK(cudaMalloc(&d_norms_q, N_q * sizeof(float)));
     CUDA_CHECK(cudaMalloc(&d_norms_t, N_t * sizeof(float)));
 
     compute_sqnorms_kernel<<<(N_q + 255) / 256, 256>>>(d_X_q, d_norms_q, rep_size, N_q);
     compute_sqnorms_kernel<<<(N_t + 255) / 256, 256>>>(d_X_t, d_norms_t, rep_size, N_t);
 
-    CUBLAS_CHECK(cublasSgemm(s_cublas, CUBLAS_OP_T, CUBLAS_OP_N,
-        N_q, N_t, rep_size,
-        &neg2, d_X_q, rep_size, d_X_t, rep_size,
-        &zero_f, d_C, N_q));
+    CUBLAS_CHECK(cublasSgemm(
+        s_cublas,
+        CUBLAS_OP_T,
+        CUBLAS_OP_N,
+        N_q,
+        N_t,
+        rep_size,
+        &neg2,
+        d_X_q,
+        rep_size,
+        d_X_t,
+        rep_size,
+        &zero_f,
+        d_C,
+        N_q
+    ));
 
     {
         dim3 blk(16, 16), grd((N_q + 15) / 16, (N_t + 15) / 16);
         build_C_qt_kernel<<<grd, blk>>>(
-            d_C, d_norms_q, d_norms_t,
-            d_Q_q, d_Q_t, d_N_q, d_N_t,
-            inv_s2, N_q, N_t, max_atoms_q, max_atoms_t);
+            d_C,
+            d_norms_q,
+            d_norms_t,
+            d_Q_q,
+            d_Q_t,
+            d_N_q,
+            d_N_t,
+            inv_s2,
+            N_q,
+            N_t,
+            max_atoms_q,
+            max_atoms_t
+        );
     }
     CUDA_CHECK(cudaDeviceSynchronize());
     cudaFree(d_norms_q);
@@ -3411,8 +4004,17 @@ void kernel_gaussian_rect_local_cu(
     {
         dim3 grid(nm_q, nm_t);
         build_KEE_rect_kernel<<<grid, 256>>>(
-            d_C, d_N_q, d_N_t, d_KEE, sigma2,
-            nm_q, nm_t, max_atoms_q, max_atoms_t, N_q);
+            d_C,
+            d_N_q,
+            d_N_t,
+            d_KEE,
+            sigma2,
+            nm_q,
+            nm_t,
+            max_atoms_q,
+            max_atoms_t,
+            N_q
+        );
     }
     CUDA_CHECK(cudaDeviceSynchronize());
 
@@ -3456,27 +4058,21 @@ void kernel_gaussian_rect_local_cu(
 // K_EF writes go into the RFP-packed buffer d_K_rfp.
 // ---------------------------------------------------------------------------
 __global__ static void prepare_WA_VB_and_scalars_rfp_kernel(
-    const float *d_C,
-    const float *d_S,
-    const float *d_P_ab,
-    const float *d_P_ba,
-    const int   *d_N,
-    const int   *d_offs,
-    float       *d_K_rfp,    // BIG*(BIG+1)/2 RFP buffer (TRANSR=N, UPLO=L)
-    float       *d_WA,
-    float       *d_VB,
-    float sigma2, float inv_s2,
-    int nm, int max_atoms, int lda, int N_total, int BIG,
-    int na_uniform, int nb_uniform,
-    int chunk_start_pair, int chunk_n_pairs)
-{
+    const float *d_C, const float *d_S, const float *d_P_ab, const float *d_P_ba, const int *d_N,
+    const int *d_offs,
+    float *d_K_rfp,  // BIG*(BIG+1)/2 RFP buffer (TRANSR=N, UPLO=L)
+    float *d_WA, float *d_VB, float sigma2, float inv_s2, int nm, int max_atoms, int lda,
+    int N_total, int BIG, int na_uniform, int nb_uniform, int chunk_start_pair, int chunk_n_pairs
+) {
     int local_pair = (int)blockIdx.x;
     if (local_pair < 0 || local_pair >= chunk_n_pairs) return;
 
     int pair_idx = chunk_start_pair + local_pair;
     int b = (int)(sqrtf(2.0f * (float)pair_idx + 0.25f));
-    while ((long long)(b + 1) * (b + 2) / 2 <= pair_idx) ++b;
-    while ((long long)b * (b + 1) / 2 > pair_idx) --b;
+    while ((long long)(b + 1) * (b + 2) / 2 <= pair_idx)
+        ++b;
+    while ((long long)b * (b + 1) / 2 > pair_idx)
+        --b;
     int a = pair_idx - b * (b + 1) / 2;
     if (a > b || b >= nm || a >= nm) return;
 
@@ -3484,23 +4080,23 @@ __global__ static void prepare_WA_VB_and_scalars_rfp_kernel(
     int nb = d_N[b];
     if (na <= 0 || nb <= 0) return;
 
-    int ncols_a   = 3 * na;
-    int ncols_b   = 3 * nb;
+    int ncols_a = 3 * na;
+    int ncols_b = 3 * nb;
     int col_off_a = d_offs[a];
     int row_off_b = d_offs[b];
-    int ncM       = 3 * max_atoms;
+    int ncM = 3 * max_atoms;
 
     int nap = na_uniform;
     int nbp = nb_uniform;
     int ncols_ap = 3 * nap;
     int ncols_bp = 3 * nbp;
-    int nab_p    = nap * nbp;
+    int nab_p = nap * nbp;
 
     extern __shared__ float sh[];
     int scalar_acc_sz = 1 + 2 * ncM;
 
-    float *sh_KEE   = sh;
-    float *sh_KFE   = sh + 1;
+    float *sh_KEE = sh;
+    float *sh_KFE = sh + 1;
     float *sh_Kjact = sh + 1 + ncM;
 
     for (int t = threadIdx.x; t < scalar_acc_sz; t += blockDim.x)
@@ -3537,10 +4133,12 @@ __global__ static void prepare_WA_VB_and_scalars_rfp_kernel(
         }
 
         float exp_base = expdiag * sigma2;
-        float expd     = -expdiag * inv_s2;
+        float expd = -expdiag * inv_s2;
 
-        long long pba_for_va = P_ba_base + (long long)i1 * ncols_bp * nap + (long long)j2 * ncols_bp;
-        long long pab_for_vb = P_ab_base + (long long)j2 * ncols_ap * nbp + (long long)i1 * ncols_ap;
+        long long pba_for_va =
+            P_ba_base + (long long)i1 * ncols_bp * nap + (long long)j2 * ncols_bp;
+        long long pab_for_vb =
+            P_ab_base + (long long)j2 * ncols_ap * nbp + (long long)i1 * ncols_ap;
 
         for (int c = 0; c < ncols_ap; c++) {
             float va = d_S[flat_i * lda + c] - d_P_ba[pba_for_va + c];
@@ -3585,13 +4183,12 @@ __global__ static void prepare_WA_VB_and_scalars_rfp_kernel(
     if (a != b) {
         for (int c2 = (int)threadIdx.x; c2 < ncols_b; c2 += (int)blockDim.x) {
             float v = sh_Kjact[c2];
-            int row = nm + row_off_b + c2;   /* > a */
+            int row = nm + row_off_b + c2; /* > a */
             int col = a;
             atomicAdd(&d_K_rfp[rfp_index_lower_N_local(BIG, row, col)], v);
         }
     }
 }
-
 
 // ---------------------------------------------------------------------------
 // scatter_K_FF_rfp_kernel
@@ -3611,19 +4208,17 @@ __global__ static void prepare_WA_VB_and_scalars_rfp_kernel(
 //   slot here, so we skip c1 < c2).
 // ---------------------------------------------------------------------------
 __global__ static void scatter_K_FF_rfp_kernel(
-    const float *d_K_FF_pairs,
-    const int   *d_N,
-    const int   *d_offs,
-    float       *d_K_rfp,
-    int nm, int max_atoms, int ncols_max, int BIG,
-    int pair_offset)
-{
+    const float *d_K_FF_pairs, const int *d_N, const int *d_offs, float *d_K_rfp, int nm,
+    int max_atoms, int ncols_max, int BIG, int pair_offset
+) {
     int pair_local = blockIdx.x;
-    int pair_idx   = pair_local + pair_offset;
+    int pair_idx = pair_local + pair_offset;
 
     int a = (int)(sqrtf(2.0f * (float)pair_idx + 0.25f));
-    while ((long long)(a + 1) * (a + 2) / 2 <= pair_idx) ++a;
-    while ((long long)a       * (a + 1) / 2 >  pair_idx) --a;
+    while ((long long)(a + 1) * (a + 2) / 2 <= pair_idx)
+        ++a;
+    while ((long long)a * (a + 1) / 2 > pair_idx)
+        --a;
     int b = pair_idx - a * (a + 1) / 2;
     if (a >= nm) return;
 
@@ -3647,7 +4242,6 @@ __global__ static void scatter_K_FF_rfp_kernel(
     }
 }
 
-
 // ---------------------------------------------------------------------------
 // kernel_gaussian_full_symm_rfp_local_cu — host driver
 //
@@ -3655,25 +4249,21 @@ __global__ static void scatter_K_FF_rfp_kernel(
 // directly into RFP-packed K_rfp instead of the dense BIG×BIG K_full.
 // ---------------------------------------------------------------------------
 void kernel_gaussian_full_symm_rfp_local_cu(
-    const float *d_X,
-    const float *d_dX,
-    const int   *d_Q,   // currently unused (label screening lives in C_label)
-    const int   *d_N,
-    float       *d_K_rfp,
-    float        sigma,
-    int nm, int max_atoms, int rep_size, int naq)
-{
+    const float *d_X, const float *d_dX,
+    const int *d_Q,  // currently unused (label screening lives in C_label)
+    const int *d_N, float *d_K_rfp, float sigma, int nm, int max_atoms, int rep_size, int naq
+) {
     (void)d_Q;
     ensure_cublas();
 
     int BIG = nm + naq;
     long long nt = (long long)BIG * (BIG + 1) / 2;
-    int N   = nm * max_atoms;
-    float inv_s2  =  1.0f / (sigma * sigma);
+    int N = nm * max_atoms;
+    float inv_s2 = 1.0f / (sigma * sigma);
     int ncols_max = 3 * max_atoms;
     const float neg2 = -2.0f, zero_f = 0.0f, one_f = 1.0f;
 
-    int *h_N = (int*)malloc(nm * sizeof(int));
+    int *h_N = (int *)malloc(nm * sizeof(int));
     CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
 
     int *d_offs;
@@ -3693,15 +4283,27 @@ void kernel_gaussian_full_symm_rfp_local_cu(
 
     /* ===== Stage 1: build C_label (NxN) ===== */
     float *d_C, *d_norms;
-    CUDA_CHECK(cudaMalloc(&d_C,     (long long)N * N * sizeof(float)));
+    CUDA_CHECK(cudaMalloc(&d_C, (long long)N * N * sizeof(float)));
     CUDA_CHECK(cudaMalloc(&d_norms, (long long)N * sizeof(float)));
 
     compute_sqnorms_kernel<<<(N + 255) / 256, 256>>>(d_X, d_norms, rep_size, N);
 
-    CUBLAS_CHECK(cublasSgemm(s_cublas, CUBLAS_OP_T, CUBLAS_OP_N,
-        N, N, rep_size,
-        &neg2, d_X, rep_size, d_X, rep_size,
-        &zero_f, d_C, N));
+    CUBLAS_CHECK(cublasSgemm(
+        s_cublas,
+        CUBLAS_OP_T,
+        CUBLAS_OP_N,
+        N,
+        N,
+        rep_size,
+        &neg2,
+        d_X,
+        rep_size,
+        d_X,
+        rep_size,
+        &zero_f,
+        d_C,
+        N
+    ));
     {
         dim3 blk(16, 16), grd((N + 15) / 16, (N + 15) / 16);
         build_C_label_kernel<<<grd, blk>>>(d_C, d_norms, d_Q, d_N, inv_s2, N, max_atoms);
@@ -3728,7 +4330,10 @@ void kernel_gaussian_full_symm_rfp_local_cu(
     bool uniform = true;
     int na0 = h_N[0];
     for (int m = 1; m < nm; m++)
-        if (h_N[m] != na0) { uniform = false; break; }
+        if (h_N[m] != na0) {
+            uniform = false;
+            break;
+        }
 
     /* ===== Outer chunk loop: K_FF chunk + Stage 2 + Stage 3 + scatter ===== */
     /*
@@ -3745,31 +4350,30 @@ void kernel_gaussian_full_symm_rfp_local_cu(
     long long K_FF_per_pair = (long long)ncols_max * ncols_max;
     long long P_ab_per_pair = (long long)max_atoms * ncols_max * max_atoms;
     long long P_ba_per_pair = P_ab_per_pair;
-    long long WA_per_pair   = nab * ncols_max;
-    long long VB_per_pair   = WA_per_pair;
-    long long bytes_per_pair = (K_FF_per_pair + P_ab_per_pair + P_ba_per_pair
-                                + WA_per_pair + VB_per_pair) * sizeof(float);
+    long long WA_per_pair = nab * ncols_max;
+    long long VB_per_pair = WA_per_pair;
+    long long bytes_per_pair =
+        (K_FF_per_pair + P_ab_per_pair + P_ba_per_pair + WA_per_pair + VB_per_pair) * sizeof(float);
 
-    long long chunk_cap_bytes = (long long)(1.0 * 1024.0 * 1024.0 * 1024.0);  /* 1 GiB default */
+    long long chunk_cap_bytes = (long long)(1.0 * 1024.0 * 1024.0 * 1024.0); /* 1 GiB default */
     if (const char *env = std::getenv("KF_LOCAL_RFP_CHUNK_GB")) {
         double gb = atof(env);
-        if (gb > 0.0)
-            chunk_cap_bytes = (long long)(gb * 1024.0 * 1024.0 * 1024.0);
+        if (gb > 0.0) chunk_cap_bytes = (long long)(gb * 1024.0 * 1024.0 * 1024.0);
     }
-    int max_chunk_pairs = (int)std::min((long long)n_pairs,
-                                          chunk_cap_bytes / std::max(bytes_per_pair, 1LL));
+    int max_chunk_pairs =
+        (int)std::min((long long)n_pairs, chunk_cap_bytes / std::max(bytes_per_pair, 1LL));
     if (max_chunk_pairs < 1) max_chunk_pairs = 1;
 
     /* Persistent chunk-sized buffers (allocated once, reused per chunk) */
     float *d_K_FF_chunk;
-    CUDA_CHECK(cudaMalloc(&d_K_FF_chunk,
-        (long long)max_chunk_pairs * K_FF_per_pair * sizeof(float)));
+    CUDA_CHECK(cudaMalloc(&d_K_FF_chunk, (long long)max_chunk_pairs * K_FF_per_pair * sizeof(float))
+    );
 
     float *d_P_ab, *d_P_ba, *d_WA, *d_VB_buf;
-    CUDA_CHECK(cudaMalloc(&d_P_ab,   (long long)max_chunk_pairs * P_ab_per_pair * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_P_ba,   (long long)max_chunk_pairs * P_ba_per_pair * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_WA,     (long long)max_chunk_pairs * WA_per_pair   * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_VB_buf, (long long)max_chunk_pairs * VB_per_pair   * sizeof(float)));
+    CUDA_CHECK(cudaMalloc(&d_P_ab, (long long)max_chunk_pairs * P_ab_per_pair * sizeof(float)));
+    CUDA_CHECK(cudaMalloc(&d_P_ba, (long long)max_chunk_pairs * P_ba_per_pair * sizeof(float)));
+    CUDA_CHECK(cudaMalloc(&d_WA, (long long)max_chunk_pairs * WA_per_pair * sizeof(float)));
+    CUDA_CHECK(cudaMalloc(&d_VB_buf, (long long)max_chunk_pairs * VB_per_pair * sizeof(float)));
 
     /* Stage 2 workspace (cublas batched gemm intermediate W).
      * Cap controlled by env var KF_LOCAL_RFP_W_GB (default 0.5 GiB).
@@ -3779,12 +4383,11 @@ void kernel_gaussian_full_symm_rfp_local_cu(
     long long W_cap_bytes = (long long)(0.5 * 1024.0 * 1024.0 * 1024.0);
     if (const char *envW = std::getenv("KF_LOCAL_RFP_W_GB")) {
         double gb = atof(envW);
-        if (gb > 0.0)
-            W_cap_bytes = (long long)(gb * 1024.0 * 1024.0 * 1024.0);
+        if (gb > 0.0) W_cap_bytes = (long long)(gb * 1024.0 * 1024.0 * 1024.0);
     }
-    long long max_W_mem  = W_cap_bytes / sizeof(float);
-    int max_batch = (int)std::min((long long)max_chunk_pairs,
-                                    max_W_mem / std::max(W_per_pair, 1LL));
+    long long max_W_mem = W_cap_bytes / sizeof(float);
+    int max_batch =
+        (int)std::min((long long)max_chunk_pairs, max_W_mem / std::max(W_per_pair, 1LL));
     if (max_batch < 1) max_batch = 1;
     float *d_W;
     CUDA_CHECK(cudaMalloc(&d_W, (long long)max_batch * W_per_pair * sizeof(float)));
@@ -3793,38 +4396,46 @@ void kernel_gaussian_full_symm_rfp_local_cu(
     float *d_S;
     CUDA_CHECK(cudaMalloc(&d_S, (long long)N * lda * sizeof(float)));
     precompute_self_dots_kernel<<<(N + 255) / 256, 256>>>(
-        d_X, d_dX, d_N, d_S, nm, max_atoms, rep_size, lda);
+        d_X,
+        d_dX,
+        d_N,
+        d_S,
+        nm,
+        max_atoms,
+        rep_size,
+        lda
+    );
 
     int max_batch_pab = max_chunk_pairs * max_atoms;
     const float **d_Aptr_ab, **d_Bptr_ab;
     float **d_Cptr_ab;
     const float **d_Aptr_ba, **d_Bptr_ba;
     float **d_Cptr_ba;
-    CUDA_CHECK(cudaMalloc(&d_Aptr_ab, max_batch_pab * sizeof(float*)));
-    CUDA_CHECK(cudaMalloc(&d_Bptr_ab, max_batch_pab * sizeof(float*)));
-    CUDA_CHECK(cudaMalloc(&d_Cptr_ab, max_batch_pab * sizeof(float*)));
-    CUDA_CHECK(cudaMalloc(&d_Aptr_ba, max_batch_pab * sizeof(float*)));
-    CUDA_CHECK(cudaMalloc(&d_Bptr_ba, max_batch_pab * sizeof(float*)));
-    CUDA_CHECK(cudaMalloc(&d_Cptr_ba, max_batch_pab * sizeof(float*)));
+    CUDA_CHECK(cudaMalloc(&d_Aptr_ab, max_batch_pab * sizeof(float *)));
+    CUDA_CHECK(cudaMalloc(&d_Bptr_ab, max_batch_pab * sizeof(float *)));
+    CUDA_CHECK(cudaMalloc(&d_Cptr_ab, max_batch_pab * sizeof(float *)));
+    CUDA_CHECK(cudaMalloc(&d_Aptr_ba, max_batch_pab * sizeof(float *)));
+    CUDA_CHECK(cudaMalloc(&d_Bptr_ba, max_batch_pab * sizeof(float *)));
+    CUDA_CHECK(cudaMalloc(&d_Cptr_ba, max_batch_pab * sizeof(float *)));
 
     /* Stage 2 batched-pointer arrays (sized for max batch) */
     const float **d_Aptr1, **d_Bptr1;
     float **d_Cptr1;
     const float **d_Aptr2, **d_Bptr2;
     float **d_Cptr2;
-    CUDA_CHECK(cudaMalloc(&d_Aptr1, max_batch * sizeof(float*)));
-    CUDA_CHECK(cudaMalloc(&d_Bptr1, max_batch * sizeof(float*)));
-    CUDA_CHECK(cudaMalloc(&d_Cptr1, max_batch * sizeof(float*)));
-    CUDA_CHECK(cudaMalloc(&d_Aptr2, max_batch * sizeof(float*)));
-    CUDA_CHECK(cudaMalloc(&d_Bptr2, max_batch * sizeof(float*)));
-    CUDA_CHECK(cudaMalloc(&d_Cptr2, max_batch * sizeof(float*)));
+    CUDA_CHECK(cudaMalloc(&d_Aptr1, max_batch * sizeof(float *)));
+    CUDA_CHECK(cudaMalloc(&d_Bptr1, max_batch * sizeof(float *)));
+    CUDA_CHECK(cudaMalloc(&d_Cptr1, max_batch * sizeof(float *)));
+    CUDA_CHECK(cudaMalloc(&d_Aptr2, max_batch * sizeof(float *)));
+    CUDA_CHECK(cudaMalloc(&d_Bptr2, max_batch * sizeof(float *)));
+    CUDA_CHECK(cudaMalloc(&d_Cptr2, max_batch * sizeof(float *)));
 
     int scalar_acc_sz = 1 + 2 * (3 * max_atoms);
     size_t smem_precomp = (size_t)scalar_acc_sz * sizeof(float);
 
     int max_atom_pairs = max_atoms * max_atoms;
     int block_sz = ((max_atom_pairs + 31) / 32) * 32;
-    if (block_sz < 32)  block_sz = 32;
+    if (block_sz < 32) block_sz = 32;
     if (block_sz > 128) block_sz = 128;
 
     float sigma2 = sigma * sigma;
@@ -3855,19 +4466,22 @@ void kernel_gaussian_full_symm_rfp_local_cu(
         }
     }
 
-    cudaEventRecord(ev_s2_total);  /* placeholder; we'll re-record after Stage 2 of last chunk */
+    cudaEventRecord(ev_s2_total); /* placeholder; we'll re-record after Stage 2 of last chunk */
 
     float t_s2_acc = 0.0f, t_s3_acc = 0.0f, t_s4_acc = 0.0f;
     cudaEvent_t e_a, e_b, e_c, e_d;
-    cudaEventCreate(&e_a); cudaEventCreate(&e_b);
-    cudaEventCreate(&e_c); cudaEventCreate(&e_d);
+    cudaEventCreate(&e_a);
+    cudaEventCreate(&e_b);
+    cudaEventCreate(&e_c);
+    cudaEventCreate(&e_d);
 
     for (long long chunk_start = 0; chunk_start < n_pairs; chunk_start += max_chunk_pairs) {
         int chunk_sz = (int)std::min((long long)max_chunk_pairs, n_pairs - chunk_start);
 
         /* Zero this chunk's K_FF */
-        CUDA_CHECK(cudaMemsetAsync(d_K_FF_chunk, 0,
-            (long long)chunk_sz * K_FF_per_pair * sizeof(float)));
+        CUDA_CHECK(
+            cudaMemsetAsync(d_K_FF_chunk, 0, (long long)chunk_sz * K_FF_per_pair * sizeof(float))
+        );
 
         cudaEventRecord(e_a);
 
@@ -3879,16 +4493,17 @@ void kernel_gaussian_full_symm_rfp_local_cu(
 
             /* Inner batching: still cap by max_batch (W workspace size) */
             for (long long inner_start = 0; inner_start < chunk_sz; inner_start += max_batch) {
-                int inner_sz = (int)std::min((long long)max_batch, (long long)chunk_sz - inner_start);
+                int inner_sz =
+                    (int)std::min((long long)max_batch, (long long)chunk_sz - inner_start);
 
-                std::vector<const float*> h_A1(inner_sz), h_B1(inner_sz);
-                std::vector<float*> h_C1(inner_sz);
-                std::vector<const float*> h_A2(inner_sz), h_B2(inner_sz);
-                std::vector<float*> h_C2(inner_sz);
+                std::vector<const float *> h_A1(inner_sz), h_B1(inner_sz);
+                std::vector<float *> h_C1(inner_sz);
+                std::vector<const float *> h_A2(inner_sz), h_B2(inner_sz);
+                std::vector<float *> h_C2(inner_sz);
 
                 for (int cidx = 0; cidx < inner_sz; ++cidx) {
-                    long long local_idx  = inner_start + cidx;       /* index within chunk */
-                    long long global_idx = chunk_start + local_idx;  /* index in pair_a/pair_b */
+                    long long local_idx = inner_start + cidx;       /* index within chunk */
+                    long long global_idx = chunk_start + local_idx; /* index in pair_a/pair_b */
                     int aa = pair_a[(size_t)global_idx];
                     int bb = pair_b[(size_t)global_idx];
 
@@ -3901,28 +4516,82 @@ void kernel_gaussian_full_symm_rfp_local_cu(
                     h_C2[cidx] = d_K_FF_chunk + local_idx * K_FF_per_pair;
                 }
 
-                CUDA_CHECK(cudaMemcpy(d_Aptr1, h_A1.data(), inner_sz * sizeof(float*), cudaMemcpyHostToDevice));
-                CUDA_CHECK(cudaMemcpy(d_Bptr1, h_B1.data(), inner_sz * sizeof(float*), cudaMemcpyHostToDevice));
-                CUDA_CHECK(cudaMemcpy(d_Cptr1, h_C1.data(), inner_sz * sizeof(float*), cudaMemcpyHostToDevice));
-                CUDA_CHECK(cudaMemcpy(d_Aptr2, h_A2.data(), inner_sz * sizeof(float*), cudaMemcpyHostToDevice));
-                CUDA_CHECK(cudaMemcpy(d_Bptr2, h_B2.data(), inner_sz * sizeof(float*), cudaMemcpyHostToDevice));
-                CUDA_CHECK(cudaMemcpy(d_Cptr2, h_C2.data(), inner_sz * sizeof(float*), cudaMemcpyHostToDevice));
+                CUDA_CHECK(cudaMemcpy(
+                    d_Aptr1,
+                    h_A1.data(),
+                    inner_sz * sizeof(float *),
+                    cudaMemcpyHostToDevice
+                ));
+                CUDA_CHECK(cudaMemcpy(
+                    d_Bptr1,
+                    h_B1.data(),
+                    inner_sz * sizeof(float *),
+                    cudaMemcpyHostToDevice
+                ));
+                CUDA_CHECK(cudaMemcpy(
+                    d_Cptr1,
+                    h_C1.data(),
+                    inner_sz * sizeof(float *),
+                    cudaMemcpyHostToDevice
+                ));
+                CUDA_CHECK(cudaMemcpy(
+                    d_Aptr2,
+                    h_A2.data(),
+                    inner_sz * sizeof(float *),
+                    cudaMemcpyHostToDevice
+                ));
+                CUDA_CHECK(cudaMemcpy(
+                    d_Bptr2,
+                    h_B2.data(),
+                    inner_sz * sizeof(float *),
+                    cudaMemcpyHostToDevice
+                ));
+                CUDA_CHECK(cudaMemcpy(
+                    d_Cptr2,
+                    h_C2.data(),
+                    inner_sz * sizeof(float *),
+                    cudaMemcpyHostToDevice
+                ));
 
-                CUBLAS_CHECK(cublasSgemmBatched(s_cublas, CUBLAS_OP_N, CUBLAS_OP_T,
-                    rl, na, nb,
-                    &one_f, d_Aptr1, rl, d_Bptr1, N,
-                    &zero_f, d_Cptr1, rl,
-                    inner_sz));
+                CUBLAS_CHECK(cublasSgemmBatched(
+                    s_cublas,
+                    CUBLAS_OP_N,
+                    CUBLAS_OP_T,
+                    rl,
+                    na,
+                    nb,
+                    &one_f,
+                    d_Aptr1,
+                    rl,
+                    d_Bptr1,
+                    N,
+                    &zero_f,
+                    d_Cptr1,
+                    rl,
+                    inner_sz
+                ));
 
-                CUBLAS_CHECK(cublasSgemmBatched(s_cublas, CUBLAS_OP_N, CUBLAS_OP_T,
-                    ncols_b, ncols_a, K2,
-                    &one_f, d_Aptr2, lda, d_Bptr2, lda,
-                    &zero_f, d_Cptr2, ncols_max,
-                    inner_sz));
+                CUBLAS_CHECK(cublasSgemmBatched(
+                    s_cublas,
+                    CUBLAS_OP_N,
+                    CUBLAS_OP_T,
+                    ncols_b,
+                    ncols_a,
+                    K2,
+                    &one_f,
+                    d_Aptr2,
+                    lda,
+                    d_Bptr2,
+                    lda,
+                    &zero_f,
+                    d_Cptr2,
+                    ncols_max,
+                    inner_sz
+                ));
             }
         } else {
             /* Non-uniform: for each (na,nb) group, filter to current chunk range. */
-            long long chunk_end = chunk_start + chunk_sz;  /* exclusive */
+            long long chunk_end = chunk_start + chunk_sz; /* exclusive */
             for (const auto &kv : groups) {
                 const PairGroup &group = kv.second;
                 int na = group.na;
@@ -3935,8 +4604,7 @@ void kernel_gaussian_full_symm_rfp_local_cu(
                 std::vector<int> sel;
                 sel.reserve(group.pair_indices.size());
                 for (int p : group.pair_indices) {
-                    if ((long long)p >= chunk_start && (long long)p < chunk_end)
-                        sel.push_back(p);
+                    if ((long long)p >= chunk_start && (long long)p < chunk_end) sel.push_back(p);
                 }
                 if (sel.empty()) continue;
 
@@ -3946,10 +4614,10 @@ void kernel_gaussian_full_symm_rfp_local_cu(
                 for (int inner_start = 0; inner_start < sel_sz; inner_start += max_batch) {
                     int inner_sz = std::min(max_batch, sel_sz - inner_start);
 
-                    std::vector<const float*> h_A1(inner_sz), h_B1(inner_sz);
-                    std::vector<float*> h_C1(inner_sz);
-                    std::vector<const float*> h_A2(inner_sz), h_B2(inner_sz);
-                    std::vector<float*> h_C2(inner_sz);
+                    std::vector<const float *> h_A1(inner_sz), h_B1(inner_sz);
+                    std::vector<float *> h_C1(inner_sz);
+                    std::vector<const float *> h_A2(inner_sz), h_B2(inner_sz);
+                    std::vector<float *> h_C2(inner_sz);
 
                     for (int idx = 0; idx < inner_sz; ++idx) {
                         int p = sel[(size_t)(inner_start + idx)];
@@ -3966,24 +4634,78 @@ void kernel_gaussian_full_symm_rfp_local_cu(
                         h_C2[idx] = d_K_FF_chunk + local_idx * K_FF_per_pair;
                     }
 
-                    CUDA_CHECK(cudaMemcpy(d_Aptr1, h_A1.data(), inner_sz * sizeof(float*), cudaMemcpyHostToDevice));
-                    CUDA_CHECK(cudaMemcpy(d_Bptr1, h_B1.data(), inner_sz * sizeof(float*), cudaMemcpyHostToDevice));
-                    CUDA_CHECK(cudaMemcpy(d_Cptr1, h_C1.data(), inner_sz * sizeof(float*), cudaMemcpyHostToDevice));
-                    CUDA_CHECK(cudaMemcpy(d_Aptr2, h_A2.data(), inner_sz * sizeof(float*), cudaMemcpyHostToDevice));
-                    CUDA_CHECK(cudaMemcpy(d_Bptr2, h_B2.data(), inner_sz * sizeof(float*), cudaMemcpyHostToDevice));
-                    CUDA_CHECK(cudaMemcpy(d_Cptr2, h_C2.data(), inner_sz * sizeof(float*), cudaMemcpyHostToDevice));
+                    CUDA_CHECK(cudaMemcpy(
+                        d_Aptr1,
+                        h_A1.data(),
+                        inner_sz * sizeof(float *),
+                        cudaMemcpyHostToDevice
+                    ));
+                    CUDA_CHECK(cudaMemcpy(
+                        d_Bptr1,
+                        h_B1.data(),
+                        inner_sz * sizeof(float *),
+                        cudaMemcpyHostToDevice
+                    ));
+                    CUDA_CHECK(cudaMemcpy(
+                        d_Cptr1,
+                        h_C1.data(),
+                        inner_sz * sizeof(float *),
+                        cudaMemcpyHostToDevice
+                    ));
+                    CUDA_CHECK(cudaMemcpy(
+                        d_Aptr2,
+                        h_A2.data(),
+                        inner_sz * sizeof(float *),
+                        cudaMemcpyHostToDevice
+                    ));
+                    CUDA_CHECK(cudaMemcpy(
+                        d_Bptr2,
+                        h_B2.data(),
+                        inner_sz * sizeof(float *),
+                        cudaMemcpyHostToDevice
+                    ));
+                    CUDA_CHECK(cudaMemcpy(
+                        d_Cptr2,
+                        h_C2.data(),
+                        inner_sz * sizeof(float *),
+                        cudaMemcpyHostToDevice
+                    ));
 
-                    CUBLAS_CHECK(cublasSgemmBatched(s_cublas, CUBLAS_OP_N, CUBLAS_OP_T,
-                        rl, na, nb,
-                        &one_f, d_Aptr1, rl, d_Bptr1, N,
-                        &zero_f, d_Cptr1, rl,
-                        inner_sz));
+                    CUBLAS_CHECK(cublasSgemmBatched(
+                        s_cublas,
+                        CUBLAS_OP_N,
+                        CUBLAS_OP_T,
+                        rl,
+                        na,
+                        nb,
+                        &one_f,
+                        d_Aptr1,
+                        rl,
+                        d_Bptr1,
+                        N,
+                        &zero_f,
+                        d_Cptr1,
+                        rl,
+                        inner_sz
+                    ));
 
-                    CUBLAS_CHECK(cublasSgemmBatched(s_cublas, CUBLAS_OP_N, CUBLAS_OP_T,
-                        ncols_b, ncols_a, K2,
-                        &one_f, d_Aptr2, lda, d_Bptr2, lda,
-                        &zero_f, d_Cptr2, ncols_max,
-                        inner_sz));
+                    CUBLAS_CHECK(cublasSgemmBatched(
+                        s_cublas,
+                        CUBLAS_OP_N,
+                        CUBLAS_OP_T,
+                        ncols_b,
+                        ncols_a,
+                        K2,
+                        &one_f,
+                        d_Aptr2,
+                        lda,
+                        d_Bptr2,
+                        lda,
+                        &zero_f,
+                        d_Cptr2,
+                        ncols_max,
+                        inner_sz
+                    ));
                 }
             }
         }
@@ -3994,53 +4716,122 @@ void kernel_gaussian_full_symm_rfp_local_cu(
         int batch_pab = chunk_sz * max_atoms;
 
         build_stage3_pointer_arrays_kernel<<<(batch_pab + 255) / 256, 256>>>(
-            d_X, d_dX, d_P_ab, d_P_ba,
-            d_pair_a, d_pair_b,
-            d_Aptr_ab, d_Bptr_ab, d_Cptr_ab,
-            d_Aptr_ba, d_Bptr_ba, d_Cptr_ba,
-            rep_size, lda, max_atoms, ncols_max,
-            (int)chunk_start, chunk_sz);
+            d_X,
+            d_dX,
+            d_P_ab,
+            d_P_ba,
+            d_pair_a,
+            d_pair_b,
+            d_Aptr_ab,
+            d_Bptr_ab,
+            d_Cptr_ab,
+            d_Aptr_ba,
+            d_Bptr_ba,
+            d_Cptr_ba,
+            rep_size,
+            lda,
+            max_atoms,
+            ncols_max,
+            (int)chunk_start,
+            chunk_sz
+        );
 
-        CUBLAS_CHECK(cublasSgemmBatched(s_cublas, CUBLAS_OP_N, CUBLAS_OP_N,
-            ncols_max, max_atoms, rep_size,
-            &one_f, d_Aptr_ab, lda, d_Bptr_ab, rep_size,
-            &zero_f, d_Cptr_ab, ncols_max,
-            batch_pab));
+        CUBLAS_CHECK(cublasSgemmBatched(
+            s_cublas,
+            CUBLAS_OP_N,
+            CUBLAS_OP_N,
+            ncols_max,
+            max_atoms,
+            rep_size,
+            &one_f,
+            d_Aptr_ab,
+            lda,
+            d_Bptr_ab,
+            rep_size,
+            &zero_f,
+            d_Cptr_ab,
+            ncols_max,
+            batch_pab
+        ));
 
-        CUBLAS_CHECK(cublasSgemmBatched(s_cublas, CUBLAS_OP_N, CUBLAS_OP_N,
-            ncols_max, max_atoms, rep_size,
-            &one_f, d_Aptr_ba, lda, d_Bptr_ba, rep_size,
-            &zero_f, d_Cptr_ba, ncols_max,
-            batch_pab));
+        CUBLAS_CHECK(cublasSgemmBatched(
+            s_cublas,
+            CUBLAS_OP_N,
+            CUBLAS_OP_N,
+            ncols_max,
+            max_atoms,
+            rep_size,
+            &one_f,
+            d_Aptr_ba,
+            lda,
+            d_Bptr_ba,
+            rep_size,
+            &zero_f,
+            d_Cptr_ba,
+            ncols_max,
+            batch_pab
+        ));
 
         prepare_WA_VB_and_scalars_rfp_kernel<<<chunk_sz, block_sz, smem_precomp>>>(
-            d_C, d_S, d_P_ab, d_P_ba,
-            d_N, d_offs, d_K_rfp,
-            d_WA, d_VB_buf,
-            sigma2, inv_s2,
-            nm, max_atoms, lda, N, BIG,
-            max_atoms, max_atoms,
-            (int)chunk_start, chunk_sz);
+            d_C,
+            d_S,
+            d_P_ab,
+            d_P_ba,
+            d_N,
+            d_offs,
+            d_K_rfp,
+            d_WA,
+            d_VB_buf,
+            sigma2,
+            inv_s2,
+            nm,
+            max_atoms,
+            lda,
+            N,
+            BIG,
+            max_atoms,
+            max_atoms,
+            (int)chunk_start,
+            chunk_sz
+        );
 
         /* Rank-1 SGEMM: K_FF_chunk += WA^T * VB.  Note: writes into the chunk
            buffer starting at offset 0 (not chunk_start * ...). */
-        CUBLAS_CHECK(cublasSgemmStridedBatched(s_cublas, CUBLAS_OP_T, CUBLAS_OP_N,
-            ncols_max, ncols_max, (int)nab,
+        CUBLAS_CHECK(cublasSgemmStridedBatched(
+            s_cublas,
+            CUBLAS_OP_T,
+            CUBLAS_OP_N,
+            ncols_max,
+            ncols_max,
+            (int)nab,
             &one_f,
-            d_WA, (int)nab, WA_per_pair,
-            d_VB_buf, (int)nab, VB_per_pair,
+            d_WA,
+            (int)nab,
+            WA_per_pair,
+            d_VB_buf,
+            (int)nab,
+            VB_per_pair,
             &one_f,
             d_K_FF_chunk,
-            ncols_max, K_FF_per_pair,
-            chunk_sz));
+            ncols_max,
+            K_FF_per_pair,
+            chunk_sz
+        ));
 
         cudaEventRecord(e_c);
 
         /* ---------- Stage 4: scatter K_FF chunk into RFP ---------- */
         scatter_K_FF_rfp_kernel<<<chunk_sz, 256>>>(
-            d_K_FF_chunk, d_N, d_offs, d_K_rfp,
-            nm, max_atoms, ncols_max, BIG,
-            (int)chunk_start);
+            d_K_FF_chunk,
+            d_N,
+            d_offs,
+            d_K_rfp,
+            nm,
+            max_atoms,
+            ncols_max,
+            BIG,
+            (int)chunk_start
+        );
 
         cudaEventRecord(e_d);
         cudaEventSynchronize(e_d);
@@ -4060,28 +4851,49 @@ void kernel_gaussian_full_symm_rfp_local_cu(
     {
         float t1;
         cudaEventElapsedTime(&t1, ev_start, ev_s1);
-        fprintf(stderr,
-            "  [kernel_full_symm_rfp stages]  S1=%.1f ms  S2=%.1f ms  S3=%.1f ms  S4=%.1f ms  total=%.1f ms\n",
-            t1, t_s2_acc, t_s3_acc, t_s4_acc, t1 + t_s2_acc + t_s3_acc + t_s4_acc);
-        fprintf(stderr,
-            "  [kernel_full_symm_rfp chunk]   pairs=%lld  chunk_pairs=%d  n_chunks=%lld  K_FF_chunk=%.2f MB\n",
-            n_pairs, max_chunk_pairs,
+        fprintf(
+            stderr,
+            "  [kernel_full_symm_rfp stages]  S1=%.1f ms  S2=%.1f ms  S3=%.1f ms  S4=%.1f ms  "
+            "total=%.1f ms\n",
+            t1,
+            t_s2_acc,
+            t_s3_acc,
+            t_s4_acc,
+            t1 + t_s2_acc + t_s3_acc + t_s4_acc
+        );
+        fprintf(
+            stderr,
+            "  [kernel_full_symm_rfp chunk]   pairs=%lld  chunk_pairs=%d  n_chunks=%lld  "
+            "K_FF_chunk=%.2f MB\n",
+            n_pairs,
+            max_chunk_pairs,
             (n_pairs + max_chunk_pairs - 1) / max_chunk_pairs,
-            (double)max_chunk_pairs * K_FF_per_pair * sizeof(float) / (1024.0 * 1024.0));
+            (double)max_chunk_pairs * K_FF_per_pair * sizeof(float) / (1024.0 * 1024.0)
+        );
     }
 
-    cudaEventDestroy(e_a); cudaEventDestroy(e_b);
-    cudaEventDestroy(e_c); cudaEventDestroy(e_d);
+    cudaEventDestroy(e_a);
+    cudaEventDestroy(e_b);
+    cudaEventDestroy(e_c);
+    cudaEventDestroy(e_d);
     cudaEventDestroy(ev_start);
     cudaEventDestroy(ev_s1);
     cudaEventDestroy(ev_s2_total);
     cudaEventDestroy(ev_s3_total);
     cudaEventDestroy(ev_s4_total);
 
-    cudaFree(d_Aptr_ab); cudaFree(d_Bptr_ab); cudaFree(d_Cptr_ab);
-    cudaFree(d_Aptr_ba); cudaFree(d_Bptr_ba); cudaFree(d_Cptr_ba);
-    cudaFree(d_Aptr1); cudaFree(d_Bptr1); cudaFree(d_Cptr1);
-    cudaFree(d_Aptr2); cudaFree(d_Bptr2); cudaFree(d_Cptr2);
+    cudaFree(d_Aptr_ab);
+    cudaFree(d_Bptr_ab);
+    cudaFree(d_Cptr_ab);
+    cudaFree(d_Aptr_ba);
+    cudaFree(d_Bptr_ba);
+    cudaFree(d_Cptr_ba);
+    cudaFree(d_Aptr1);
+    cudaFree(d_Bptr1);
+    cudaFree(d_Cptr1);
+    cudaFree(d_Aptr2);
+    cudaFree(d_Bptr2);
+    cudaFree(d_Cptr2);
     cudaFree(d_S);
     cudaFree(d_P_ab);
     cudaFree(d_P_ba);
@@ -4095,7 +4907,6 @@ void kernel_gaussian_full_symm_rfp_local_cu(
     cudaFree(d_pair_b);
     free(h_N);
 }
-
 
 }  // namespace local
 }  // namespace kf::cuda

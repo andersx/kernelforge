@@ -43,8 +43,7 @@ static void scalar_noalchemy_cross_hessian(
     // scalar_noalchemy). Alchemy: scale by pd(Zc1,Zc2) (R-independent).
     const int Z1 = static_cast<int>(x1_chan[1 * max_size1 + 0]);
     const int Z2 = static_cast<int>(x2_chan[1 * max_size2 + 0]);
-    const double pd_central =
-        use_alchemy ? pd_lookup(pd, emax, Z1, Z2) : (Z1 == Z2 ? 1.0 : 0.0);
+    const double pd_central = use_alchemy ? pd_lookup(pd, emax, Z1, Z2) : (Z1 == Z2 ? 1.0 : 0.0);
     if (pd_central == 0.0) return;
 
     const double inv_width = -1.0 / (4.0 * d_width * d_width);  // = γ
@@ -197,8 +196,7 @@ static void scalar_noalchemy_cross_hessian(
 
         for (int q = 1; q < n2; ++q) {
             const int Zq = static_cast<int>(x2_chan[1 * max_size2 + q]);
-            const double pd_pq =
-                use_alchemy ? pd_lookup(pd, emax, Zp, Zq) : (Zp == Zq ? 1.0 : 0.0);
+            const double pd_pq = use_alchemy ? pd_lookup(pd, emax, Zp, Zq) : (Zp == Zq ? 1.0 : 0.0);
             if (pd_pq == 0.0) continue;
 
             const double rq = x2_chan[q];
@@ -1219,8 +1217,8 @@ void kernel_gaussian_jacobian_matvec(
     int nm2, int max_size2, const double *alpha_E, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
-    int fourier_order, bool use_atm, double *F_out, bool use_alchemy,
-    double alchemy_period_width, double alchemy_group_width
+    int fourier_order, bool use_atm, double *F_out, bool use_alchemy, double alchemy_period_width,
+    double alchemy_group_width
 ) {
     if (!F_out) throw std::invalid_argument("F_out is null");
     if (sigma <= 0.0) throw std::invalid_argument("sigma must be > 0");
