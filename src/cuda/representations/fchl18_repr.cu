@@ -154,20 +154,23 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda_impl(
 std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda(
     const torch::Tensor &coords, const torch::Tensor &z, const torch::Tensor &n, double cut_distance
 ) {
-    TORCH_CHECK(coords.is_cuda() && coords.is_contiguous(), "coords must be contiguous CUDA");
-    TORCH_CHECK(z.is_cuda() && z.is_contiguous(), "z must be contiguous CUDA");
-    TORCH_CHECK(n.is_cuda() && n.is_contiguous(), "n must be contiguous CUDA");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(coords.is_cuda() && coords.is_contiguous(), "coords must be contiguous CUDA");
+    TORCH_CHECK_VALUE(z.is_cuda() && z.is_contiguous(), "z must be contiguous CUDA");
+    TORCH_CHECK_VALUE(n.is_cuda() && n.is_contiguous(), "n must be contiguous CUDA");
+    TORCH_CHECK_VALUE(
         coords.scalar_type() == torch::kFloat32 || coords.scalar_type() == torch::kFloat64,
         "coords must be float32 or float64"
     );
-    TORCH_CHECK(z.scalar_type() == torch::kInt32, "z must be int32");
-    TORCH_CHECK(n.scalar_type() == torch::kInt32, "n must be int32");
-    TORCH_CHECK(coords.dim() == 3 && coords.size(2) == 3, "coords must be (nm, max_size, 3)");
-    TORCH_CHECK(z.dim() == 2, "z must be (nm, max_size)");
-    TORCH_CHECK(n.dim() == 1, "n must be (nm,)");
-    TORCH_CHECK(z.size(0) == coords.size(0) && z.size(1) == coords.size(1), "z shape mismatch");
-    TORCH_CHECK(n.size(0) == coords.size(0), "n size mismatch");
+    TORCH_CHECK_VALUE(z.scalar_type() == torch::kInt32, "z must be int32");
+    TORCH_CHECK_VALUE(n.scalar_type() == torch::kInt32, "n must be int32");
+    TORCH_CHECK_VALUE(coords.dim() == 3 && coords.size(2) == 3, "coords must be (nm, max_size, 3)");
+    TORCH_CHECK_VALUE(z.dim() == 2, "z must be (nm, max_size)");
+    TORCH_CHECK_VALUE(n.dim() == 1, "n must be (nm,)");
+    TORCH_CHECK_VALUE(
+        z.size(0) == coords.size(0) && z.size(1) == coords.size(1),
+        "z shape mismatch"
+    );
+    TORCH_CHECK_VALUE(n.size(0) == coords.size(0), "n size mismatch");
 
     if (coords.scalar_type() == torch::kFloat32) {
         return generate_fchl18_cuda_impl<float>(coords, z, n, cut_distance);

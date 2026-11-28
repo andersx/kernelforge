@@ -1140,25 +1140,25 @@ torch::Tensor generate_fchl_acsf_cuda(
     int nRs2, int nRs3, int nFourier, float eta2, float eta3, float zeta, float rcut, float acut,
     float two_body_decay, float three_body_decay, float three_body_weight_norm, bool deterministic
 ) {
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(
         coords.is_cuda() && coords.scalar_type() == torch::kFloat32,
         "coords must be float32 CUDA"
     );
-    TORCH_CHECK(coords.is_contiguous(), "coords must be contiguous");
-    TORCH_CHECK(Q.is_cuda() && Q.scalar_type() == torch::kInt32, "Q must be int32 CUDA");
-    TORCH_CHECK(Q.is_contiguous(), "Q must be contiguous");
-    TORCH_CHECK(N.is_cuda() && N.scalar_type() == torch::kInt32, "N must be int32 CUDA");
-    TORCH_CHECK(N.is_contiguous(), "N must be contiguous");
+    TORCH_CHECK_VALUE(coords.is_contiguous(), "coords must be contiguous");
+    TORCH_CHECK_VALUE(Q.is_cuda() && Q.scalar_type() == torch::kInt32, "Q must be int32 CUDA");
+    TORCH_CHECK_VALUE(Q.is_contiguous(), "Q must be contiguous");
+    TORCH_CHECK_VALUE(N.is_cuda() && N.scalar_type() == torch::kInt32, "N must be int32 CUDA");
+    TORCH_CHECK_VALUE(N.is_contiguous(), "N must be contiguous");
 
-    TORCH_CHECK(coords.dim() == 3, "coords must be 3-D (nm, max_atoms, 3)");
-    TORCH_CHECK(Q.dim() == 2, "Q must be 2-D (nm, max_atoms)");
-    TORCH_CHECK(N.dim() == 1, "N must be 1-D (nm,)");
-    TORCH_CHECK(coords.size(2) == 3, "coords.size(2) must be 3");
-    TORCH_CHECK(nelements >= 1, "nelements must be >= 1");
-    TORCH_CHECK(nRs2 >= 1, "nRs2 must be >= 1");
-    TORCH_CHECK(nRs3 >= 1, "nRs3 must be >= 1");
-    TORCH_CHECK(nFourier >= 1, "nFourier must be >= 1");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(coords.dim() == 3, "coords must be 3-D (nm, max_atoms, 3)");
+    TORCH_CHECK_VALUE(Q.dim() == 2, "Q must be 2-D (nm, max_atoms)");
+    TORCH_CHECK_VALUE(N.dim() == 1, "N must be 1-D (nm,)");
+    TORCH_CHECK_VALUE(coords.size(2) == 3, "coords.size(2) must be 3");
+    TORCH_CHECK_VALUE(nelements >= 1, "nelements must be >= 1");
+    TORCH_CHECK_VALUE(nRs2 >= 1, "nRs2 must be >= 1");
+    TORCH_CHECK_VALUE(nRs3 >= 1, "nRs3 must be >= 1");
+    TORCH_CHECK_VALUE(nFourier >= 1, "nFourier must be >= 1");
+    TORCH_CHECK_VALUE(
         nFourier * 2 <= MAX_NABASIS,
         "nFourier*2 must be <= ",
         MAX_NABASIS,
@@ -1168,9 +1168,9 @@ torch::Tensor generate_fchl_acsf_cuda(
     const int nm = (int)coords.size(0);
     const int max_atoms = (int)coords.size(1);
 
-    TORCH_CHECK(Q.size(0) == nm, "Q.size(0) must equal nm");
-    TORCH_CHECK(Q.size(1) == max_atoms, "Q.size(1) must equal max_atoms");
-    TORCH_CHECK(N.size(0) == nm, "N.size(0) must equal nm");
+    TORCH_CHECK_VALUE(Q.size(0) == nm, "Q.size(0) must equal nm");
+    TORCH_CHECK_VALUE(Q.size(1) == max_atoms, "Q.size(1) must equal max_atoms");
+    TORCH_CHECK_VALUE(N.size(0) == nm, "N.size(0) must equal nm");
 
     // -----------------------------------------------------------------------
     // Build basis arrays on CPU, upload to GPU
@@ -1236,7 +1236,7 @@ torch::Tensor generate_fchl_acsf_cuda(
                            rep_size * (int)sizeof(float);        // sh_rep
 
     const int dev = (int)coords.get_device();
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(
         smem_bytes <= shared_mem_per_block_cached(dev),
         "Shared memory required (",
         smem_bytes,
@@ -1290,29 +1290,29 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_cuda(
     int nRs2, int nRs3, int nFourier, float eta2, float eta3, float zeta, float rcut, float acut,
     float two_body_decay, float three_body_decay, float three_body_weight_norm, bool deterministic
 ) {
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(
         coords.is_cuda() && coords.scalar_type() == torch::kFloat32,
         "coords must be float32 CUDA"
     );
-    TORCH_CHECK(coords.is_contiguous(), "coords must be contiguous");
-    TORCH_CHECK(Q.is_cuda() && Q.scalar_type() == torch::kInt32, "Q must be int32 CUDA");
-    TORCH_CHECK(Q.is_contiguous(), "Q must be contiguous");
-    TORCH_CHECK(N.is_cuda() && N.scalar_type() == torch::kInt32, "N must be int32 CUDA");
-    TORCH_CHECK(N.is_contiguous(), "N must be contiguous");
-    TORCH_CHECK(coords.dim() == 3, "coords must be 3-D (nm, max_atoms, 3)");
-    TORCH_CHECK(Q.dim() == 2, "Q must be 2-D (nm, max_atoms)");
-    TORCH_CHECK(N.dim() == 1, "N must be 1-D (nm,)");
-    TORCH_CHECK(coords.size(2) == 3, "coords.size(2) must be 3");
-    TORCH_CHECK(nelements >= 1, "nelements must be >= 1");
-    TORCH_CHECK(nRs2 >= 1, "nRs2 must be >= 1");
-    TORCH_CHECK(nRs3 >= 1, "nRs3 must be >= 1");
-    TORCH_CHECK(nFourier == 1, "gradient currently supports nFourier == 1");
+    TORCH_CHECK_VALUE(coords.is_contiguous(), "coords must be contiguous");
+    TORCH_CHECK_VALUE(Q.is_cuda() && Q.scalar_type() == torch::kInt32, "Q must be int32 CUDA");
+    TORCH_CHECK_VALUE(Q.is_contiguous(), "Q must be contiguous");
+    TORCH_CHECK_VALUE(N.is_cuda() && N.scalar_type() == torch::kInt32, "N must be int32 CUDA");
+    TORCH_CHECK_VALUE(N.is_contiguous(), "N must be contiguous");
+    TORCH_CHECK_VALUE(coords.dim() == 3, "coords must be 3-D (nm, max_atoms, 3)");
+    TORCH_CHECK_VALUE(Q.dim() == 2, "Q must be 2-D (nm, max_atoms)");
+    TORCH_CHECK_VALUE(N.dim() == 1, "N must be 1-D (nm,)");
+    TORCH_CHECK_VALUE(coords.size(2) == 3, "coords.size(2) must be 3");
+    TORCH_CHECK_VALUE(nelements >= 1, "nelements must be >= 1");
+    TORCH_CHECK_VALUE(nRs2 >= 1, "nRs2 must be >= 1");
+    TORCH_CHECK_VALUE(nRs3 >= 1, "nRs3 must be >= 1");
+    TORCH_CHECK_VALUE(nFourier == 1, "gradient currently supports nFourier == 1");
 
     const int nm = (int)coords.size(0);
     const int max_atoms = (int)coords.size(1);
-    TORCH_CHECK(Q.size(0) == nm, "Q.size(0) must equal nm");
-    TORCH_CHECK(Q.size(1) == max_atoms, "Q.size(1) must equal max_atoms");
-    TORCH_CHECK(N.size(0) == nm, "N.size(0) must equal nm");
+    TORCH_CHECK_VALUE(Q.size(0) == nm, "Q.size(0) must equal nm");
+    TORCH_CHECK_VALUE(Q.size(1) == max_atoms, "Q.size(1) must equal max_atoms");
+    TORCH_CHECK_VALUE(N.size(0) == nm, "N.size(0) must equal nm");
 
     const int nbasis2 = nRs2;
     const int nbasis3 = nRs3;
@@ -1350,7 +1350,7 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_cuda(
                            rep_size * (int)sizeof(float);        // sh_rep
 
     const int dev = (int)coords.get_device();
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(
         smem_bytes <= shared_mem_per_block_cached(dev),
         "Shared memory required (",
         smem_bytes,
@@ -1397,24 +1397,24 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_md_sin
     int nRs2, int nRs3, int nFourier, float eta2, float eta3, float zeta, float rcut, float acut,
     float two_body_decay, float three_body_decay, float three_body_weight_norm, bool deterministic
 ) {
-    TORCH_CHECK(!deterministic, "MD single gradient path only supports deterministic=False");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(!deterministic, "MD single gradient path only supports deterministic=False");
+    TORCH_CHECK_VALUE(
         coords.is_cuda() && coords.scalar_type() == torch::kFloat32,
         "coords must be float32 CUDA"
     );
-    TORCH_CHECK(coords.is_contiguous(), "coords must be contiguous");
-    TORCH_CHECK(Q.is_cuda() && Q.scalar_type() == torch::kInt32, "Q must be int32 CUDA");
-    TORCH_CHECK(Q.is_contiguous(), "Q must be contiguous");
-    TORCH_CHECK(N.is_cuda() && N.scalar_type() == torch::kInt32, "N must be int32 CUDA");
-    TORCH_CHECK(N.is_contiguous(), "N must be contiguous");
-    TORCH_CHECK(coords.dim() == 3, "coords must be 3-D (nm, max_atoms, 3)");
-    TORCH_CHECK(Q.dim() == 2, "Q must be 2-D (nm, max_atoms)");
-    TORCH_CHECK(N.dim() == 1, "N must be 1-D (nm,)");
-    TORCH_CHECK(coords.size(2) == 3, "coords.size(2) must be 3");
-    TORCH_CHECK(coords.size(0) == 1, "MD single gradient path requires nm == 1");
-    TORCH_CHECK(Q.size(0) == 1, "Q.size(0) must equal 1");
-    TORCH_CHECK(N.size(0) == 1, "N.size(0) must equal 1");
-    TORCH_CHECK(nFourier == 1, "gradient currently supports nFourier == 1");
+    TORCH_CHECK_VALUE(coords.is_contiguous(), "coords must be contiguous");
+    TORCH_CHECK_VALUE(Q.is_cuda() && Q.scalar_type() == torch::kInt32, "Q must be int32 CUDA");
+    TORCH_CHECK_VALUE(Q.is_contiguous(), "Q must be contiguous");
+    TORCH_CHECK_VALUE(N.is_cuda() && N.scalar_type() == torch::kInt32, "N must be int32 CUDA");
+    TORCH_CHECK_VALUE(N.is_contiguous(), "N must be contiguous");
+    TORCH_CHECK_VALUE(coords.dim() == 3, "coords must be 3-D (nm, max_atoms, 3)");
+    TORCH_CHECK_VALUE(Q.dim() == 2, "Q must be 2-D (nm, max_atoms)");
+    TORCH_CHECK_VALUE(N.dim() == 1, "N must be 1-D (nm,)");
+    TORCH_CHECK_VALUE(coords.size(2) == 3, "coords.size(2) must be 3");
+    TORCH_CHECK_VALUE(coords.size(0) == 1, "MD single gradient path requires nm == 1");
+    TORCH_CHECK_VALUE(Q.size(0) == 1, "Q.size(0) must equal 1");
+    TORCH_CHECK_VALUE(N.size(0) == 1, "N.size(0) must equal 1");
+    TORCH_CHECK_VALUE(nFourier == 1, "gradient currently supports nFourier == 1");
 
     const int nm = (int)coords.size(0);
     const int max_atoms = (int)coords.size(1);

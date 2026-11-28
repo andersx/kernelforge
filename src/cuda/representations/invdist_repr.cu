@@ -145,13 +145,13 @@ __global__ void invdist_jacobian_kernel(
 // ---------------------------------------------------------------------------
 
 torch::Tensor inverse_distance_upper_cuda(const torch::Tensor &coords, int n_atoms, float eps) {
-    TORCH_CHECK(coords.is_cuda(), "coords must be a CUDA tensor");
-    TORCH_CHECK(coords.dtype() == torch::kFloat32, "coords must be float32");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(coords.is_cuda(), "coords must be a CUDA tensor");
+    TORCH_CHECK_VALUE(coords.dtype() == torch::kFloat32, "coords must be float32");
+    TORCH_CHECK_VALUE(
         coords.dim() == 3 && coords.size(1) == n_atoms && coords.size(2) == 3,
         "coords must have shape (nm, n_atoms, 3)"
     );
-    TORCH_CHECK(n_atoms >= 2, "n_atoms must be >= 2");
+    TORCH_CHECK_VALUE(n_atoms >= 2, "n_atoms must be >= 2");
 
     const int nm = (int)coords.size(0);
     const int M = n_atoms * (n_atoms - 1) / 2;
@@ -175,13 +175,13 @@ torch::Tensor inverse_distance_upper_cuda(const torch::Tensor &coords, int n_ato
 std::tuple<torch::Tensor, torch::Tensor> inverse_distance_upper_and_jacobian_cuda(
     const torch::Tensor &coords, int n_atoms, float eps
 ) {
-    TORCH_CHECK(coords.is_cuda(), "coords must be a CUDA tensor");
-    TORCH_CHECK(coords.dtype() == torch::kFloat32, "coords must be float32");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(coords.is_cuda(), "coords must be a CUDA tensor");
+    TORCH_CHECK_VALUE(coords.dtype() == torch::kFloat32, "coords must be float32");
+    TORCH_CHECK_VALUE(
         coords.dim() == 3 && coords.size(1) == n_atoms && coords.size(2) == 3,
         "coords must have shape (nm, n_atoms, 3)"
     );
-    TORCH_CHECK(n_atoms >= 2, "n_atoms must be >= 2");
+    TORCH_CHECK_VALUE(n_atoms >= 2, "n_atoms must be >= 2");
 
     const int nm = (int)coords.size(0);
     const int M = n_atoms * (n_atoms - 1) / 2;

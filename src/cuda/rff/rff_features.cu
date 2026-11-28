@@ -31,15 +31,15 @@ void ensure_curfp() {
 }
 
 void check_cuda_float32(const torch::Tensor &t, const char *name) {
-    TORCH_CHECK(t.is_cuda(), name, " must be a CUDA tensor");
-    TORCH_CHECK(t.dtype() == torch::kFloat32, name, " must be float32");
-    TORCH_CHECK(t.is_contiguous(), name, " must be contiguous");
+    TORCH_CHECK_VALUE(t.is_cuda(), name, " must be a CUDA tensor");
+    TORCH_CHECK_VALUE(t.dtype() == torch::kFloat32, name, " must be float32");
+    TORCH_CHECK_VALUE(t.is_contiguous(), name, " must be contiguous");
 }
 
 void check_cuda_int32(const torch::Tensor &t, const char *name) {
-    TORCH_CHECK(t.is_cuda(), name, " must be a CUDA tensor");
-    TORCH_CHECK(t.dtype() == torch::kInt32, name, " must be int32");
-    TORCH_CHECK(t.is_contiguous(), name, " must be contiguous");
+    TORCH_CHECK_VALUE(t.is_cuda(), name, " must be a CUDA tensor");
+    TORCH_CHECK_VALUE(t.dtype() == torch::kInt32, name, " must be int32");
+    TORCH_CHECK_VALUE(t.is_contiguous(), name, " must be contiguous");
 }
 
 __global__ void add_bias_cos_scale_kernel(float *Z, const float *b, int N, int D, float scale) {
@@ -455,7 +455,7 @@ static torch::Tensor rff_predict_force_elemental_cached_topology_impl(
     check_cuda_float32(b, "b");
     check_cuda_float32(weights, "weights");
     check_cuda_int32(offsets, "offsets");
-    TORCH_CHECK(chunk_size > 0, "chunk_size must be positive");
+    TORCH_CHECK_VALUE(chunk_size > 0, "chunk_size must be positive");
 
     int nmol = (int)X.size(0);
     int max_atoms = (int)X.size(1);
@@ -463,14 +463,23 @@ static torch::Tensor rff_predict_force_elemental_cached_topology_impl(
     int nelements = (int)W.size(0);
     int D = (int)b.size(1);
 
-    TORCH_CHECK(offsets.dim() == 1 && offsets.size(0) == nmol + 1, "offsets must be 1D (nmol+1,)");
-    TORCH_CHECK((int)atom_maps.size() == nelements, "atom_maps must have one tensor per element");
-    TORCH_CHECK((int)row_meta.size() == nelements, "row_meta must have one tensor per element");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(
+        offsets.dim() == 1 && offsets.size(0) == nmol + 1,
+        "offsets must be 1D (nmol+1,)"
+    );
+    TORCH_CHECK_VALUE(
+        (int)atom_maps.size() == nelements,
+        "atom_maps must have one tensor per element"
+    );
+    TORCH_CHECK_VALUE(
+        (int)row_meta.size() == nelements,
+        "row_meta must have one tensor per element"
+    );
+    TORCH_CHECK_VALUE(
         (int)total_rows_host.size() == nelements,
         "total_rows_host must have one entry per element"
     );
-    TORCH_CHECK(total_grads >= 0, "total_grads must be non-negative");
+    TORCH_CHECK_VALUE(total_grads >= 0, "total_grads must be non-negative");
 
     auto F = torch::zeros({total_grads}, X.options());
 
@@ -504,12 +513,12 @@ static torch::Tensor rff_predict_force_elemental_cached_topology_impl(
     for (int q = 0; q < nelements; ++q) {
         const auto &atom_map_dev = atom_maps[(size_t)q];
         const auto &row_meta_dev = row_meta[(size_t)q];
-        TORCH_CHECK(atom_map_dev.is_cuda(), "atom_maps entries must be CUDA tensors");
-        TORCH_CHECK(atom_map_dev.dtype() == torch::kInt32, "atom_maps entries must be int32");
-        TORCH_CHECK(atom_map_dev.is_contiguous(), "atom_maps entries must be contiguous");
-        TORCH_CHECK(row_meta_dev.is_cuda(), "row_meta entries must be CUDA tensors");
-        TORCH_CHECK(row_meta_dev.dtype() == torch::kInt32, "row_meta entries must be int32");
-        TORCH_CHECK(row_meta_dev.is_contiguous(), "row_meta entries must be contiguous");
+        TORCH_CHECK_VALUE(atom_map_dev.is_cuda(), "atom_maps entries must be CUDA tensors");
+        TORCH_CHECK_VALUE(atom_map_dev.dtype() == torch::kInt32, "atom_maps entries must be int32");
+        TORCH_CHECK_VALUE(atom_map_dev.is_contiguous(), "atom_maps entries must be contiguous");
+        TORCH_CHECK_VALUE(row_meta_dev.is_cuda(), "row_meta entries must be CUDA tensors");
+        TORCH_CHECK_VALUE(row_meta_dev.dtype() == torch::kInt32, "row_meta entries must be int32");
+        TORCH_CHECK_VALUE(row_meta_dev.is_contiguous(), "row_meta entries must be contiguous");
 
         int n_centers_q = (int)(atom_map_dev.numel() / 4);
         int total_rows_q = total_rows_host[(size_t)q];
@@ -982,12 +991,12 @@ torch::Tensor rff_features_cuda(
     check_cuda_float32(X, "X");
     check_cuda_float32(W, "W");
     check_cuda_float32(b, "b");
-    TORCH_CHECK(X.dim() == 2, "X must be 2D (N, M)");
-    TORCH_CHECK(W.dim() == 2, "W must be 2D (M, D)");
-    TORCH_CHECK(b.dim() == 1, "b must be 1D (D,)");
-    TORCH_CHECK(W.size(0) == X.size(1), "W.shape[0] must equal X.shape[1]");
-    TORCH_CHECK(W.size(1) == b.size(0), "W.shape[1] must equal b.shape[0]");
-    TORCH_CHECK(X.size(0) > 0 && X.size(1) > 0 && b.size(0) > 0, "zero dimension");
+    TORCH_CHECK_VALUE(X.dim() == 2, "X must be 2D (N, M)");
+    TORCH_CHECK_VALUE(W.dim() == 2, "W must be 2D (M, D)");
+    TORCH_CHECK_VALUE(b.dim() == 1, "b must be 1D (D,)");
+    TORCH_CHECK_VALUE(W.size(0) == X.size(1), "W.shape[0] must equal X.shape[1]");
+    TORCH_CHECK_VALUE(W.size(1) == b.size(0), "W.shape[1] must equal b.shape[0]");
+    TORCH_CHECK_VALUE(X.size(0) > 0 && X.size(1) > 0 && b.size(0) > 0, "zero dimension");
 
     return rff_features_chunk(X, W, b, 0, (int)X.size(0));
 }
@@ -1000,14 +1009,14 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_symm_rfp_cuda(
     check_cuda_float32(W, "W");
     check_cuda_float32(b, "b");
     check_cuda_float32(Y, "Y");
-    TORCH_CHECK(X.dim() == 2, "X must be 2D (N, M)");
-    TORCH_CHECK(W.dim() == 2, "W must be 2D (M, D)");
-    TORCH_CHECK(b.dim() == 1, "b must be 1D (D,)");
-    TORCH_CHECK(Y.dim() == 1, "Y must be 1D (N,)");
-    TORCH_CHECK(W.size(0) == X.size(1), "W.shape[0] must equal X.shape[1]");
-    TORCH_CHECK(W.size(1) == b.size(0), "W.shape[1] must equal b.shape[0]");
-    TORCH_CHECK(Y.size(0) == X.size(0), "Y.shape[0] must equal X.shape[0]");
-    TORCH_CHECK(chunk_size > 0, "chunk_size must be positive");
+    TORCH_CHECK_VALUE(X.dim() == 2, "X must be 2D (N, M)");
+    TORCH_CHECK_VALUE(W.dim() == 2, "W must be 2D (M, D)");
+    TORCH_CHECK_VALUE(b.dim() == 1, "b must be 1D (D,)");
+    TORCH_CHECK_VALUE(Y.dim() == 1, "Y must be 1D (N,)");
+    TORCH_CHECK_VALUE(W.size(0) == X.size(1), "W.shape[0] must equal X.shape[1]");
+    TORCH_CHECK_VALUE(W.size(1) == b.size(0), "W.shape[1] must equal b.shape[0]");
+    TORCH_CHECK_VALUE(Y.size(0) == X.size(0), "Y.shape[0] must equal X.shape[0]");
+    TORCH_CHECK_VALUE(chunk_size > 0, "chunk_size must be positive");
 
     ensure_curfp();
 
@@ -1090,19 +1099,19 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
     check_cuda_float32(b, "b");
     check_cuda_float32(Y, "Y");
     check_cuda_float32(F, "F");
-    TORCH_CHECK(X.dim() == 2, "X must be 2D (N, M)");
-    TORCH_CHECK(dX.dim() == 3, "dX must be 3D (N, ncoords, M)");
-    TORCH_CHECK(W.dim() == 2, "W must be 2D (M, D)");
-    TORCH_CHECK(b.dim() == 1, "b must be 1D (D,)");
-    TORCH_CHECK(Y.dim() == 1, "Y must be 1D (N,)");
-    TORCH_CHECK(F.dim() == 1, "F must be 1D (N*ncoords,)");
-    TORCH_CHECK(dX.size(0) == X.size(0), "dX.shape[0] must equal X.shape[0]");
-    TORCH_CHECK(dX.size(2) == X.size(1), "dX.shape[2] must equal X.shape[1]");
-    TORCH_CHECK(W.size(0) == X.size(1), "W.shape[0] must equal X.shape[1]");
-    TORCH_CHECK(W.size(1) == b.size(0), "W.shape[1] must equal b.shape[0]");
-    TORCH_CHECK(Y.size(0) == X.size(0), "Y.shape[0] must equal X.shape[0]");
-    TORCH_CHECK(F.size(0) == X.size(0) * dX.size(1), "F.shape[0] must equal N*ncoords");
-    TORCH_CHECK(energy_chunk > 0 && force_chunk > 0, "chunk sizes must be positive");
+    TORCH_CHECK_VALUE(X.dim() == 2, "X must be 2D (N, M)");
+    TORCH_CHECK_VALUE(dX.dim() == 3, "dX must be 3D (N, ncoords, M)");
+    TORCH_CHECK_VALUE(W.dim() == 2, "W must be 2D (M, D)");
+    TORCH_CHECK_VALUE(b.dim() == 1, "b must be 1D (D,)");
+    TORCH_CHECK_VALUE(Y.dim() == 1, "Y must be 1D (N,)");
+    TORCH_CHECK_VALUE(F.dim() == 1, "F must be 1D (N*ncoords,)");
+    TORCH_CHECK_VALUE(dX.size(0) == X.size(0), "dX.shape[0] must equal X.shape[0]");
+    TORCH_CHECK_VALUE(dX.size(2) == X.size(1), "dX.shape[2] must equal X.shape[1]");
+    TORCH_CHECK_VALUE(W.size(0) == X.size(1), "W.shape[0] must equal X.shape[1]");
+    TORCH_CHECK_VALUE(W.size(1) == b.size(0), "W.shape[1] must equal b.shape[0]");
+    TORCH_CHECK_VALUE(Y.size(0) == X.size(0), "Y.shape[0] must equal X.shape[0]");
+    TORCH_CHECK_VALUE(F.size(0) == X.size(0) * dX.size(1), "F.shape[0] must equal N*ncoords");
+    TORCH_CHECK_VALUE(energy_chunk > 0 && force_chunk > 0, "chunk sizes must be positive");
 
     ensure_curfp();
 
@@ -1236,14 +1245,14 @@ torch::Tensor rff_predict_energy_cuda(
     check_cuda_float32(W, "W");
     check_cuda_float32(b, "b");
     check_cuda_float32(weights, "weights");
-    TORCH_CHECK(X.dim() == 2, "X must be 2D (N, M)");
-    TORCH_CHECK(W.dim() == 2, "W must be 2D (M, D)");
-    TORCH_CHECK(b.dim() == 1, "b must be 1D (D,)");
-    TORCH_CHECK(weights.dim() == 1, "weights must be 1D (D,)");
-    TORCH_CHECK(W.size(0) == X.size(1), "W.shape[0] must equal X.shape[1]");
-    TORCH_CHECK(W.size(1) == b.size(0), "W.shape[1] must equal b.shape[0]");
-    TORCH_CHECK(weights.size(0) == b.size(0), "weights.shape[0] must equal b.shape[0]");
-    TORCH_CHECK(chunk_size > 0, "chunk_size must be positive");
+    TORCH_CHECK_VALUE(X.dim() == 2, "X must be 2D (N, M)");
+    TORCH_CHECK_VALUE(W.dim() == 2, "W must be 2D (M, D)");
+    TORCH_CHECK_VALUE(b.dim() == 1, "b must be 1D (D,)");
+    TORCH_CHECK_VALUE(weights.dim() == 1, "weights must be 1D (D,)");
+    TORCH_CHECK_VALUE(W.size(0) == X.size(1), "W.shape[0] must equal X.shape[1]");
+    TORCH_CHECK_VALUE(W.size(1) == b.size(0), "W.shape[1] must equal b.shape[0]");
+    TORCH_CHECK_VALUE(weights.size(0) == b.size(0), "weights.shape[0] must equal b.shape[0]");
+    TORCH_CHECK_VALUE(chunk_size > 0, "chunk_size must be positive");
 
     int N = (int)X.size(0);
     int D = (int)b.size(0);
@@ -1282,17 +1291,17 @@ torch::Tensor rff_predict_force_cuda(
     check_cuda_float32(W, "W");
     check_cuda_float32(b, "b");
     check_cuda_float32(weights, "weights");
-    TORCH_CHECK(X.dim() == 2, "X must be 2D (N, M)");
-    TORCH_CHECK(dX.dim() == 3, "dX must be 3D (N, ncoords, M)");
-    TORCH_CHECK(W.dim() == 2, "W must be 2D (M, D)");
-    TORCH_CHECK(b.dim() == 1, "b must be 1D (D,)");
-    TORCH_CHECK(weights.dim() == 1, "weights must be 1D (D,)");
-    TORCH_CHECK(dX.size(0) == X.size(0), "dX.shape[0] must equal X.shape[0]");
-    TORCH_CHECK(dX.size(2) == X.size(1), "dX.shape[2] must equal X.shape[1]");
-    TORCH_CHECK(W.size(0) == X.size(1), "W.shape[0] must equal X.shape[1]");
-    TORCH_CHECK(W.size(1) == b.size(0), "W.shape[1] must equal b.shape[0]");
-    TORCH_CHECK(weights.size(0) == b.size(0), "weights.shape[0] must equal b.shape[0]");
-    TORCH_CHECK(chunk_size > 0, "chunk_size must be positive");
+    TORCH_CHECK_VALUE(X.dim() == 2, "X must be 2D (N, M)");
+    TORCH_CHECK_VALUE(dX.dim() == 3, "dX must be 3D (N, ncoords, M)");
+    TORCH_CHECK_VALUE(W.dim() == 2, "W must be 2D (M, D)");
+    TORCH_CHECK_VALUE(b.dim() == 1, "b must be 1D (D,)");
+    TORCH_CHECK_VALUE(weights.dim() == 1, "weights must be 1D (D,)");
+    TORCH_CHECK_VALUE(dX.size(0) == X.size(0), "dX.shape[0] must equal X.shape[0]");
+    TORCH_CHECK_VALUE(dX.size(2) == X.size(1), "dX.shape[2] must equal X.shape[1]");
+    TORCH_CHECK_VALUE(W.size(0) == X.size(1), "W.shape[0] must equal X.shape[1]");
+    TORCH_CHECK_VALUE(W.size(1) == b.size(0), "W.shape[1] must equal b.shape[0]");
+    TORCH_CHECK_VALUE(weights.size(0) == b.size(0), "weights.shape[0] must equal b.shape[0]");
+    TORCH_CHECK_VALUE(chunk_size > 0, "chunk_size must be positive");
 
     int N = (int)X.size(0);
     int ncoords = (int)dX.size(1);
@@ -1333,15 +1342,15 @@ torch::Tensor rff_features_elemental_cuda(
     check_cuda_int32(N, "N");
     check_cuda_float32(W, "W");
     check_cuda_float32(b, "b");
-    TORCH_CHECK(X.dim() == 3, "X must be 3D (nmol, max_atoms, rep_size)");
-    TORCH_CHECK(Q.dim() == 2, "Q must be 2D (nmol, max_atoms)");
-    TORCH_CHECK(N.dim() == 1, "N must be 1D (nmol,)");
-    TORCH_CHECK(W.dim() == 3, "W must be 3D (nelements, rep_size, D)");
-    TORCH_CHECK(b.dim() == 2, "b must be 2D (nelements, D)");
-    TORCH_CHECK(Q.size(0) == X.size(0) && Q.size(1) == X.size(1), "Q shape mismatch");
-    TORCH_CHECK(N.size(0) == X.size(0), "N.shape[0] must equal X.shape[0]");
-    TORCH_CHECK(W.size(1) == X.size(2), "W.shape[1] must equal X.shape[2]");
-    TORCH_CHECK(W.size(0) == b.size(0) && W.size(2) == b.size(1), "W/b shape mismatch");
+    TORCH_CHECK_VALUE(X.dim() == 3, "X must be 3D (nmol, max_atoms, rep_size)");
+    TORCH_CHECK_VALUE(Q.dim() == 2, "Q must be 2D (nmol, max_atoms)");
+    TORCH_CHECK_VALUE(N.dim() == 1, "N must be 1D (nmol,)");
+    TORCH_CHECK_VALUE(W.dim() == 3, "W must be 3D (nelements, rep_size, D)");
+    TORCH_CHECK_VALUE(b.dim() == 2, "b must be 2D (nelements, D)");
+    TORCH_CHECK_VALUE(Q.size(0) == X.size(0) && Q.size(1) == X.size(1), "Q shape mismatch");
+    TORCH_CHECK_VALUE(N.size(0) == X.size(0), "N.shape[0] must equal X.shape[0]");
+    TORCH_CHECK_VALUE(W.size(1) == X.size(2), "W.shape[1] must equal X.shape[2]");
+    TORCH_CHECK_VALUE(W.size(0) == b.size(0) && W.size(2) == b.size(1), "W/b shape mismatch");
 
     return rff_features_elemental_chunk(X, Q, N, W, b, 0, (int)X.size(0));
 }
@@ -1357,15 +1366,15 @@ torch::Tensor rff_features_elemental_col_major_cuda(
     check_cuda_int32(N, "N");
     check_cuda_float32(W, "W");
     check_cuda_float32(b, "b");
-    TORCH_CHECK(X.dim() == 3, "X must be 3D (nmol, max_atoms, rep_size)");
-    TORCH_CHECK(Q.dim() == 2, "Q must be 2D (nmol, max_atoms)");
-    TORCH_CHECK(N.dim() == 1, "N must be 1D (nmol,)");
-    TORCH_CHECK(W.dim() == 3, "W must be 3D (nelements, rep_size, D)");
-    TORCH_CHECK(b.dim() == 2, "b must be 2D (nelements, D)");
-    TORCH_CHECK(Q.size(0) == X.size(0) && Q.size(1) == X.size(1), "Q shape mismatch");
-    TORCH_CHECK(N.size(0) == X.size(0), "N.shape[0] must equal X.shape[0]");
-    TORCH_CHECK(W.size(1) == X.size(2), "W.shape[1] must equal X.shape[2]");
-    TORCH_CHECK(W.size(0) == b.size(0) && W.size(2) == b.size(1), "W/b shape mismatch");
+    TORCH_CHECK_VALUE(X.dim() == 3, "X must be 3D (nmol, max_atoms, rep_size)");
+    TORCH_CHECK_VALUE(Q.dim() == 2, "Q must be 2D (nmol, max_atoms)");
+    TORCH_CHECK_VALUE(N.dim() == 1, "N must be 1D (nmol,)");
+    TORCH_CHECK_VALUE(W.dim() == 3, "W must be 3D (nelements, rep_size, D)");
+    TORCH_CHECK_VALUE(b.dim() == 2, "b must be 2D (nelements, D)");
+    TORCH_CHECK_VALUE(Q.size(0) == X.size(0) && Q.size(1) == X.size(1), "Q shape mismatch");
+    TORCH_CHECK_VALUE(N.size(0) == X.size(0), "N.shape[0] must equal X.shape[0]");
+    TORCH_CHECK_VALUE(W.size(1) == X.size(2), "W.shape[1] must equal X.shape[2]");
+    TORCH_CHECK_VALUE(W.size(0) == b.size(0) && W.size(2) == b.size(1), "W/b shape mismatch");
 
     return rff_features_elemental_chunk(X, Q, N, W, b, 0, (int)X.size(0), /*col_major=*/true);
 }
@@ -1383,16 +1392,16 @@ torch::Tensor rff_gradient_elemental_cuda(
     check_cuda_int32(N, "N");
     check_cuda_float32(W, "W");
     check_cuda_float32(b, "b");
-    TORCH_CHECK(X.dim() == 3, "X must be 3D (nmol, max_atoms, rep_size)");
-    TORCH_CHECK(dX.dim() == 5, "dX must be 5D (nmol, max_atoms, rep_size, max_atoms, 3)");
-    TORCH_CHECK(Q.dim() == 2, "Q must be 2D (nmol, max_atoms)");
-    TORCH_CHECK(N.dim() == 1, "N must be 1D (nmol,)");
-    TORCH_CHECK(W.dim() == 3, "W must be 3D (nelements, rep_size, D)");
-    TORCH_CHECK(b.dim() == 2, "b must be 2D (nelements, D)");
-    TORCH_CHECK(Q.size(0) == X.size(0) && Q.size(1) == X.size(1), "Q shape mismatch");
-    TORCH_CHECK(N.size(0) == X.size(0), "N.shape[0] must equal X.shape[0]");
-    TORCH_CHECK(W.size(1) == X.size(2), "W.shape[1] must equal X.shape[2]");
-    TORCH_CHECK(W.size(0) == b.size(0) && W.size(2) == b.size(1), "W/b shape mismatch");
+    TORCH_CHECK_VALUE(X.dim() == 3, "X must be 3D (nmol, max_atoms, rep_size)");
+    TORCH_CHECK_VALUE(dX.dim() == 5, "dX must be 5D (nmol, max_atoms, rep_size, max_atoms, 3)");
+    TORCH_CHECK_VALUE(Q.dim() == 2, "Q must be 2D (nmol, max_atoms)");
+    TORCH_CHECK_VALUE(N.dim() == 1, "N must be 1D (nmol,)");
+    TORCH_CHECK_VALUE(W.dim() == 3, "W must be 3D (nelements, rep_size, D)");
+    TORCH_CHECK_VALUE(b.dim() == 2, "b must be 2D (nelements, D)");
+    TORCH_CHECK_VALUE(Q.size(0) == X.size(0) && Q.size(1) == X.size(1), "Q shape mismatch");
+    TORCH_CHECK_VALUE(N.size(0) == X.size(0), "N.shape[0] must equal X.shape[0]");
+    TORCH_CHECK_VALUE(W.size(1) == X.size(2), "W.shape[1] must equal X.shape[2]");
+    TORCH_CHECK_VALUE(W.size(0) == b.size(0) && W.size(2) == b.size(1), "W/b shape mismatch");
 
     int nmol = (int)X.size(0);
     int D = (int)b.size(1);
@@ -1456,17 +1465,17 @@ torch::Tensor rff_gradient_elemental_col_major_cuda(
     check_cuda_int32(N, "N");
     check_cuda_float32(W, "W");
     check_cuda_float32(b, "b");
-    TORCH_CHECK(X.dim() == 3, "X must be 3D (nmol, max_atoms, rep_size)");
-    TORCH_CHECK(dX.dim() == 5, "dX must be 5D (nmol, max_atoms, rep_size, max_atoms, 3)");
-    TORCH_CHECK(Q.dim() == 2, "Q must be 2D (nmol, max_atoms)");
-    TORCH_CHECK(N.dim() == 1, "N must be 1D (nmol,)");
-    TORCH_CHECK(W.dim() == 3, "W must be 3D (nelements, rep_size, D)");
-    TORCH_CHECK(b.dim() == 2, "b must be 2D (nelements, D)");
-    TORCH_CHECK(Q.size(0) == X.size(0) && Q.size(1) == X.size(1), "Q shape mismatch");
-    TORCH_CHECK(N.size(0) == X.size(0), "N.shape[0] must equal X.shape[0]");
-    TORCH_CHECK(W.size(1) == X.size(2), "W.shape[1] must equal X.shape[2]");
-    TORCH_CHECK(W.size(0) == b.size(0) && W.size(2) == b.size(1), "W/b shape mismatch");
-    TORCH_CHECK(chunk_size > 0, "chunk_size must be positive");
+    TORCH_CHECK_VALUE(X.dim() == 3, "X must be 3D (nmol, max_atoms, rep_size)");
+    TORCH_CHECK_VALUE(dX.dim() == 5, "dX must be 5D (nmol, max_atoms, rep_size, max_atoms, 3)");
+    TORCH_CHECK_VALUE(Q.dim() == 2, "Q must be 2D (nmol, max_atoms)");
+    TORCH_CHECK_VALUE(N.dim() == 1, "N must be 1D (nmol,)");
+    TORCH_CHECK_VALUE(W.dim() == 3, "W must be 3D (nelements, rep_size, D)");
+    TORCH_CHECK_VALUE(b.dim() == 2, "b must be 2D (nelements, D)");
+    TORCH_CHECK_VALUE(Q.size(0) == X.size(0) && Q.size(1) == X.size(1), "Q shape mismatch");
+    TORCH_CHECK_VALUE(N.size(0) == X.size(0), "N.shape[0] must equal X.shape[0]");
+    TORCH_CHECK_VALUE(W.size(1) == X.size(2), "W.shape[1] must equal X.shape[2]");
+    TORCH_CHECK_VALUE(W.size(0) == b.size(0) && W.size(2) == b.size(1), "W/b shape mismatch");
+    TORCH_CHECK_VALUE(chunk_size > 0, "chunk_size must be positive");
 
     int nmol = (int)X.size(0);
     int D = (int)b.size(1);
@@ -1531,8 +1540,8 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_elemental_rfp_cuda(
     check_cuda_float32(W, "W");
     check_cuda_float32(b, "b");
     check_cuda_float32(Y, "Y");
-    TORCH_CHECK(Y.dim() == 1 && Y.size(0) == X.size(0), "Y must be 1D (nmol,)");
-    TORCH_CHECK(chunk_size > 0, "chunk_size must be positive");
+    TORCH_CHECK_VALUE(Y.dim() == 1 && Y.size(0) == X.size(0), "Y must be 1D (nmol,)");
+    TORCH_CHECK_VALUE(chunk_size > 0, "chunk_size must be positive");
     ensure_curfp();
 
     int nmol = (int)X.size(0);
@@ -1609,8 +1618,11 @@ torch::Tensor rff_predict_energy_elemental_cuda(
     check_cuda_float32(W, "W");
     check_cuda_float32(b, "b");
     check_cuda_float32(weights, "weights");
-    TORCH_CHECK(weights.dim() == 1 && weights.size(0) == b.size(1), "weights must be 1D (D,)");
-    TORCH_CHECK(chunk_size > 0, "chunk_size must be positive");
+    TORCH_CHECK_VALUE(
+        weights.dim() == 1 && weights.size(0) == b.size(1),
+        "weights must be 1D (D,)"
+    );
+    TORCH_CHECK_VALUE(chunk_size > 0, "chunk_size must be positive");
 
     int nmol = (int)X.size(0);
     int D = (int)b.size(1);
@@ -1651,10 +1663,10 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_elemental_rfp_cuda(
     check_cuda_float32(b, "b");
     check_cuda_float32(Y, "Y");
     check_cuda_float32(F, "F");
-    TORCH_CHECK(dX.dim() == 5, "dX must be 5D (nmol, max_atoms, rep_size, max_atoms, 3)");
-    TORCH_CHECK(Y.dim() == 1 && Y.size(0) == X.size(0), "Y must be 1D (nmol,)");
-    TORCH_CHECK(F.dim() == 1, "F must be 1D");
-    TORCH_CHECK(energy_chunk > 0 && force_chunk > 0, "chunk sizes must be positive");
+    TORCH_CHECK_VALUE(dX.dim() == 5, "dX must be 5D (nmol, max_atoms, rep_size, max_atoms, 3)");
+    TORCH_CHECK_VALUE(Y.dim() == 1 && Y.size(0) == X.size(0), "Y must be 1D (nmol,)");
+    TORCH_CHECK_VALUE(F.dim() == 1, "F must be 1D");
+    TORCH_CHECK_VALUE(energy_chunk > 0 && force_chunk > 0, "chunk sizes must be positive");
     ensure_curfp();
 
     int nmol = (int)X.size(0);
@@ -1784,7 +1796,7 @@ torch::Tensor rff_predict_force_elemental_cuda(
     check_cuda_float32(W, "W");
     check_cuda_float32(b, "b");
     check_cuda_float32(weights, "weights");
-    TORCH_CHECK(chunk_size > 0, "chunk_size must be positive");
+    TORCH_CHECK_VALUE(chunk_size > 0, "chunk_size must be positive");
 
     int nmol = (int)X.size(0);
     int max_atoms = (int)X.size(1);

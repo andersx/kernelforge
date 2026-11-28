@@ -37,15 +37,15 @@ namespace py = pybind11;
 // ---------------------------------------------------------------------------
 
 static void check_cuda_float32(const torch::Tensor &t, const char *name) {
-    TORCH_CHECK(t.is_cuda(), name, " must be a CUDA tensor");
-    TORCH_CHECK(t.scalar_type() == torch::kFloat32, name, " must be float32");
-    TORCH_CHECK(t.is_contiguous(), name, " must be contiguous");
+    TORCH_CHECK_VALUE(t.is_cuda(), name, " must be a CUDA tensor");
+    TORCH_CHECK_VALUE(t.scalar_type() == torch::kFloat32, name, " must be float32");
+    TORCH_CHECK_VALUE(t.is_contiguous(), name, " must be contiguous");
 }
 
 static void check_cuda_int32(const torch::Tensor &t, const char *name) {
-    TORCH_CHECK(t.is_cuda(), name, " must be a CUDA tensor");
-    TORCH_CHECK(t.scalar_type() == torch::kInt32, name, " must be int32");
-    TORCH_CHECK(t.is_contiguous(), name, " must be contiguous");
+    TORCH_CHECK_VALUE(t.is_cuda(), name, " must be a CUDA tensor");
+    TORCH_CHECK_VALUE(t.scalar_type() == torch::kInt32, name, " must be int32");
+    TORCH_CHECK_VALUE(t.is_contiguous(), name, " must be contiguous");
 }
 
 // ---------------------------------------------------------------------------
@@ -64,23 +64,23 @@ torch::Tensor kernel_gaussian_full_symm_local(
     check_cuda_int32(Q, "Q");
     check_cuda_int32(N, "N");
 
-    TORCH_CHECK(X.dim() == 3, "X must be 3-D (nm, max_atoms, rep)");
-    TORCH_CHECK(dX.dim() == 4, "dX must be 4-D (nm, max_atoms, rep, 3*max_atoms)");
-    TORCH_CHECK(Q.dim() == 2, "Q must be 2-D (nm, max_atoms)");
-    TORCH_CHECK(N.dim() == 1, "N must be 1-D (nm,)");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(X.dim() == 3, "X must be 3-D (nm, max_atoms, rep)");
+    TORCH_CHECK_VALUE(dX.dim() == 4, "dX must be 4-D (nm, max_atoms, rep, 3*max_atoms)");
+    TORCH_CHECK_VALUE(Q.dim() == 2, "Q must be 2-D (nm, max_atoms)");
+    TORCH_CHECK_VALUE(N.dim() == 1, "N must be 1-D (nm,)");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     int nm = (int)X.size(0);
     int max_atoms = (int)X.size(1);
     int rep_size = (int)X.size(2);
 
-    TORCH_CHECK(dX.size(0) == nm, "dX.size(0) must equal nm");
-    TORCH_CHECK(dX.size(1) == max_atoms, "dX.size(1) must equal max_atoms");
-    TORCH_CHECK(dX.size(2) == rep_size, "dX.size(2) must equal rep_size");
-    TORCH_CHECK(dX.size(3) == 3 * max_atoms, "dX.size(3) must equal 3*max_atoms");
-    TORCH_CHECK(Q.size(0) == nm, "Q.size(0) must equal nm");
-    TORCH_CHECK(Q.size(1) == max_atoms, "Q.size(1) must equal max_atoms");
-    TORCH_CHECK(N.size(0) == nm, "N.size(0) must equal nm");
+    TORCH_CHECK_VALUE(dX.size(0) == nm, "dX.size(0) must equal nm");
+    TORCH_CHECK_VALUE(dX.size(1) == max_atoms, "dX.size(1) must equal max_atoms");
+    TORCH_CHECK_VALUE(dX.size(2) == rep_size, "dX.size(2) must equal rep_size");
+    TORCH_CHECK_VALUE(dX.size(3) == 3 * max_atoms, "dX.size(3) must equal 3*max_atoms");
+    TORCH_CHECK_VALUE(Q.size(0) == nm, "Q.size(0) must equal nm");
+    TORCH_CHECK_VALUE(Q.size(1) == max_atoms, "Q.size(1) must equal max_atoms");
+    TORCH_CHECK_VALUE(N.size(0) == nm, "N.size(0) must equal nm");
 
     // Compute naq = 3 * sum(N) on CPU
     auto N_cpu = N.cpu();
@@ -126,23 +126,23 @@ torch::Tensor kernel_gaussian_full_symm_rfp_local(
     check_cuda_int32(Q, "Q");
     check_cuda_int32(N, "N");
 
-    TORCH_CHECK(X.dim() == 3, "X must be 3-D (nm, max_atoms, rep)");
-    TORCH_CHECK(dX.dim() == 4, "dX must be 4-D (nm, max_atoms, rep, 3*max_atoms)");
-    TORCH_CHECK(Q.dim() == 2, "Q must be 2-D (nm, max_atoms)");
-    TORCH_CHECK(N.dim() == 1, "N must be 1-D (nm,)");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(X.dim() == 3, "X must be 3-D (nm, max_atoms, rep)");
+    TORCH_CHECK_VALUE(dX.dim() == 4, "dX must be 4-D (nm, max_atoms, rep, 3*max_atoms)");
+    TORCH_CHECK_VALUE(Q.dim() == 2, "Q must be 2-D (nm, max_atoms)");
+    TORCH_CHECK_VALUE(N.dim() == 1, "N must be 1-D (nm,)");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     int nm = (int)X.size(0);
     int max_atoms = (int)X.size(1);
     int rep_size = (int)X.size(2);
 
-    TORCH_CHECK(dX.size(0) == nm, "dX.size(0) must equal nm");
-    TORCH_CHECK(dX.size(1) == max_atoms, "dX.size(1) must equal max_atoms");
-    TORCH_CHECK(dX.size(2) == rep_size, "dX.size(2) must equal rep_size");
-    TORCH_CHECK(dX.size(3) == 3 * max_atoms, "dX.size(3) must equal 3*max_atoms");
-    TORCH_CHECK(Q.size(0) == nm, "Q.size(0) must equal nm");
-    TORCH_CHECK(Q.size(1) == max_atoms, "Q.size(1) must equal max_atoms");
-    TORCH_CHECK(N.size(0) == nm, "N.size(0) must equal nm");
+    TORCH_CHECK_VALUE(dX.size(0) == nm, "dX.size(0) must equal nm");
+    TORCH_CHECK_VALUE(dX.size(1) == max_atoms, "dX.size(1) must equal max_atoms");
+    TORCH_CHECK_VALUE(dX.size(2) == rep_size, "dX.size(2) must equal rep_size");
+    TORCH_CHECK_VALUE(dX.size(3) == 3 * max_atoms, "dX.size(3) must equal 3*max_atoms");
+    TORCH_CHECK_VALUE(Q.size(0) == nm, "Q.size(0) must equal nm");
+    TORCH_CHECK_VALUE(Q.size(1) == max_atoms, "Q.size(1) must equal max_atoms");
+    TORCH_CHECK_VALUE(N.size(0) == nm, "N.size(0) must equal nm");
 
     auto N_cpu = N.cpu();
     const int *N_ptr = N_cpu.data_ptr<int>();
@@ -186,10 +186,10 @@ torch::Tensor kernel_gaussian_symm_local(
     check_cuda_int32(Q, "Q");
     check_cuda_int32(N, "N");
 
-    TORCH_CHECK(X.dim() == 3, "X must be 3-D (nm, max_atoms, rep)");
-    TORCH_CHECK(Q.dim() == 2, "Q must be 2-D (nm, max_atoms)");
-    TORCH_CHECK(N.dim() == 1, "N must be 1-D (nm,)");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(X.dim() == 3, "X must be 3-D (nm, max_atoms, rep)");
+    TORCH_CHECK_VALUE(Q.dim() == 2, "Q must be 2-D (nm, max_atoms)");
+    TORCH_CHECK_VALUE(N.dim() == 1, "N must be 1-D (nm,)");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     int nm = (int)X.size(0);
     int max_atoms = (int)X.size(1);
@@ -225,10 +225,10 @@ torch::Tensor kernel_gaussian_symm_rfp_local(
     check_cuda_int32(Q, "Q");
     check_cuda_int32(N, "N");
 
-    TORCH_CHECK(X.dim() == 3, "X must be 3-D (nm, max_atoms, rep)");
-    TORCH_CHECK(Q.dim() == 2, "Q must be 2-D (nm, max_atoms)");
-    TORCH_CHECK(N.dim() == 1, "N must be 1-D (nm,)");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(X.dim() == 3, "X must be 3-D (nm, max_atoms, rep)");
+    TORCH_CHECK_VALUE(Q.dim() == 2, "Q must be 2-D (nm, max_atoms)");
+    TORCH_CHECK_VALUE(N.dim() == 1, "N must be 1-D (nm,)");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     int nm = (int)X.size(0);
     int max_atoms = (int)X.size(1);
@@ -277,7 +277,7 @@ torch::Tensor kernel_gaussian_rect_local(
     int n2 = (int)X2.size(0);
     int max_atoms2 = (int)X2.size(1);
 
-    TORCH_CHECK(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
+    TORCH_CHECK_VALUE(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
 
     auto KEE = torch::zeros({n1, n2}, X1.options());
 
@@ -314,17 +314,17 @@ torch::Tensor compute_alpha_desc_local(
     check_cuda_int32(N, "N");
     check_cuda_float32(alpha_F, "alpha_F");
 
-    TORCH_CHECK(dX.dim() == 4, "dX must be 4-D (nm, max_atoms, rep, 3*max_atoms)");
-    TORCH_CHECK(N.dim() == 1, "N must be 1-D (nm,)");
-    TORCH_CHECK(alpha_F.dim() == 1, "alpha_F must be 1-D (naq,)");
+    TORCH_CHECK_VALUE(dX.dim() == 4, "dX must be 4-D (nm, max_atoms, rep, 3*max_atoms)");
+    TORCH_CHECK_VALUE(N.dim() == 1, "N must be 1-D (nm,)");
+    TORCH_CHECK_VALUE(alpha_F.dim() == 1, "alpha_F must be 1-D (naq,)");
 
     int nm = (int)dX.size(0);
     int max_atoms = (int)dX.size(1);
     int rep_size = (int)dX.size(2);
     int naq = (int)alpha_F.size(0);
 
-    TORCH_CHECK(N.size(0) == nm, "N.size(0) must equal nm");
-    TORCH_CHECK(dX.size(3) == 3 * max_atoms, "dX.size(3) must equal 3*max_atoms");
+    TORCH_CHECK_VALUE(N.size(0) == nm, "N.size(0) must equal nm");
+    TORCH_CHECK_VALUE(dX.size(3) == 3 * max_atoms, "dX.size(3) must equal 3*max_atoms");
 
     // Output: (nm, max_atoms, rep)
     auto alpha_desc = torch::zeros({nm, max_atoms, rep_size}, dX.options());
@@ -369,16 +369,16 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec_local(
     check_cuda_float32(alpha_E, "alpha_E");
     check_cuda_float32(alpha_desc, "alpha_desc");
 
-    TORCH_CHECK(X1.dim() == 3, "X1 must be 3-D");
-    TORCH_CHECK(dX1.dim() == 4, "dX1 must be 4-D");
-    TORCH_CHECK(Z1.dim() == 2, "Z1 must be 2-D");
-    TORCH_CHECK(N1.dim() == 1, "N1 must be 1-D");
-    TORCH_CHECK(X2.dim() == 3, "X2 must be 3-D");
-    TORCH_CHECK(Z2.dim() == 2, "Z2 must be 2-D");
-    TORCH_CHECK(N2.dim() == 1, "N2 must be 1-D");
-    TORCH_CHECK(alpha_E.dim() == 1, "alpha_E must be 1-D");
-    TORCH_CHECK(alpha_desc.dim() == 3, "alpha_desc must be 3-D");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(X1.dim() == 3, "X1 must be 3-D");
+    TORCH_CHECK_VALUE(dX1.dim() == 4, "dX1 must be 4-D");
+    TORCH_CHECK_VALUE(Z1.dim() == 2, "Z1 must be 2-D");
+    TORCH_CHECK_VALUE(N1.dim() == 1, "N1 must be 1-D");
+    TORCH_CHECK_VALUE(X2.dim() == 3, "X2 must be 3-D");
+    TORCH_CHECK_VALUE(Z2.dim() == 2, "Z2 must be 2-D");
+    TORCH_CHECK_VALUE(N2.dim() == 1, "N2 must be 1-D");
+    TORCH_CHECK_VALUE(alpha_E.dim() == 1, "alpha_E must be 1-D");
+    TORCH_CHECK_VALUE(alpha_desc.dim() == 3, "alpha_desc must be 3-D");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     int n1 = (int)X1.size(0);
     int max_atoms1 = (int)X1.size(1);
@@ -386,7 +386,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec_local(
     int n2 = (int)X2.size(0);
     int max_atoms2 = (int)X2.size(1);
 
-    TORCH_CHECK(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
+    TORCH_CHECK_VALUE(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
 
     // Compute naq1 = 3 * sum(N1)
     auto N_q_cpu = N1.cpu();
@@ -442,10 +442,10 @@ std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor> precomput
     check_cuda_float32(alpha_E, "alpha_E");
     check_cuda_float32(alpha_desc, "alpha_desc");
 
-    TORCH_CHECK(X2.dim() == 3, "X2 must be 3-D (n2, max_atoms2, rep)");
-    TORCH_CHECK(N2.dim() == 1, "N2 must be 1-D (n2,)");
-    TORCH_CHECK(alpha_E.dim() == 1, "alpha_E must be 1-D (n2,)");
-    TORCH_CHECK(alpha_desc.dim() == 3, "alpha_desc must be 3-D (n2, max_atoms2, rep)");
+    TORCH_CHECK_VALUE(X2.dim() == 3, "X2 must be 3-D (n2, max_atoms2, rep)");
+    TORCH_CHECK_VALUE(N2.dim() == 1, "N2 must be 1-D (n2,)");
+    TORCH_CHECK_VALUE(alpha_E.dim() == 1, "alpha_E must be 1-D (n2,)");
+    TORCH_CHECK_VALUE(alpha_desc.dim() == 3, "alpha_desc must be 3-D (n2, max_atoms2, rep)");
 
     int n2 = (int)X2.size(0);
     int max_atoms2 = (int)X2.size(1);
@@ -509,20 +509,20 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec_cached_local
     check_cuda_float32(alpha_E_t, "alpha_E_t");
     check_cuda_float32(combined_t, "combined_t");
 
-    TORCH_CHECK(X1.dim() == 3, "X1 must be 3-D");
-    TORCH_CHECK(dX1.dim() == 4, "dX1 must be 4-D");
-    TORCH_CHECK(Z1.dim() == 2, "Z1 must be 2-D");
-    TORCH_CHECK(N1.dim() == 1, "N1 must be 1-D");
-    TORCH_CHECK(X2.dim() == 3, "X2 must be 3-D");
-    TORCH_CHECK(Z2.dim() == 2, "Z2 must be 2-D");
-    TORCH_CHECK(N2.dim() == 1, "N2 must be 1-D");
-    TORCH_CHECK(alpha_E.dim() == 1, "alpha_E must be 1-D");
-    TORCH_CHECK(alpha_desc.dim() == 3, "alpha_desc must be 3-D");
-    TORCH_CHECK(norms_t.dim() == 1, "norms_t must be 1-D");
-    TORCH_CHECK(S_adF.dim() == 1, "S_adF must be 1-D");
-    TORCH_CHECK(alpha_E_t.dim() == 1, "alpha_E_t must be 1-D");
-    TORCH_CHECK(combined_t.dim() == 2, "combined_t must be 2-D");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(X1.dim() == 3, "X1 must be 3-D");
+    TORCH_CHECK_VALUE(dX1.dim() == 4, "dX1 must be 4-D");
+    TORCH_CHECK_VALUE(Z1.dim() == 2, "Z1 must be 2-D");
+    TORCH_CHECK_VALUE(N1.dim() == 1, "N1 must be 1-D");
+    TORCH_CHECK_VALUE(X2.dim() == 3, "X2 must be 3-D");
+    TORCH_CHECK_VALUE(Z2.dim() == 2, "Z2 must be 2-D");
+    TORCH_CHECK_VALUE(N2.dim() == 1, "N2 must be 1-D");
+    TORCH_CHECK_VALUE(alpha_E.dim() == 1, "alpha_E must be 1-D");
+    TORCH_CHECK_VALUE(alpha_desc.dim() == 3, "alpha_desc must be 3-D");
+    TORCH_CHECK_VALUE(norms_t.dim() == 1, "norms_t must be 1-D");
+    TORCH_CHECK_VALUE(S_adF.dim() == 1, "S_adF must be 1-D");
+    TORCH_CHECK_VALUE(alpha_E_t.dim() == 1, "alpha_E_t must be 1-D");
+    TORCH_CHECK_VALUE(combined_t.dim() == 2, "combined_t must be 2-D");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     int n1 = (int)X1.size(0);
     int max_atoms1 = (int)X1.size(1);
@@ -530,7 +530,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec_cached_local
     int n2 = (int)X2.size(0);
     int max_atoms2 = (int)X2.size(1);
 
-    TORCH_CHECK(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
+    TORCH_CHECK_VALUE(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
 
     // Compute naq1 = 3 * sum(N1)
     auto N_q_cpu = N1.cpu();
@@ -598,19 +598,19 @@ void kernel_gaussian_full_matvec_cached_graph_local(
     check_cuda_float32(E_pred, "E_pred");
     check_cuda_float32(F_pred, "F_pred");
 
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     int n1 = (int)X1.size(0);
     int max_atoms1 = (int)X1.size(1);
     int rep_size = (int)X1.size(2);
     int n2 = (int)X2.size(0);
     int max_atoms2 = (int)X2.size(1);
-    TORCH_CHECK(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
-    TORCH_CHECK(E_pred.dim() == 1 && E_pred.size(0) == n1, "E_pred has wrong shape");
+    TORCH_CHECK_VALUE(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
+    TORCH_CHECK_VALUE(E_pred.dim() == 1 && E_pred.size(0) == n1, "E_pred has wrong shape");
 
     int naq1 = (int)F_pred.size(0);
-    TORCH_CHECK(F_pred.dim() == 1 && F_pred.size(0) == naq1, "F_pred has wrong shape");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(F_pred.dim() == 1 && F_pred.size(0) == naq1, "F_pred has wrong shape");
+    TORCH_CHECK_VALUE(
         (int)query_indices_by_group.size() == (int)query_counts_by_group.size(),
         "query_indices_by_group and query_counts_by_group must match"
     );
@@ -621,7 +621,7 @@ void kernel_gaussian_full_matvec_cached_graph_local(
     for (size_t i = 0; i < query_indices_by_group.size(); i++) {
         const torch::Tensor &idx = query_indices_by_group[i];
         check_cuda_int32(idx, "query_indices_by_group[i]");
-        TORCH_CHECK(idx.dim() == 1, "query_indices_by_group[i] must be 1-D");
+        TORCH_CHECK_VALUE(idx.dim() == 1, "query_indices_by_group[i] must be 1-D");
         query_index_ptrs.push_back(idx.data_ptr<int>());
     }
 
@@ -679,20 +679,20 @@ void kernel_gaussian_full_matvec_cached_graph_with_offsets_local(
     check_cuda_float32(E_pred, "E_pred");
     check_cuda_float32(F_pred, "F_pred");
 
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     int n1 = (int)X1.size(0);
     int max_atoms1 = (int)X1.size(1);
     int rep_size = (int)X1.size(2);
     int n2 = (int)X2.size(0);
     int max_atoms2 = (int)X2.size(1);
-    TORCH_CHECK(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
-    TORCH_CHECK(offs_q.dim() == 1 && offs_q.size(0) == n1, "offs_q has wrong shape");
-    TORCH_CHECK(E_pred.dim() == 1 && E_pred.size(0) == n1, "E_pred has wrong shape");
+    TORCH_CHECK_VALUE(X2.size(2) == rep_size, "rep_size must match between X1 and X2");
+    TORCH_CHECK_VALUE(offs_q.dim() == 1 && offs_q.size(0) == n1, "offs_q has wrong shape");
+    TORCH_CHECK_VALUE(E_pred.dim() == 1 && E_pred.size(0) == n1, "E_pred has wrong shape");
 
     int naq1 = (int)F_pred.size(0);
-    TORCH_CHECK(F_pred.dim() == 1 && F_pred.size(0) == naq1, "F_pred has wrong shape");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(F_pred.dim() == 1 && F_pred.size(0) == naq1, "F_pred has wrong shape");
+    TORCH_CHECK_VALUE(
         (int)query_indices_by_group.size() == (int)query_counts_by_group.size(),
         "query_indices_by_group and query_counts_by_group must match"
     );
@@ -703,7 +703,7 @@ void kernel_gaussian_full_matvec_cached_graph_with_offsets_local(
     for (size_t i = 0; i < query_indices_by_group.size(); i++) {
         const torch::Tensor &idx = query_indices_by_group[i];
         check_cuda_int32(idx, "query_indices_by_group[i]");
-        TORCH_CHECK(idx.dim() == 1, "query_indices_by_group[i] must be 1-D");
+        TORCH_CHECK_VALUE(idx.dim() == 1, "query_indices_by_group[i] must be 1-D");
         query_index_ptrs.push_back(idx.data_ptr<int>());
     }
 

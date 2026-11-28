@@ -11,19 +11,19 @@ namespace py = pybind11;
 namespace {
 
 void check_cuda_int32(const torch::Tensor &t, const char *name) {
-    TORCH_CHECK(t.is_cuda(), name, " must be a CUDA tensor");
-    TORCH_CHECK(t.scalar_type() == torch::kInt32, name, " must be int32");
-    TORCH_CHECK(t.is_contiguous(), name, " must be contiguous");
+    TORCH_CHECK_VALUE(t.is_cuda(), name, " must be a CUDA tensor");
+    TORCH_CHECK_VALUE(t.scalar_type() == torch::kInt32, name, " must be int32");
+    TORCH_CHECK_VALUE(t.is_contiguous(), name, " must be contiguous");
 }
 
 void check_cuda_floating(const torch::Tensor &t, const char *name) {
-    TORCH_CHECK(t.is_cuda(), name, " must be a CUDA tensor");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(t.is_cuda(), name, " must be a CUDA tensor");
+    TORCH_CHECK_VALUE(
         t.scalar_type() == torch::kFloat32 || t.scalar_type() == torch::kFloat64,
         name,
         " must be float32 or float64"
     );
-    TORCH_CHECK(t.is_contiguous(), name, " must be contiguous");
+    TORCH_CHECK_VALUE(t.is_contiguous(), name, " must be contiguous");
 }
 
 torch::Tensor kernel_gaussian(
@@ -40,29 +40,29 @@ torch::Tensor kernel_gaussian(
     check_cuda_int32(nn1, "NN1");
     check_cuda_int32(nn2, "NN2");
 
-    TORCH_CHECK(x1.scalar_type() == x2.scalar_type(), "X1 and X2 dtype must match");
-    TORCH_CHECK(x1.dim() == 4, "X1 must be 4-D");
-    TORCH_CHECK(x2.dim() == 4, "X2 must be 4-D");
-    TORCH_CHECK(x1.size(2) == 5, "X1.size(2) must equal 5");
-    TORCH_CHECK(x2.size(2) == 5, "X2.size(2) must equal 5");
-    TORCH_CHECK(n1.dim() == 1, "N1 must be 1-D");
-    TORCH_CHECK(n2.dim() == 1, "N2 must be 1-D");
-    TORCH_CHECK(nn1.dim() == 2, "NN1 must be 2-D");
-    TORCH_CHECK(nn2.dim() == 2, "NN2 must be 2-D");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
-    TORCH_CHECK(cut_distance > 0.0, "cut_distance must be positive");
+    TORCH_CHECK_VALUE(x1.scalar_type() == x2.scalar_type(), "X1 and X2 dtype must match");
+    TORCH_CHECK_VALUE(x1.dim() == 4, "X1 must be 4-D");
+    TORCH_CHECK_VALUE(x2.dim() == 4, "X2 must be 4-D");
+    TORCH_CHECK_VALUE(x1.size(2) == 5, "X1.size(2) must equal 5");
+    TORCH_CHECK_VALUE(x2.size(2) == 5, "X2.size(2) must equal 5");
+    TORCH_CHECK_VALUE(n1.dim() == 1, "N1 must be 1-D");
+    TORCH_CHECK_VALUE(n2.dim() == 1, "N2 must be 1-D");
+    TORCH_CHECK_VALUE(nn1.dim() == 2, "NN1 must be 2-D");
+    TORCH_CHECK_VALUE(nn2.dim() == 2, "NN2 must be 2-D");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(cut_distance > 0.0, "cut_distance must be positive");
 
     const int nm1 = static_cast<int>(x1.size(0));
     const int max_size1 = static_cast<int>(x1.size(1));
     const int nm2 = static_cast<int>(x2.size(0));
     const int max_size2 = static_cast<int>(x2.size(1));
 
-    TORCH_CHECK(x1.size(3) == max_size1, "X1 shape must be (nm1, max_size1, 5, max_size1)");
-    TORCH_CHECK(x2.size(3) == max_size2, "X2 shape must be (nm2, max_size2, 5, max_size2)");
-    TORCH_CHECK(n1.size(0) == nm1, "N1.size(0) must equal X1.size(0)");
-    TORCH_CHECK(n2.size(0) == nm2, "N2.size(0) must equal X2.size(0)");
-    TORCH_CHECK(nn1.size(0) == nm1 && nn1.size(1) == max_size1, "NN1 shape mismatch");
-    TORCH_CHECK(nn2.size(0) == nm2 && nn2.size(1) == max_size2, "NN2 shape mismatch");
+    TORCH_CHECK_VALUE(x1.size(3) == max_size1, "X1 shape must be (nm1, max_size1, 5, max_size1)");
+    TORCH_CHECK_VALUE(x2.size(3) == max_size2, "X2 shape must be (nm2, max_size2, 5, max_size2)");
+    TORCH_CHECK_VALUE(n1.size(0) == nm1, "N1.size(0) must equal X1.size(0)");
+    TORCH_CHECK_VALUE(n2.size(0) == nm2, "N2.size(0) must equal X2.size(0)");
+    TORCH_CHECK_VALUE(nn1.size(0) == nm1 && nn1.size(1) == max_size1, "NN1 shape mismatch");
+    TORCH_CHECK_VALUE(nn2.size(0) == nm2 && nn2.size(1) == max_size2, "NN2 shape mismatch");
 
     auto K = torch::empty({nm1, nm2}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
@@ -141,32 +141,32 @@ torch::Tensor kernel_gaussian_matvec(
     check_cuda_int32(nn1, "NN1");
     check_cuda_int32(nn2, "NN2");
 
-    TORCH_CHECK(x1.scalar_type() == x2.scalar_type(), "X1 and X2 dtype must match");
-    TORCH_CHECK(x1.scalar_type() == alpha.scalar_type(), "alpha dtype must match X1");
-    TORCH_CHECK(x1.dim() == 4, "X1 must be 4-D");
-    TORCH_CHECK(x2.dim() == 4, "X2 must be 4-D");
-    TORCH_CHECK(x1.size(2) == 5, "X1.size(2) must equal 5");
-    TORCH_CHECK(x2.size(2) == 5, "X2.size(2) must equal 5");
-    TORCH_CHECK(n1.dim() == 1, "N1 must be 1-D");
-    TORCH_CHECK(n2.dim() == 1, "N2 must be 1-D");
-    TORCH_CHECK(nn1.dim() == 2, "NN1 must be 2-D");
-    TORCH_CHECK(nn2.dim() == 2, "NN2 must be 2-D");
-    TORCH_CHECK(alpha.dim() == 1, "alpha must be 1-D");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
-    TORCH_CHECK(cut_distance > 0.0, "cut_distance must be positive");
+    TORCH_CHECK_VALUE(x1.scalar_type() == x2.scalar_type(), "X1 and X2 dtype must match");
+    TORCH_CHECK_VALUE(x1.scalar_type() == alpha.scalar_type(), "alpha dtype must match X1");
+    TORCH_CHECK_VALUE(x1.dim() == 4, "X1 must be 4-D");
+    TORCH_CHECK_VALUE(x2.dim() == 4, "X2 must be 4-D");
+    TORCH_CHECK_VALUE(x1.size(2) == 5, "X1.size(2) must equal 5");
+    TORCH_CHECK_VALUE(x2.size(2) == 5, "X2.size(2) must equal 5");
+    TORCH_CHECK_VALUE(n1.dim() == 1, "N1 must be 1-D");
+    TORCH_CHECK_VALUE(n2.dim() == 1, "N2 must be 1-D");
+    TORCH_CHECK_VALUE(nn1.dim() == 2, "NN1 must be 2-D");
+    TORCH_CHECK_VALUE(nn2.dim() == 2, "NN2 must be 2-D");
+    TORCH_CHECK_VALUE(alpha.dim() == 1, "alpha must be 1-D");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(cut_distance > 0.0, "cut_distance must be positive");
 
     const int nm1 = static_cast<int>(x1.size(0));
     const int max_size1 = static_cast<int>(x1.size(1));
     const int nm2 = static_cast<int>(x2.size(0));
     const int max_size2 = static_cast<int>(x2.size(1));
 
-    TORCH_CHECK(x1.size(3) == max_size1, "X1 shape must be (nm1, max_size1, 5, max_size1)");
-    TORCH_CHECK(x2.size(3) == max_size2, "X2 shape must be (nm2, max_size2, 5, max_size2)");
-    TORCH_CHECK(n1.size(0) == nm1, "N1.size(0) must equal X1.size(0)");
-    TORCH_CHECK(n2.size(0) == nm2, "N2.size(0) must equal X2.size(0)");
-    TORCH_CHECK(nn1.size(0) == nm1 && nn1.size(1) == max_size1, "NN1 shape mismatch");
-    TORCH_CHECK(nn2.size(0) == nm2 && nn2.size(1) == max_size2, "NN2 shape mismatch");
-    TORCH_CHECK(alpha.size(0) == nm2, "alpha.size(0) must equal X2.size(0)");
+    TORCH_CHECK_VALUE(x1.size(3) == max_size1, "X1 shape must be (nm1, max_size1, 5, max_size1)");
+    TORCH_CHECK_VALUE(x2.size(3) == max_size2, "X2 shape must be (nm2, max_size2, 5, max_size2)");
+    TORCH_CHECK_VALUE(n1.size(0) == nm1, "N1.size(0) must equal X1.size(0)");
+    TORCH_CHECK_VALUE(n2.size(0) == nm2, "N2.size(0) must equal X2.size(0)");
+    TORCH_CHECK_VALUE(nn1.size(0) == nm1 && nn1.size(1) == max_size1, "NN1 shape mismatch");
+    TORCH_CHECK_VALUE(nn2.size(0) == nm2 && nn2.size(1) == max_size2, "NN2 shape mismatch");
+    TORCH_CHECK_VALUE(alpha.size(0) == nm2, "alpha.size(0) must equal X2.size(0)");
 
     auto E = torch::empty({nm1}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
@@ -242,19 +242,19 @@ torch::Tensor kernel_gaussian_symm(
     check_cuda_int32(n, "N");
     check_cuda_int32(nn, "NN");
 
-    TORCH_CHECK(x.dim() == 4, "X must be 4-D");
-    TORCH_CHECK(x.size(2) == 5, "X.size(2) must equal 5");
-    TORCH_CHECK(n.dim() == 1, "N must be 1-D");
-    TORCH_CHECK(nn.dim() == 2, "NN must be 2-D");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
-    TORCH_CHECK(cut_distance > 0.0, "cut_distance must be positive");
+    TORCH_CHECK_VALUE(x.dim() == 4, "X must be 4-D");
+    TORCH_CHECK_VALUE(x.size(2) == 5, "X.size(2) must equal 5");
+    TORCH_CHECK_VALUE(n.dim() == 1, "N must be 1-D");
+    TORCH_CHECK_VALUE(nn.dim() == 2, "NN must be 2-D");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(cut_distance > 0.0, "cut_distance must be positive");
 
     const int nm = static_cast<int>(x.size(0));
     const int max_size = static_cast<int>(x.size(1));
 
-    TORCH_CHECK(x.size(3) == max_size, "X shape must be (nm, max_size, 5, max_size)");
-    TORCH_CHECK(n.size(0) == nm, "N.size(0) must equal X.size(0)");
-    TORCH_CHECK(nn.size(0) == nm && nn.size(1) == max_size, "NN shape mismatch");
+    TORCH_CHECK_VALUE(x.size(3) == max_size, "X shape must be (nm, max_size, 5, max_size)");
+    TORCH_CHECK_VALUE(n.size(0) == nm, "N.size(0) must equal X.size(0)");
+    TORCH_CHECK_VALUE(nn.size(0) == nm && nn.size(1) == max_size, "NN shape mismatch");
 
     auto K = torch::empty({nm, nm}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
@@ -318,20 +318,20 @@ torch::Tensor kernel_gaussian_symm_rfp(
     check_cuda_int32(n, "N");
     check_cuda_int32(nn, "NN");
 
-    TORCH_CHECK(x.dim() == 4, "X must be 4-D");
-    TORCH_CHECK(x.size(2) == 5, "X.size(2) must equal 5");
-    TORCH_CHECK(n.dim() == 1, "N must be 1-D");
-    TORCH_CHECK(nn.dim() == 2, "NN must be 2-D");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
-    TORCH_CHECK(cut_distance > 0.0, "cut_distance must be positive");
+    TORCH_CHECK_VALUE(x.dim() == 4, "X must be 4-D");
+    TORCH_CHECK_VALUE(x.size(2) == 5, "X.size(2) must equal 5");
+    TORCH_CHECK_VALUE(n.dim() == 1, "N must be 1-D");
+    TORCH_CHECK_VALUE(nn.dim() == 2, "NN must be 2-D");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(cut_distance > 0.0, "cut_distance must be positive");
 
     const int nm = static_cast<int>(x.size(0));
     const int max_size = static_cast<int>(x.size(1));
     const long long n_rfp = static_cast<long long>(nm) * (nm + 1) / 2;
 
-    TORCH_CHECK(x.size(3) == max_size, "X shape must be (nm, max_size, 5, max_size)");
-    TORCH_CHECK(n.size(0) == nm, "N.size(0) must equal X.size(0)");
-    TORCH_CHECK(nn.size(0) == nm && nn.size(1) == max_size, "NN shape mismatch");
+    TORCH_CHECK_VALUE(x.size(3) == max_size, "X shape must be (nm, max_size, 5, max_size)");
+    TORCH_CHECK_VALUE(n.size(0) == nm, "N.size(0) must equal X.size(0)");
+    TORCH_CHECK_VALUE(nn.size(0) == nm && nn.size(1) == max_size, "NN shape mismatch");
 
     auto K_rfp = torch::empty({n_rfp}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
@@ -401,49 +401,52 @@ torch::Tensor kernel_gaussian_jacobian(
     check_cuda_int32(nn2, "NN2");
     check_cuda_int32(z1, "Z1");
 
-    TORCH_CHECK(x1.scalar_type() == x2.scalar_type(), "X1 and X2 dtype must match");
-    TORCH_CHECK(x1.scalar_type() == coords1.scalar_type(), "X1 and coords1 dtype must match");
-    TORCH_CHECK(x1.dim() == 4, "X1 must be 4-D");
-    TORCH_CHECK(x2.dim() == 4, "X2 must be 4-D");
-    TORCH_CHECK(x1.size(2) == 5, "X1.size(2) must equal 5");
-    TORCH_CHECK(x2.size(2) == 5, "X2.size(2) must equal 5");
-    TORCH_CHECK(n1.dim() == 1, "N1 must be 1-D");
-    TORCH_CHECK(n2.dim() == 1, "N2 must be 1-D");
-    TORCH_CHECK(nn1.dim() == 2, "NN1 must be 2-D");
-    TORCH_CHECK(nn2.dim() == 2, "NN2 must be 2-D");
-    TORCH_CHECK(coords1.dim() == 3, "coords1 must be 3-D");
-    TORCH_CHECK(z1.dim() == 2, "Z1 must be 2-D");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
-    TORCH_CHECK(cut_distance > 0.0, "cut_distance must be positive");
+    TORCH_CHECK_VALUE(x1.scalar_type() == x2.scalar_type(), "X1 and X2 dtype must match");
+    TORCH_CHECK_VALUE(x1.scalar_type() == coords1.scalar_type(), "X1 and coords1 dtype must match");
+    TORCH_CHECK_VALUE(x1.dim() == 4, "X1 must be 4-D");
+    TORCH_CHECK_VALUE(x2.dim() == 4, "X2 must be 4-D");
+    TORCH_CHECK_VALUE(x1.size(2) == 5, "X1.size(2) must equal 5");
+    TORCH_CHECK_VALUE(x2.size(2) == 5, "X2.size(2) must equal 5");
+    TORCH_CHECK_VALUE(n1.dim() == 1, "N1 must be 1-D");
+    TORCH_CHECK_VALUE(n2.dim() == 1, "N2 must be 1-D");
+    TORCH_CHECK_VALUE(nn1.dim() == 2, "NN1 must be 2-D");
+    TORCH_CHECK_VALUE(nn2.dim() == 2, "NN2 must be 2-D");
+    TORCH_CHECK_VALUE(coords1.dim() == 3, "coords1 must be 3-D");
+    TORCH_CHECK_VALUE(z1.dim() == 2, "Z1 must be 2-D");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(cut_distance > 0.0, "cut_distance must be positive");
 
     const int nm1 = static_cast<int>(x1.size(0));
     const int max_size1 = static_cast<int>(x1.size(1));
     const int nm2 = static_cast<int>(x2.size(0));
     const int max_size2 = static_cast<int>(x2.size(1));
 
-    TORCH_CHECK(x1.size(3) == max_size1, "X1 shape must be (nm1, max_size1, 5, max_size1)");
-    TORCH_CHECK(x2.size(3) == max_size2, "X2 shape must be (nm2, max_size2, 5, max_size2)");
-    TORCH_CHECK(n1.size(0) == nm1, "N1.size(0) must equal X1.size(0)");
-    TORCH_CHECK(n2.size(0) == nm2, "N2.size(0) must equal X2.size(0)");
-    TORCH_CHECK(nn1.size(0) == nm1 && nn1.size(1) == max_size1, "NN1 shape mismatch");
-    TORCH_CHECK(nn2.size(0) == nm2 && nn2.size(1) == max_size2, "NN2 shape mismatch");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(x1.size(3) == max_size1, "X1 shape must be (nm1, max_size1, 5, max_size1)");
+    TORCH_CHECK_VALUE(x2.size(3) == max_size2, "X2 shape must be (nm2, max_size2, 5, max_size2)");
+    TORCH_CHECK_VALUE(n1.size(0) == nm1, "N1.size(0) must equal X1.size(0)");
+    TORCH_CHECK_VALUE(n2.size(0) == nm2, "N2.size(0) must equal X2.size(0)");
+    TORCH_CHECK_VALUE(nn1.size(0) == nm1 && nn1.size(1) == max_size1, "NN1 shape mismatch");
+    TORCH_CHECK_VALUE(nn2.size(0) == nm2 && nn2.size(1) == max_size2, "NN2 shape mismatch");
+    TORCH_CHECK_VALUE(
         coords1.size(0) == nm1 && coords1.size(1) == max_size1 && coords1.size(2) == 3,
         "coords1 shape must be (nm1, max_size1, 3)"
     );
-    TORCH_CHECK(z1.size(0) == nm1 && z1.size(1) == max_size1, "Z1 shape must be (nm1, max_size1)");
+    TORCH_CHECK_VALUE(
+        z1.size(0) == nm1 && z1.size(1) == max_size1,
+        "Z1 shape must be (nm1, max_size1)"
+    );
 
     const auto n1_host = n1.to(torch::kCPU);
     const int *n1_ptr = n1_host.data_ptr<int>();
     long long d_a_rows = 0;
     for (int a = 0; a < nm1; ++a) {
-        TORCH_CHECK(
+        TORCH_CHECK_VALUE(
             n1_ptr[a] >= 0 && n1_ptr[a] <= max_size1,
             "N1 entries must be in [0, max_size1]"
         );
         d_a_rows += 3LL * n1_ptr[a];
     }
-    TORCH_CHECK(d_a_rows > 0, "kernel_jacobian: query set has no atoms");
+    TORCH_CHECK_VALUE(d_a_rows > 0, "kernel_jacobian: query set has no atoms");
 
     auto J = torch::empty({d_a_rows, nm2}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
@@ -529,49 +532,52 @@ torch::Tensor kernel_gaussian_jacobian_t(
     check_cuda_int32(nn2, "NN2");
     check_cuda_int32(z1, "Z1");
 
-    TORCH_CHECK(x1.scalar_type() == x2.scalar_type(), "X1 and X2 dtype must match");
-    TORCH_CHECK(x1.scalar_type() == coords1.scalar_type(), "X1 and coords1 dtype must match");
-    TORCH_CHECK(x1.dim() == 4, "X1 must be 4-D");
-    TORCH_CHECK(x2.dim() == 4, "X2 must be 4-D");
-    TORCH_CHECK(x1.size(2) == 5, "X1.size(2) must equal 5");
-    TORCH_CHECK(x2.size(2) == 5, "X2.size(2) must equal 5");
-    TORCH_CHECK(n1.dim() == 1, "N1 must be 1-D");
-    TORCH_CHECK(n2.dim() == 1, "N2 must be 1-D");
-    TORCH_CHECK(nn1.dim() == 2, "NN1 must be 2-D");
-    TORCH_CHECK(nn2.dim() == 2, "NN2 must be 2-D");
-    TORCH_CHECK(coords1.dim() == 3, "coords1 must be 3-D");
-    TORCH_CHECK(z1.dim() == 2, "Z1 must be 2-D");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
-    TORCH_CHECK(cut_distance > 0.0, "cut_distance must be positive");
+    TORCH_CHECK_VALUE(x1.scalar_type() == x2.scalar_type(), "X1 and X2 dtype must match");
+    TORCH_CHECK_VALUE(x1.scalar_type() == coords1.scalar_type(), "X1 and coords1 dtype must match");
+    TORCH_CHECK_VALUE(x1.dim() == 4, "X1 must be 4-D");
+    TORCH_CHECK_VALUE(x2.dim() == 4, "X2 must be 4-D");
+    TORCH_CHECK_VALUE(x1.size(2) == 5, "X1.size(2) must equal 5");
+    TORCH_CHECK_VALUE(x2.size(2) == 5, "X2.size(2) must equal 5");
+    TORCH_CHECK_VALUE(n1.dim() == 1, "N1 must be 1-D");
+    TORCH_CHECK_VALUE(n2.dim() == 1, "N2 must be 1-D");
+    TORCH_CHECK_VALUE(nn1.dim() == 2, "NN1 must be 2-D");
+    TORCH_CHECK_VALUE(nn2.dim() == 2, "NN2 must be 2-D");
+    TORCH_CHECK_VALUE(coords1.dim() == 3, "coords1 must be 3-D");
+    TORCH_CHECK_VALUE(z1.dim() == 2, "Z1 must be 2-D");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(cut_distance > 0.0, "cut_distance must be positive");
 
     const int nm1 = static_cast<int>(x1.size(0));
     const int max_size1 = static_cast<int>(x1.size(1));
     const int nm2 = static_cast<int>(x2.size(0));
     const int max_size2 = static_cast<int>(x2.size(1));
 
-    TORCH_CHECK(x1.size(3) == max_size1, "X1 shape must be (nm1, max_size1, 5, max_size1)");
-    TORCH_CHECK(x2.size(3) == max_size2, "X2 shape must be (nm2, max_size2, 5, max_size2)");
-    TORCH_CHECK(n1.size(0) == nm1, "N1.size(0) must equal X1.size(0)");
-    TORCH_CHECK(n2.size(0) == nm2, "N2.size(0) must equal X2.size(0)");
-    TORCH_CHECK(nn1.size(0) == nm1 && nn1.size(1) == max_size1, "NN1 shape mismatch");
-    TORCH_CHECK(nn2.size(0) == nm2 && nn2.size(1) == max_size2, "NN2 shape mismatch");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(x1.size(3) == max_size1, "X1 shape must be (nm1, max_size1, 5, max_size1)");
+    TORCH_CHECK_VALUE(x2.size(3) == max_size2, "X2 shape must be (nm2, max_size2, 5, max_size2)");
+    TORCH_CHECK_VALUE(n1.size(0) == nm1, "N1.size(0) must equal X1.size(0)");
+    TORCH_CHECK_VALUE(n2.size(0) == nm2, "N2.size(0) must equal X2.size(0)");
+    TORCH_CHECK_VALUE(nn1.size(0) == nm1 && nn1.size(1) == max_size1, "NN1 shape mismatch");
+    TORCH_CHECK_VALUE(nn2.size(0) == nm2 && nn2.size(1) == max_size2, "NN2 shape mismatch");
+    TORCH_CHECK_VALUE(
         coords1.size(0) == nm1 && coords1.size(1) == max_size1 && coords1.size(2) == 3,
         "coords1 shape must be (nm1, max_size1, 3)"
     );
-    TORCH_CHECK(z1.size(0) == nm1 && z1.size(1) == max_size1, "Z1 shape must be (nm1, max_size1)");
+    TORCH_CHECK_VALUE(
+        z1.size(0) == nm1 && z1.size(1) == max_size1,
+        "Z1 shape must be (nm1, max_size1)"
+    );
 
     const auto n1_host = n1.to(torch::kCPU);
     const int *n1_ptr = n1_host.data_ptr<int>();
     long long d_a_rows = 0;
     for (int a = 0; a < nm1; ++a) {
-        TORCH_CHECK(
+        TORCH_CHECK_VALUE(
             n1_ptr[a] >= 0 && n1_ptr[a] <= max_size1,
             "N1 entries must be in [0, max_size1]"
         );
         d_a_rows += 3LL * n1_ptr[a];
     }
-    TORCH_CHECK(d_a_rows > 0, "kernel_jacobian_t: query set has no atoms");
+    TORCH_CHECK_VALUE(d_a_rows > 0, "kernel_jacobian_t: query set has no atoms");
 
     auto Jt = torch::empty({nm2, d_a_rows}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
@@ -659,51 +665,57 @@ torch::Tensor kernel_gaussian_hessian(
     check_cuda_int32(z1, "Z1");
     check_cuda_int32(z2, "Z2");
 
-    TORCH_CHECK(x1.scalar_type() == x2.scalar_type(), "X1 and X2 dtype must match");
-    TORCH_CHECK(x1.scalar_type() == coords1.scalar_type(), "X1 and coords1 dtype must match");
-    TORCH_CHECK(x1.scalar_type() == coords2.scalar_type(), "X1 and coords2 dtype must match");
-    TORCH_CHECK(x1.dim() == 4, "X1 must be 4-D");
-    TORCH_CHECK(x2.dim() == 4, "X2 must be 4-D");
-    TORCH_CHECK(x1.size(2) == 5, "X1.size(2) must equal 5");
-    TORCH_CHECK(x2.size(2) == 5, "X2.size(2) must equal 5");
-    TORCH_CHECK(n1.dim() == 1, "N1 must be 1-D");
-    TORCH_CHECK(n2.dim() == 1, "N2 must be 1-D");
-    TORCH_CHECK(nn1.dim() == 2, "NN1 must be 2-D");
-    TORCH_CHECK(nn2.dim() == 2, "NN2 must be 2-D");
-    TORCH_CHECK(coords1.dim() == 3, "coords1 must be 3-D");
-    TORCH_CHECK(coords2.dim() == 3, "coords2 must be 3-D");
-    TORCH_CHECK(z1.dim() == 2, "Z1 must be 2-D");
-    TORCH_CHECK(z2.dim() == 2, "Z2 must be 2-D");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
-    TORCH_CHECK(cut_distance > 0.0, "cut_distance must be positive");
+    TORCH_CHECK_VALUE(x1.scalar_type() == x2.scalar_type(), "X1 and X2 dtype must match");
+    TORCH_CHECK_VALUE(x1.scalar_type() == coords1.scalar_type(), "X1 and coords1 dtype must match");
+    TORCH_CHECK_VALUE(x1.scalar_type() == coords2.scalar_type(), "X1 and coords2 dtype must match");
+    TORCH_CHECK_VALUE(x1.dim() == 4, "X1 must be 4-D");
+    TORCH_CHECK_VALUE(x2.dim() == 4, "X2 must be 4-D");
+    TORCH_CHECK_VALUE(x1.size(2) == 5, "X1.size(2) must equal 5");
+    TORCH_CHECK_VALUE(x2.size(2) == 5, "X2.size(2) must equal 5");
+    TORCH_CHECK_VALUE(n1.dim() == 1, "N1 must be 1-D");
+    TORCH_CHECK_VALUE(n2.dim() == 1, "N2 must be 1-D");
+    TORCH_CHECK_VALUE(nn1.dim() == 2, "NN1 must be 2-D");
+    TORCH_CHECK_VALUE(nn2.dim() == 2, "NN2 must be 2-D");
+    TORCH_CHECK_VALUE(coords1.dim() == 3, "coords1 must be 3-D");
+    TORCH_CHECK_VALUE(coords2.dim() == 3, "coords2 must be 3-D");
+    TORCH_CHECK_VALUE(z1.dim() == 2, "Z1 must be 2-D");
+    TORCH_CHECK_VALUE(z2.dim() == 2, "Z2 must be 2-D");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(cut_distance > 0.0, "cut_distance must be positive");
 
     const int nm1 = static_cast<int>(x1.size(0));
     const int max_size1 = static_cast<int>(x1.size(1));
     const int nm2 = static_cast<int>(x2.size(0));
     const int max_size2 = static_cast<int>(x2.size(1));
 
-    TORCH_CHECK(x1.size(3) == max_size1, "X1 shape must be (nm1, max_size1, 5, max_size1)");
-    TORCH_CHECK(x2.size(3) == max_size2, "X2 shape must be (nm2, max_size2, 5, max_size2)");
-    TORCH_CHECK(n1.size(0) == nm1, "N1.size(0) must equal X1.size(0)");
-    TORCH_CHECK(n2.size(0) == nm2, "N2.size(0) must equal X2.size(0)");
-    TORCH_CHECK(nn1.size(0) == nm1 && nn1.size(1) == max_size1, "NN1 shape mismatch");
-    TORCH_CHECK(nn2.size(0) == nm2 && nn2.size(1) == max_size2, "NN2 shape mismatch");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(x1.size(3) == max_size1, "X1 shape must be (nm1, max_size1, 5, max_size1)");
+    TORCH_CHECK_VALUE(x2.size(3) == max_size2, "X2 shape must be (nm2, max_size2, 5, max_size2)");
+    TORCH_CHECK_VALUE(n1.size(0) == nm1, "N1.size(0) must equal X1.size(0)");
+    TORCH_CHECK_VALUE(n2.size(0) == nm2, "N2.size(0) must equal X2.size(0)");
+    TORCH_CHECK_VALUE(nn1.size(0) == nm1 && nn1.size(1) == max_size1, "NN1 shape mismatch");
+    TORCH_CHECK_VALUE(nn2.size(0) == nm2 && nn2.size(1) == max_size2, "NN2 shape mismatch");
+    TORCH_CHECK_VALUE(
         coords1.size(0) == nm1 && coords1.size(1) == max_size1 && coords1.size(2) == 3,
         "coords1 shape must be (nm1, max_size1, 3)"
     );
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(
         coords2.size(0) == nm2 && coords2.size(1) == max_size2 && coords2.size(2) == 3,
         "coords2 shape must be (nm2, max_size2, 3)"
     );
-    TORCH_CHECK(z1.size(0) == nm1 && z1.size(1) == max_size1, "Z1 shape must be (nm1, max_size1)");
-    TORCH_CHECK(z2.size(0) == nm2 && z2.size(1) == max_size2, "Z2 shape must be (nm2, max_size2)");
+    TORCH_CHECK_VALUE(
+        z1.size(0) == nm1 && z1.size(1) == max_size1,
+        "Z1 shape must be (nm1, max_size1)"
+    );
+    TORCH_CHECK_VALUE(
+        z2.size(0) == nm2 && z2.size(1) == max_size2,
+        "Z2 shape must be (nm2, max_size2)"
+    );
 
     const auto n1_host = n1.to(torch::kCPU);
     const int *n1_ptr = n1_host.data_ptr<int>();
     long long d_a_rows = 0;
     for (int a = 0; a < nm1; ++a) {
-        TORCH_CHECK(
+        TORCH_CHECK_VALUE(
             n1_ptr[a] >= 0 && n1_ptr[a] <= max_size1,
             "N1 entries must be in [0, max_size1]"
         );
@@ -713,13 +725,13 @@ torch::Tensor kernel_gaussian_hessian(
     const int *n2_ptr = n2_host.data_ptr<int>();
     long long d_b_cols = 0;
     for (int b = 0; b < nm2; ++b) {
-        TORCH_CHECK(
+        TORCH_CHECK_VALUE(
             n2_ptr[b] >= 0 && n2_ptr[b] <= max_size2,
             "N2 entries must be in [0, max_size2]"
         );
         d_b_cols += 3LL * n2_ptr[b];
     }
-    TORCH_CHECK(d_a_rows > 0 && d_b_cols > 0, "kernel_hessian: empty molecule set");
+    TORCH_CHECK_VALUE(d_a_rows > 0 && d_b_cols > 0, "kernel_hessian: empty molecule set");
 
     auto H = torch::empty({d_a_rows, d_b_cols}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
@@ -813,35 +825,38 @@ torch::Tensor kernel_gaussian_full(
     check_cuda_int32(z1, "Z1");
     check_cuda_int32(z2, "Z2");
 
-    TORCH_CHECK(x1.scalar_type() == x2.scalar_type(), "X1 and X2 dtype must match");
-    TORCH_CHECK(x1.scalar_type() == coords1.scalar_type(), "X1 and coords1 dtype must match");
-    TORCH_CHECK(x1.scalar_type() == coords2.scalar_type(), "X1 and coords2 dtype must match");
-    TORCH_CHECK(x1.dim() == 4 && x2.dim() == 4, "X1/x2 must be 4-D");
-    TORCH_CHECK(x1.size(2) == 5 && x2.size(2) == 5, "X channel dim must be 5");
-    TORCH_CHECK(n1.dim() == 1 && n2.dim() == 1, "N must be 1-D");
-    TORCH_CHECK(nn1.dim() == 2 && nn2.dim() == 2, "NN must be 2-D");
-    TORCH_CHECK(coords1.dim() == 3 && coords2.dim() == 3, "coords must be 3-D");
-    TORCH_CHECK(z1.dim() == 2 && z2.dim() == 2, "Z must be 2-D");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(x1.scalar_type() == x2.scalar_type(), "X1 and X2 dtype must match");
+    TORCH_CHECK_VALUE(x1.scalar_type() == coords1.scalar_type(), "X1 and coords1 dtype must match");
+    TORCH_CHECK_VALUE(x1.scalar_type() == coords2.scalar_type(), "X1 and coords2 dtype must match");
+    TORCH_CHECK_VALUE(x1.dim() == 4 && x2.dim() == 4, "X1/x2 must be 4-D");
+    TORCH_CHECK_VALUE(x1.size(2) == 5 && x2.size(2) == 5, "X channel dim must be 5");
+    TORCH_CHECK_VALUE(n1.dim() == 1 && n2.dim() == 1, "N must be 1-D");
+    TORCH_CHECK_VALUE(nn1.dim() == 2 && nn2.dim() == 2, "NN must be 2-D");
+    TORCH_CHECK_VALUE(coords1.dim() == 3 && coords2.dim() == 3, "coords must be 3-D");
+    TORCH_CHECK_VALUE(z1.dim() == 2 && z2.dim() == 2, "Z must be 2-D");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     const int nm1 = static_cast<int>(x1.size(0));
     const int max_size1 = static_cast<int>(x1.size(1));
     const int nm2 = static_cast<int>(x2.size(0));
     const int max_size2 = static_cast<int>(x2.size(1));
-    TORCH_CHECK(x1.size(3) == max_size1 && x2.size(3) == max_size2, "X trailing size mismatch");
-    TORCH_CHECK(n1.size(0) == nm1 && n2.size(0) == nm2, "N size mismatch");
-    TORCH_CHECK(nn1.size(0) == nm1 && nn1.size(1) == max_size1, "NN1 shape mismatch");
-    TORCH_CHECK(nn2.size(0) == nm2 && nn2.size(1) == max_size2, "NN2 shape mismatch");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(
+        x1.size(3) == max_size1 && x2.size(3) == max_size2,
+        "X trailing size mismatch"
+    );
+    TORCH_CHECK_VALUE(n1.size(0) == nm1 && n2.size(0) == nm2, "N size mismatch");
+    TORCH_CHECK_VALUE(nn1.size(0) == nm1 && nn1.size(1) == max_size1, "NN1 shape mismatch");
+    TORCH_CHECK_VALUE(nn2.size(0) == nm2 && nn2.size(1) == max_size2, "NN2 shape mismatch");
+    TORCH_CHECK_VALUE(
         coords1.size(0) == nm1 && coords1.size(1) == max_size1 && coords1.size(2) == 3,
         "coords1 shape mismatch"
     );
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(
         coords2.size(0) == nm2 && coords2.size(1) == max_size2 && coords2.size(2) == 3,
         "coords2 shape mismatch"
     );
-    TORCH_CHECK(z1.size(0) == nm1 && z1.size(1) == max_size1, "Z1 shape mismatch");
-    TORCH_CHECK(z2.size(0) == nm2 && z2.size(1) == max_size2, "Z2 shape mismatch");
+    TORCH_CHECK_VALUE(z1.size(0) == nm1 && z1.size(1) == max_size1, "Z1 shape mismatch");
+    TORCH_CHECK_VALUE(z2.size(0) == nm2 && z2.size(1) == max_size2, "Z2 shape mismatch");
 
     const auto n1_host = n1.to(torch::kCPU);
     const auto n2_host = n2.to(torch::kCPU);
@@ -855,7 +870,7 @@ torch::Tensor kernel_gaussian_full(
     for (int b = 0; b < nm2; ++b) {
         d_b_cols += 3LL * n2_ptr[b];
     }
-    TORCH_CHECK(d_a_rows > 0 && d_b_cols > 0, "kernel_full: empty molecule set");
+    TORCH_CHECK_VALUE(d_a_rows > 0 && d_b_cols > 0, "kernel_full: empty molecule set");
 
     auto K = torch::empty({nm1 + d_a_rows, nm2 + d_b_cols}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
@@ -935,7 +950,10 @@ static long long fchl18_sum_d(torch::Tensor n, int nm, int max_size) {
     const int *n_ptr = n_host.data_ptr<int>();
     long long D = 0;
     for (int a = 0; a < nm; ++a) {
-        TORCH_CHECK(n_ptr[a] >= 0 && n_ptr[a] <= max_size, "N entries must be in [0, max_size]");
+        TORCH_CHECK_VALUE(
+            n_ptr[a] >= 0 && n_ptr[a] <= max_size,
+            "N entries must be in [0, max_size]"
+        );
         D += 3LL * n_ptr[a];
     }
     return D;
@@ -956,9 +974,12 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
     const int max_size2 = static_cast<int>(x2.size(1));
     const long long d_a_rows = fchl18_sum_d(n1, nm1, max_size1);
     const long long d_b_cols = fchl18_sum_d(n2, nm2, max_size2);
-    TORCH_CHECK(d_a_rows > 0 && d_b_cols > 0, "kernel_full_matvec: empty molecule set");
-    TORCH_CHECK(alpha_E.dim() == 1 && alpha_E.size(0) == nm2, "alpha_E must have shape (N_B,)");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(d_a_rows > 0 && d_b_cols > 0, "kernel_full_matvec: empty molecule set");
+    TORCH_CHECK_VALUE(
+        alpha_E.dim() == 1 && alpha_E.size(0) == nm2,
+        "alpha_E must have shape (N_B,)"
+    );
+    TORCH_CHECK_VALUE(
         alpha_F.dim() == 1 && alpha_F.size(0) == d_b_cols,
         "alpha_F must have shape (D_B,)"
     );
@@ -1270,8 +1291,8 @@ torch::Tensor kernel_gaussian_hessian_matvec(
     const int max_size2 = static_cast<int>(x2.size(1));
     const long long d_a_rows = fchl18_sum_d(n1, nm1, max_size1);
     const long long d_b_cols = fchl18_sum_d(n2, nm2, max_size2);
-    TORCH_CHECK(d_a_rows > 0 && d_b_cols > 0, "kernel_hessian_matvec: empty molecule set");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(d_a_rows > 0 && d_b_cols > 0, "kernel_hessian_matvec: empty molecule set");
+    TORCH_CHECK_VALUE(
         alpha_F.dim() == 1 && alpha_F.size(0) == d_b_cols,
         "alpha_F must have shape (D_B,)"
     );
@@ -1365,8 +1386,8 @@ torch::Tensor kernel_gaussian_jacobian_t_matvec(
     const int max_train = static_cast<int>(x_train.size(1));
     const int max_test = static_cast<int>(x_test.size(1));
     const long long d_train = fchl18_sum_d(n_train, nm_train, max_train);
-    TORCH_CHECK(d_train > 0, "kernel_jacobian_t_matvec: empty molecule set");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(d_train > 0, "kernel_jacobian_t_matvec: empty molecule set");
+    TORCH_CHECK_VALUE(
         alpha_F.dim() == 1 && alpha_F.size(0) == d_train,
         "alpha_F must have shape (D_train,)"
     );
@@ -1452,21 +1473,24 @@ torch::Tensor kernel_gaussian_full_symm(
     check_cuda_int32(n, "N");
     check_cuda_int32(nn, "NN");
     check_cuda_int32(z, "Z");
-    TORCH_CHECK(x.scalar_type() == coords.scalar_type(), "X and coords dtype must match");
-    TORCH_CHECK(x.dim() == 4 && x.size(2) == 5, "X must be (nm, max_size, 5, max_size)");
-    TORCH_CHECK(n.dim() == 1 && nn.dim() == 2 && coords.dim() == 3 && z.dim() == 2);
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(x.scalar_type() == coords.scalar_type(), "X and coords dtype must match");
+    TORCH_CHECK_VALUE(x.dim() == 4 && x.size(2) == 5, "X must be (nm, max_size, 5, max_size)");
+    TORCH_CHECK_VALUE(
+        n.dim() == 1 && nn.dim() == 2 && coords.dim() == 3 && z.dim() == 2,
+        "invalid input: expected n.dim() == 1 && nn.dim() == 2 && coords.dim() == 3 && z.dim() == 2"
+    );
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     const int nm = static_cast<int>(x.size(0));
     const int max_size = static_cast<int>(x.size(1));
-    TORCH_CHECK(x.size(3) == max_size, "X trailing size mismatch");
-    TORCH_CHECK(n.size(0) == nm, "N size mismatch");
-    TORCH_CHECK(nn.size(0) == nm && nn.size(1) == max_size, "NN shape mismatch");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(x.size(3) == max_size, "X trailing size mismatch");
+    TORCH_CHECK_VALUE(n.size(0) == nm, "N size mismatch");
+    TORCH_CHECK_VALUE(nn.size(0) == nm && nn.size(1) == max_size, "NN shape mismatch");
+    TORCH_CHECK_VALUE(
         coords.size(0) == nm && coords.size(1) == max_size && coords.size(2) == 3,
         "coords shape mismatch"
     );
-    TORCH_CHECK(z.size(0) == nm && z.size(1) == max_size, "Z shape mismatch");
+    TORCH_CHECK_VALUE(z.size(0) == nm && z.size(1) == max_size, "Z shape mismatch");
 
     const auto n_host = n.to(torch::kCPU);
     const int *n_ptr = n_host.data_ptr<int>();
@@ -1474,7 +1498,7 @@ torch::Tensor kernel_gaussian_full_symm(
     for (int a = 0; a < nm; ++a) {
         D += 3LL * n_ptr[a];
     }
-    TORCH_CHECK(D > 0, "kernel_full_symm: empty molecule set");
+    TORCH_CHECK_VALUE(D > 0, "kernel_full_symm: empty molecule set");
 
     auto K = torch::empty({nm + D, nm + D}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
@@ -1545,21 +1569,24 @@ torch::Tensor kernel_gaussian_full_symm_rfp(
     check_cuda_int32(n, "N");
     check_cuda_int32(nn, "NN");
     check_cuda_int32(z, "Z");
-    TORCH_CHECK(x.scalar_type() == coords.scalar_type(), "X and coords dtype must match");
-    TORCH_CHECK(x.dim() == 4 && x.size(2) == 5, "X must be (nm, max_size, 5, max_size)");
-    TORCH_CHECK(n.dim() == 1 && nn.dim() == 2 && coords.dim() == 3 && z.dim() == 2);
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(x.scalar_type() == coords.scalar_type(), "X and coords dtype must match");
+    TORCH_CHECK_VALUE(x.dim() == 4 && x.size(2) == 5, "X must be (nm, max_size, 5, max_size)");
+    TORCH_CHECK_VALUE(
+        n.dim() == 1 && nn.dim() == 2 && coords.dim() == 3 && z.dim() == 2,
+        "invalid input: expected n.dim() == 1 && nn.dim() == 2 && coords.dim() == 3 && z.dim() == 2"
+    );
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     const int nm = static_cast<int>(x.size(0));
     const int max_size = static_cast<int>(x.size(1));
-    TORCH_CHECK(x.size(3) == max_size, "X trailing size mismatch");
-    TORCH_CHECK(n.size(0) == nm, "N size mismatch");
-    TORCH_CHECK(nn.size(0) == nm && nn.size(1) == max_size, "NN shape mismatch");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(x.size(3) == max_size, "X trailing size mismatch");
+    TORCH_CHECK_VALUE(n.size(0) == nm, "N size mismatch");
+    TORCH_CHECK_VALUE(nn.size(0) == nm && nn.size(1) == max_size, "NN shape mismatch");
+    TORCH_CHECK_VALUE(
         coords.size(0) == nm && coords.size(1) == max_size && coords.size(2) == 3,
         "coords shape mismatch"
     );
-    TORCH_CHECK(z.size(0) == nm && z.size(1) == max_size, "Z shape mismatch");
+    TORCH_CHECK_VALUE(z.size(0) == nm && z.size(1) == max_size, "Z shape mismatch");
 
     const auto n_host = n.to(torch::kCPU);
     const int *n_ptr = n_host.data_ptr<int>();
@@ -1567,7 +1594,7 @@ torch::Tensor kernel_gaussian_full_symm_rfp(
     for (int a = 0; a < nm; ++a) {
         D += 3LL * n_ptr[a];
     }
-    TORCH_CHECK(D > 0, "kernel_full_symm_rfp: empty molecule set");
+    TORCH_CHECK_VALUE(D > 0, "kernel_full_symm_rfp: empty molecule set");
 
     const long long BIG = nm + D;
     const long long rfp_len = BIG * (BIG + 1) / 2;
@@ -1638,12 +1665,12 @@ torch::Tensor kernel_gaussian_gradient(
 ) {
     // Single-query convenience wrapper around jacobian with CPU gradient layout
     // G[alpha, mu, b] = dK[A,b]/dR_A[alpha, mu].
-    TORCH_CHECK(x1.dim() == 4 && x1.size(0) == 1, "kernel_gradient requires nm1 == 1");
+    TORCH_CHECK_VALUE(x1.dim() == 4 && x1.size(0) == 1, "kernel_gradient requires nm1 == 1");
     check_cuda_int32(n1, "N1");
     const auto n1_host = n1.to(torch::kCPU);
-    TORCH_CHECK(n1_host.numel() == 1, "N1 must have length 1");
+    TORCH_CHECK_VALUE(n1_host.numel() == 1, "N1 must have length 1");
     const int n_atoms = n1_host.data_ptr<int>()[0];
-    TORCH_CHECK(n_atoms > 0, "kernel_gradient: empty query molecule");
+    TORCH_CHECK_VALUE(n_atoms > 0, "kernel_gradient: empty query molecule");
 
     auto J = kernel_gaussian_jacobian(
         x1,
@@ -1685,21 +1712,24 @@ torch::Tensor kernel_gaussian_hessian_symm(
     check_cuda_int32(n, "N");
     check_cuda_int32(nn, "NN");
     check_cuda_int32(z, "Z");
-    TORCH_CHECK(x.scalar_type() == coords.scalar_type(), "X and coords dtype must match");
-    TORCH_CHECK(x.dim() == 4 && x.size(2) == 5, "X must be (nm, max_size, 5, max_size)");
-    TORCH_CHECK(n.dim() == 1 && nn.dim() == 2 && coords.dim() == 3 && z.dim() == 2);
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(x.scalar_type() == coords.scalar_type(), "X and coords dtype must match");
+    TORCH_CHECK_VALUE(x.dim() == 4 && x.size(2) == 5, "X must be (nm, max_size, 5, max_size)");
+    TORCH_CHECK_VALUE(
+        n.dim() == 1 && nn.dim() == 2 && coords.dim() == 3 && z.dim() == 2,
+        "invalid input: expected n.dim() == 1 && nn.dim() == 2 && coords.dim() == 3 && z.dim() == 2"
+    );
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     const int nm = static_cast<int>(x.size(0));
     const int max_size = static_cast<int>(x.size(1));
-    TORCH_CHECK(x.size(3) == max_size, "X trailing size mismatch");
-    TORCH_CHECK(n.size(0) == nm, "N size mismatch");
-    TORCH_CHECK(nn.size(0) == nm && nn.size(1) == max_size, "NN shape mismatch");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(x.size(3) == max_size, "X trailing size mismatch");
+    TORCH_CHECK_VALUE(n.size(0) == nm, "N size mismatch");
+    TORCH_CHECK_VALUE(nn.size(0) == nm && nn.size(1) == max_size, "NN shape mismatch");
+    TORCH_CHECK_VALUE(
         coords.size(0) == nm && coords.size(1) == max_size && coords.size(2) == 3,
         "coords shape mismatch"
     );
-    TORCH_CHECK(z.size(0) == nm && z.size(1) == max_size, "Z shape mismatch");
+    TORCH_CHECK_VALUE(z.size(0) == nm && z.size(1) == max_size, "Z shape mismatch");
 
     const auto n_host = n.to(torch::kCPU);
     const int *n_ptr = n_host.data_ptr<int>();
@@ -1707,7 +1737,7 @@ torch::Tensor kernel_gaussian_hessian_symm(
     for (int a = 0; a < nm; ++a) {
         D += 3LL * n_ptr[a];
     }
-    TORCH_CHECK(D > 0, "kernel_hessian_symm: empty molecule set");
+    TORCH_CHECK_VALUE(D > 0, "kernel_hessian_symm: empty molecule set");
 
     auto H = torch::empty({D, D}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
@@ -1778,21 +1808,24 @@ torch::Tensor kernel_gaussian_hessian_symm_rfp(
     check_cuda_int32(n, "N");
     check_cuda_int32(nn, "NN");
     check_cuda_int32(z, "Z");
-    TORCH_CHECK(x.scalar_type() == coords.scalar_type(), "X and coords dtype must match");
-    TORCH_CHECK(x.dim() == 4 && x.size(2) == 5, "X must be (nm, max_size, 5, max_size)");
-    TORCH_CHECK(n.dim() == 1 && nn.dim() == 2 && coords.dim() == 3 && z.dim() == 2);
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(x.scalar_type() == coords.scalar_type(), "X and coords dtype must match");
+    TORCH_CHECK_VALUE(x.dim() == 4 && x.size(2) == 5, "X must be (nm, max_size, 5, max_size)");
+    TORCH_CHECK_VALUE(
+        n.dim() == 1 && nn.dim() == 2 && coords.dim() == 3 && z.dim() == 2,
+        "invalid input: expected n.dim() == 1 && nn.dim() == 2 && coords.dim() == 3 && z.dim() == 2"
+    );
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     const int nm = static_cast<int>(x.size(0));
     const int max_size = static_cast<int>(x.size(1));
-    TORCH_CHECK(x.size(3) == max_size, "X trailing size mismatch");
-    TORCH_CHECK(n.size(0) == nm, "N size mismatch");
-    TORCH_CHECK(nn.size(0) == nm && nn.size(1) == max_size, "NN shape mismatch");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(x.size(3) == max_size, "X trailing size mismatch");
+    TORCH_CHECK_VALUE(n.size(0) == nm, "N size mismatch");
+    TORCH_CHECK_VALUE(nn.size(0) == nm && nn.size(1) == max_size, "NN shape mismatch");
+    TORCH_CHECK_VALUE(
         coords.size(0) == nm && coords.size(1) == max_size && coords.size(2) == 3,
         "coords shape mismatch"
     );
-    TORCH_CHECK(z.size(0) == nm && z.size(1) == max_size, "Z shape mismatch");
+    TORCH_CHECK_VALUE(z.size(0) == nm && z.size(1) == max_size, "Z shape mismatch");
 
     const auto n_host = n.to(torch::kCPU);
     const int *n_ptr = n_host.data_ptr<int>();
@@ -1800,7 +1833,7 @@ torch::Tensor kernel_gaussian_hessian_symm_rfp(
     for (int a = 0; a < nm; ++a) {
         D += 3LL * n_ptr[a];
     }
-    TORCH_CHECK(D > 0, "kernel_hessian_symm_rfp: empty molecule set");
+    TORCH_CHECK_VALUE(D > 0, "kernel_hessian_symm_rfp: empty molecule set");
 
     const long long rfp_len = D * (D + 1) / 2;
     auto H_rfp = torch::empty({rfp_len}, x.options());

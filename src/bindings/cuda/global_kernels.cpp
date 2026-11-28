@@ -36,9 +36,9 @@ namespace py = pybind11;
 // ---------------------------------------------------------------------------
 
 static void check_cuda_float32(const torch::Tensor &t, const char *name) {
-    TORCH_CHECK(t.is_cuda(), name, " must be a CUDA tensor");
-    TORCH_CHECK(t.scalar_type() == torch::kFloat32, name, " must be float32");
-    TORCH_CHECK(t.is_contiguous(), name, " must be contiguous");
+    TORCH_CHECK_VALUE(t.is_cuda(), name, " must be a CUDA tensor");
+    TORCH_CHECK_VALUE(t.scalar_type() == torch::kFloat32, name, " must be float32");
+    TORCH_CHECK_VALUE(t.is_contiguous(), name, " must be contiguous");
 }
 
 // ---------------------------------------------------------------------------
@@ -52,15 +52,15 @@ torch::Tensor kernel_gaussian_full_symm(
 ) {
     check_cuda_float32(X, "X");
     check_cuda_float32(dX, "dX");
-    TORCH_CHECK(X.dim() == 2, "X must be 2-D (N, M)");
-    TORCH_CHECK(dX.dim() == 3, "dX must be 3-D (N, D, M)");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(X.dim() == 2, "X must be 2-D (N, M)");
+    TORCH_CHECK_VALUE(dX.dim() == 3, "dX must be 3-D (N, D, M)");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     int N = (int)X.size(0);
     int M = (int)X.size(1);
     int D = (int)dX.size(1);
-    TORCH_CHECK(dX.size(0) == N, "dX.size(0) must equal N");
-    TORCH_CHECK(dX.size(2) == M, "dX.size(2) must equal M");
+    TORCH_CHECK_VALUE(dX.size(0) == N, "dX.size(0) must equal N");
+    TORCH_CHECK_VALUE(dX.size(2) == M, "dX.size(2) must equal M");
 
     long long full = (long long)N * (1 + D);
 
@@ -103,24 +103,24 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
     check_cuda_float32(alpha_E, "alpha_E");
     check_cuda_float32(alpha_desc, "alpha_desc");
 
-    TORCH_CHECK(X1.dim() == 2, "X1 must be 2-D (n1, M)");
-    TORCH_CHECK(dX1.dim() == 3, "dX1 must be 3-D (n1, D, M)");
-    TORCH_CHECK(X2.dim() == 2, "X2 must be 2-D (n2, M)");
-    TORCH_CHECK(alpha_E.dim() == 1, "alpha_E must be 1-D (n2,)");
-    TORCH_CHECK(alpha_desc.dim() == 2, "alpha_desc must be 2-D (n2, M)");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(X1.dim() == 2, "X1 must be 2-D (n1, M)");
+    TORCH_CHECK_VALUE(dX1.dim() == 3, "dX1 must be 3-D (n1, D, M)");
+    TORCH_CHECK_VALUE(X2.dim() == 2, "X2 must be 2-D (n2, M)");
+    TORCH_CHECK_VALUE(alpha_E.dim() == 1, "alpha_E must be 1-D (n2,)");
+    TORCH_CHECK_VALUE(alpha_desc.dim() == 2, "alpha_desc must be 2-D (n2, M)");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     int n1 = (int)X1.size(0);
     int M = (int)X1.size(1);
     int D = (int)dX1.size(1);
     int n2 = (int)X2.size(0);
 
-    TORCH_CHECK(dX1.size(0) == n1, "dX1.size(0) must equal n1");
-    TORCH_CHECK(dX1.size(2) == M, "dX1.size(2) must equal M");
-    TORCH_CHECK(X2.size(1) == M, "X2.size(1) must equal M");
-    TORCH_CHECK(alpha_E.size(0) == n2, "alpha_E.size(0) must equal n2");
-    TORCH_CHECK(alpha_desc.size(0) == n2, "alpha_desc.size(0) must equal n2");
-    TORCH_CHECK(alpha_desc.size(1) == M, "alpha_desc.size(1) must equal M");
+    TORCH_CHECK_VALUE(dX1.size(0) == n1, "dX1.size(0) must equal n1");
+    TORCH_CHECK_VALUE(dX1.size(2) == M, "dX1.size(2) must equal M");
+    TORCH_CHECK_VALUE(X2.size(1) == M, "X2.size(1) must equal M");
+    TORCH_CHECK_VALUE(alpha_E.size(0) == n2, "alpha_E.size(0) must equal n2");
+    TORCH_CHECK_VALUE(alpha_desc.size(0) == n2, "alpha_desc.size(0) must equal n2");
+    TORCH_CHECK_VALUE(alpha_desc.size(1) == M, "alpha_desc.size(1) must equal M");
 
     // Allocate outputs
     auto opts = X1.options();
@@ -159,15 +159,15 @@ torch::Tensor kernel_gaussian_full_symm_rfp(
 ) {
     check_cuda_float32(X, "X");
     check_cuda_float32(dX, "dX");
-    TORCH_CHECK(X.dim() == 2, "X must be 2-D (N, M)");
-    TORCH_CHECK(dX.dim() == 3, "dX must be 3-D (N, D, M)");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(X.dim() == 2, "X must be 2-D (N, M)");
+    TORCH_CHECK_VALUE(dX.dim() == 3, "dX must be 3-D (N, D, M)");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     int N = (int)X.size(0);
     int M = (int)X.size(1);
     int D = (int)dX.size(1);
-    TORCH_CHECK(dX.size(0) == N, "dX.size(0) must equal N");
-    TORCH_CHECK(dX.size(2) == M, "dX.size(2) must equal M");
+    TORCH_CHECK_VALUE(dX.size(0) == N, "dX.size(0) must equal N");
+    TORCH_CHECK_VALUE(dX.size(2) == M, "dX.size(2) must equal M");
 
     long long BIG = (long long)N * (1 + D);
     long long nt = BIG * (BIG + 1) / 2;
@@ -199,8 +199,8 @@ torch::Tensor kernel_gaussian_symm_rfp(
     double sigma
 ) {
     check_cuda_float32(X, "X");
-    TORCH_CHECK(X.dim() == 2, "X must be 2-D (N, M)");
-    TORCH_CHECK(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(X.dim() == 2, "X must be 2-D (N, M)");
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
 
     int N = (int)X.size(0);
     int M = (int)X.size(1);
@@ -226,24 +226,27 @@ torch::Tensor kernel_gaussian_symm_rfp(
 static bool parse_uplo_upper(const std::string &uplo) {
     if (uplo == "L" || uplo == "l") return false;
     if (uplo == "U" || uplo == "u") return true;
-    TORCH_CHECK(false, "uplo must be 'L' or 'U', got '", uplo, "'");
+    TORCH_CHECK_VALUE(false, "uplo must be 'L' or 'U', got '", uplo, "'");
     return false;
 }
 
 static void check_cuda_float(const torch::Tensor &t, const char *name) {
-    TORCH_CHECK(t.is_cuda(), name, " must be a CUDA tensor");
-    TORCH_CHECK(
+    TORCH_CHECK_VALUE(t.is_cuda(), name, " must be a CUDA tensor");
+    TORCH_CHECK_VALUE(
         t.scalar_type() == torch::kFloat32 || t.scalar_type() == torch::kFloat64,
         name,
         " must be float32 or float64"
     );
-    TORCH_CHECK(t.is_contiguous(), name, " must be contiguous");
+    TORCH_CHECK_VALUE(t.is_contiguous(), name, " must be contiguous");
 }
 
 int rfp_potrf(torch::Tensor K_rfp, int N, double l2, const std::string &uplo) {
     check_cuda_float(K_rfp, "K_rfp");
-    TORCH_CHECK(K_rfp.dim() == 1, "K_rfp must be 1-D");
-    TORCH_CHECK(K_rfp.size(0) == (long long)N * (N + 1) / 2, "K_rfp.size(0) must equal N*(N+1)/2");
+    TORCH_CHECK_VALUE(K_rfp.dim() == 1, "K_rfp must be 1-D");
+    TORCH_CHECK_VALUE(
+        K_rfp.size(0) == (long long)N * (N + 1) / 2,
+        "K_rfp.size(0) must equal N*(N+1)/2"
+    );
 
     const bool uplo_upper = parse_uplo_upper(uplo);
     int info = 0;
@@ -262,14 +265,20 @@ int rfp_potrf(torch::Tensor K_rfp, int N, double l2, const std::string &uplo) {
 void rfp_potrs(torch::Tensor L_rfp, torch::Tensor B, const std::string &uplo) {
     check_cuda_float(L_rfp, "L_rfp");
     check_cuda_float(B, "B");
-    TORCH_CHECK(L_rfp.scalar_type() == B.scalar_type(), "L_rfp and B must have the same dtype");
-    TORCH_CHECK(L_rfp.dim() == 1, "L_rfp must be 1-D");
-    TORCH_CHECK(B.dim() == 2, "B must be 2-D (N, nrhs)");
-    TORCH_CHECK(B.is_contiguous(), "B must be contiguous");
+    TORCH_CHECK_VALUE(
+        L_rfp.scalar_type() == B.scalar_type(),
+        "L_rfp and B must have the same dtype"
+    );
+    TORCH_CHECK_VALUE(L_rfp.dim() == 1, "L_rfp must be 1-D");
+    TORCH_CHECK_VALUE(B.dim() == 2, "B must be 2-D (N, nrhs)");
+    TORCH_CHECK_VALUE(B.is_contiguous(), "B must be contiguous");
 
     int N = (int)B.size(0);
     int nrhs = (int)B.size(1);
-    TORCH_CHECK(L_rfp.size(0) == (long long)N * (N + 1) / 2, "L_rfp.size(0) must equal N*(N+1)/2");
+    TORCH_CHECK_VALUE(
+        L_rfp.size(0) == (long long)N * (N + 1) / 2,
+        "L_rfp.size(0) must equal N*(N+1)/2"
+    );
 
     const bool uplo_upper = parse_uplo_upper(uplo);
     // curfp*pftrs expects column-major (N, nrhs) with LDA=N. A contiguous Torch
