@@ -77,7 +77,7 @@ torch::Tensor kernel_gaussian(
 
     auto K = torch::empty({nm1, nm2}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
-        kf::fchl18::kernel_gaussian_rect_cu(
+        kf::cuda::fchl18::kernel_gaussian_rect_cu(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -105,7 +105,7 @@ torch::Tensor kernel_gaussian(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_rect_cu(
+        kf::cuda::fchl18::kernel_gaussian_rect_cu(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -196,7 +196,7 @@ torch::Tensor kernel_gaussian_matvec(
 
     auto E = torch::empty({nm1}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
-        kf::fchl18::kernel_gaussian_rect_matvec_cu(
+        kf::cuda::fchl18::kernel_gaussian_rect_matvec_cu(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -225,7 +225,7 @@ torch::Tensor kernel_gaussian_matvec(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_rect_matvec_cu(
+        kf::cuda::fchl18::kernel_gaussian_rect_matvec_cu(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -296,7 +296,7 @@ torch::Tensor kernel_gaussian_symm(
 
     auto K = torch::empty({nm, nm}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
-        kf::fchl18::kernel_gaussian_symm_cu(
+        kf::cuda::fchl18::kernel_gaussian_symm_cu(
             x.data_ptr<float>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -319,7 +319,7 @@ torch::Tensor kernel_gaussian_symm(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_symm_cu(
+        kf::cuda::fchl18::kernel_gaussian_symm_cu(
             x.data_ptr<double>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -385,7 +385,7 @@ torch::Tensor kernel_gaussian_symm_rfp(
 
     auto K_rfp = torch::empty({n_rfp}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
-        kf::fchl18::kernel_gaussian_symm_rfp_cu(
+        kf::cuda::fchl18::kernel_gaussian_symm_rfp_cu(
             x.data_ptr<float>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -408,7 +408,7 @@ torch::Tensor kernel_gaussian_symm_rfp(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_symm_rfp_cu(
+        kf::cuda::fchl18::kernel_gaussian_symm_rfp_cu(
             x.data_ptr<double>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -512,7 +512,7 @@ torch::Tensor kernel_gaussian_jacobian(
 
     auto J = torch::empty({d_a_rows, nm2}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
-        kf::fchl18::kernel_gaussian_jacobian_cu(
+        kf::cuda::fchl18::kernel_gaussian_jacobian_cu(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -543,7 +543,7 @@ torch::Tensor kernel_gaussian_jacobian(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_jacobian_cu(
+        kf::cuda::fchl18::kernel_gaussian_jacobian_cu(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -655,7 +655,7 @@ torch::Tensor kernel_gaussian_jacobian_t(
 
     auto Jt = torch::empty({nm2, d_a_rows}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
-        kf::fchl18::kernel_gaussian_jacobian_t_cu(
+        kf::cuda::fchl18::kernel_gaussian_jacobian_t_cu(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -686,7 +686,7 @@ torch::Tensor kernel_gaussian_jacobian_t(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_jacobian_t_cu(
+        kf::cuda::fchl18::kernel_gaussian_jacobian_t_cu(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -819,7 +819,7 @@ torch::Tensor kernel_gaussian_hessian(
 
     auto H = torch::empty({d_a_rows, d_b_cols}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
-        kf::fchl18::kernel_gaussian_hessian_cu(
+        kf::cuda::fchl18::kernel_gaussian_hessian_cu(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -853,7 +853,7 @@ torch::Tensor kernel_gaussian_hessian(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_hessian_cu(
+        kf::cuda::fchl18::kernel_gaussian_hessian_cu(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -973,7 +973,7 @@ torch::Tensor kernel_gaussian_full(
 
     auto K = torch::empty({nm1 + d_a_rows, nm2 + d_b_cols}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
-        kf::fchl18::kernel_gaussian_full_cu(
+        kf::cuda::fchl18::kernel_gaussian_full_cu(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -1007,7 +1007,7 @@ torch::Tensor kernel_gaussian_full(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_full_cu(
+        kf::cuda::fchl18::kernel_gaussian_full_cu(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -1105,7 +1105,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
     // Fused matvec (alchemy-aware) whenever the train set is larger than the query set.
     if (nm2 > nm1) {
         if (fp32) {
-            kf::fchl18::kernel_gaussian_full_matvec_fused_cu(
+            kf::cuda::fchl18::kernel_gaussian_full_matvec_fused_cu(
                 x1.data_ptr<float>(),
                 x2.data_ptr<float>(),
                 n1.data_ptr<int>(),
@@ -1143,7 +1143,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
                 compute_energy
             );
         } else {
-            kf::fchl18::kernel_gaussian_full_matvec_fused_cu(
+            kf::cuda::fchl18::kernel_gaussian_full_matvec_fused_cu(
                 x1.data_ptr<double>(),
                 x2.data_ptr<double>(),
                 n1.data_ptr<int>(),
@@ -1186,7 +1186,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
 
     if (compute_energy) {
         if (fp32) {
-            kf::fchl18::kernel_gaussian_jacobian_t_matvec_cu(
+            kf::cuda::fchl18::kernel_gaussian_jacobian_t_matvec_cu(
                 x2.data_ptr<float>(),
                 x1.data_ptr<float>(),
                 n2.data_ptr<int>(),
@@ -1218,7 +1218,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
                 alchemy_group_width
             );
         } else {
-            kf::fchl18::kernel_gaussian_jacobian_t_matvec_cu(
+            kf::cuda::fchl18::kernel_gaussian_jacobian_t_matvec_cu(
                 x2.data_ptr<double>(),
                 x1.data_ptr<double>(),
                 n2.data_ptr<int>(),
@@ -1253,7 +1253,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
     }
 
     if (fp32) {
-        kf::fchl18::kernel_gaussian_jacobian_matvec_cu(
+        kf::cuda::fchl18::kernel_gaussian_jacobian_matvec_cu(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -1285,7 +1285,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
             alchemy_period_width,
             alchemy_group_width
         );
-        kf::fchl18::kernel_gaussian_hessian_matvec_cu(
+        kf::cuda::fchl18::kernel_gaussian_hessian_matvec_cu(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -1320,7 +1320,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_jacobian_matvec_cu(
+        kf::cuda::fchl18::kernel_gaussian_jacobian_matvec_cu(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -1352,7 +1352,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
             alchemy_period_width,
             alchemy_group_width
         );
-        kf::fchl18::kernel_gaussian_hessian_matvec_cu(
+        kf::cuda::fchl18::kernel_gaussian_hessian_matvec_cu(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -1431,7 +1431,7 @@ torch::Tensor kernel_gaussian_hessian_matvec(
 
     auto F = torch::zeros({d_a_rows}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
-        kf::fchl18::kernel_gaussian_hessian_matvec_cu(
+        kf::cuda::fchl18::kernel_gaussian_hessian_matvec_cu(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -1466,7 +1466,7 @@ torch::Tensor kernel_gaussian_hessian_matvec(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_hessian_matvec_cu(
+        kf::cuda::fchl18::kernel_gaussian_hessian_matvec_cu(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -1541,7 +1541,7 @@ torch::Tensor kernel_gaussian_jacobian_t_matvec(
 
     auto E = torch::zeros({nm_test}, x_test.options());
     if (x_train.scalar_type() == torch::kFloat32) {
-        kf::fchl18::kernel_gaussian_jacobian_t_matvec_cu(
+        kf::cuda::fchl18::kernel_gaussian_jacobian_t_matvec_cu(
             x_train.data_ptr<float>(),
             x_test.data_ptr<float>(),
             n_train.data_ptr<int>(),
@@ -1573,7 +1573,7 @@ torch::Tensor kernel_gaussian_jacobian_t_matvec(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_jacobian_t_matvec_cu(
+        kf::cuda::fchl18::kernel_gaussian_jacobian_t_matvec_cu(
             x_train.data_ptr<double>(),
             x_test.data_ptr<double>(),
             n_train.data_ptr<int>(),
@@ -1660,7 +1660,7 @@ torch::Tensor kernel_gaussian_full_symm(
 
     auto K = torch::empty({nm + D, nm + D}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
-        kf::fchl18::kernel_gaussian_full_symm_cu(
+        kf::cuda::fchl18::kernel_gaussian_full_symm_cu(
             x.data_ptr<float>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -1686,7 +1686,7 @@ torch::Tensor kernel_gaussian_full_symm(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_full_symm_cu(
+        kf::cuda::fchl18::kernel_gaussian_full_symm_cu(
             x.data_ptr<double>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -1769,7 +1769,7 @@ torch::Tensor kernel_gaussian_full_symm_rfp(
     const long long rfp_len = BIG * (BIG + 1) / 2;
     auto K_rfp = torch::empty({rfp_len}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
-        kf::fchl18::kernel_gaussian_full_symm_rfp_cu(
+        kf::cuda::fchl18::kernel_gaussian_full_symm_rfp_cu(
             x.data_ptr<float>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -1795,7 +1795,7 @@ torch::Tensor kernel_gaussian_full_symm_rfp(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_full_symm_rfp_cu(
+        kf::cuda::fchl18::kernel_gaussian_full_symm_rfp_cu(
             x.data_ptr<double>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -1937,7 +1937,7 @@ torch::Tensor kernel_gaussian_hessian_symm(
 
     auto H = torch::empty({D, D}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
-        kf::fchl18::kernel_gaussian_hessian_symm_cu(
+        kf::cuda::fchl18::kernel_gaussian_hessian_symm_cu(
             x.data_ptr<float>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -1963,7 +1963,7 @@ torch::Tensor kernel_gaussian_hessian_symm(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_hessian_symm_cu(
+        kf::cuda::fchl18::kernel_gaussian_hessian_symm_cu(
             x.data_ptr<double>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -2045,7 +2045,7 @@ torch::Tensor kernel_gaussian_hessian_symm_rfp(
     const long long rfp_len = D * (D + 1) / 2;
     auto H_rfp = torch::empty({rfp_len}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
-        kf::fchl18::kernel_gaussian_hessian_symm_rfp_cu(
+        kf::cuda::fchl18::kernel_gaussian_hessian_symm_rfp_cu(
             x.data_ptr<float>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -2071,7 +2071,7 @@ torch::Tensor kernel_gaussian_hessian_symm_rfp(
             alchemy_group_width
         );
     } else {
-        kf::fchl18::kernel_gaussian_hessian_symm_rfp_cu(
+        kf::cuda::fchl18::kernel_gaussian_hessian_symm_rfp_cu(
             x.data_ptr<double>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -2122,7 +2122,7 @@ Current scope:
 
     m.def(
         "set_three_body_weight_mode",
-        [](int mode) { kf::fchl18::set_fchl18_three_body_weight_mode(mode); },
+        [](int mode) { kf::cuda::fchl18::set_fchl18_three_body_weight_mode(mode); },
         py::arg("mode"),
         R"doc(
 Set the host-side FCHL18 three-body radial weight mode.
@@ -2139,7 +2139,7 @@ Applies to subsequent CUDA FCHL18 kernel / Jacobian / Hessian / full calls.
     );
     m.def(
         "get_three_body_weight_mode",
-        []() { return kf::fchl18::get_fchl18_three_body_weight_mode(); },
+        []() { return kf::cuda::fchl18::get_fchl18_three_body_weight_mode(); },
         R"doc(Return the current three-body radial weight mode (0, 1, or 2).)doc"
     );
 

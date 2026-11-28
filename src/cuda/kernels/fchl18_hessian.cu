@@ -27,7 +27,7 @@
 
 #include "cuda/kernels/fchl18_common.cuh"
 
-namespace kf {
+namespace kf::cuda {
 namespace fchl18 {
 
 namespace {
@@ -3127,4 +3127,4 @@ void kernel_gaussian_hessian_matvec_fused_cu(
 }
 
 }  // namespace fchl18
-}  // namespace kf
+}  // namespace kf::cuda

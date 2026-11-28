@@ -47,7 +47,7 @@ py::array_t<double> kernel_symm_py(
     );
 
     // Compute
-    kf::kernel_gaussian_symm(Xptr, n, rep_size, alpha, Kptr);
+    kf::global::kernel_gaussian_symm(Xptr, n, rep_size, alpha, Kptr);
 
     return K;
 }
@@ -80,7 +80,7 @@ py::array_t<double> kernel_symm_rfp_py(
     );
 
     // Compute
-    kf::kernel_gaussian_symm_rfp(Xptr, n, rep_size, alpha, arf);
+    kf::global::kernel_gaussian_symm_rfp(Xptr, n, rep_size, alpha, arf);
 
     return K_rfp;
 }
@@ -117,7 +117,7 @@ py::array_t<double> kernel_asymm_py(
     auto X1v = X1.unchecked<2>();
     auto X2v = X2.unchecked<2>();
 
-    kf::kernel_gaussian(X1v.data(0, 0), X2v.data(0, 0), n1, n2, d1, alpha, Kptr);
+    kf::global::kernel_gaussian(X1v.data(0, 0), X2v.data(0, 0), n1, n2, d1, alpha, Kptr);
 
     return K;
 }
@@ -161,7 +161,7 @@ static py::array_t<double> gaussian_jacobian_batch_py(
     auto Kv = K.mutable_unchecked<2>();
     double *Kp = Kv.mutable_data(0, 0);
 
-    kf::kernel_gaussian_jacobian(X1p, dX1p, X2p, N1, N2, M, D, sigma, Kp);
+    kf::global::kernel_gaussian_jacobian(X1p, dX1p, X2p, N1, N2, M, D, sigma, Kp);
     return K;
 }
 
@@ -207,7 +207,7 @@ static py::array_t<double> gaussian_jacobian_t_batch_py(
     auto Kv = K.mutable_unchecked<2>();
     double *Kp = Kv.mutable_data(0, 0);
 
-    kf::kernel_gaussian_jacobian_t(X1p, X2p, dX2p, N1, N2, M, D, sigma, Kp);
+    kf::global::kernel_gaussian_jacobian_t(X1p, X2p, dX2p, N1, N2, M, D, sigma, Kp);
     return K;
 }
 
@@ -283,7 +283,7 @@ static py::array_t<double> rbf_hessian_full_tiled_gemm_py(
         capsule
     );
 
-    kf::kernel_gaussian_hessian(X1p, dX1p, X2p, dX2p, N1, N2, M, D1, D2, sigma, tile_B, Hptr);
+    kf::global::kernel_gaussian_hessian(X1p, dX1p, X2p, dX2p, N1, N2, M, D1, D2, sigma, tile_B, Hptr);
     return H;
 }
 
@@ -337,7 +337,7 @@ static py::array_t<double> rbf_hessian_full_tiled_gemm_sym_py(
     const double *dXp = dX.unchecked<3>().data(0, 0, 0);
 
     // Call the C++ core
-    kf::kernel_gaussian_hessian_symm(Xp, dXp, N, M, D, sigma, tile_B, Hptr);
+    kf::global::kernel_gaussian_hessian_symm(Xp, dXp, N, M, D, sigma, tile_B, Hptr);
 
     return H;
 }
@@ -392,7 +392,7 @@ static py::array_t<double> rbf_hessian_full_tiled_gemm_sym_rfp_py(
     const double *dXp = dX.unchecked<3>().data(0, 0, 0);
 
     // Call the C++ core
-    kf::kernel_gaussian_hessian_symm_rfp(Xp, dXp, N, M, D, sigma, tile_B, Hrfp_ptr);
+    kf::global::kernel_gaussian_hessian_symm_rfp(Xp, dXp, N, M, D, sigma, tile_B, Hrfp_ptr);
 
     return H_rfp;
 }
@@ -454,7 +454,7 @@ static py::array_t<double> kernel_gaussian_full_py(
     const double *X2p = X2.unchecked<2>().data(0, 0);
     const double *dX2p = dX2.unchecked<3>().data(0, 0, 0);
 
-    kf::kernel_gaussian_full(X1p, dX1p, X2p, dX2p, N1, N2, M, D1, D2, sigma, tile_B, Kptr);
+    kf::global::kernel_gaussian_full(X1p, dX1p, X2p, dX2p, N1, N2, M, D1, D2, sigma, tile_B, Kptr);
     return K;
 }
 
@@ -498,7 +498,7 @@ static py::array_t<double> kernel_gaussian_full_symm_py(
     const double *Xp = X.unchecked<2>().data(0, 0);
     const double *dXp = dX.unchecked<3>().data(0, 0, 0);
 
-    kf::kernel_gaussian_full_symm(Xp, dXp, N, M, D, sigma, tile_B, Kptr);
+    kf::global::kernel_gaussian_full_symm(Xp, dXp, N, M, D, sigma, tile_B, Kptr);
     return K;
 }
 
@@ -543,7 +543,7 @@ static py::array_t<double> kernel_gaussian_full_symm_rfp_py(
     const double *Xp = X.unchecked<2>().data(0, 0);
     const double *dXp = dX.unchecked<3>().data(0, 0, 0);
 
-    kf::kernel_gaussian_full_symm_rfp(Xp, dXp, N, M, D, sigma, tile_B, Kptr);
+    kf::global::kernel_gaussian_full_symm_rfp(Xp, dXp, N, M, D, sigma, tile_B, Kptr);
     return K_rfp;
 }
 
@@ -571,7 +571,7 @@ static py::array_t<double> compute_alpha_desc_py(
     py::array_t<double> alpha_desc({static_cast<py::ssize_t>(N), static_cast<py::ssize_t>(M)});
     auto ad = alpha_desc.mutable_unchecked<2>();
 
-    kf::kernel_gaussian_compute_alpha_desc(dXp, alphap, N, D, M, ad.mutable_data(0, 0));
+    kf::global::kernel_gaussian_compute_alpha_desc(dXp, alphap, N, D, M, ad.mutable_data(0, 0));
     return alpha_desc;
 }
 
@@ -614,7 +614,7 @@ static py::array_t<double> hessian_matvec_py(
     py::array_t<double> F({static_cast<py::ssize_t>(N_q), static_cast<py::ssize_t>(D)});
     auto Fv = F.mutable_unchecked<2>();
 
-    kf::kernel_gaussian_hessian_matvec(
+    kf::global::kernel_gaussian_hessian_matvec(
         X_qp, dX_qp, X_tp, adp, N_q, N_t, M, D, sigma, Fv.mutable_data(0, 0)
     );
     return F;
@@ -651,7 +651,7 @@ static py::array_t<double> jacobian_t_matvec_py(
     py::array_t<double> E({static_cast<py::ssize_t>(N_q)});
     auto Ev = E.mutable_unchecked<1>();
 
-    kf::kernel_gaussian_jacobian_t_matvec(X_qp, X_tp, adp, N_q, N_t, M, sigma, Ev.mutable_data(0));
+    kf::global::kernel_gaussian_jacobian_t_matvec(X_qp, X_tp, adp, N_q, N_t, M, sigma, Ev.mutable_data(0));
     return E;
 }
 
@@ -701,7 +701,7 @@ static std::tuple<py::array_t<double>, py::array_t<double>> full_matvec_py(
     auto Ev = E.mutable_unchecked<1>();
     auto Fv = F.mutable_unchecked<2>();
 
-    kf::kernel_gaussian_full_matvec(
+    kf::global::kernel_gaussian_full_matvec(
         X_qp, dX_qp, X_tp, aEp, adFp, N_q, N_t, M, D, sigma,
         Ev.mutable_data(0), Fv.mutable_data(0, 0)
     );

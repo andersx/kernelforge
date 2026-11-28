@@ -12,7 +12,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_features",
-        &kf::rff_cuda::rff_features_cuda,
+        &kf::cuda::rff::rff_features_cuda,
         py::arg("X"),
         py::arg("W"),
         py::arg("b"),
@@ -21,7 +21,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_gramian_symm_rfp",
-        &kf::rff_cuda::rff_gramian_symm_rfp_cuda,
+        &kf::cuda::rff::rff_gramian_symm_rfp_cuda,
         py::arg("X"),
         py::arg("W"),
         py::arg("b"),
@@ -32,7 +32,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_full_gramian_symm_rfp",
-        &kf::rff_cuda::rff_full_gramian_symm_rfp_cuda,
+        &kf::cuda::rff::rff_full_gramian_symm_rfp_cuda,
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
@@ -46,7 +46,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_predict_energy",
-        &kf::rff_cuda::rff_predict_energy_cuda,
+        &kf::cuda::rff::rff_predict_energy_cuda,
         py::arg("X"),
         py::arg("W"),
         py::arg("b"),
@@ -57,7 +57,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_predict_force",
-        &kf::rff_cuda::rff_predict_force_cuda,
+        &kf::cuda::rff::rff_predict_force_cuda,
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
@@ -69,7 +69,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_features_elemental",
-        &kf::rff_cuda::rff_features_elemental_cuda,
+        &kf::cuda::rff::rff_features_elemental_cuda,
         py::arg("X"),
         py::arg("Q"),
         py::arg("N"),
@@ -80,7 +80,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_features_elemental_col_major",
-        &kf::rff_cuda::rff_features_elemental_col_major_cuda,
+        &kf::cuda::rff::rff_features_elemental_col_major_cuda,
         py::arg("X"),
         py::arg("Q"),
         py::arg("N"),
@@ -91,7 +91,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_gradient_elemental",
-        &kf::rff_cuda::rff_gradient_elemental_cuda,
+        &kf::cuda::rff::rff_gradient_elemental_cuda,
         py::arg("X"),
         py::arg("dX"),
         py::arg("Q"),
@@ -104,7 +104,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_gradient_elemental_col_major",
-        &kf::rff_cuda::rff_gradient_elemental_col_major_cuda,
+        &kf::cuda::rff::rff_gradient_elemental_col_major_cuda,
         py::arg("X"),
         py::arg("dX"),
         py::arg("Q"),
@@ -117,7 +117,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_gramian_elemental_rfp",
-        &kf::rff_cuda::rff_gramian_elemental_rfp_cuda,
+        &kf::cuda::rff::rff_gramian_elemental_rfp_cuda,
         py::arg("X"),
         py::arg("Q"),
         py::arg("N"),
@@ -130,7 +130,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_predict_energy_elemental",
-        &kf::rff_cuda::rff_predict_energy_elemental_cuda,
+        &kf::cuda::rff::rff_predict_energy_elemental_cuda,
         py::arg("X"),
         py::arg("Q"),
         py::arg("N"),
@@ -143,7 +143,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_full_gramian_elemental_rfp",
-        &kf::rff_cuda::rff_full_gramian_elemental_rfp_cuda,
+        &kf::cuda::rff::rff_full_gramian_elemental_rfp_cuda,
         py::arg("X"),
         py::arg("dX"),
         py::arg("Q"),
@@ -159,7 +159,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_predict_force_elemental",
-        &kf::rff_cuda::rff_predict_force_elemental_cuda,
+        &kf::cuda::rff::rff_predict_force_elemental_cuda,
         py::arg("X"),
         py::arg("dX"),
         py::arg("Q"),
@@ -173,7 +173,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_predict_force_elemental_cached_topology",
-        &kf::rff_cuda::rff_predict_force_elemental_cached_topology_cuda,
+        &kf::cuda::rff::rff_predict_force_elemental_cached_topology_cuda,
         py::arg("X"),
         py::arg("dX"),
         py::arg("Q"),

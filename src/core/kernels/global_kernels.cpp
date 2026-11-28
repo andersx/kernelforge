@@ -15,7 +15,7 @@
 #include "common/constants.hpp"
 #include "common/rfp_utils.hpp"
 
-namespace kf {
+namespace kf::global {
 
 void kernel_gaussian_symm(
     const double *Xptr, blas_int n, blas_int rep_size, double alpha, double *Kptr
@@ -2659,4 +2659,4 @@ void kernel_gaussian_full_matvec(
     aligned_free_64(C);
 }
 
-}  // namespace kf
+}  // namespace kf::global

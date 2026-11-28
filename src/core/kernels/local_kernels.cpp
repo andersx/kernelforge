@@ -19,7 +19,7 @@
 #include "common/blas_config.hpp"
 
 namespace kf {
-namespace fchl19 {
+namespace local {
 
 //  #########################
 //  # FCHL19 KERNEL HELPERS #
@@ -3651,5 +3651,5 @@ void kernel_gaussian_local_matvec(
     }
 }
 
-}  // namespace fchl19
+}  // namespace local
 }  // namespace kf

@@ -14,8 +14,8 @@
 
 #include <cuda_runtime.h>
 
-namespace kf {
-namespace fchl19 {
+namespace kf::cuda {
+namespace local {
 
 // ---------------------------------------------------------------------------
 // kernel_gaussian_full_symm_local_cu
@@ -305,5 +305,5 @@ void kernel_gaussian_rect_local_cu(
     int rep_size
 );
 
-}  // namespace fchl19
-}  // namespace kf
+}  // namespace local
+}  // namespace kf::cuda

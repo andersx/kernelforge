@@ -11,7 +11,7 @@
 
 #include "cuda/curfp/curfp.h"
 
-namespace kf::rff_cuda {
+namespace kf::cuda::rff {
 
 namespace {
 
@@ -1990,4 +1990,4 @@ torch::Tensor rff_predict_force_elemental_cached_topology_cuda(
     );
 }
 
-}  // namespace kf::rff_cuda
+}  // namespace kf::cuda::rff

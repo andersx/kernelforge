@@ -82,8 +82,8 @@
         );                                                                                    \
     } while (0)
 
-namespace kf {
-namespace solvers {
+namespace kf::cuda {
+namespace linalg {
 
 namespace {
 
@@ -718,5 +718,5 @@ at::Tensor cuda_solve_gels(at::Tensor Z, at::Tensor y, bool z_col_major,
     return X.cpu();
 }
 
-}  // namespace solvers
-}  // namespace kf
+}  // namespace linalg
+}  // namespace kf::cuda

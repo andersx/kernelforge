@@ -48,7 +48,7 @@ static torch::Tensor generate_fchl_acsf_py(
     // Same normalisation applied by the CPU fchl19_repr bindings
     const float w3_norm = (float)(std::sqrt(eta3 / M_PI) * three_body_weight);
 
-    return kf::fchl19::generate_fchl_acsf_cuda(
+    return kf::cuda::fchl19::generate_fchl_acsf_cuda(
         coords,
         Q,
         N,
@@ -88,7 +88,7 @@ static py::tuple generate_fchl_acsf_and_gradients_py(
 ) {
     const float w3_norm = (float)(std::sqrt(eta3 / M_PI) * three_body_weight);
 
-    auto [rep, grad] = kf::fchl19::generate_fchl_acsf_and_gradients_cuda(
+    auto [rep, grad] = kf::cuda::fchl19::generate_fchl_acsf_and_gradients_cuda(
         coords,
         Q,
         N,
@@ -129,7 +129,7 @@ static py::tuple generate_fchl_acsf_and_gradients_md_single_py(
 ) {
     const float w3_norm = (float)(std::sqrt(eta3 / M_PI) * three_body_weight);
 
-    auto [rep, grad] = kf::fchl19::generate_fchl_acsf_and_gradients_md_single_cuda(
+    auto [rep, grad] = kf::cuda::fchl19::generate_fchl_acsf_and_gradients_md_single_cuda(
         coords,
         Q,
         N,

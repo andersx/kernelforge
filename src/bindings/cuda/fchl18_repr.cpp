@@ -9,7 +9,7 @@ PYBIND11_MODULE(cuda_fchl18_repr, m) {
 
     m.def(
         "generate",
-        &kf::fchl18::generate_fchl18_cuda,
+        &kf::cuda::fchl18::generate_fchl18_cuda,
         py::arg("coords"),
         py::arg("Z"),
         py::arg("N"),

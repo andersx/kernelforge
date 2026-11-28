@@ -4,8 +4,8 @@
 
 #include <torch/extension.h>
 
-namespace kf {
-namespace solvers {
+namespace kf::cuda {
+namespace linalg {
 
 // Solve min_w ||Z @ w - y||_2 via truncated SVD (GPU, FP32).
 // Z: (m, n) float32 row-major tensor, or (n, m) col-major when z_col_major=true.
@@ -39,5 +39,5 @@ at::Tensor cuda_solve_qr(at::Tensor Z, at::Tensor y, bool z_col_major = false);
 at::Tensor cuda_solve_gels(at::Tensor Z, at::Tensor y, bool z_col_major = false,
                             const std::string& variant = "SS");
 
-}  // namespace solvers
-}  // namespace kf
+}  // namespace linalg
+}  // namespace kf::cuda

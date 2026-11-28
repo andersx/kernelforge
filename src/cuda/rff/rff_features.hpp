@@ -2,7 +2,7 @@
 
 #include <torch/extension.h>
 
-namespace kf::rff_cuda {
+namespace kf::cuda::rff {
 
 torch::Tensor rff_features_cuda(
     const torch::Tensor &X, const torch::Tensor &W, const torch::Tensor &b
@@ -142,4 +142,4 @@ torch::Tensor rff_predict_force_elemental_cached_topology_cuda(
     int chunk_size
 );
 
-}  // namespace kf::rff_cuda
+}  // namespace kf::cuda::rff

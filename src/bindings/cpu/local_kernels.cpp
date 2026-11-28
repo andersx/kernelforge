@@ -73,7 +73,7 @@ static py::array_t<double> flocal_kernel_py(
         capsule
     );
 
-    kf::fchl19::kernel_gaussian(
+    kf::local::kernel_gaussian(
         x1.data(),
         x2.data(),
         q1.data(),
@@ -126,7 +126,7 @@ static py::array_t<double> flocal_kernel_symm_py(
         capsule
     );
 
-    kf::fchl19::kernel_gaussian_symm(
+    kf::local::kernel_gaussian_symm(
         x1.data(),
         q1.data(),
         n1.data(),
@@ -221,7 +221,7 @@ static py::array_t<double> fatomic_local_gradient_kernel_py(
     // Call C++ implementation (releases GIL for BLAS/OpenMP)
     {
         py::gil_scoped_release release;
-        kf::fchl19::kernel_gaussian_jacobian(
+        kf::local::kernel_gaussian_jacobian(
             x1.data(),
             x2.data(),
             dX2.data(),
@@ -325,7 +325,7 @@ static py::array_t<double> fatomic_local_gradient_kernel_t_py(
     // Call C++ implementation (releases GIL for BLAS/OpenMP)
     {
         py::gil_scoped_release release;
-        kf::fchl19::kernel_gaussian_jacobian_t(
+        kf::local::kernel_gaussian_jacobian_t(
             x1.data(),
             x2.data(),
             dX1.data(),
@@ -449,7 +449,7 @@ static py::array_t<double> fgdml_kernel_py(
     // ---- call C++ (release GIL) ----
     {
         py::gil_scoped_release release;
-        kf::fchl19::kernel_gaussian_hessian(
+        kf::local::kernel_gaussian_hessian(
             x1.data(),
             x2.data(),
             dx1.data(),
@@ -547,7 +547,7 @@ static py::array_t<double> fgdml_kernel_symm_py(
     // ---- call C++ (release GIL) ----
     {
         py::gil_scoped_release release;
-        kf::fchl19::kernel_gaussian_hessian_symm(
+        kf::local::kernel_gaussian_hessian_symm(
             x1.data(),
             dx1.data(),
             q1.data(),
@@ -595,7 +595,7 @@ static py::array_t<double> flocal_kernel_symm_rfp_py(
     auto capsule = py::capsule(arf_ptr, [](void *p) { aligned_free_64(p); });
 
     // Call kernel (fills arf_ptr in TRANSR='N', UPLO='U')
-    kf::fchl19::kernel_gaussian_symm_rfp(
+    kf::local::kernel_gaussian_symm_rfp(
         x1.data(),
         q1.data(),
         n1.data(),
@@ -670,7 +670,7 @@ static py::array_t<double> fgdml_kernel_symm_rfp_py(
     // ---- call C++ (release GIL) ----
     {
         py::gil_scoped_release release;
-        kf::fchl19::kernel_gaussian_hessian_symm_rfp(
+        kf::local::kernel_gaussian_hessian_symm_rfp(
             x1.data(),
             dx1.data(),
             q1.data(),
@@ -907,7 +907,7 @@ Returns:
             auto capsule = py::capsule(Kptr, [](void *p) { aligned_free_64(p); });
             {
                 py::gil_scoped_release release;
-                kf::fchl19::kernel_gaussian_full(
+                kf::local::kernel_gaussian_full(
                     x1.data(),
                     x2.data(),
                     dx1.data(),
@@ -987,7 +987,7 @@ Block layout:
             auto capsule = py::capsule(Kptr, [](void *p) { aligned_free_64(p); });
             {
                 py::gil_scoped_release release;
-                kf::fchl19::kernel_gaussian_full_symm(
+                kf::local::kernel_gaussian_full_symm(
                     x.data(),
                     dx.data(),
                     q.data(),
@@ -1057,7 +1057,7 @@ Block layout:
             auto capsule = py::capsule(arf, [](void *p) { aligned_free_64(p); });
             {
                 py::gil_scoped_release release;
-                kf::fchl19::kernel_gaussian_full_symm_rfp(
+                kf::local::kernel_gaussian_full_symm_rfp(
                     x.data(),
                     dx.data(),
                     q.data(),
@@ -1115,7 +1115,7 @@ Packed as RFP TRANSR='N', UPLO='U'.
 
             {
                 py::gil_scoped_release release;
-                kf::fchl19::kernel_gaussian_local_compute_alpha_desc(
+                kf::local::kernel_gaussian_local_compute_alpha_desc(
                     dx2.data(),
                     q2.data(),
                     n2.data(),
@@ -1210,7 +1210,7 @@ Use with kernel_gaussian_local_hessian_matvec for efficient O(M) inference cost.
 
             {
                 py::gil_scoped_release release;
-                kf::fchl19::kernel_gaussian_local_hessian_matvec(
+                kf::local::kernel_gaussian_local_hessian_matvec(
                     x1.data(),
                     dx1.data(),
                     x2.data(),
@@ -1303,7 +1303,7 @@ Returns:
             auto E = py::array_t<double>(nm1);
             {
                 auto Ev = E.mutable_unchecked<1>();
-                kf::fchl19::kernel_gaussian_local_matvec(
+                kf::local::kernel_gaussian_local_matvec(
                     x1.data(),
                     x2.data(),
                     alpha_E.data(),
@@ -1387,7 +1387,7 @@ Returns:
 
             {
                 py::gil_scoped_release release;
-                kf::fchl19::kernel_gaussian_local_jacobian_t_matvec(
+                kf::local::kernel_gaussian_local_jacobian_t_matvec(
                     x1.data(),
                     x2.data(),
                     alpha_desc.data(),
@@ -1491,7 +1491,7 @@ Returns:
 
             {
                 py::gil_scoped_release release;
-                kf::fchl19::kernel_gaussian_local_full_matvec(
+                kf::local::kernel_gaussian_local_full_matvec(
                     x1.data(),
                     dx1.data(),
                     x2.data(),

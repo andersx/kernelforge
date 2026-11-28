@@ -1018,7 +1018,7 @@ __global__ static void fchl19_md_single_three_body_grad_kernel(
 // Host driver
 // ===========================================================================
 
-namespace kf {
+namespace kf::cuda {
 namespace fchl19 {
 
 torch::Tensor generate_fchl_acsf_cuda(
@@ -1399,4 +1399,4 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_md_sin
 }
 
 }  // namespace fchl19
-}  // namespace kf
+}  // namespace kf::cuda

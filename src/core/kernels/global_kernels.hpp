@@ -3,7 +3,7 @@
 
 #include <cstddef>
 
-namespace kf {
+namespace kf::global {
 
 void kernel_gaussian_symm(
     const double *Xptr, blas_int n, blas_int rep_size, double alpha, double *Kptr
@@ -145,4 +145,4 @@ void kernel_gaussian_full_matvec(
     double *__restrict F_out   // (N_q, D) output forces
 );
 
-}  // namespace kf
+}  // namespace kf::global

@@ -5,7 +5,7 @@
 // Third-party
 #include <torch/extension.h>
 
-namespace kf {
+namespace kf::cuda {
 namespace fchl19 {
 
 // GPU FCHL19 forward representation (FP32, batched padded tensors).
@@ -82,4 +82,4 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_md_sin
 );
 
 }  // namespace fchl19
-}  // namespace kf
+}  // namespace kf::cuda

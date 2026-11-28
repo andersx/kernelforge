@@ -94,7 +94,7 @@ torch::Tensor kernel_gaussian_full_symm_local(
     long long BIG = (long long)nm + naq;
     auto K_full = torch::zeros({BIG, BIG}, X.options());
 
-    kf::fchl19::kernel_gaussian_full_symm_local_cu(
+    kf::cuda::local::kernel_gaussian_full_symm_local_cu(
         X.data_ptr<float>(),
         dX.data_ptr<float>(),
         Q.data_ptr<int>(),
@@ -153,7 +153,7 @@ torch::Tensor kernel_gaussian_full_symm_rfp_local(
     long long nt  = BIG * (BIG + 1) / 2;
     auto K_rfp = torch::zeros({nt}, X.options());
 
-    kf::fchl19::kernel_gaussian_full_symm_rfp_local_cu(
+    kf::cuda::local::kernel_gaussian_full_symm_rfp_local_cu(
         X.data_ptr<float>(),
         dX.data_ptr<float>(),
         Q.data_ptr<int>(),
@@ -191,7 +191,7 @@ torch::Tensor kernel_gaussian_symm_local(
 
     auto KEE = torch::zeros({nm, nm}, X.options());
 
-    kf::fchl19::kernel_gaussian_symm_local_cu(
+    kf::cuda::local::kernel_gaussian_symm_local_cu(
         X.data_ptr<float>(),
         Q.data_ptr<int>(),
         N.data_ptr<int>(),
@@ -229,7 +229,7 @@ torch::Tensor kernel_gaussian_symm_rfp_local(
     long long nt = (long long)nm * (nm + 1) / 2;
     auto K_rfp = torch::zeros({nt}, X.options());
 
-    kf::fchl19::kernel_gaussian_symm_rfp_local_cu(
+    kf::cuda::local::kernel_gaussian_symm_rfp_local_cu(
         X.data_ptr<float>(),
         Q.data_ptr<int>(),
         N.data_ptr<int>(),
@@ -271,7 +271,7 @@ torch::Tensor kernel_gaussian_rect_local(
 
     auto KEE = torch::zeros({nm_q, nm_t}, X_q.options());
 
-    kf::fchl19::kernel_gaussian_rect_local_cu(
+    kf::cuda::local::kernel_gaussian_rect_local_cu(
         X_q.data_ptr<float>(),
         Q_q.data_ptr<int>(),
         N_q.data_ptr<int>(),
@@ -314,7 +314,7 @@ torch::Tensor compute_alpha_desc_local(
     // Output: (nm, max_atoms, rep)
     auto alpha_desc = torch::zeros({nm, max_atoms, rep_size}, dX.options());
 
-    kf::fchl19::compute_alpha_desc_local_cu(
+    kf::cuda::local::compute_alpha_desc_local_cu(
         dX.data_ptr<float>(),
         alpha_F.data_ptr<float>(),
         N.data_ptr<int>(),
@@ -383,7 +383,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec_local(
     auto E_pred  = torch::zeros({nm_q},  opts);
     auto F_pred  = torch::zeros({naq_q}, opts);
 
-    kf::fchl19::kernel_gaussian_full_matvec_local_cu(
+    kf::cuda::local::kernel_gaussian_full_matvec_local_cu(
         X_q.data_ptr<float>(),
         dX_q.data_ptr<float>(),
         Q_q.data_ptr<int>(),
@@ -434,7 +434,7 @@ std::tuple<torch::Tensor, torch::Tensor, torch::Tensor, torch::Tensor> precomput
     auto alpha_E_t  = torch::empty({N_t_flat},           opts);
     auto combined_t = torch::empty({N_t_flat, rep_size}, opts);
 
-    kf::fchl19::kernel_gaussian_precompute_train_local_cu(
+    kf::cuda::local::kernel_gaussian_precompute_train_local_cu(
         X_t.data_ptr<float>(),
         alpha_desc.data_ptr<float>(),
         alpha_E.data_ptr<float>(),
@@ -520,7 +520,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec_cached_local
     auto F_pred = torch::zeros({naq_q}, opts);
     cudaStream_t stream = c10::cuda::getCurrentCUDAStream(Q_q.device().index()).stream();
 
-    kf::fchl19::kernel_gaussian_full_matvec_cached_local_cu(
+    kf::cuda::local::kernel_gaussian_full_matvec_cached_local_cu(
         X_q.data_ptr<float>(),
         dX_q.data_ptr<float>(),
         Q_q.data_ptr<int>(),
@@ -604,7 +604,7 @@ void kernel_gaussian_full_matvec_cached_graph_local(
         query_index_ptrs.push_back(idx.data_ptr<int>());
     }
 
-    kf::fchl19::kernel_gaussian_full_matvec_cached_graph_local_cu(
+    kf::cuda::local::kernel_gaussian_full_matvec_cached_graph_local_cu(
         X_q.data_ptr<float>(),
         dX_q.data_ptr<float>(),
         Q_q.data_ptr<int>(),
@@ -692,7 +692,7 @@ void kernel_gaussian_full_matvec_cached_graph_with_offsets_local(
         query_index_ptrs.push_back(idx.data_ptr<int>());
     }
 
-    kf::fchl19::kernel_gaussian_full_matvec_cached_graph_local_offsets_cu(
+    kf::cuda::local::kernel_gaussian_full_matvec_cached_graph_local_offsets_cu(
         X_q.data_ptr<float>(),
         dX_q.data_ptr<float>(),
         Q_q.data_ptr<int>(),

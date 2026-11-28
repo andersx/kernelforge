@@ -32,7 +32,7 @@
 
 #include "cuda/kernels/fchl18_common.cuh"
 
-namespace kf {
+namespace kf::cuda {
 namespace fchl18 {
 
 namespace {
@@ -4198,4 +4198,4 @@ void kernel_gaussian_jacobian_t_matvec_cu(
 }
 
 }  // namespace fchl18
-}  // namespace kf
+}  // namespace kf::cuda

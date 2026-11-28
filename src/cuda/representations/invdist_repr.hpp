@@ -5,8 +5,8 @@
 // Third-party
 #include <torch/extension.h>
 
-namespace kf {
-namespace invdist_cuda {
+namespace kf::cuda {
+namespace invdist {
 
 // GPU batched inverse-distance representation (FP32).
 //
@@ -30,5 +30,5 @@ std::tuple<torch::Tensor, torch::Tensor> inverse_distance_upper_and_jacobian_cud
     const torch::Tensor &coords, int n_atoms, float eps
 );
 
-}  // namespace invdist_cuda
-}  // namespace kf
+}  // namespace invdist
+}  // namespace kf::cuda

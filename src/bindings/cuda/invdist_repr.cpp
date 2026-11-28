@@ -11,7 +11,7 @@ PYBIND11_MODULE(cuda_invdist_repr, m) {
 
     m.def(
         "inverse_distance_upper",
-        &kf::invdist_cuda::inverse_distance_upper_cuda,
+        &kf::cuda::invdist::inverse_distance_upper_cuda,
         py::arg("coords"),
         py::arg("n_atoms"),
         py::arg("eps") = 1e-6f,
@@ -32,7 +32,7 @@ PYBIND11_MODULE(cuda_invdist_repr, m) {
 
     m.def(
         "inverse_distance_upper_and_jacobian",
-        &kf::invdist_cuda::inverse_distance_upper_and_jacobian_cuda,
+        &kf::cuda::invdist::inverse_distance_upper_and_jacobian_cuda,
         py::arg("coords"),
         py::arg("n_atoms"),
         py::arg("eps") = 1e-6f,

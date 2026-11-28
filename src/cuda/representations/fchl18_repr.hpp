@@ -4,7 +4,7 @@
 
 #include <torch/extension.h>
 
-namespace kf {
+namespace kf::cuda {
 namespace fchl18 {
 
 // GPU FCHL18 representation generation (fp32 / fp64).
@@ -27,4 +27,4 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda(
 );
 
 }  // namespace fchl18
-}  // namespace kf
+}  // namespace kf::cuda

@@ -14,7 +14,7 @@
 //   this convention: sizes are stated in the cuBLAS (rows, cols) sense.
 #pragma once
 
-namespace kf {
+namespace kf::cuda::global {
 
 // ---------------------------------------------------------------------------
 // kernel_gaussian_full_symm_cu
@@ -139,4 +139,4 @@ void rfp_potrs_cu(
     const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo_upper = false
 );
 
-}  // namespace kf
+}  // namespace kf::cuda::global

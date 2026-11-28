@@ -8,7 +8,7 @@
 #include "common/blas_int.hpp"
 
 namespace kf {
-namespace math {
+namespace linalg {
 
 // Declare Fortran LAPACK symbols (all vendors provide these)
 extern "C" {
@@ -364,5 +364,5 @@ double condition_number_ge(const double *A, blas_int n) {
     return 1.0 / rcond;
 }
 
-}  // namespace math
+}  // namespace linalg
 }  // namespace kf

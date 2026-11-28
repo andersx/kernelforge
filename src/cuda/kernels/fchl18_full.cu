@@ -13,7 +13,7 @@
 
 #include "cuda/kernels/fchl18_common.cuh"
 
-namespace kf {
+namespace kf::cuda {
 namespace fchl18 {
 
 namespace {
@@ -797,4 +797,4 @@ void kernel_gaussian_full_symm_rfp_cu(
 }
 
 }  // namespace fchl18
-}  // namespace kf
+}  // namespace kf::cuda

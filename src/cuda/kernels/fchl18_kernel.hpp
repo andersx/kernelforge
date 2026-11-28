@@ -1,6 +1,6 @@
 #pragma once
 
-namespace kf {
+namespace kf::cuda {
 namespace fchl18 {
 
 void kernel_gaussian_rect_cu(
@@ -1082,4 +1082,4 @@ void set_fchl18_three_body_weight_mode(int mode);
 int get_fchl18_three_body_weight_mode();
 
 }  // namespace fchl18
-}  // namespace kf
+}  // namespace kf::cuda

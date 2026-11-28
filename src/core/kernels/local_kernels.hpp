@@ -3,7 +3,7 @@
 #include <vector>
 
 namespace kf {
-namespace fchl19 {
+namespace local {
 
 // Local (atom-pair-wise) Gaussian kernel functions
 
@@ -243,5 +243,5 @@ void kernel_gaussian_local_full_matvec(
     double *F_out   // (naq1,) output forces
 );
 
-}  // namespace fchl19
+}  // namespace local
 }  // namespace kf

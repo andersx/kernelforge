@@ -576,7 +576,7 @@ static void build_kernel_gpu_symm_lower(
 // Public functions in namespace kf
 // ============================================================================
 
-namespace kf {
+namespace kf::cuda::global {
 
 // ---------------------------------------------------------------------------
 // kernel_gaussian_full_symm_cu
@@ -1029,4 +1029,4 @@ void kernel_gaussian_full_symm_rfp_cu(
     cudaFree(d_G_batch);
 }
 
-}  // namespace kf
+}  // namespace kf::cuda::global

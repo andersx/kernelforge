@@ -35,7 +35,7 @@ py::array_t<double> solve_cholesky_py(
     double *alpha_ptr = aligned_alloc_64(n_size);
 
     // Compute directly into the aligned buffer
-    kf::math::solve_cholesky(K, y, n, alpha_ptr, regularize);
+    kf::linalg::solve_cholesky(K, y, n, alpha_ptr, regularize);
 
     auto free_capsule =
         py::capsule(alpha_ptr, [](void *p) { aligned_free_64(static_cast<double *>(p)); });
@@ -69,7 +69,7 @@ static py::array_t<double> cho_solve_rfp_py(
     double *alpha_ptr = aligned_alloc_64(n_size);
     if (!alpha_ptr) throw std::bad_alloc();
 
-    kf::math::solve_cholesky_rfp(K_rfp, y, n, alpha_ptr, l2, 'U', 'N');
+    kf::linalg::solve_cholesky_rfp(K_rfp, y, n, alpha_ptr, l2, 'U', 'N');
 
     auto cap = py::capsule(alpha_ptr, [](void *p) { aligned_free_64(p); });
     return py::array_t<double>({(py::ssize_t)n}, {(py::ssize_t)sizeof(double)}, alpha_ptr, cap);
@@ -110,7 +110,7 @@ py::array_t<double> full_to_rfp_py(
 
     // Treat Arow as column-major A^T; swap UPLO so the intended triangle is used
     const blas_int lda = n;
-    const blas_int info = kf::math::full_to_rfp(transr, swap_uplo(uplo), n, Arow, lda, ARF);
+    const blas_int info = kf::linalg::full_to_rfp(transr, swap_uplo(uplo), n, Arow, lda, ARF);
     if (info != 0) {
         aligned_free_64(ARF);
         throw std::runtime_error("dtrttf_ failed, info=" + std::to_string(info));
@@ -148,7 +148,7 @@ py::array_t<double> rfp_to_full_py(
 
     // Fortran writes treating A as column-major; swap UPLO to compensate
     const blas_int lda = n;
-    const blas_int info = kf::math::rfp_to_full(transr, swap_uplo(uplo), n, ARF, A, lda);
+    const blas_int info = kf::linalg::rfp_to_full(transr, swap_uplo(uplo), n, ARF, A, lda);
     if (info != 0) {
         aligned_free_64(A);
         throw std::runtime_error("dtfttr_ failed, info=" + std::to_string(info));
@@ -184,7 +184,7 @@ static py::array_t<double> solve_qr_py(
     double *x_ptr = aligned_alloc_64(n_sz);
     if (!x_ptr) throw std::bad_alloc();
 
-    kf::math::solve_qr(A, y, m, n, x_ptr);
+    kf::linalg::solve_qr(A, y, m, n, x_ptr);
 
     auto cap = py::capsule(x_ptr, [](void *p) { aligned_free_64(static_cast<double *>(p)); });
     return py::array_t<double>({(py::ssize_t)n}, {(py::ssize_t)sizeof(double)}, x_ptr, cap);
@@ -210,7 +210,7 @@ static py::array_t<double> solve_svd_py(
     double *x_ptr = aligned_alloc_64(n_sz);
     if (!x_ptr) throw std::bad_alloc();
 
-    kf::math::solve_svd(A, y, m, n, x_ptr, rcond);
+    kf::linalg::solve_svd(A, y, m, n, x_ptr, rcond);
 
     auto cap = py::capsule(x_ptr, [](void *p) { aligned_free_64(static_cast<double *>(p)); });
     return py::array_t<double>({(py::ssize_t)n}, {(py::ssize_t)sizeof(double)}, x_ptr, cap);
@@ -227,7 +227,7 @@ static double condition_number_ge_py(
     const blas_int n = static_cast<blas_int>(Abuf.shape[0]);
     const auto *A = static_cast<const double *>(Abuf.ptr);
 
-    return kf::math::condition_number_ge(A, n);
+    return kf::linalg::condition_number_ge(A, n);
 }
 
 std::string get_blas_info() {

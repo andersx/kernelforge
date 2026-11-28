@@ -13,7 +13,7 @@
 
 #include "cuda/kernels/fchl18_common.cuh"
 
-namespace kf {
+namespace kf::cuda {
 namespace fchl18 {
 
 namespace {
@@ -185,4 +185,4 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda(
 }
 
 }  // namespace fchl18
-}  // namespace kf
+}  // namespace kf::cuda

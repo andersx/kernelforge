@@ -11,7 +11,7 @@ PYBIND11_MODULE(cuda_solvers, m) {
 
     m.def(
         "cuda_solve_svd",
-        &kf::solvers::cuda_solve_svd,
+        &kf::cuda::linalg::cuda_solve_svd,
         py::arg("Z"),
         py::arg("y"),
         py::arg("rcond") = 0.0,
@@ -26,7 +26,7 @@ PYBIND11_MODULE(cuda_solvers, m) {
 
     m.def(
         "cuda_solve_svdr",
-        &kf::solvers::cuda_solve_svdr,
+        &kf::cuda::linalg::cuda_solve_svdr,
         py::arg("Z"),
         py::arg("y"),
         py::arg("rcond") = 0.0,
@@ -47,7 +47,7 @@ PYBIND11_MODULE(cuda_solvers, m) {
 
     m.def(
         "cuda_solve_qr",
-        &kf::solvers::cuda_solve_qr,
+        &kf::cuda::linalg::cuda_solve_qr,
         py::arg("Z"),
         py::arg("y"),
         py::arg("z_col_major") = false,
@@ -59,7 +59,7 @@ PYBIND11_MODULE(cuda_solvers, m) {
 
     m.def(
         "cuda_solve_gels",
-        &kf::solvers::cuda_solve_gels,
+        &kf::cuda::linalg::cuda_solve_gels,
         py::arg("Z"),
         py::arg("y"),
         py::arg("z_col_major") = false,

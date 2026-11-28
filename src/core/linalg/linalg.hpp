@@ -4,7 +4,7 @@
 #include <cstddef>
 
 namespace kf {
-namespace math {
+namespace linalg {
 
 void solve_cholesky(double *K, const double *y, blas_int n, double *alpha, const double regularize);
 
@@ -39,5 +39,5 @@ void solve_svd(const double *A, const double *y, blas_int m, blas_int n, double 
 // A is C-order n×n; it is not modified (an internal copy is used).
 double condition_number_ge(const double *A, blas_int n);
 
-}  // namespace math
+}  // namespace linalg
 }  // namespace kf

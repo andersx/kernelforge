@@ -1,5 +1,5 @@
 // cuda_global_kernels_bindings.cpp — PyTorch-extension bindings for
-// kf::kernel_gaussian_full_symm_cu and kf::kernel_gaussian_full_matvec_cu.
+// kf::cuda::global::kernel_gaussian_full_symm_cu and kf::cuda::global::kernel_gaussian_full_matvec_cu.
 //
 // Exposed Python functions (module: cuda_global_kernels):
 //
@@ -74,7 +74,7 @@ torch::Tensor kernel_gaussian_full_symm(
     // Reshape dX: (N, D, M) → (N*D, M), same contiguous storage.
     auto dXT = dX.reshape({(long long)N * D, M});
 
-    kf::kernel_gaussian_full_symm_cu(
+    kf::cuda::global::kernel_gaussian_full_symm_cu(
         X.data_ptr<float>(),
         dXT.data_ptr<float>(),
         K_full.data_ptr<float>(),
@@ -129,7 +129,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
     // Reshape dX_q: (N_q, D, M) → (N_q*D, M)
     auto dXT_q = dX_q.reshape({(long long)N_q * D, M});
 
-    kf::kernel_gaussian_full_matvec_cu(
+    kf::cuda::global::kernel_gaussian_full_matvec_cu(
         X_q.data_ptr<float>(),
         dXT_q.data_ptr<float>(),
         X_t.data_ptr<float>(),
@@ -172,7 +172,7 @@ torch::Tensor kernel_gaussian_full_symm_rfp(
     // Reshape dX: (N, D, M) → (N*D, M), same contiguous storage.
     auto dXT = dX.reshape({(long long)N * D, M});
 
-    kf::kernel_gaussian_full_symm_rfp_cu(
+    kf::cuda::global::kernel_gaussian_full_symm_rfp_cu(
         X.data_ptr<float>(),
         dXT.data_ptr<float>(),
         K_rfp.data_ptr<float>(),
@@ -200,7 +200,7 @@ torch::Tensor kernel_gaussian_symm_rfp(
     long long nt = (long long)N * (N + 1) / 2;
     auto K_rfp = torch::empty({nt}, X.options());
 
-    kf::kernel_gaussian_symm_rfp_cu(
+    kf::cuda::global::kernel_gaussian_symm_rfp_cu(
         X.data_ptr<float>(),
         K_rfp.data_ptr<float>(),
         (float)sigma, N, M);
@@ -241,9 +241,9 @@ int rfp_potrf(torch::Tensor K_rfp, int N, double l2, const std::string &uplo)
     const bool uplo_upper = parse_uplo_upper(uplo);
     int info = 0;
     if (K_rfp.scalar_type() == torch::kFloat64) {
-        kf::rfp_potrf_cu(K_rfp.data_ptr<double>(), N, l2, &info, uplo_upper);
+        kf::cuda::global::rfp_potrf_cu(K_rfp.data_ptr<double>(), N, l2, &info, uplo_upper);
     } else {
-        kf::rfp_potrf_cu(K_rfp.data_ptr<float>(), N, (float)l2, &info, uplo_upper);
+        kf::cuda::global::rfp_potrf_cu(K_rfp.data_ptr<float>(), N, (float)l2, &info, uplo_upper);
     }
     return info;
 }
@@ -274,10 +274,10 @@ void rfp_potrs(torch::Tensor L_rfp, torch::Tensor B, const std::string &uplo)
     // nrhs>1 we must solve in a transposed contiguous workspace and copy back.
     if (nrhs == 1) {
         if (L_rfp.scalar_type() == torch::kFloat64) {
-            kf::rfp_potrs_cu(
+            kf::cuda::global::rfp_potrs_cu(
                 L_rfp.data_ptr<double>(), B.data_ptr<double>(), N, nrhs, uplo_upper);
         } else {
-            kf::rfp_potrs_cu(
+            kf::cuda::global::rfp_potrs_cu(
                 L_rfp.data_ptr<float>(), B.data_ptr<float>(), N, nrhs, uplo_upper);
         }
         return;
@@ -288,10 +288,10 @@ void rfp_potrs(torch::Tensor L_rfp, torch::Tensor B, const std::string &uplo)
     // (default). Synchronize so the solve cannot read B_cm before packing finishes.
     c10::cuda::getCurrentCUDAStream().synchronize();
     if (L_rfp.scalar_type() == torch::kFloat64) {
-        kf::rfp_potrs_cu(
+        kf::cuda::global::rfp_potrs_cu(
             L_rfp.data_ptr<double>(), B_cm.data_ptr<double>(), N, nrhs, uplo_upper);
     } else {
-        kf::rfp_potrs_cu(
+        kf::cuda::global::rfp_potrs_cu(
             L_rfp.data_ptr<float>(), B_cm.data_ptr<float>(), N, nrhs, uplo_upper);
     }
     B.copy_(B_cm.transpose(0, 1));

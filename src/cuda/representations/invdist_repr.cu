@@ -16,8 +16,8 @@
 
 #include <cuda_runtime.h>
 
-namespace kf {
-namespace invdist_cuda {
+namespace kf::cuda {
+namespace invdist {
 
 namespace {
 
@@ -202,5 +202,5 @@ std::tuple<torch::Tensor, torch::Tensor> inverse_distance_upper_and_jacobian_cud
     return {X, dX};
 }
 
-}  // namespace invdist_cuda
-}  // namespace kf
+}  // namespace invdist
+}  // namespace kf::cuda

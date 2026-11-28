@@ -29,7 +29,7 @@
     } while (0)
 #endif
 
-namespace kf {
+namespace kf::cuda {
 namespace fchl18 {
 
 constexpr int kMaxFourierOrder = 16;
@@ -566,4 +566,4 @@ __device__ inline T block_reduce_sum(T val) {
 }
 
 }  // namespace fchl18
-}  // namespace kf
+}  // namespace kf::cuda

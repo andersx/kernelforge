@@ -1862,8 +1862,8 @@ static void build_pair_indices(std::vector<int> &pair_a, std::vector<int> &pair_
 // Public functions in namespace kf::fchl19
 // ============================================================================
 
-namespace kf {
-namespace fchl19 {
+namespace kf::cuda {
+namespace local {
 
 // ---------------------------------------------------------------------------
 // kernel_gaussian_full_symm_local_cu
@@ -4097,5 +4097,5 @@ void kernel_gaussian_full_symm_rfp_local_cu(
 }
 
 
-}  // namespace fchl19
-}  // namespace kf
+}  // namespace local
+}  // namespace kf::cuda
