@@ -1,6 +1,7 @@
 import argparse
 import sys
 import time
+from collections.abc import Callable
 from functools import cache
 from importlib.metadata import version
 from typing import Any, TypedDict
@@ -55,6 +56,40 @@ from kernelforge.representations import invdist as invdist_repr
 from kernelforge.representations.fchl19 import generate, generate_with_gradients
 
 PROGRAM_NAME = "Kernelforge Benchmarks"
+
+BenchFn = Callable[[], tuple[float, str]]
+_REGISTRY: dict[str, tuple[BenchFn, tuple[str, ...]]] = {}
+
+#: Suites in the order ``kernelbench --help`` lists them.
+SUITE_ORDER: tuple[str, ...] = (
+    "representations",
+    "global-kernels",
+    "local-kernels",
+    "cuda-global-kernels",
+    "cuda-local-kernels",
+    "global-rff",
+    "local-rff",
+    "fchl18",
+    "cuda-fchl18",
+    "cuda-representations",
+)
+
+
+def benchmark(name: str, *suites: str) -> Callable[[BenchFn], BenchFn]:
+    """Register a benchmark (returns (elapsed_ms, description)) under *name* in *suites*."""
+    unknown = set(suites) - set(SUITE_ORDER)
+    if unknown:
+        msg = f"unknown suite(s) {sorted(unknown)} for benchmark {name!r}"
+        raise ValueError(msg)
+
+    def register(fn: BenchFn) -> BenchFn:
+        if name in _REGISTRY:
+            msg = f"duplicate benchmark name {name!r}"
+            raise ValueError(msg)
+        _REGISTRY[name] = (fn, suites)
+        return fn
+
+    return register
 
 
 def prepare_ethanol_fchl19(n_structures: int = 100) -> dict[str, Any]:
@@ -111,6 +146,7 @@ def prepare_qm7b_fchl19(n_structures: int = 100) -> dict[str, Any]:
     return {"X": X, "N": N, "Q": Q}
 
 
+@benchmark("ethanol_fchl19_repr", "representations")
 def benchmark_ethanol_fchl19_representations() -> tuple[float, str]:
     """Benchmark FCHL19 representation generation on ethanol (N=1000)."""
     data = load_md17_ethanol_raw()
@@ -127,6 +163,7 @@ def benchmark_ethanol_fchl19_representations() -> tuple[float, str]:
     return elapsed, f"Ethanol FCHL19 representations (N={n})"
 
 
+@benchmark("ethanol_fchl19_grad", "representations")
 def benchmark_ethanol_fchl19_gradients() -> tuple[float, str]:
     """Benchmark FCHL19 gradient computation on ethanol (N=1000)."""
     data = load_md17_ethanol_raw()
@@ -143,6 +180,7 @@ def benchmark_ethanol_fchl19_gradients() -> tuple[float, str]:
     return elapsed, f"Ethanol FCHL19 gradients (N={n})"
 
 
+@benchmark("qm7b_fchl19_repr", "representations", "cuda-representations")
 def benchmark_qm7b_fchl19_representations() -> tuple[float, str]:
     """Benchmark FCHL19 representation generation on QM7b (N=7211)."""
     data = load_qm7b_raw()
@@ -158,6 +196,7 @@ def benchmark_qm7b_fchl19_representations() -> tuple[float, str]:
     return elapsed, f"QM7b FCHL19 representations (N={len(R)})"
 
 
+@benchmark("qm7b_fchl19_grad", "representations")
 def benchmark_qm7b_fchl19_gradients() -> tuple[float, str]:
     """Benchmark FCHL19 gradient computation on QM7b (N=7211)."""
     data = load_qm7b_raw()
@@ -173,6 +212,7 @@ def benchmark_qm7b_fchl19_gradients() -> tuple[float, str]:
     return elapsed, "QM7b FCHL19 gradients (N=7211)"
 
 
+@benchmark("global_kernel_gaussian_symm", "global-kernels")
 def benchmark_global_kernel_gaussian_symm() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_symm using ethanol inverse distance (N=1000, ~2s)."""
     data = load_md17_ethanol_raw()
@@ -193,6 +233,7 @@ def benchmark_global_kernel_gaussian_symm() -> tuple[float, str]:
     return elapsed, f"global::kernel_gaussian_symm (N={n}, rep_size={rep_size}, Ethanol)"
 
 
+@benchmark("global_kernel_gaussian_symm_rfp", "global-kernels")
 def benchmark_global_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_symm_rfp (tiled DGEMM, no NxN buffer) using ethanol
     inverse distance."""
@@ -214,6 +255,7 @@ def benchmark_global_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     return elapsed, f"global::kernel_gaussian_symm_rfp (N={n}, rep_size={rep_size}, Ethanol)"
 
 
+@benchmark("global_kernel_gaussian", "global-kernels")
 def benchmark_global_kernel_gaussian() -> tuple[float, str]:
     """Benchmark global kernel_gaussian using ethanol inverse distance (N1=500, N2=500, ~2s)."""
     data = load_md17_ethanol_raw()
@@ -238,6 +280,7 @@ def benchmark_global_kernel_gaussian() -> tuple[float, str]:
     )
 
 
+@benchmark("global_kernel_gaussian_jacobian", "global-kernels")
 def benchmark_global_kernel_gaussian_jacobian() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_jacobian using ethanol inverse distance (N=1000, ~2s)."""
     data = load_md17_ethanol_raw()
@@ -276,6 +319,7 @@ def benchmark_global_kernel_gaussian_jacobian() -> tuple[float, str]:
     )
 
 
+@benchmark("global_kernel_gaussian_jacobian_t", "global-kernels")
 def benchmark_global_kernel_gaussian_jacobian_t() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_jacobian_t using ethanol inverse distance (N=1000, ~2s)."""
     data = load_md17_ethanol_raw()
@@ -314,6 +358,7 @@ def benchmark_global_kernel_gaussian_jacobian_t() -> tuple[float, str]:
     )
 
 
+@benchmark("global_kernel_gaussian_hessian_symm_rfp", "global-kernels")
 def benchmark_global_kernel_gaussian_hessian_symm_rfp() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_hessian_symm_rfp using ethanol inverse distance
     (N=200, ~2s)."""
@@ -348,6 +393,7 @@ def benchmark_global_kernel_gaussian_hessian_symm_rfp() -> tuple[float, str]:
     )
 
 
+@benchmark("global_kernel_gaussian_hessian_symm", "global-kernels")
 def benchmark_global_kernel_gaussian_hessian_symm() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_hessian_symm using ethanol inverse distance (N=200, ~2s)."""
     data = load_md17_ethanol_raw()
@@ -381,6 +427,7 @@ def benchmark_global_kernel_gaussian_hessian_symm() -> tuple[float, str]:
     )
 
 
+@benchmark("global_kernel_gaussian_hessian", "global-kernels")
 def benchmark_global_kernel_gaussian_hessian() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_hessian using ethanol inverse distance (N=300, ~2s)."""
     data = load_md17_ethanol_raw()
@@ -419,6 +466,7 @@ def benchmark_global_kernel_gaussian_hessian() -> tuple[float, str]:
     )
 
 
+@benchmark("global_kernel_gaussian_full", "global-kernels")
 def benchmark_global_kernel_gaussian_full() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_full (asymmetric, N=1000) using ethanol inverse distance."""
     data = load_md17_ethanol_raw()
@@ -448,6 +496,7 @@ def benchmark_global_kernel_gaussian_full() -> tuple[float, str]:
     )
 
 
+@benchmark("global_kernel_gaussian_full_symm", "global-kernels")
 def benchmark_global_kernel_gaussian_full_symm() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_full_symm (symmetric, N=1000) using ethanol
     inverse distance."""
@@ -479,6 +528,7 @@ def benchmark_global_kernel_gaussian_full_symm() -> tuple[float, str]:
     )
 
 
+@benchmark("global_kernel_gaussian_full_symm_rfp", "global-kernels")
 def benchmark_global_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_full_symm_rfp (symmetric RFP, N=1000) using ethanol."""
     data = load_md17_ethanol_raw()
@@ -509,6 +559,7 @@ def benchmark_global_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     )
 
 
+@benchmark("global_kernel_gaussian_compute_alpha_desc", "global-kernels")
 def benchmark_global_kernel_gaussian_compute_alpha_desc() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_compute_alpha_desc (Ethanol invdist, N=5000)."""
     data = load_md17_ethanol_raw()
@@ -534,6 +585,7 @@ def benchmark_global_kernel_gaussian_compute_alpha_desc() -> tuple[float, str]:
     )
 
 
+@benchmark("global_kernel_gaussian_hessian_matvec", "global-kernels")
 def benchmark_global_kernel_gaussian_hessian_matvec() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_hessian_matvec (Ethanol invdist, N=1000)."""
     data = load_md17_ethanol_raw()
@@ -564,6 +616,7 @@ def benchmark_global_kernel_gaussian_hessian_matvec() -> tuple[float, str]:
     )
 
 
+@benchmark("global_kernel_gaussian_jacobian_t_matvec", "global-kernels")
 def benchmark_global_kernel_gaussian_jacobian_t_matvec() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_jacobian_t_matvec (Ethanol invdist, N=1000)."""
     data = load_md17_ethanol_raw()
@@ -594,6 +647,7 @@ def benchmark_global_kernel_gaussian_jacobian_t_matvec() -> tuple[float, str]:
     )
 
 
+@benchmark("global_kernel_gaussian_full_matvec", "global-kernels")
 def benchmark_global_kernel_gaussian_full_matvec() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_full_matvec (Ethanol invdist, N=1000)."""
     data = load_md17_ethanol_raw()
@@ -625,6 +679,7 @@ def benchmark_global_kernel_gaussian_full_matvec() -> tuple[float, str]:
     )
 
 
+@benchmark("local_kernel_gaussian_symm_rfp", "local-kernels")
 def benchmark_local_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_symm_rfp (N=1000, ~2s)."""
     n = 1000
@@ -641,6 +696,7 @@ def benchmark_local_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_symm_rfp (Ethanol, N={n})"
 
 
+@benchmark("local_kernel_gaussian_symm", "local-kernels")
 def benchmark_local_kernel_gaussian_symm() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_symm (N=1200, ~2s)."""
     n = 1000
@@ -657,6 +713,7 @@ def benchmark_local_kernel_gaussian_symm() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_symm (Ethanol, N={n})"
 
 
+@benchmark("local_kernel_gaussian", "local-kernels")
 def benchmark_local_kernel_gaussian() -> tuple[float, str]:
     """Benchmark local kernel_gaussian asymmetric (N=1000, ~2s)."""
     n = 1000
@@ -678,6 +735,7 @@ def benchmark_local_kernel_gaussian() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian (Ethanol, N={n})"
 
 
+@benchmark("local_kernel_gaussian_symm_qm7b", "local-kernels")
 def benchmark_local_kernel_gaussian_symm_qm7b() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_symm on QM7b (N=1000, ~2s)."""
     n = 1000
@@ -694,6 +752,7 @@ def benchmark_local_kernel_gaussian_symm_qm7b() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_symm (QM7b, N={n})"
 
 
+@benchmark("local_kernel_gaussian_symm_rfp_qm7b", "local-kernels")
 def benchmark_local_kernel_gaussian_symm_rfp_qm7b() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_symm_rfp on QM7b (N=1000, ~2s)."""
     n = 1000
@@ -710,6 +769,7 @@ def benchmark_local_kernel_gaussian_symm_rfp_qm7b() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_symm_rfp (QM7b, N={n})"
 
 
+@benchmark("cuda_local_kernel_gaussian_symm_rfp", "cuda-local-kernels")
 def benchmark_cuda_local_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_symm_rfp (Ethanol, N=3000) — requires GPU."""
     import torch
@@ -739,6 +799,7 @@ def benchmark_cuda_local_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     return elapsed, f"cuda_local::kernel_gaussian_symm_rfp (Ethanol, N={n})"
 
 
+@benchmark("cuda_local_kernel_gaussian_symm_rfp_qm7b", "cuda-local-kernels")
 def benchmark_cuda_local_kernel_gaussian_symm_rfp_qm7b() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_symm_rfp (QM7b, N=3000) — requires GPU."""
     import torch
@@ -768,6 +829,7 @@ def benchmark_cuda_local_kernel_gaussian_symm_rfp_qm7b() -> tuple[float, str]:
     return elapsed, f"cuda_local::kernel_gaussian_symm_rfp (QM7b, N={n})"
 
 
+@benchmark("local_kernel_gaussian_qm7b", "local-kernels")
 def benchmark_local_kernel_gaussian_qm7b() -> tuple[float, str]:
     """Benchmark local kernel_gaussian asymmetric on QM7b (N=1000, ~2s)."""
     n = 1000
@@ -794,6 +856,7 @@ def benchmark_local_kernel_gaussian_qm7b() -> tuple[float, str]:
 # ---------------------------------------------------------------------------
 
 
+@benchmark("cuda_global_kernel_gaussian_symm_rfp", "cuda-global-kernels")
 def benchmark_cuda_global_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     """Benchmark cuda_global::kernel_gaussian_symm_rfp (Ethanol invdist, N=5000) — requires GPU."""
     import torch
@@ -820,6 +883,7 @@ def benchmark_cuda_global_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     return elapsed, f"cuda_global::kernel_gaussian_symm_rfp (N={n}, rep_size={rep_size}, Ethanol)"
 
 
+@benchmark("cuda_global_kernel_gaussian_full_symm", "cuda-global-kernels")
 def benchmark_cuda_global_kernel_gaussian_full_symm() -> tuple[float, str]:
     """Benchmark cuda_global::kernel_gaussian_full_symm (Ethanol invdist+Jacobian, N=1000)."""
     import torch
@@ -859,6 +923,7 @@ def benchmark_cuda_global_kernel_gaussian_full_symm() -> tuple[float, str]:
     )
 
 
+@benchmark("cuda_global_kernel_gaussian_full_symm_rfp", "cuda-global-kernels")
 def benchmark_cuda_global_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     """Benchmark cuda_global::kernel_gaussian_full_symm_rfp (Ethanol invdist+Jacobian, N=1000)."""
     import torch
@@ -899,6 +964,7 @@ def benchmark_cuda_global_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     )
 
 
+@benchmark("cuda_global_kernel_gaussian_full_matvec", "cuda-global-kernels")
 def benchmark_cuda_global_kernel_gaussian_full_matvec() -> tuple[float, str]:
     """Benchmark cuda_global::kernel_gaussian_full_matvec inference (Ethanol, N=1000)."""
     import torch
@@ -944,6 +1010,7 @@ def benchmark_cuda_global_kernel_gaussian_full_matvec() -> tuple[float, str]:
 # ---------------------------------------------------------------------------
 
 
+@benchmark("cuda_local_kernel_gaussian_rect", "cuda-local-kernels")
 def benchmark_cuda_local_kernel_gaussian() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_rect asymmetric (Ethanol, N=2000) — requires GPU."""
     import torch
@@ -973,6 +1040,7 @@ def benchmark_cuda_local_kernel_gaussian() -> tuple[float, str]:
     return elapsed, f"cuda_local::kernel_gaussian_rect (Ethanol, N={n})"
 
 
+@benchmark("cuda_local_kernel_gaussian_rect_qm7b", "cuda-local-kernels")
 def benchmark_cuda_local_kernel_gaussian_qm7b() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_rect asymmetric (QM7b, N=700) — requires GPU."""
     import torch
@@ -1002,6 +1070,7 @@ def benchmark_cuda_local_kernel_gaussian_qm7b() -> tuple[float, str]:
     return elapsed, f"cuda_local::kernel_gaussian_rect (QM7b, N={n})"
 
 
+@benchmark("cuda_local_kernel_gaussian_symm", "cuda-local-kernels")
 def benchmark_cuda_local_kernel_gaussian_symm() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_symm (Ethanol, N=2000) — requires GPU."""
     import torch
@@ -1031,6 +1100,7 @@ def benchmark_cuda_local_kernel_gaussian_symm() -> tuple[float, str]:
     return elapsed, f"cuda_local::kernel_gaussian_symm (Ethanol, N={n})"
 
 
+@benchmark("cuda_local_kernel_gaussian_symm_qm7b", "cuda-local-kernels")
 def benchmark_cuda_local_kernel_gaussian_symm_qm7b() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_symm (QM7b, N=700) — requires GPU."""
     import torch
@@ -1060,6 +1130,7 @@ def benchmark_cuda_local_kernel_gaussian_symm_qm7b() -> tuple[float, str]:
     return elapsed, f"cuda_local::kernel_gaussian_symm (QM7b, N={n})"
 
 
+@benchmark("cuda_local_kernel_gaussian_full_symm", "cuda-local-kernels")
 def benchmark_cuda_local_kernel_gaussian_full_symm() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_full_symm (Ethanol, N=500) — requires GPU."""
     import torch
@@ -1096,6 +1167,7 @@ def benchmark_cuda_local_kernel_gaussian_full_symm() -> tuple[float, str]:
     )
 
 
+@benchmark("cuda_local_kernel_gaussian_full_symm_rfp", "cuda-local-kernels")
 def benchmark_cuda_local_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_full_symm_rfp (Ethanol, N=500) — requires GPU."""
     import torch
@@ -1132,6 +1204,7 @@ def benchmark_cuda_local_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     )
 
 
+@benchmark("cuda_local_compute_alpha_desc", "cuda-local-kernels")
 def benchmark_cuda_local_compute_alpha_desc() -> tuple[float, str]:
     """Benchmark cuda_local::compute_alpha_desc (Ethanol, N=1000) — requires GPU."""
     import torch
@@ -1166,6 +1239,7 @@ def benchmark_cuda_local_compute_alpha_desc() -> tuple[float, str]:
     )
 
 
+@benchmark("cuda_local_kernel_gaussian_full_matvec", "cuda-local-kernels")
 def benchmark_cuda_local_kernel_gaussian_full_matvec() -> tuple[float, str]:
     """Benchmark cuda_local::kernel_gaussian_full_matvec inference (Ethanol, N=500)."""
     import torch
@@ -1230,6 +1304,7 @@ def benchmark_cuda_local_kernel_gaussian_full_matvec() -> tuple[float, str]:
     )
 
 
+@benchmark("local_kernel_gaussian_jacobian", "local-kernels")
 def benchmark_local_kernel_gaussian_jacobian() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_jacobian (N=500, ~2s)."""
     n = 500
@@ -1253,6 +1328,7 @@ def benchmark_local_kernel_gaussian_jacobian() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_jacobian (Ethanol, N={n})"
 
 
+@benchmark("local_kernel_gaussian_jacobian_t", "local-kernels")
 def benchmark_local_kernel_gaussian_jacobian_t() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_jacobian_t (N=500, ~2s)."""
     n = 500
@@ -1285,6 +1361,7 @@ def benchmark_local_kernel_gaussian_jacobian_t() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_jacobian_t (Ethanol, N={n})"
 
 
+@benchmark("local_kernel_gaussian_hessian_symm", "local-kernels")
 def benchmark_local_kernel_gaussian_hessian_symm() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_hessian_symm (N=250, ~2s)."""
     n = 250
@@ -1302,6 +1379,7 @@ def benchmark_local_kernel_gaussian_hessian_symm() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_hessian_symm (Ethanol, N={n})"
 
 
+@benchmark("local_kernel_gaussian_hessian", "local-kernels")
 def benchmark_local_kernel_gaussian_hessian() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_hessian asymmetric (N=250, ~2s)."""
     n = 250
@@ -1335,6 +1413,7 @@ def benchmark_local_kernel_gaussian_hessian() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_hessian (Ethanol, N={n})"
 
 
+@benchmark("local_kernel_gaussian_hessian_symm_rfp", "local-kernels")
 def benchmark_local_kernel_gaussian_hessian_symm_rfp() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_hessian_symm_rfp (N=250, ~2s)."""
     n = 250
@@ -1352,6 +1431,7 @@ def benchmark_local_kernel_gaussian_hessian_symm_rfp() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_hessian_symm_rfp (Ethanol, N={n})"
 
 
+@benchmark("local_kernel_gaussian_full", "local-kernels")
 def benchmark_local_kernel_gaussian_full() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_full (asymmetric, N=250, ~2s)."""
     n = 250
@@ -1369,6 +1449,7 @@ def benchmark_local_kernel_gaussian_full() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_full (Ethanol, N={n})"
 
 
+@benchmark("local_kernel_gaussian_full_symm", "local-kernels")
 def benchmark_local_kernel_gaussian_full_symm() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_full_symm (symmetric, N=250, ~2s)."""
     n = 250
@@ -1386,6 +1467,7 @@ def benchmark_local_kernel_gaussian_full_symm() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_full_symm (Ethanol, N={n})"
 
 
+@benchmark("local_kernel_gaussian_full_symm_rfp", "local-kernels")
 def benchmark_local_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_full_symm_rfp (symmetric RFP, N=250, ~2s)."""
     n = 250
@@ -1403,6 +1485,7 @@ def benchmark_local_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_full_symm_rfp (Ethanol, N={n})"
 
 
+@benchmark("local_kernel_gaussian_compute_alpha_desc", "local-kernels")
 def benchmark_local_kernel_gaussian_compute_alpha_desc() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_local_compute_alpha_desc (Ethanol, N=1000)."""
     n = 1000
@@ -1420,6 +1503,7 @@ def benchmark_local_kernel_gaussian_compute_alpha_desc() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_local_compute_alpha_desc (Ethanol, N={n})"
 
 
+@benchmark("local_kernel_gaussian_hessian_matvec", "local-kernels")
 def benchmark_local_kernel_gaussian_hessian_matvec() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_local_hessian_matvec (Ethanol, N=500)."""
     n = 500
@@ -1441,6 +1525,7 @@ def benchmark_local_kernel_gaussian_hessian_matvec() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_local_hessian_matvec (Ethanol, N={n})"
 
 
+@benchmark("local_kernel_gaussian_jacobian_t_matvec", "local-kernels")
 def benchmark_local_kernel_gaussian_jacobian_t_matvec() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_local_jacobian_t_matvec (Ethanol, N=500)."""
     n = 500
@@ -1462,6 +1547,7 @@ def benchmark_local_kernel_gaussian_jacobian_t_matvec() -> tuple[float, str]:
     return elapsed, f"local::kernel_gaussian_local_jacobian_t_matvec (Ethanol, N={n})"
 
 
+@benchmark("local_kernel_gaussian_full_matvec", "local-kernels")
 def benchmark_local_kernel_gaussian_full_matvec() -> tuple[float, str]:
     """Benchmark local kernel_gaussian_local_full_matvec (Ethanol, N=500)."""
     n = 500
@@ -1517,11 +1603,12 @@ def _make_ethanol_inputs(
     result: dict[str, Any] = {"X": X, "W": W, "b": b, "rep_size": rep_size, "n_atoms": n_atoms}
     if include_dX and dX is not None:
         result["dX"] = dX
-        result["ncoords"] = dX.shape[2]
+        result["ncoords"] = dX.shape[1]  # dX is (n, ncoords, rep_size)
 
     return result
 
 
+@benchmark("rff_features", "global-rff")
 def benchmark_rff_features() -> tuple[float, str]:
     """Benchmark rff_features on ethanol inverse-distance data (N=10000, D=N/2=5000)."""
     n = 10000
@@ -1536,6 +1623,7 @@ def benchmark_rff_features() -> tuple[float, str]:
     return elapsed, f"rff::rff_features (N={n}, rep_size={rep_size}, D={D}, Ethanol)"
 
 
+@benchmark("rff_gradient", "global-rff")
 def benchmark_rff_gradient() -> tuple[float, str]:
     """Benchmark rff_gradient on ethanol inverse-distance data (N=3000, D=N/2=1500)."""
     n = 3000
@@ -1554,6 +1642,7 @@ def benchmark_rff_gradient() -> tuple[float, str]:
     )
 
 
+@benchmark("rff_gramian_symm", "global-rff")
 def benchmark_rff_gramian_symm() -> tuple[float, str]:
     """Benchmark rff_gramian_symm on ethanol inverse-distance data (N=10000, D=N/2=5000)."""
     n = 10000
@@ -1569,6 +1658,7 @@ def benchmark_rff_gramian_symm() -> tuple[float, str]:
     return elapsed, f"rff::rff_gramian_symm (N={n}, rep_size={rep_size}, D={D}, Ethanol)"
 
 
+@benchmark("rff_full_gramian_symm", "global-rff")
 def benchmark_rff_full_gramian_symm() -> tuple[float, str]:
     """Benchmark rff_full_gramian_symm on ethanol inverse-distance data (N=3000, D=N/2=1500)."""
     n = 3000
@@ -1591,6 +1681,7 @@ def benchmark_rff_full_gramian_symm() -> tuple[float, str]:
     )
 
 
+@benchmark("rff_full", "global-rff")
 def benchmark_rff_full() -> tuple[float, str]:
     """Benchmark rff_full on ethanol inverse-distance data (N=3000, D=N/2=1500)."""
     n = 3000
@@ -1609,6 +1700,7 @@ def benchmark_rff_full() -> tuple[float, str]:
     )
 
 
+@benchmark("rff_gradient_gramian_symm", "global-rff")
 def benchmark_rff_gradient_gramian_symm() -> tuple[float, str]:
     """Benchmark rff_gradient_gramian_symm on ethanol inverse-distance data (N=3000, D=N/2=1500)."""
     n = 3000
@@ -1629,6 +1721,7 @@ def benchmark_rff_gradient_gramian_symm() -> tuple[float, str]:
     )
 
 
+@benchmark("rff_gramian_symm_rfp", "global-rff")
 def benchmark_rff_gramian_symm_rfp() -> tuple[float, str]:
     """Benchmark rff_gramian_symm_rfp on ethanol inverse-distance data (N=10000, D=N/2=5000)."""
     n = 10000
@@ -1644,6 +1737,7 @@ def benchmark_rff_gramian_symm_rfp() -> tuple[float, str]:
     return elapsed, f"rff::rff_gramian_symm_rfp (N={n}, rep_size={rep_size}, D={D}, Ethanol)"
 
 
+@benchmark("rff_gradient_gramian_symm_rfp", "global-rff")
 def benchmark_rff_gradient_gramian_symm_rfp() -> tuple[float, str]:
     """Benchmark rff_gradient_gramian_symm_rfp on ethanol inverse-distance data (N=3000, D=1500)."""
     n = 3000
@@ -1664,6 +1758,7 @@ def benchmark_rff_gradient_gramian_symm_rfp() -> tuple[float, str]:
     )
 
 
+@benchmark("rff_full_gramian_symm_rfp", "global-rff")
 def benchmark_rff_full_gramian_symm_rfp() -> tuple[float, str]:
     """Benchmark rff_full_gramian_symm_rfp on ethanol inverse-distance data (N=3000, D=N/2=1500)."""
     n = 3000
@@ -1724,6 +1819,7 @@ def _make_qm7b_elemental_inputs(
     return result
 
 
+@benchmark("rff_features_elemental", "local-rff")
 def benchmark_rff_features_elemental() -> tuple[float, str]:
     """Benchmark rff_features_elemental on synthetic QM7b-like data (N=4000 molecules)."""
     n_mols = 4000
@@ -1738,6 +1834,7 @@ def benchmark_rff_features_elemental() -> tuple[float, str]:
     return elapsed, f"rff::rff_features_elemental (N={n_mols}, D={D}, QM7b-like)"
 
 
+@benchmark("rff_gradient_elemental", "local-rff")
 def benchmark_rff_gradient_elemental() -> tuple[float, str]:
     """Benchmark rff_gradient_elemental on synthetic QM7b-like data (N=600 molecules)."""
     n_mols = 600
@@ -1752,6 +1849,7 @@ def benchmark_rff_gradient_elemental() -> tuple[float, str]:
     return elapsed, f"rff::rff_gradient_elemental (N={n_mols}, D={D}, QM7b-like)"
 
 
+@benchmark("rff_gramian_elemental", "local-rff")
 def benchmark_rff_gramian_elemental() -> tuple[float, str]:
     """Benchmark rff_gramian_elemental on synthetic QM7b-like data (N=4000 molecules)."""
     n_mols = 4000
@@ -1768,6 +1866,7 @@ def benchmark_rff_gramian_elemental() -> tuple[float, str]:
     return elapsed, f"rff::rff_gramian_elemental (N={n_mols}, D={D}, QM7b-like)"
 
 
+@benchmark("rff_full_gramian_elemental", "local-rff")
 def benchmark_rff_full_gramian_elemental() -> tuple[float, str]:
     """Benchmark rff_full_gramian_elemental on synthetic QM7b-like data (N=600)."""
     n_mols = 600
@@ -1788,6 +1887,7 @@ def benchmark_rff_full_gramian_elemental() -> tuple[float, str]:
     return elapsed, f"rff::rff_full_gramian_elemental (N={n_mols}, D={D}, QM7b-like)"
 
 
+@benchmark("rff_full_elemental", "local-rff")
 def benchmark_rff_full_elemental() -> tuple[float, str]:
     """Benchmark rff_full_elemental on synthetic QM7b-like data (N=600 molecules)."""
     n_mols = 600
@@ -1802,6 +1902,7 @@ def benchmark_rff_full_elemental() -> tuple[float, str]:
     return elapsed, f"rff::rff_full_elemental (N={n_mols}, D={D}, QM7b-like)"
 
 
+@benchmark("rff_gradient_gramian_elemental", "local-rff")
 def benchmark_rff_gradient_gramian_elemental() -> tuple[float, str]:
     """Benchmark rff_gradient_gramian_elemental on synthetic QM7b-like data (N=600)."""
     n_mols = 600
@@ -1819,6 +1920,7 @@ def benchmark_rff_gradient_gramian_elemental() -> tuple[float, str]:
     return elapsed, f"rff::rff_gradient_gramian_elemental (N={n_mols}, D={D}, QM7b-like)"
 
 
+@benchmark("rff_gramian_elemental_rfp", "local-rff")
 def benchmark_rff_gramian_elemental_rfp() -> tuple[float, str]:
     """Benchmark rff_gramian_elemental_rfp on synthetic QM7b-like data (N=4000 molecules)."""
     n_mols = 4000
@@ -1835,6 +1937,7 @@ def benchmark_rff_gramian_elemental_rfp() -> tuple[float, str]:
     return elapsed, f"rff::rff_gramian_elemental_rfp (N={n_mols}, D={D}, QM7b-like)"
 
 
+@benchmark("rff_gradient_gramian_elemental_rfp", "local-rff")
 def benchmark_rff_gradient_gramian_elemental_rfp() -> tuple[float, str]:
     """Benchmark rff_gradient_gramian_elemental_rfp on synthetic QM7b-like data (N=600)."""
     n_mols = 600
@@ -1852,6 +1955,7 @@ def benchmark_rff_gradient_gramian_elemental_rfp() -> tuple[float, str]:
     return elapsed, f"rff::rff_gradient_gramian_elemental_rfp (N={n_mols}, D={D}, QM7b-like)"
 
 
+@benchmark("rff_full_gramian_elemental_rfp", "local-rff")
 def benchmark_rff_full_gramian_elemental_rfp() -> tuple[float, str]:
     """Benchmark rff_full_gramian_elemental_rfp on synthetic QM7b-like data (N=600)."""
     n_mols = 600
@@ -1930,6 +2034,7 @@ def _pad_fchl18_coords_z(
     return coords_pad, z_pad
 
 
+@benchmark("fchl18_kernel_gaussian_symm_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_symm_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian_symm on QM7b (N=1000)."""
     n = 1000
@@ -1943,6 +2048,7 @@ def benchmark_fchl18_kernel_gaussian_symm_qm7b() -> tuple[float, str]:
     return elapsed, f"fchl18::kernel_gaussian_symm (QM7b, N={n})"
 
 
+@benchmark("fchl18_kernel_gaussian_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian (asymmetric) on QM7b (N=1000 x 1000)."""
     n = 1000
@@ -1956,6 +2062,7 @@ def benchmark_fchl18_kernel_gaussian_qm7b() -> tuple[float, str]:
     return elapsed, f"fchl18::kernel_gaussian (QM7b, N={n}x{n})"
 
 
+@benchmark("fchl18_kernel_gaussian_symm_rfp_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_symm_rfp_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian_symm_rfp on QM7b (N=1000)."""
     n = 1000
@@ -1974,6 +2081,7 @@ def benchmark_fchl18_kernel_gaussian_symm_rfp_qm7b() -> tuple[float, str]:
     return elapsed, f"fchl18::kernel_gaussian_symm_rfp (QM7b, N={n})"
 
 
+@benchmark("fchl18_kernel_gaussian_gradient_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_gradient_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian_gradient (1 query vs N=1000 train, QM7b)."""
     n = 1000
@@ -1996,6 +2104,7 @@ def benchmark_fchl18_kernel_gaussian_gradient_qm7b() -> tuple[float, str]:
     return elapsed, f"fchl18::kernel_gaussian_gradient (QM7b, 1x{n})"
 
 
+@benchmark("fchl18_kernel_gaussian_jacobian_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_jacobian_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian_jacobian on QM7b (N=100)."""
     n = 100
@@ -2016,6 +2125,7 @@ def benchmark_fchl18_kernel_gaussian_jacobian_qm7b() -> tuple[float, str]:
     return elapsed, f"fchl18::kernel_gaussian_jacobian (QM7b, N={n})"
 
 
+@benchmark("fchl18_kernel_gaussian_jacobian_t_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_jacobian_t_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian_jacobian_t on QM7b (N=100)."""
     n = 100
@@ -2036,6 +2146,7 @@ def benchmark_fchl18_kernel_gaussian_jacobian_t_qm7b() -> tuple[float, str]:
     return elapsed, f"fchl18::kernel_gaussian_jacobian_t (QM7b, N={n})"
 
 
+@benchmark("fchl18_kernel_gaussian_hessian_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_hessian_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian_hessian on QM7b (N=40)."""
     n = 40
@@ -2055,6 +2166,7 @@ def benchmark_fchl18_kernel_gaussian_hessian_qm7b() -> tuple[float, str]:
     return elapsed, f"fchl18::kernel_gaussian_hessian (QM7b, N={n})"
 
 
+@benchmark("fchl18_kernel_gaussian_hessian_symm_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_hessian_symm_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian_hessian_symm on QM7b (N=40)."""
     n = 40
@@ -2072,6 +2184,7 @@ def benchmark_fchl18_kernel_gaussian_hessian_symm_qm7b() -> tuple[float, str]:
     return elapsed, f"fchl18::kernel_gaussian_hessian_symm (QM7b, N={n})"
 
 
+@benchmark("fchl18_kernel_gaussian_hessian_symm_rfp_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_hessian_symm_rfp_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian_hessian_symm_rfp on QM7b (N=40)."""
     n = 40
@@ -2089,6 +2202,7 @@ def benchmark_fchl18_kernel_gaussian_hessian_symm_rfp_qm7b() -> tuple[float, str
     return elapsed, f"fchl18::kernel_gaussian_hessian_symm_rfp (QM7b, N={n})"
 
 
+@benchmark("fchl18_kernel_gaussian_full_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_full_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian_full on QM7b (N=25)."""
     n = 25
@@ -2108,6 +2222,7 @@ def benchmark_fchl18_kernel_gaussian_full_qm7b() -> tuple[float, str]:
     return elapsed, f"fchl18::kernel_gaussian_full (QM7b, N={n})"
 
 
+@benchmark("fchl18_kernel_gaussian_full_symm_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_full_symm_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian_full_symm on QM7b (N=25)."""
     n = 25
@@ -2125,6 +2240,7 @@ def benchmark_fchl18_kernel_gaussian_full_symm_qm7b() -> tuple[float, str]:
     return elapsed, f"fchl18::kernel_gaussian_full_symm (QM7b, N={n})"
 
 
+@benchmark("fchl18_kernel_gaussian_full_symm_rfp_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_full_symm_rfp_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian_full_symm_rfp on QM7b (N=25)."""
     n = 25
@@ -2142,6 +2258,7 @@ def benchmark_fchl18_kernel_gaussian_full_symm_rfp_qm7b() -> tuple[float, str]:
     return elapsed, f"fchl18::kernel_gaussian_full_symm_rfp (QM7b, N={n})"
 
 
+@benchmark("fchl18_kernel_gaussian_hessian_matvec_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_hessian_matvec_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian_hessian_matvec on QM7b (N=100)."""
     n = 100
@@ -2165,6 +2282,7 @@ def benchmark_fchl18_kernel_gaussian_hessian_matvec_qm7b() -> tuple[float, str]:
     return elapsed, f"fchl18::kernel_gaussian_hessian_matvec (QM7b, N={n})"
 
 
+@benchmark("fchl18_kernel_gaussian_jacobian_t_matvec_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_jacobian_t_matvec_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian_jacobian_t_matvec on QM7b (N=100)."""
     n = 100
@@ -2189,6 +2307,7 @@ def benchmark_fchl18_kernel_gaussian_jacobian_t_matvec_qm7b() -> tuple[float, st
     return elapsed, f"fchl18::kernel_gaussian_jacobian_t_matvec (QM7b, N={n})"
 
 
+@benchmark("fchl18_kernel_gaussian_full_matvec_qm7b", "fchl18")
 def benchmark_fchl18_kernel_gaussian_full_matvec_qm7b() -> tuple[float, str]:
     """Benchmark fchl18::kernel_gaussian_full_matvec on QM7b (N=100)."""
     n = 100
@@ -2235,6 +2354,7 @@ def _cuda_fchl18_tensors(n: int) -> dict[str, Any]:
     }
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian on QM7b (N=1000)."""
     import torch
@@ -2272,6 +2392,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_qm7b() -> tuple[float, str]:
     return elapsed, f"cuda_fchl18::kernel_gaussian (QM7b, N={n}x{n})"
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_symm_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_symm_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_symm on QM7b (N=1000)."""
     import torch
@@ -2291,6 +2412,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_symm_qm7b() -> tuple[float, str]:
     return elapsed, f"cuda_fchl18::kernel_gaussian_symm (QM7b, N={n})"
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_symm_rfp_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_symm_rfp_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_symm_rfp on QM7b (N=1000)."""
     import torch
@@ -2310,6 +2432,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_symm_rfp_qm7b() -> tuple[float, str]:
     return elapsed, f"cuda_fchl18::kernel_gaussian_symm_rfp (QM7b, N={n})"
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_gradient_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_gradient_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_gradient (1 query vs N=1000, QM7b)."""
     import torch
@@ -2357,6 +2480,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_gradient_qm7b() -> tuple[float, str]:
     return elapsed, f"cuda_fchl18::kernel_gaussian_gradient (QM7b, 1x{n})"
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_jacobian_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_jacobian_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_jacobian on QM7b (N=700)."""
     import torch
@@ -2398,6 +2522,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_jacobian_qm7b() -> tuple[float, str]:
     return elapsed, f"cuda_fchl18::kernel_gaussian_jacobian (QM7b, N={n})"
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_jacobian_t_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_jacobian_t_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_jacobian_t on QM7b (N=700)."""
     import torch
@@ -2439,6 +2564,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_jacobian_t_qm7b() -> tuple[float, str]
     return elapsed, f"cuda_fchl18::kernel_gaussian_jacobian_t (QM7b, N={n})"
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_hessian_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_hessian_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_hessian on QM7b (N=220)."""
     import torch
@@ -2484,6 +2610,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_hessian_qm7b() -> tuple[float, str]:
     return elapsed, f"cuda_fchl18::kernel_gaussian_hessian (QM7b, N={n})"
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_hessian_symm_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_hessian_symm_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_hessian_symm on QM7b (N=250)."""
     import torch
@@ -2519,6 +2646,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_hessian_symm_qm7b() -> tuple[float, st
     return elapsed, f"cuda_fchl18::kernel_gaussian_hessian_symm (QM7b, N={n})"
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_hessian_symm_rfp_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_hessian_symm_rfp_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_hessian_symm_rfp on QM7b (N=250)."""
     import torch
@@ -2554,6 +2682,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_hessian_symm_rfp_qm7b() -> tuple[float
     return elapsed, f"cuda_fchl18::kernel_gaussian_hessian_symm_rfp (QM7b, N={n})"
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_full_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_full_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_full on QM7b (N=220)."""
     import torch
@@ -2599,6 +2728,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_full_qm7b() -> tuple[float, str]:
     return elapsed, f"cuda_fchl18::kernel_gaussian_full (QM7b, N={n})"
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_full_symm_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_full_symm_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_full_symm on QM7b (N=240)."""
     import torch
@@ -2634,6 +2764,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_full_symm_qm7b() -> tuple[float, str]:
     return elapsed, f"cuda_fchl18::kernel_gaussian_full_symm (QM7b, N={n})"
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_full_symm_rfp_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_full_symm_rfp_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_full_symm_rfp on QM7b (N=240)."""
     import torch
@@ -2669,6 +2800,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_full_symm_rfp_qm7b() -> tuple[float, s
     return elapsed, f"cuda_fchl18::kernel_gaussian_full_symm_rfp (QM7b, N={n})"
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_hessian_matvec_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_hessian_matvec_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_hessian_matvec on QM7b (N=210)."""
     import torch
@@ -2721,6 +2853,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_hessian_matvec_qm7b() -> tuple[float, 
     return elapsed, f"cuda_fchl18::kernel_gaussian_hessian_matvec (QM7b, N={n})"
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_jacobian_t_matvec_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_jacobian_t_matvec_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_jacobian_t_matvec on QM7b (N=450)."""
     import torch
@@ -2769,6 +2902,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_jacobian_t_matvec_qm7b() -> tuple[floa
     return elapsed, f"cuda_fchl18::kernel_gaussian_jacobian_t_matvec (QM7b, N={n})"
 
 
+@benchmark("cuda_fchl18_kernel_gaussian_full_matvec_qm7b", "cuda-fchl18")
 def benchmark_cuda_fchl18_kernel_gaussian_full_matvec_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl18::kernel_gaussian_full_matvec on QM7b (N=210)."""
     import torch
@@ -2830,6 +2964,7 @@ def benchmark_cuda_fchl18_kernel_gaussian_full_matvec_qm7b() -> tuple[float, str
 _QM7B_ELEMENTS = [1, 6, 7, 8, 16, 17]
 
 
+@benchmark("cuda_fchl19_repr_qm7b", "cuda-representations")
 def benchmark_cuda_fchl19_repr_qm7b() -> tuple[float, str]:
     """Benchmark cuda_fchl19_repr::generate_fchl_acsf (QM7b, all 7211 molecules) — GPU."""
     import torch
@@ -2869,6 +3004,7 @@ def benchmark_cuda_fchl19_repr_qm7b() -> tuple[float, str]:
     return elapsed, f"cuda_fchl19::generate_fchl_acsf (QM7b, N={nm}, batched)"
 
 
+@benchmark("cuda_fchl19_repr_qm7b_n200", "cuda-representations")
 def benchmark_cuda_fchl19_repr_qm7b_n200() -> tuple[float, str]:
     """Benchmark cuda_fchl19_repr::generate_fchl_acsf (QM7b, 200 molecules) — GPU."""
     import torch
@@ -2936,6 +3072,7 @@ def _cuda_fchl19_batch(
     )
 
 
+@benchmark("cuda_fchl19_grad_ethanol_n1000", "cuda-representations")
 def benchmark_cuda_fchl19_grad_ethanol_n1000() -> tuple[float, str]:
     """Benchmark cuda_fchl19_repr::generate_fchl_acsf_and_gradients on 1000 ethanol geometries."""
     import torch
@@ -3029,6 +3166,7 @@ def _azobenzene_geometry() -> tuple[NDArray[np.float64], NDArray[np.int32]]:
     return np.asarray(coords, dtype=np.float64), np.asarray(z, dtype=np.int32)
 
 
+@benchmark("cuda_fchl19_grad_azobenzene_n1000", "cuda-representations")
 def benchmark_cuda_fchl19_grad_azobenzene_n1000() -> tuple[float, str]:
     """Benchmark cuda_fchl19_repr::generate_fchl_acsf_and_gradients on 1000 azobenzenes."""
     import torch
@@ -3064,289 +3202,14 @@ def benchmark_cuda_fchl19_grad_azobenzene_n1000() -> tuple[float, str]:
     return elapsed, f"cuda_fchl19::generate_fchl_acsf_and_gradients (azobenzene, N={n}, batched)"
 
 
-BENCHMARKS = {
-    "ethanol_fchl19_repr": benchmark_ethanol_fchl19_representations,
-    "ethanol_fchl19_grad": benchmark_ethanol_fchl19_gradients,
-    "qm7b_fchl19_repr": benchmark_qm7b_fchl19_representations,
-    "qm7b_fchl19_grad": benchmark_qm7b_fchl19_gradients,
-    "global_kernel_gaussian_symm": benchmark_global_kernel_gaussian_symm,
-    "global_kernel_gaussian_symm_rfp": benchmark_global_kernel_gaussian_symm_rfp,
-    "global_kernel_gaussian": benchmark_global_kernel_gaussian,
-    "global_kernel_gaussian_jacobian": benchmark_global_kernel_gaussian_jacobian,
-    "global_kernel_gaussian_jacobian_t": benchmark_global_kernel_gaussian_jacobian_t,
-    "global_kernel_gaussian_hessian_symm": benchmark_global_kernel_gaussian_hessian_symm,
-    "global_kernel_gaussian_hessian_symm_rfp": benchmark_global_kernel_gaussian_hessian_symm_rfp,
-    "global_kernel_gaussian_hessian": benchmark_global_kernel_gaussian_hessian,
-    "global_kernel_gaussian_full": benchmark_global_kernel_gaussian_full,
-    "global_kernel_gaussian_full_symm": benchmark_global_kernel_gaussian_full_symm,
-    "global_kernel_gaussian_full_symm_rfp": benchmark_global_kernel_gaussian_full_symm_rfp,
-    "global_kernel_gaussian_compute_alpha_desc": (
-        benchmark_global_kernel_gaussian_compute_alpha_desc
-    ),
-    "global_kernel_gaussian_hessian_matvec": benchmark_global_kernel_gaussian_hessian_matvec,
-    "global_kernel_gaussian_jacobian_t_matvec": (
-        benchmark_global_kernel_gaussian_jacobian_t_matvec
-    ),
-    "global_kernel_gaussian_full_matvec": benchmark_global_kernel_gaussian_full_matvec,
-    "local_kernel_gaussian_symm": benchmark_local_kernel_gaussian_symm,
-    "local_kernel_gaussian_symm_rfp": benchmark_local_kernel_gaussian_symm_rfp,
-    "local_kernel_gaussian": benchmark_local_kernel_gaussian,
-    "local_kernel_gaussian_symm_qm7b": benchmark_local_kernel_gaussian_symm_qm7b,
-    "local_kernel_gaussian_symm_rfp_qm7b": benchmark_local_kernel_gaussian_symm_rfp_qm7b,
-    "cuda_local_kernel_gaussian_symm_rfp": benchmark_cuda_local_kernel_gaussian_symm_rfp,
-    "cuda_local_kernel_gaussian_symm_rfp_qm7b": benchmark_cuda_local_kernel_gaussian_symm_rfp_qm7b,
-    "cuda_local_kernel_gaussian_rect": benchmark_cuda_local_kernel_gaussian,
-    "cuda_local_kernel_gaussian_rect_qm7b": benchmark_cuda_local_kernel_gaussian_qm7b,
-    "cuda_local_kernel_gaussian_symm": benchmark_cuda_local_kernel_gaussian_symm,
-    "cuda_local_kernel_gaussian_symm_qm7b": benchmark_cuda_local_kernel_gaussian_symm_qm7b,
-    "cuda_local_kernel_gaussian_full_symm": benchmark_cuda_local_kernel_gaussian_full_symm,
-    "cuda_local_kernel_gaussian_full_symm_rfp": benchmark_cuda_local_kernel_gaussian_full_symm_rfp,
-    "cuda_local_compute_alpha_desc": benchmark_cuda_local_compute_alpha_desc,
-    "cuda_local_kernel_gaussian_full_matvec": benchmark_cuda_local_kernel_gaussian_full_matvec,
-    "cuda_global_kernel_gaussian_symm_rfp": benchmark_cuda_global_kernel_gaussian_symm_rfp,
-    "cuda_global_kernel_gaussian_full_symm": benchmark_cuda_global_kernel_gaussian_full_symm,
-    "cuda_global_kernel_gaussian_full_symm_rfp": (
-        benchmark_cuda_global_kernel_gaussian_full_symm_rfp
-    ),
-    "cuda_global_kernel_gaussian_full_matvec": benchmark_cuda_global_kernel_gaussian_full_matvec,
-    "local_kernel_gaussian_qm7b": benchmark_local_kernel_gaussian_qm7b,
-    "local_kernel_gaussian_jacobian": benchmark_local_kernel_gaussian_jacobian,
-    "local_kernel_gaussian_jacobian_t": benchmark_local_kernel_gaussian_jacobian_t,
-    "local_kernel_gaussian_hessian_symm": benchmark_local_kernel_gaussian_hessian_symm,
-    "local_kernel_gaussian_hessian": benchmark_local_kernel_gaussian_hessian,
-    "local_kernel_gaussian_hessian_symm_rfp": benchmark_local_kernel_gaussian_hessian_symm_rfp,
-    "local_kernel_gaussian_full": benchmark_local_kernel_gaussian_full,
-    "local_kernel_gaussian_full_symm": benchmark_local_kernel_gaussian_full_symm,
-    "local_kernel_gaussian_full_symm_rfp": benchmark_local_kernel_gaussian_full_symm_rfp,
-    "local_kernel_gaussian_compute_alpha_desc": (
-        benchmark_local_kernel_gaussian_compute_alpha_desc
-    ),
-    "local_kernel_gaussian_hessian_matvec": benchmark_local_kernel_gaussian_hessian_matvec,
-    "local_kernel_gaussian_jacobian_t_matvec": (benchmark_local_kernel_gaussian_jacobian_t_matvec),
-    "local_kernel_gaussian_full_matvec": benchmark_local_kernel_gaussian_full_matvec,
-    "rff_features": benchmark_rff_features,
-    "rff_gradient": benchmark_rff_gradient,
-    "rff_full": benchmark_rff_full,
-    "rff_gramian_symm": benchmark_rff_gramian_symm,
-    "rff_gradient_gramian_symm": benchmark_rff_gradient_gramian_symm,
-    "rff_full_gramian_symm": benchmark_rff_full_gramian_symm,
-    "rff_gramian_symm_rfp": benchmark_rff_gramian_symm_rfp,
-    "rff_gradient_gramian_symm_rfp": benchmark_rff_gradient_gramian_symm_rfp,
-    "rff_full_gramian_symm_rfp": benchmark_rff_full_gramian_symm_rfp,
-    "rff_features_elemental": benchmark_rff_features_elemental,
-    "rff_gradient_elemental": benchmark_rff_gradient_elemental,
-    "rff_full_elemental": benchmark_rff_full_elemental,
-    "rff_gramian_elemental": benchmark_rff_gramian_elemental,
-    "rff_gradient_gramian_elemental": benchmark_rff_gradient_gramian_elemental,
-    "rff_full_gramian_elemental": benchmark_rff_full_gramian_elemental,
-    "rff_gramian_elemental_rfp": benchmark_rff_gramian_elemental_rfp,
-    "rff_gradient_gramian_elemental_rfp": benchmark_rff_gradient_gramian_elemental_rfp,
-    "rff_full_gramian_elemental_rfp": benchmark_rff_full_gramian_elemental_rfp,
-    "fchl18_kernel_gaussian_symm_qm7b": benchmark_fchl18_kernel_gaussian_symm_qm7b,
-    "fchl18_kernel_gaussian_qm7b": benchmark_fchl18_kernel_gaussian_qm7b,
-    "fchl18_kernel_gaussian_symm_rfp_qm7b": benchmark_fchl18_kernel_gaussian_symm_rfp_qm7b,
-    "fchl18_kernel_gaussian_gradient_qm7b": benchmark_fchl18_kernel_gaussian_gradient_qm7b,
-    "fchl18_kernel_gaussian_jacobian_qm7b": benchmark_fchl18_kernel_gaussian_jacobian_qm7b,
-    "fchl18_kernel_gaussian_jacobian_t_qm7b": benchmark_fchl18_kernel_gaussian_jacobian_t_qm7b,
-    "fchl18_kernel_gaussian_hessian_qm7b": benchmark_fchl18_kernel_gaussian_hessian_qm7b,
-    "fchl18_kernel_gaussian_hessian_symm_qm7b": (
-        benchmark_fchl18_kernel_gaussian_hessian_symm_qm7b
-    ),
-    "fchl18_kernel_gaussian_hessian_symm_rfp_qm7b": (
-        benchmark_fchl18_kernel_gaussian_hessian_symm_rfp_qm7b
-    ),
-    "fchl18_kernel_gaussian_full_qm7b": benchmark_fchl18_kernel_gaussian_full_qm7b,
-    "fchl18_kernel_gaussian_full_symm_qm7b": benchmark_fchl18_kernel_gaussian_full_symm_qm7b,
-    "fchl18_kernel_gaussian_full_symm_rfp_qm7b": (
-        benchmark_fchl18_kernel_gaussian_full_symm_rfp_qm7b
-    ),
-    "fchl18_kernel_gaussian_hessian_matvec_qm7b": (
-        benchmark_fchl18_kernel_gaussian_hessian_matvec_qm7b
-    ),
-    "fchl18_kernel_gaussian_jacobian_t_matvec_qm7b": (
-        benchmark_fchl18_kernel_gaussian_jacobian_t_matvec_qm7b
-    ),
-    "fchl18_kernel_gaussian_full_matvec_qm7b": (benchmark_fchl18_kernel_gaussian_full_matvec_qm7b),
-    "cuda_fchl18_kernel_gaussian_qm7b": benchmark_cuda_fchl18_kernel_gaussian_qm7b,
-    "cuda_fchl18_kernel_gaussian_symm_qm7b": benchmark_cuda_fchl18_kernel_gaussian_symm_qm7b,
-    "cuda_fchl18_kernel_gaussian_symm_rfp_qm7b": (
-        benchmark_cuda_fchl18_kernel_gaussian_symm_rfp_qm7b
-    ),
-    "cuda_fchl18_kernel_gaussian_gradient_qm7b": (
-        benchmark_cuda_fchl18_kernel_gaussian_gradient_qm7b
-    ),
-    "cuda_fchl18_kernel_gaussian_jacobian_qm7b": (
-        benchmark_cuda_fchl18_kernel_gaussian_jacobian_qm7b
-    ),
-    "cuda_fchl18_kernel_gaussian_jacobian_t_qm7b": (
-        benchmark_cuda_fchl18_kernel_gaussian_jacobian_t_qm7b
-    ),
-    "cuda_fchl18_kernel_gaussian_hessian_qm7b": (
-        benchmark_cuda_fchl18_kernel_gaussian_hessian_qm7b
-    ),
-    "cuda_fchl18_kernel_gaussian_hessian_symm_qm7b": (
-        benchmark_cuda_fchl18_kernel_gaussian_hessian_symm_qm7b
-    ),
-    "cuda_fchl18_kernel_gaussian_hessian_symm_rfp_qm7b": (
-        benchmark_cuda_fchl18_kernel_gaussian_hessian_symm_rfp_qm7b
-    ),
-    "cuda_fchl18_kernel_gaussian_full_qm7b": benchmark_cuda_fchl18_kernel_gaussian_full_qm7b,
-    "cuda_fchl18_kernel_gaussian_full_symm_qm7b": (
-        benchmark_cuda_fchl18_kernel_gaussian_full_symm_qm7b
-    ),
-    "cuda_fchl18_kernel_gaussian_full_symm_rfp_qm7b": (
-        benchmark_cuda_fchl18_kernel_gaussian_full_symm_rfp_qm7b
-    ),
-    "cuda_fchl18_kernel_gaussian_hessian_matvec_qm7b": (
-        benchmark_cuda_fchl18_kernel_gaussian_hessian_matvec_qm7b
-    ),
-    "cuda_fchl18_kernel_gaussian_jacobian_t_matvec_qm7b": (
-        benchmark_cuda_fchl18_kernel_gaussian_jacobian_t_matvec_qm7b
-    ),
-    "cuda_fchl18_kernel_gaussian_full_matvec_qm7b": (
-        benchmark_cuda_fchl18_kernel_gaussian_full_matvec_qm7b
-    ),
-    "cuda_fchl19_repr_qm7b": benchmark_cuda_fchl19_repr_qm7b,
-    "cuda_fchl19_repr_qm7b_n200": benchmark_cuda_fchl19_repr_qm7b_n200,
-    "cuda_fchl19_grad_ethanol_n1000": benchmark_cuda_fchl19_grad_ethanol_n1000,
-    "cuda_fchl19_grad_azobenzene_n1000": benchmark_cuda_fchl19_grad_azobenzene_n1000,
+#: name -> benchmark function, in definition order (filled by @benchmark).
+BENCHMARKS: dict[str, BenchFn] = {name: fn for name, (fn, _) in _REGISTRY.items()}
+#: suite -> benchmark names; "all" runs every benchmark once.
+SUITES: dict[str, list[str]] = {
+    suite: [name for name, (_, suites) in _REGISTRY.items() if suite in suites]
+    for suite in SUITE_ORDER
 }
-
-# Named benchmark suites
-SUITES = {
-    "representations": [
-        "ethanol_fchl19_repr",
-        "ethanol_fchl19_grad",
-        "qm7b_fchl19_repr",
-        "qm7b_fchl19_grad",
-    ],
-    "global-kernels": [
-        "global_kernel_gaussian_symm",
-        "global_kernel_gaussian_symm_rfp",
-        "global_kernel_gaussian",
-        "global_kernel_gaussian_jacobian",
-        "global_kernel_gaussian_jacobian_t",
-        "global_kernel_gaussian_hessian_symm",
-        "global_kernel_gaussian_hessian_symm_rfp",
-        "global_kernel_gaussian_hessian",
-        "global_kernel_gaussian_full",
-        "global_kernel_gaussian_full_symm",
-        "global_kernel_gaussian_full_symm_rfp",
-        "global_kernel_gaussian_compute_alpha_desc",
-        "global_kernel_gaussian_hessian_matvec",
-        "global_kernel_gaussian_jacobian_t_matvec",
-        "global_kernel_gaussian_full_matvec",
-    ],
-    "local-kernels": [
-        "local_kernel_gaussian_symm",
-        "local_kernel_gaussian_symm_rfp",
-        "local_kernel_gaussian",
-        "local_kernel_gaussian_symm_qm7b",
-        "local_kernel_gaussian_symm_rfp_qm7b",
-        "local_kernel_gaussian_qm7b",
-        "local_kernel_gaussian_jacobian",
-        "local_kernel_gaussian_jacobian_t",
-        "local_kernel_gaussian_hessian_symm",
-        "local_kernel_gaussian_hessian",
-        "local_kernel_gaussian_hessian_symm_rfp",
-        "local_kernel_gaussian_full",
-        "local_kernel_gaussian_full_symm",
-        "local_kernel_gaussian_full_symm_rfp",
-        "local_kernel_gaussian_compute_alpha_desc",
-        "local_kernel_gaussian_hessian_matvec",
-        "local_kernel_gaussian_jacobian_t_matvec",
-        "local_kernel_gaussian_full_matvec",
-    ],
-    "cuda-global-kernels": [
-        "cuda_global_kernel_gaussian_symm_rfp",
-        "cuda_global_kernel_gaussian_full_symm",
-        "cuda_global_kernel_gaussian_full_symm_rfp",
-        "cuda_global_kernel_gaussian_full_matvec",
-    ],
-    "cuda-local-kernels": [
-        "cuda_local_kernel_gaussian_symm_rfp",
-        "cuda_local_kernel_gaussian_symm_rfp_qm7b",
-        "cuda_local_kernel_gaussian_rect",
-        "cuda_local_kernel_gaussian_rect_qm7b",
-        "cuda_local_kernel_gaussian_symm",
-        "cuda_local_kernel_gaussian_symm_qm7b",
-        "cuda_local_kernel_gaussian_full_symm",
-        "cuda_local_kernel_gaussian_full_symm_rfp",
-        "cuda_local_compute_alpha_desc",
-        "cuda_local_kernel_gaussian_full_matvec",
-    ],
-    "global-rff": [
-        "rff_features",
-        "rff_gramian_symm",
-        "rff_gramian_symm_rfp",
-        "rff_gradient",
-        "rff_gradient_gramian_symm",
-        "rff_gradient_gramian_symm_rfp",
-        "rff_full",
-        "rff_full_gramian_symm",
-        "rff_full_gramian_symm_rfp",
-    ],
-    "local-rff": [
-        "rff_features_elemental",
-        "rff_gramian_elemental",
-        "rff_gramian_elemental_rfp",
-        "rff_gradient_elemental",
-        "rff_gradient_gramian_elemental",
-        "rff_gradient_gramian_elemental_rfp",
-        "rff_full_elemental",
-        "rff_full_gramian_elemental",
-        "rff_full_gramian_elemental_rfp",
-    ],
-}
-
-SUITES["fchl18"] = [
-    "fchl18_kernel_gaussian_symm_qm7b",
-    "fchl18_kernel_gaussian_qm7b",
-    "fchl18_kernel_gaussian_symm_rfp_qm7b",
-    "fchl18_kernel_gaussian_gradient_qm7b",
-    "fchl18_kernel_gaussian_jacobian_qm7b",
-    "fchl18_kernel_gaussian_jacobian_t_qm7b",
-    "fchl18_kernel_gaussian_hessian_qm7b",
-    "fchl18_kernel_gaussian_hessian_symm_qm7b",
-    "fchl18_kernel_gaussian_hessian_symm_rfp_qm7b",
-    "fchl18_kernel_gaussian_full_qm7b",
-    "fchl18_kernel_gaussian_full_symm_qm7b",
-    "fchl18_kernel_gaussian_full_symm_rfp_qm7b",
-    "fchl18_kernel_gaussian_hessian_matvec_qm7b",
-    "fchl18_kernel_gaussian_jacobian_t_matvec_qm7b",
-    "fchl18_kernel_gaussian_full_matvec_qm7b",
-]
-
-SUITES["cuda-fchl18"] = [
-    "cuda_fchl18_kernel_gaussian_qm7b",
-    "cuda_fchl18_kernel_gaussian_symm_qm7b",
-    "cuda_fchl18_kernel_gaussian_symm_rfp_qm7b",
-    "cuda_fchl18_kernel_gaussian_gradient_qm7b",
-    "cuda_fchl18_kernel_gaussian_jacobian_qm7b",
-    "cuda_fchl18_kernel_gaussian_jacobian_t_qm7b",
-    "cuda_fchl18_kernel_gaussian_hessian_qm7b",
-    "cuda_fchl18_kernel_gaussian_hessian_symm_qm7b",
-    "cuda_fchl18_kernel_gaussian_hessian_symm_rfp_qm7b",
-    "cuda_fchl18_kernel_gaussian_full_qm7b",
-    "cuda_fchl18_kernel_gaussian_full_symm_qm7b",
-    "cuda_fchl18_kernel_gaussian_full_symm_rfp_qm7b",
-    "cuda_fchl18_kernel_gaussian_hessian_matvec_qm7b",
-    "cuda_fchl18_kernel_gaussian_jacobian_t_matvec_qm7b",
-    "cuda_fchl18_kernel_gaussian_full_matvec_qm7b",
-]
-
-SUITES["cuda-representations"] = [
-    "qm7b_fchl19_repr",
-    "cuda_fchl19_repr_qm7b_n200",
-    "cuda_fchl19_repr_qm7b",
-    "cuda_fchl19_grad_ethanol_n1000",
-    "cuda_fchl19_grad_azobenzene_n1000",
-]
-
-SUITES["all"] = []
-for suite_name, suite_benchmarks in SUITES.items():
-    if suite_name != "all":
-        SUITES["all"].extend(suite_benchmarks)
+SUITES["all"] = list(BENCHMARKS)
 
 
 def print_header(suite_name: str) -> None:
