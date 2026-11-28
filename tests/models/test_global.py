@@ -8,17 +8,14 @@ import numpy as np
 import pytest
 
 from kernelforge.models import GlobalKRRModel, GlobalRFFModel
+from tests._data import rmd17_ethanol_npz
 
 # rMD17 ethanol data (all same molecule, fixed 9-atom size — required for invdist)
-_CACHE = Path.home() / ".kernelforge" / "datasets"
-_RMD17_TRAIN = _CACHE / "rmd17_ethanol_train_01.npz"
 
 
 def _load_ethanol(n: int = 30) -> tuple[list, list, np.ndarray, np.ndarray]:
-    """Load a small slice of rMD17 ethanol. Skip if not cached."""
-    if not _RMD17_TRAIN.exists():
-        pytest.skip("rMD17 ethanol data not cached; run kernelcli to populate")
-    d = np.load(_RMD17_TRAIN, allow_pickle=True)
+    """Load a small slice of rMD17 ethanol (downloaded on first use)."""
+    d = rmd17_ethanol_npz()
     z_fixed = d["nuclear_charges"].astype(np.int32)
     coords = [d["coords"][i].astype(np.float64) for i in range(n)]
     z_list = [z_fixed for _ in range(n)]
@@ -35,6 +32,7 @@ def _load_ethanol(n: int = 30) -> tuple[list, list, np.ndarray, np.ndarray]:
 class TestGlobalKRRModel:
     """Fit/predict/save/load tests for GlobalKRRModel."""
 
+    @pytest.mark.integration  # rMD17 ethanol
     def test_energy_only_shapes(self) -> None:
         coords, z_list, energies, _ = _load_ethanol(25)
         tr, te = coords[:20], coords[20:]
@@ -51,6 +49,7 @@ class TestGlobalKRRModel:
         assert F_pred.ndim == 1  # flat (5 * 27,)
         assert F_pred.shape[0] == 5 * 9 * 3
 
+    @pytest.mark.integration  # rMD17 ethanol
     def test_force_only_shapes(self) -> None:
         coords, z_list, _, forces = _load_ethanol(25)
         tr, te = coords[:20], coords[20:]
@@ -66,6 +65,7 @@ class TestGlobalKRRModel:
         assert E_pred.shape == (5,)
         assert F_pred.shape == (5 * 9 * 3,)
 
+    @pytest.mark.integration  # rMD17 ethanol
     def test_energy_and_force_shapes(self) -> None:
         coords, z_list, energies, forces = _load_ethanol(25)
         tr, te = coords[:20], coords[20:]
@@ -81,6 +81,7 @@ class TestGlobalKRRModel:
         assert E_pred.shape == (5,)
         assert F_pred.shape == (5 * 9 * 3,)
 
+    @pytest.mark.integration  # rMD17 ethanol
     def test_save_load_roundtrip_energy_only(self, tmp_path: Path) -> None:
         coords, z_list, energies, _ = _load_ethanol(25)
         tr, te = coords[:20], coords[20:]
@@ -99,6 +100,7 @@ class TestGlobalKRRModel:
         np.testing.assert_allclose(E_load, E_orig, rtol=1e-10)
         np.testing.assert_allclose(F_load, F_orig, rtol=1e-10)
 
+    @pytest.mark.integration  # rMD17 ethanol
     def test_save_load_roundtrip_force_only(self, tmp_path: Path) -> None:
         coords, z_list, _, forces = _load_ethanol(25)
         tr, te = coords[:20], coords[20:]
@@ -118,6 +120,7 @@ class TestGlobalKRRModel:
         np.testing.assert_allclose(E_load, E_orig, rtol=1e-10)
         np.testing.assert_allclose(F_load, F_orig, rtol=1e-10)
 
+    @pytest.mark.integration  # rMD17 ethanol
     def test_save_load_roundtrip_energy_and_force(self, tmp_path: Path) -> None:
         coords, z_list, energies, forces = _load_ethanol(25)
         tr, te = coords[:20], coords[20:]
@@ -148,6 +151,7 @@ class TestGlobalKRRModel:
         with pytest.raises(ValueError, match="same atom count"):
             model.fit(coords, z_list, energies=energies)
 
+    @pytest.mark.integration  # rMD17 ethanol
     def test_fast_path_force_only_matches_slow(self) -> None:
         """fast path (matvec) must agree with full K@alpha on real data."""
         from kernelforge.kernels import global_ as global_kernels
@@ -175,6 +179,7 @@ class TestGlobalKRRModel:
         np.testing.assert_allclose(F_fast, F_slow, rtol=1e-7, atol=1e-9)
         np.testing.assert_allclose(E_fast, E_slow, rtol=1e-7, atol=1e-9)
 
+    @pytest.mark.integration  # rMD17 ethanol
     def test_fast_path_energy_and_force_matches_slow(self) -> None:
         """energy_and_force fast path must agree with full K@alpha."""
         from kernelforge.kernels import global_ as global_kernels
@@ -202,6 +207,7 @@ class TestGlobalKRRModel:
         np.testing.assert_allclose(E_fast, E_slow, rtol=1e-7, atol=1e-9)
         np.testing.assert_allclose(F_fast, F_slow, rtol=1e-7, atol=1e-9)
 
+    @pytest.mark.integration  # rMD17 ethanol
     def test_compute_forces_false_preserves_energy(self) -> None:
         """Energy from E+F predict must match compute_forces=False (jacᵀ sign)."""
         coords, z_list, energies, forces = _load_ethanol(25)
@@ -225,6 +231,7 @@ class TestGlobalKRRModel:
 class TestGlobalRFFModel:
     """Fit/predict/save/load tests for GlobalRFFModel."""
 
+    @pytest.mark.integration  # rMD17 ethanol
     def test_energy_only_shapes(self) -> None:
         coords, z_list, energies, _ = _load_ethanol(25)
         tr, te = coords[:20], coords[20:]
@@ -238,6 +245,7 @@ class TestGlobalRFFModel:
         assert E_pred.shape == (5,)
         assert F_pred.shape == (5 * 9 * 3,)
 
+    @pytest.mark.integration  # rMD17 ethanol
     def test_force_only_shapes(self) -> None:
         coords, z_list, _, forces = _load_ethanol(25)
         tr, te = coords[:20], coords[20:]
@@ -251,6 +259,7 @@ class TestGlobalRFFModel:
         assert E_pred.shape == (5,)
         assert F_pred.shape == (5 * 9 * 3,)
 
+    @pytest.mark.integration  # rMD17 ethanol
     def test_energy_and_force_shapes(self) -> None:
         coords, z_list, energies, forces = _load_ethanol(25)
         tr, te = coords[:20], coords[20:]
@@ -264,6 +273,7 @@ class TestGlobalRFFModel:
         assert E_pred.shape == (5,)
         assert F_pred.shape == (5 * 9 * 3,)
 
+    @pytest.mark.integration  # rMD17 ethanol
     def test_save_load_roundtrip_energy_and_force(self, tmp_path: Path) -> None:
         coords, z_list, energies, forces = _load_ethanol(25)
         tr, te = coords[:20], coords[20:]
@@ -282,6 +292,7 @@ class TestGlobalRFFModel:
         np.testing.assert_allclose(E_load, E_orig, rtol=1e-10)
         np.testing.assert_allclose(F_load, F_orig, rtol=1e-10)
 
+    @pytest.mark.integration  # rMD17 ethanol
     def test_compute_forces_false_preserves_energy(self) -> None:
         """Energy from E+F predict must match compute_forces=False (RFF sign)."""
         coords, z_list, energies, forces = _load_ethanol(25)

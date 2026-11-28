@@ -4,7 +4,7 @@ Skipped automatically when:
   - ase is not installed
   - cuda_fchl19_repr / cuda_local_kernels are not built (no CUDA at build time)
   - No NVIDIA GPU is detected
-  - The rMD17 ethanol dataset is not cached locally
+  - (rMD17 ethanol tests are marked integration; they download the data on first use)
 """
 
 from __future__ import annotations
@@ -16,6 +16,8 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+
+from tests._data import rmd17_ethanol_npz
 
 # Skip entire module if ASE is not installed
 pytest.importorskip("ase", reason="ASE not installed")
@@ -49,8 +51,6 @@ pytestmark = pytest.mark.skipif(not _gpu_ok, reason="No NVIDIA GPU detected")
 # ---------------------------------------------------------------------------
 # Dataset path check
 # ---------------------------------------------------------------------------
-_ETHANOL_TRAIN = Path.home() / ".kernelforge" / "datasets" / "rmd17_ethanol_train_01.npz"
-_DATASET_AVAILABLE = _ETHANOL_TRAIN.exists()
 
 # ---------------------------------------------------------------------------
 # Shared fixture: tiny fitted model
@@ -60,12 +60,10 @@ _DATASET_AVAILABLE = _ETHANOL_TRAIN.exists()
 @pytest.fixture(scope="module")
 def tiny_model():
     """Fit a CudaLocalKRRModel on 30 rMD17 ethanol frames."""
-    if not _DATASET_AVAILABLE:
-        pytest.skip("rMD17 ethanol dataset not cached; run kernelcli to download it")
 
     from kernelforge.models import CudaLocalKRRModel
 
-    d = np.load(_ETHANOL_TRAIN, allow_pickle=True)
+    d = rmd17_ethanol_npz()
     z_fixed = d["nuclear_charges"].astype(np.int32)
     n = 30
     coords = [d["coords"][i].astype(np.float64) for i in range(n)]
@@ -83,6 +81,7 @@ def tiny_model():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_calculator_energy_is_eV(tiny_model):
     """Energy returned by the calculator must be in eV (not kcal/mol)."""
     from ase import Atoms
@@ -107,6 +106,7 @@ def test_calculator_energy_is_eV(tiny_model):
     assert abs(E_eV - float(E_arr[0]) * factor) < abs(E_eV) * 2e-3
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_calculator_forces_shape(tiny_model):
     """Forces array must be (n_atoms, 3) after unit conversion."""
     from ase import Atoms
@@ -122,6 +122,7 @@ def test_calculator_forces_shape(tiny_model):
     assert np.all(np.isfinite(F)), "Forces should be finite"
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_calculator_units_eV(tiny_model):
     """With units='eV' the calculator must not apply any conversion factor."""
     from ase import Atoms
@@ -148,6 +149,7 @@ def test_calculator_unfitted_raises():
         KernelForgeCalculator(model)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_calculator_energy_only_model_predicts_forces(tiny_model):
     """Energy-only models predict forces (gradient of the energy model) and can drive MD."""
     import numpy as np
@@ -155,10 +157,7 @@ def test_calculator_energy_only_model_predicts_forces(tiny_model):
     from kernelforge.ase.calculator import KernelForgeCalculator
     from kernelforge.models import CudaLocalKRRModel
 
-    if not _DATASET_AVAILABLE:
-        pytest.skip("dataset not available")
-
-    d = np.load(_ETHANOL_TRAIN, allow_pickle=True)
+    d = rmd17_ethanol_npz()
     z_fixed = d["nuclear_charges"].astype(np.int32)
     n = 20
     coords = [d["coords"][i].astype(np.float64) for i in range(n)]
@@ -189,6 +188,7 @@ def test_calculator_rejects_model_without_forces():
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_run_md_nve_returns_frames(tiny_model):
     """run_md must return the correct number of snapshot frames."""
     from ase import Atoms
@@ -221,6 +221,7 @@ def test_run_md_nve_returns_frames(tiny_model):
     assert len(frames) == expected, f"Expected {expected} frames, got {len(frames)}"
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_run_md_nve_energy_conservation(tiny_model):
     """Total energy drift over 20 NVE steps must be < 0.1 eV."""
     from ase import Atoms
@@ -254,6 +255,7 @@ def test_run_md_nve_energy_conservation(tiny_model):
     assert drift < 0.1, f"Total energy drifted by {drift:.4f} eV in 20 steps"
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_run_md_no_temperature_init(tiny_model):
     """Passing temperature=None must leave existing (zero) momenta unchanged."""
     from ase import Atoms
@@ -282,6 +284,7 @@ def test_run_md_no_temperature_init(tiny_model):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration  # rMD17 ethanol
 @pytest.mark.slow
 def test_kernelmd_cli(tiny_model, tmp_path):
     """kernelmd CLI: save a model, write a .xyz, run 10 steps, check output."""
@@ -335,6 +338,7 @@ def test_kernelmd_cli(tiny_model, tmp_path):
     assert log_path.exists(), "Log file was not created"
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_run_md_zero_linear_momentum(tiny_model):
     """Stationary() must remove centre-of-mass linear momentum after MB init."""
     import numpy as np
@@ -365,6 +369,7 @@ def test_run_md_zero_linear_momentum(tiny_model):
     assert np.all(p_total < 1e-10), f"COM momentum not zero: {p_total}"
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_run_md_langevin_returns_frames(tiny_model):
     """run_md with ensemble='nvt-langevin' must return the correct frame count."""
     from ase import Atoms
@@ -397,6 +402,7 @@ def test_run_md_langevin_returns_frames(tiny_model):
     assert len(frames) == expected, f"Expected {expected} frames, got {len(frames)}"
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_run_md_invalid_ensemble(tiny_model):
     """Passing an unknown ensemble name must raise ValueError."""
     from ase import Atoms

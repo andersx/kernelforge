@@ -14,12 +14,13 @@ no_atm            : use_atm=False          (ATM factor replaced with 1.0)
 fo1_no_atm        : fourier_order=1 + use_atm=False  (best combined)
 
 Run with:
-    pytest -m integration tests/test_fchl18_ablation.py -s
+    pytest -m integration tests/kernels/fchl18/test_ablation.py -s
 or directly:
-    python tests/test_fchl18_ablation.py
+    python tests/kernels/fchl18/test_ablation.py
 """
 
 import time
+from typing import Any
 
 import numpy as np
 import pytest
@@ -29,32 +30,32 @@ from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
 
 # Default hyperparameters (same as integration test and old_code reference)
-BASE_ARGS = dict(
-    two_body_width=0.1,
-    two_body_scaling=2.0,
-    two_body_power=6.0,
-    three_body_width=3.0,
-    three_body_scaling=2.0,
-    three_body_power=3.0,
-    cut_start=0.5,
-    cut_distance=1e6,
-    fourier_order=2,
-    use_atm=True,
-)
+BASE_ARGS = {
+    "two_body_width": 0.1,
+    "two_body_scaling": 2.0,
+    "two_body_power": 6.0,
+    "three_body_width": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_power": 3.0,
+    "cut_start": 0.5,
+    "cut_distance": 1e6,
+    "fourier_order": 2,
+    "use_atm": True,
+}
 
 # Best configuration found in ablation study (fo1_no_atm)
-BEST_ARGS = dict(
-    two_body_width=0.1,
-    two_body_scaling=2.0,
-    two_body_power=6.0,
-    three_body_width=3.0,
-    three_body_scaling=2.0,
-    three_body_power=3.0,
-    cut_start=0.5,
-    cut_distance=1e6,
-    fourier_order=1,
-    use_atm=False,
-)
+BEST_ARGS = {
+    "two_body_width": 0.1,
+    "two_body_scaling": 2.0,
+    "two_body_power": 6.0,
+    "three_body_width": 3.0,
+    "three_body_scaling": 2.0,
+    "three_body_power": 3.0,
+    "cut_start": 0.5,
+    "cut_distance": 1e6,
+    "fourier_order": 1,
+    "use_atm": False,
+}
 
 # Round 1 starting point: best individual values from hyperparam scan applied together.
 # two_body_width 0.1->0.2  (plateau 0.2-0.3 in scan)
@@ -62,18 +63,18 @@ BEST_ARGS = dict(
 # two_body_power 6.0->4.0  (scan best, still descending)
 # three_body_power 3.0->4.0  (scan best, still descending)
 # sigma 2.5->2.0  (scan best)
-ROUND1_ARGS = dict(
-    two_body_width=0.2,
-    two_body_scaling=3.0,
-    two_body_power=4.0,
-    three_body_width=3.0,
-    three_body_scaling=1.0,
-    three_body_power=4.0,
-    cut_start=0.5,
-    cut_distance=1e6,
-    fourier_order=1,
-    use_atm=False,
-)
+ROUND1_ARGS = {
+    "two_body_width": 0.2,
+    "two_body_scaling": 3.0,
+    "two_body_power": 4.0,
+    "three_body_width": 3.0,
+    "three_body_scaling": 1.0,
+    "three_body_power": 4.0,
+    "cut_start": 0.5,
+    "cut_distance": 1e6,
+    "fourier_order": 1,
+    "use_atm": False,
+}
 ROUND1_SIGMA = 2.0
 
 # KRR settings (match integration test)
@@ -262,7 +263,7 @@ def test_fchl18_hyperparam_scan():
     # is_krr_param=True  -> passed as sigma= or llambda= to _run_krr
     # is_krr_param=False -> overrides key in kernel_args dict
     # ------------------------------------------------------------------
-    scans = [
+    scans: list[Any] = [
         ("sigma", "sigma", [1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0], True),
         ("llambda", "llambda", [1e-10, 1e-9, 1e-8, 1e-7, 1e-6], True),
         ("two_body_scaling", "two_body_scaling", [0.5, 1.0, 1.5, 2.0, 3.0, 4.0], False),
@@ -302,7 +303,7 @@ def test_fchl18_hyperparam_scan():
         best_scan_mae = float("inf")
         best_scan_val = None
 
-        for pair, disp in zip(pairs, display):
+        for pair, disp in zip(pairs, display, strict=False):
             # Build args for this point
             kernel_args = dict(BEST_ARGS)
             run_sigma = SIGMA
@@ -388,7 +389,7 @@ def test_fchl18_round1_scan():
     # Scans: (scan_name, param_key, values)
     # All vary one param in ROUND1_ARGS; ROUND1_SIGMA used throughout.
     # ------------------------------------------------------------------
-    scans = [
+    scans: list[Any] = [
         (
             "two_body_power",
             "two_body_power",
@@ -478,7 +479,8 @@ def test_fchl18_round2_grid():
     results = {}  # (tbp, threebp) -> mae
 
     # Print header
-    header = f"  {'2b\\3b':>6}" + "".join(f"  {p:>6.1f}" for p in three_body_powers)
+    corner = "2b\\3b"
+    header = f"  {corner:>6}" + "".join(f"  {p:>6.1f}" for p in three_body_powers)
     print(f"\n{header}")
     print("  " + "-" * (len(header) - 2))
 
@@ -547,7 +549,7 @@ def test_fchl18_round3_scan():
     print("\nGenerating representations...")
     x, n, nn = _load_repr()
 
-    scans = [
+    scans: list[Any] = [
         ("sigma", "sigma", [1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0], True),
         ("llambda", "llambda", [1e-10, 1e-9, 1e-8, 1e-7, 1e-6], True),
         ("scaling_ratio", None, None, False),
@@ -585,7 +587,7 @@ def test_fchl18_round3_scan():
         best_scan_mae = float("inf")
         best_scan_val = None
 
-        for pair, disp in zip(pairs, display):
+        for pair, disp in zip(pairs, display, strict=False):
             args = dict(ROUND2_ARGS)
             run_sigma = SIGMA
             run_llambda = LLAMBDA
@@ -681,7 +683,8 @@ def test_fchl18_round4_grid():
     best_cfg: dict = {}
 
     # Header
-    header = f"  {'2b\\3b':>6}" + "".join(f"  {p:>6.1f}" for p in three_body_powers)
+    corner = "2b\\3b"
+    header = f"  {corner:>6}" + "".join(f"  {p:>6.1f}" for p in three_body_powers)
     print(f"\n{header}")
     print("  " + "-" * (len(header) - 2))
 
@@ -722,18 +725,18 @@ def test_fchl18_multi_split():
       tuned    : Round 4 best, sigma=2.5
     """
 
-    TUNED_ARGS = dict(
-        two_body_width=0.1,
-        two_body_scaling=2.5,
-        two_body_power=4.5,
-        three_body_width=3.0,
-        three_body_scaling=1.5,
-        three_body_power=3.0,
-        cut_start=0.5,
-        cut_distance=1e6,
-        fourier_order=1,
-        use_atm=False,
-    )
+    TUNED_ARGS = {
+        "two_body_width": 0.1,
+        "two_body_scaling": 2.5,
+        "two_body_power": 4.5,
+        "three_body_width": 3.0,
+        "three_body_scaling": 1.5,
+        "three_body_power": 3.0,
+        "cut_start": 0.5,
+        "cut_distance": 1e6,
+        "fourier_order": 1,
+        "use_atm": False,
+    }
 
     SEEDS = [42, 123, 666, 1337, 2024, 9999, 31415, 271828]
     N_SPLITS = len(SEEDS)
@@ -819,8 +822,8 @@ def test_fchl18_multi_split():
 
     # Improvement per split
     print("\n  Per-split improvement (default - tuned):")
-    diffs = [d - t for d, t in zip(all_maes["default"], all_maes["tuned"])]
-    for seed, diff in zip(SEEDS, diffs):
+    diffs = [d - t for d, t in zip(all_maes["default"], all_maes["tuned"], strict=False)]
+    for seed, diff in zip(SEEDS, diffs, strict=False):
         sign = "+" if diff >= 0 else ""
         print(f"    seed={seed:<8}  {sign}{diff:+.3f} kcal/mol")
     print(
@@ -848,18 +851,18 @@ def test_fchl18_learning_curve():
     Both use sigma=2.5, llambda=1e-8.
     """
 
-    TUNED_ARGS = dict(
-        two_body_width=0.1,
-        two_body_scaling=2.5,
-        two_body_power=4.5,
-        three_body_width=3.0,
-        three_body_scaling=1.5,
-        three_body_power=3.0,
-        cut_start=0.5,
-        cut_distance=1e6,
-        fourier_order=1,
-        use_atm=False,
-    )
+    TUNED_ARGS = {
+        "two_body_width": 0.1,
+        "two_body_scaling": 2.5,
+        "two_body_power": 4.5,
+        "three_body_width": 3.0,
+        "three_body_scaling": 1.5,
+        "three_body_power": 3.0,
+        "cut_start": 0.5,
+        "cut_distance": 1e6,
+        "fourier_order": 1,
+        "use_atm": False,
+    }
 
     N_TOTAL = 5000
     N_TEST = 1000

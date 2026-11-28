@@ -368,6 +368,7 @@ def test_correctness_small_mols_mini(gpu_device: Any) -> None:
 
 
 @pytest.mark.slow
+@pytest.mark.integration
 def test_qm7b_correctness_and_timing(gpu_device: Any) -> None:
     """GPU vs CPU correctness on 20 QM7B molecules + timing on 200 molecules.
 

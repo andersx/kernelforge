@@ -9,6 +9,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tests._data import rmd17_ethanol_npz
+
 pytest.importorskip("kernelforge._ext.cuda_rff", reason="cuda_rff not built")
 pytest.importorskip("kernelforge._ext.cuda_global_kernels", reason="cuda_global_kernels not built")
 pytest.importorskip("kernelforge._ext.cuda_fchl19_repr", reason="cuda_fchl19_repr not built")
@@ -33,15 +35,11 @@ pytestmark = pytest.mark.skipif(not _gpu_ok, reason="No NVIDIA GPU detected")
 
 from kernelforge.models import CudaLocalRFFModel, LocalRFFModel  # noqa: E402
 
-_CACHE = Path.home() / ".kernelforge" / "datasets"
-_RMD17_TRAIN = _CACHE / "rmd17_ethanol_train_01.npz"
 _ELEMENTS = [1, 6, 8]
 
 
 def _load_ethanol(n: int = 25) -> tuple[list[np.ndarray], list[np.ndarray], np.ndarray, np.ndarray]:
-    if not _RMD17_TRAIN.exists():
-        pytest.skip("rMD17 ethanol data not cached; run kernelcli to populate")
-    d = np.load(_RMD17_TRAIN, allow_pickle=True)
+    d = rmd17_ethanol_npz()
     z_fixed = d["nuclear_charges"].astype(np.int32)
     coords = [d["coords"][i].astype(np.float64) for i in range(n)]
     z_list = [z_fixed for _ in range(n)]
@@ -50,6 +48,7 @@ def _load_ethanol(n: int = 25) -> tuple[list[np.ndarray], list[np.ndarray], np.n
     return coords, z_list, energies, forces
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_energy_only_shapes() -> None:
     coords, z_list, energies, _ = _load_ethanol(25)
     tr, te = coords[:20], coords[20:]
@@ -66,6 +65,7 @@ def test_energy_only_shapes() -> None:
     assert F_pred.shape == (5 * 9 * 3,)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_energy_only_matches_cpu_small() -> None:
     coords, z_list, energies, _ = _load_ethanol(16)
     tr, te = coords[:12], coords[12:]
@@ -81,6 +81,7 @@ def test_energy_only_matches_cpu_small() -> None:
     np.testing.assert_allclose(E_gpu, E_cpu, rtol=3e-2, atol=3e-2)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_energy_and_force_shapes() -> None:
     coords, z_list, energies, forces = _load_ethanol(20)
     tr, te = coords[:15], coords[15:]
@@ -97,6 +98,7 @@ def test_energy_and_force_shapes() -> None:
     assert F_pred.shape == (5 * 9 * 3,)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_qr_energy_only_shapes() -> None:
     """QR solver: output shapes are correct for energy_only."""
     coords, z_list, energies, _ = _load_ethanol(25)
@@ -119,6 +121,7 @@ def test_qr_energy_only_shapes() -> None:
     assert E_pred.shape == (5,)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_qr_energy_and_force_shapes() -> None:
     """QR solver: output shapes are correct for energy_and_force."""
     coords, z_list, energies, forces = _load_ethanol(25)
@@ -142,6 +145,7 @@ def test_qr_energy_and_force_shapes() -> None:
     assert F_pred.shape == (5 * 9 * 3,)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_energy_and_force_matches_cpu_small() -> None:
     coords, z_list, energies, forces = _load_ethanol(14)
     tr, te = coords[:10], coords[10:]
@@ -158,6 +162,7 @@ def test_energy_and_force_matches_cpu_small() -> None:
     np.testing.assert_allclose(F_gpu, F_cpu, rtol=8e-2, atol=8e-2)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_force_only_shapes() -> None:
     coords, z_list, _, forces = _load_ethanol(20)
     tr, te = coords[:15], coords[15:]
@@ -174,6 +179,7 @@ def test_force_only_shapes() -> None:
     assert np.all(np.isfinite(F_pred))
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_force_only_matches_cpu_small() -> None:
     coords, z_list, _, forces = _load_ethanol(14)
     tr, te = coords[:10], coords[10:]
@@ -188,6 +194,7 @@ def test_force_only_matches_cpu_small() -> None:
     np.testing.assert_allclose(F_gpu, F_cpu, rtol=8e-2, atol=8e-2)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_force_only_save_load(tmp_path: Path) -> None:
     """Non-PCA force_only save/load must produce identical predictions."""
     coords, z_list, _, forces = _load_ethanol(20)
@@ -217,6 +224,7 @@ def test_force_only_save_load(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_svd_energy_only_shapes() -> None:
     """SVD solver: output shapes are correct for energy_only."""
     coords, z_list, energies, _ = _load_ethanol(25)
@@ -241,6 +249,7 @@ def test_svd_energy_only_shapes() -> None:
     assert F_pred.shape == (5 * 9 * 3,)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_svd_matches_cholesky_energy_only() -> None:
     """SVD and Cholesky solvers give similar predictions for energy_only."""
     coords, z_list, energies, _ = _load_ethanol(25)
@@ -274,6 +283,7 @@ def test_svd_matches_cholesky_energy_only() -> None:
     np.testing.assert_allclose(E_svd, E_chol, rtol=5e-2, atol=5e-2)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_svd_energy_and_force_shapes() -> None:
     """SVD solver: output shapes are correct for energy_and_force."""
     coords, z_list, energies, forces = _load_ethanol(25)
@@ -307,6 +317,7 @@ def test_svd_energy_and_force_shapes() -> None:
 _N_PCA = 16
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_pca_energy_only_shapes() -> None:
     """PCA: energy_only output shapes are correct."""
     coords, z_list, energies, _ = _load_ethanol(25)
@@ -331,6 +342,7 @@ def test_pca_energy_only_shapes() -> None:
     assert F_pred.shape == (5 * 9 * 3,)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_pca_energy_and_force_shapes() -> None:
     """PCA: energy_and_force output shapes are correct."""
     coords, z_list, energies, forces = _load_ethanol(25)
@@ -355,6 +367,7 @@ def test_pca_energy_and_force_shapes() -> None:
     assert F_pred.shape == (5 * 9 * 3,)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_pca_center_whiten_shapes() -> None:
     """PCA with centering and whitening: output shapes are correct."""
     coords, z_list, energies, _ = _load_ethanol(25)
@@ -379,6 +392,7 @@ def test_pca_center_whiten_shapes() -> None:
     assert E_pred.shape == (5,)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_pca_save_load_roundtrip(tmp_path: Path) -> None:
     """PCA model: save and load produces identical predictions."""
     coords, z_list, energies, _ = _load_ethanol(25)
@@ -406,6 +420,7 @@ def test_pca_save_load_roundtrip(tmp_path: Path) -> None:
     np.testing.assert_allclose(E_after, E_before, rtol=1e-5, atol=1e-5)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_pca_save_load_force_roundtrip(tmp_path: Path) -> None:
     """PCA model with forces: save and load produces identical predictions."""
     coords, z_list, energies, forces = _load_ethanol(25)
@@ -433,6 +448,7 @@ def test_pca_save_load_force_roundtrip(tmp_path: Path) -> None:
     np.testing.assert_allclose(F_after, F_before, rtol=1e-5, atol=1e-5)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_pca_n_pca_too_large_raises() -> None:
     """PCA: n_pca >= rep_size must raise ValueError."""
     coords, z_list, energies, _ = _load_ethanol(20)

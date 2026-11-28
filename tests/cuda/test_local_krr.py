@@ -3,7 +3,7 @@
 These tests are skipped when:
   - cuda_local_kernels was not built (no CUDA + PyTorch at build time)
   - No NVIDIA GPU is detected
-  - The rMD17 ethanol dataset is not cached locally
+  - (rMD17 ethanol tests are marked integration; they download the data on first use)
 
 Run with:
     uv run pytest tests/test_cuda_local_krr.py -v
@@ -32,6 +32,7 @@ from kernelforge.representations.fchl19 import generate as cpu_generate_fchl_acs
 from kernelforge.representations.fchl19 import (
     generate_with_gradients as cpu_generate_fchl_acsf_and_gradients,
 )
+from tests._data import rmd17_ethanol_npz
 
 # ---------------------------------------------------------------------------
 # Skip guard — skip entire module if CUDA extension is unavailable
@@ -73,8 +74,6 @@ from kernelforge.models.cuda_local_krr import _compute_fchl19_cuda  # noqa: E402
 # Dataset helpers
 # ---------------------------------------------------------------------------
 
-_CACHE = Path.home() / ".kernelforge" / "datasets"
-_RMD17_TRAIN = _CACHE / "rmd17_ethanol_train_01.npz"
 
 # Ethanol: 9 atoms (H:6, C:2, O:1)
 _N_TRAIN = 20
@@ -85,9 +84,7 @@ _ELEMENTS = [1, 6, 8]  # H, C, O
 def _load_ethanol(
     n: int = _N_TRAIN + _N_TEST,
 ) -> tuple[list[np.ndarray], list[np.ndarray], np.ndarray, list[np.ndarray]]:
-    if not _RMD17_TRAIN.exists():
-        pytest.skip("rMD17 ethanol data not cached; run kernelcli to populate")
-    d = np.load(_RMD17_TRAIN, allow_pickle=True)
+    d = rmd17_ethanol_npz()
     z_fixed = d["nuclear_charges"].astype(np.int32)
     coords = [d["coords"][i].astype(np.float64) for i in range(n)]
     z_list = [z_fixed for _ in range(n)]
@@ -101,6 +98,7 @@ def _load_ethanol(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_fit_predict_smoke() -> None:
     """Fit and predict without error; check output shapes."""
     coords, z, E, F = _load_ethanol()
@@ -121,6 +119,7 @@ def test_fit_predict_smoke() -> None:
     assert np.all(np.isfinite(F_pred))
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_single_geometry_predict_is_repeatable() -> None:
     """Repeated single-geometry predictions must be identical for MD stability."""
     coords, z, E, F = _load_ethanol()
@@ -173,6 +172,7 @@ def test_compute_fchl19_cuda_matches_cpu_small_mols_mini() -> None:
         np.testing.assert_allclose(X_only_np[idx, : len(z_i), :], ref_X, rtol=5e-4, atol=5e-5)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 @pytest.mark.parametrize(
     ("solver", "preprocessing"),
     [("cg", "none"), ("cg", "diagonal_scale"), ("eigh", "diagonal_scale")],
@@ -201,6 +201,7 @@ def test_fit_predict_solver_variants(solver: str, preprocessing: str) -> None:
     assert np.all(np.isfinite(F_pred))
 
 
+@pytest.mark.integration  # QM7b download
 def test_energy_only_cg_diagonal_scale_smoke() -> None:
     """Energy-only CUDA local CG must converge on a QM7b split."""
     from kernelforge.datasets import load_qm7b
@@ -223,6 +224,7 @@ def test_energy_only_cg_diagonal_scale_smoke() -> None:
     assert np.all(np.isfinite(E_pred))
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_energy_only_smoke() -> None:
     """energy_only mode fits and predicts finite energies."""
     coords, z, E, _ = _load_ethanol()
@@ -234,6 +236,7 @@ def test_energy_only_smoke() -> None:
     assert np.all(np.isfinite(E_pred))
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_force_only_shapes() -> None:
     """force_only fit/predict returns finite E and F with expected shapes."""
     coords, z, _, F = _load_ethanol()
@@ -247,6 +250,7 @@ def test_force_only_shapes() -> None:
     assert np.all(np.isfinite(F_pred))
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_force_only_agrees_with_cpu() -> None:
     """CudaLocalKRRModel force_only should match LocalKRRModel closely (CPU Hessian)."""
     coords, z, _, F = _load_ethanol()
@@ -266,6 +270,7 @@ def test_force_only_agrees_with_cpu() -> None:
     np.testing.assert_allclose(F_gpu, F_cpu, rtol=1e-6, atol=1e-5)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_force_only_save_load(tmp_path: Path) -> None:
     """force_only save/load must persist float64 CPU inference state."""
     coords, z, _, F = _load_ethanol()
@@ -298,6 +303,7 @@ def test_force_only_save_load(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_cuda_vs_cpu_agreement() -> None:
     """CudaLocalKRRModel predictions must be finite and not anti-correlated with CPU.
 
@@ -331,6 +337,7 @@ def test_cuda_vs_cpu_agreement() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_no_nan_tight_sigma() -> None:
     """N=20, tight sigma must not produce NaN (Cholesky must remain stable).
 
@@ -357,6 +364,7 @@ def test_no_nan_tight_sigma() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_train_score() -> None:
     """Training scores must be finite and non-negative."""
     coords, z, E, F = _load_ethanol()
@@ -377,6 +385,7 @@ def test_train_score() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_save_load_roundtrip(tmp_path: Path) -> None:
     """Saved model must round-trip numeric arrays and produce finite predictions."""
     coords, z, E, F = _load_ethanol()
@@ -411,6 +420,7 @@ def test_save_load_roundtrip(tmp_path: Path) -> None:
     assert np.all(np.isfinite(F_load))
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_save_load_roundtrip_cg_diagonal_scale(tmp_path: Path) -> None:
     """CG and preprocessing settings must persist across save/load."""
     coords, z, E, F = _load_ethanol()
@@ -460,6 +470,7 @@ def test_save_load_roundtrip_cg_diagonal_scale(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_score_method() -> None:
     """model.score() on held-out test data must return finite MAE values."""
     coords, z, E, F = _load_ethanol()
@@ -481,6 +492,7 @@ def test_score_method() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_kernel_gaussian_full_symm_shape() -> None:
     """kernel_gaussian_full_symm must return correctly shaped symmetric tensor."""
     from kernelforge.models.representations import compute_fchl19
@@ -558,6 +570,7 @@ def test_kernel_gaussian_full_symm_matches_cpu_small_case() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_compute_alpha_desc_shape() -> None:
     """compute_alpha_desc must return (nm, max_atoms, rep) shaped tensor."""
     from kernelforge.models.representations import compute_fchl19
@@ -679,6 +692,7 @@ def test_kernel_gaussian_symm_rfp_vs_dense(nm: int, max_atoms: int, rep: int, si
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_kernel_gaussian_full_symm_rfp_vs_cpu() -> None:
     """kernel_gaussian_full_symm_rfp (GPU f32) must agree with CPU f64 reference.
 
@@ -750,6 +764,7 @@ def test_kernel_gaussian_full_symm_rfp_vs_cpu() -> None:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_kernel_gaussian_full_matvec_shape() -> None:
     """kernel_gaussian_full_matvec must return correctly shaped tensors."""
     from kernelforge.models.representations import compute_fchl19

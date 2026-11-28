@@ -9,6 +9,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tests._data import rmd17_ethanol_npz
+
 pytest.importorskip("kernelforge._ext.cuda_rff", reason="cuda_rff not built")
 pytest.importorskip("kernelforge._ext.cuda_global_kernels", reason="cuda_global_kernels not built")
 pytest.importorskip("kernelforge._ext.cuda_invdist_repr", reason="cuda_invdist_repr not built")
@@ -32,16 +34,11 @@ pytestmark = pytest.mark.skipif(not _gpu_ok, reason="No NVIDIA GPU detected")
 
 from kernelforge.models import CudaGlobalRFFModel, GlobalRFFModel  # noqa: E402
 
-_CACHE = Path.home() / ".kernelforge" / "datasets"
-_RMD17_TRAIN = _CACHE / "rmd17_ethanol_train_01.npz"
-
 
 def _load_ethanol(
     n: int = 25,
 ) -> tuple[list[np.ndarray], list[np.ndarray], np.ndarray, np.ndarray]:
-    if not _RMD17_TRAIN.exists():
-        pytest.skip("rMD17 ethanol data not cached; run kernelcli to populate")
-    d = np.load(_RMD17_TRAIN, allow_pickle=True)
+    d = rmd17_ethanol_npz()
     z_fixed = d["nuclear_charges"].astype(np.int32)
     coords = [d["coords"][i].astype(np.float64) for i in range(n)]
     z_list = [z_fixed for _ in range(n)]
@@ -50,6 +47,7 @@ def _load_ethanol(
     return coords, z_list, energies, forces
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_energy_only_shapes() -> None:
     coords, z_list, energies, _ = _load_ethanol(25)
     tr, te = coords[:20], coords[20:]
@@ -64,6 +62,7 @@ def test_energy_only_shapes() -> None:
     assert F_pred.shape == (0,)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_save_load_roundtrip(tmp_path: Path) -> None:
     coords, z_list, energies, _ = _load_ethanol(25)
     tr, te = coords[:20], coords[20:]
@@ -83,6 +82,7 @@ def test_save_load_roundtrip(tmp_path: Path) -> None:
     np.testing.assert_allclose(F_load, F_orig, rtol=0, atol=0)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_matches_cpu_global_rff_small() -> None:
     coords, z_list, energies, _ = _load_ethanol(20)
     tr, te = coords[:15], coords[15:]
@@ -98,6 +98,7 @@ def test_matches_cpu_global_rff_small() -> None:
     np.testing.assert_allclose(E_gpu, E_cpu, rtol=2e-2, atol=2e-2)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_energy_and_force_shapes() -> None:
     coords, z_list, energies, forces = _load_ethanol(25)
     tr, te = coords[:20], coords[20:]
@@ -112,6 +113,7 @@ def test_energy_and_force_shapes() -> None:
     assert F_pred.shape == (5 * 9 * 3,)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_energy_and_force_matches_cpu_global_rff_small() -> None:
     coords, z_list, energies, forces = _load_ethanol(16)
     tr, te = coords[:12], coords[12:]
@@ -128,6 +130,7 @@ def test_energy_and_force_matches_cpu_global_rff_small() -> None:
     np.testing.assert_allclose(F_gpu, F_cpu, rtol=3e-2, atol=3e-2)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_force_only_shapes() -> None:
     coords, z_list, _, forces = _load_ethanol(20)
     model = CudaGlobalRFFModel(sigma=3.0, l2=1e-2, d_rff=64, seed=7, chunk_size=8)
@@ -140,6 +143,7 @@ def test_force_only_shapes() -> None:
     assert np.all(np.isfinite(F_pred))
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_force_only_agrees_with_cpu() -> None:
     coords, z_list, _, forces = _load_ethanol(20)
     tr, te = coords[:12], coords[12:]
@@ -154,6 +158,7 @@ def test_force_only_agrees_with_cpu() -> None:
     np.testing.assert_allclose(F_gpu, F_cpu, rtol=5e-2, atol=5e-2)
 
 
+@pytest.mark.integration  # rMD17 ethanol
 def test_force_only_save_load(tmp_path: Path) -> None:
     """force_only save/load roundtrip must produce identical predictions."""
     coords, z_list, _, forces = _load_ethanol(20)

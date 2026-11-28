@@ -5,7 +5,7 @@ FCHL18 C++ implementation.  Requires the QM7b dataset cached at
 ~/.kernelforge/datasets/qm7b_complete.npz (auto-downloaded by load_qm7b_raw).
 
 Run with:
-    pytest -m integration tests/test_fchl18_integration.py
+    pytest -m integration tests/kernels/fchl18/test_integration.py
 
 Hyperparameters
 ---------------
@@ -56,6 +56,7 @@ KERNEL_ARGS: _KernelArgs = {
 
 
 @pytest.mark.slow
+@pytest.mark.integration
 def test_krr_fchl18_qm7b():
     """KRR on QM7b energies with FCHL18: MAE should be below 1.0 kcal/mol (1500 molecules)."""
 

@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from kernelforge import linalg
-from kernelforge.datasets import load_md17_ethanol_raw
+from kernelforge.datasets import load_md17_ethanol_raw, load_small_mols_mini
 from kernelforge.kernels.global_ import (
     kernel,
     kernel_full,
@@ -35,19 +35,20 @@ from kernelforge.representations import invdist as invdist_repr
 
 
 def _load_ethanol(n: int):
-    """Load n ethanol structures and return X (n, M), dX (n, D, M)."""
-    data = load_md17_ethanol_raw()
-    R = data["R"][:n]
+    """X (n, M) and dX (n, D, M) for n conformers of a bundled 9-atom molecule.
 
+    The block-consistency tests only need realistic geometries, so they use
+    seeded perturbations of a small_mols_mini molecule instead of downloading MD17.
+    """
+    train, _ = load_small_mols_mini(n_train=76)
+    R0 = train.coords[75]  # C4OH... (9 atoms, D = 27, M = 36)
+    rng = np.random.default_rng(n)
     X_list, dX_list = [], []
-    for r in R:
-        x, dx = invdist_repr.generate_with_gradients(r)
+    for _ in range(n):
+        x, dx = invdist_repr.generate_with_gradients(R0 + 0.05 * rng.standard_normal(R0.shape))
         X_list.append(x)
         dX_list.append(dx)
-
-    X = np.array(X_list, dtype=np.float64)  # (n, M)  M=36
-    dX = np.array(dX_list, dtype=np.float64)  # (n, D, M)  D=27
-    return X, dX
+    return np.array(X_list, dtype=np.float64), np.array(dX_list, dtype=np.float64)
 
 
 # ---------------------------------------------------------------------------
@@ -619,6 +620,7 @@ def _build_energy_force_labels(n: int):
     return X, dX, y_train
 
 
+@pytest.mark.integration  # fits real MD17 ethanol energies and forces (download)
 @pytest.mark.parametrize("N_train", [20, pytest.param(30, marks=pytest.mark.slow)])
 def test_krr_full_rfp_regression(N_train):
     """KRR with kernel_gaussian_full_symm_rfp: solve alpha, verify training residual.
