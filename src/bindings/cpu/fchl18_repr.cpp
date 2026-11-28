@@ -3,6 +3,8 @@
 #include <vector>
 
 // Third-party libraries
+#include <optional>
+
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -26,12 +28,20 @@ namespace py = pybind11;
 //   n_neighbors : (nm, max_size)                int32
 // ---------------------------------------------------------------------------
 static py::tuple generate_fchl18_batch_py(
-    const py::list &coords_list, const py::list &nuclear_z_list, int max_size, double cut_distance
+    const py::list &coords_list, const py::list &nuclear_z_list, std::optional<int> max_size_opt,
+    double cut_distance
 ) {
     const int nm = static_cast<int>(coords_list.size());
-    if (nm == 0) throw std::invalid_argument("coords_list must not be empty");
+    if (nm == 0) throw std::invalid_argument("R must not be empty");
     if (static_cast<int>(nuclear_z_list.size()) != nm)
-        throw std::invalid_argument("coords_list and nuclear_z_list must have the same length");
+        throw std::invalid_argument("R and Z must have the same number of molecules");
+    int max_size = 0;
+    if (max_size_opt) {
+        max_size = *max_size_opt;
+    } else {
+        for (const auto &z : nuclear_z_list)
+            max_size = std::max(max_size, static_cast<int>(py::len(z)));
+    }
     if (max_size <= 0) throw std::invalid_argument("max_size must be > 0");
     if (cut_distance <= 0.0) throw std::invalid_argument("cut_distance must be > 0");
 
@@ -129,33 +139,33 @@ PYBIND11_MODULE(fchl18_repr, m) {
     m.def(
         "generate",
         &generate_fchl18_batch_py,
-        py::arg("coords_list"),
-        py::arg("nuclear_z_list"),
-        py::arg("max_size") = 23,
+        py::arg("R"),
+        py::arg("Z"),
+        py::kw_only(),
+        py::arg("max_size") = py::none(),
         py::arg("cut_distance") = 5.0,
         R"pbdoc(
-Generate FCHL18 representations for a batch of molecules.
+FCHL18 representations for a batch of molecules.
 
 Parameters
 ----------
-coords_list : list of ndarray, each shape (n_i, 3)
-    Cartesian coordinates per molecule [Angstrom].
-nuclear_z_list : list of ndarray of int, each shape (n_i,)
-    Nuclear charges per molecule.
-max_size : int, default 23
-    Maximum number of atoms (padding dimension).
+R : list of ndarray, each shape (n_i, 3)
+    Cartesian coordinates per molecule (Angstrom).
+Z : list of ndarray of int, each shape (n_i,)
+    Atomic numbers per molecule.
+max_size : int, optional
+    Padding dimension; defaults to the largest molecule.
 cut_distance : float, default 5.0
-    Neighbour cutoff radius [Angstrom].
+    Neighbour cutoff radius (Angstrom).
 
 Returns
 -------
-x : ndarray, shape (nm, max_size, 5, max_size), float64
-    Representation array. Layout per atom: [distances, Z-neighbours, dx, dy, dz].
-    Padded with 1e100 for unused slots.
-n_atoms : ndarray, shape (nm,), int32
-    Number of real atoms in each molecule.
-n_neighbors : ndarray, shape (nm, max_size), int32
-    Number of neighbours within cut_distance for each atom (including self at index 0).
+X : ndarray, shape (n_mol, max_size, 5, max_size), float64
+    Per atom: [distances, neighbour Z, dx, dy, dz]; unused slots are 1e100.
+N : ndarray, shape (n_mol,), int32
+    Number of atoms per molecule.
+NN : ndarray, shape (n_mol, max_size), int32
+    Number of neighbours within cut_distance per atom (including itself).
 )pbdoc"
     );
 }

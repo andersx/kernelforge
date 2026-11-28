@@ -31,7 +31,7 @@ import time
 import numpy as np
 
 import kernelforge._ext.fchl18_kernel as fchl18_kernel
-import kernelforge._ext.fchl18_repr as fchl18_repr
+from kernelforge.representations import fchl18 as fchl18_repr
 from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
 
@@ -186,7 +186,10 @@ def main():
 
     # Build test representations (needed as training set for gradient calls)
     x_te, n_te, nn_te = fchl18_repr.generate(
-        R_te, Z_te, max_size=MAX_SIZE, cut_distance=KERNEL_ARGS["cut_distance"]
+        R_te,
+        Z_te,
+        max_size=MAX_SIZE,
+        cut_distance=KERNEL_ARGS["cut_distance"],
     )
 
     K_te_jt = fchl18_kernel.kernel_gaussian_jacobian_t(

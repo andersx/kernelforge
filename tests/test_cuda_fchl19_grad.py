@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from kernelforge._ext.fchl19_repr import (
-    generate_fchl_acsf_and_gradients as cpu_generate_fchl_acsf_and_gradients,
+from kernelforge.representations.fchl19 import (
+    generate_with_gradients as cpu_generate_fchl_acsf_and_gradients,
 )
 
 cuda_fchl19_repr = pytest.importorskip(

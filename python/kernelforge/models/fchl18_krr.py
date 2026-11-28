@@ -9,8 +9,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 import kernelforge._ext.fchl18_kernel as fchl18_kernel
-import kernelforge._ext.fchl18_repr as fchl18_repr
 from kernelforge import linalg
+from kernelforge.representations import fchl18 as fchl18_repr
 
 from .base import BaseModel, TrainingMode
 from .representations import compute_fchl18
@@ -211,7 +211,10 @@ class FCHL18KRRModel(BaseModel):
         if mode == "energy_only":
             if compute_energy:
                 x_te, n_te, nn_te = fchl18_repr.generate(
-                    coords_te, z_te, max_size=self.max_size, cut_distance=cut_distance
+                    coords_te,
+                    z_te,
+                    max_size=self.max_size,
+                    cut_distance=cut_distance,
                 )
                 K_e = fchl18_kernel.kernel_gaussian(
                     x_te, self._x_tr, n_te, self._n_tr, nn_te, self._nn_tr, sigma=self.sigma, **kp
@@ -242,7 +245,10 @@ class FCHL18KRRModel(BaseModel):
 
             if compute_energy:
                 x_te, n_te, nn_te = fchl18_repr.generate(
-                    coords_te, z_te, max_size=self.max_size, cut_distance=cut_distance
+                    coords_te,
+                    z_te,
+                    max_size=self.max_size,
+                    cut_distance=cut_distance,
                 )
                 E_pred = fchl18_kernel.kernel_gaussian_jacobian_t_matvec(
                     self._R_tr,
@@ -278,7 +284,10 @@ class FCHL18KRRModel(BaseModel):
                     E_pred = np.zeros(n_test, dtype=np.float64)
             elif compute_energy:
                 x_te, n_te, nn_te = fchl18_repr.generate(
-                    coords_te, z_te, max_size=self.max_size, cut_distance=cut_distance
+                    coords_te,
+                    z_te,
+                    max_size=self.max_size,
+                    cut_distance=cut_distance,
                 )
                 E_ee = (
                     fchl18_kernel.kernel_gaussian(

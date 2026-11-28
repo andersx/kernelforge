@@ -4,7 +4,7 @@
 #include <vector>
 
 namespace kf {
-namespace fchl19v2 {
+namespace fchl19::variants {
 
 // ==================== Enum types for basis selection ====================
 
@@ -58,5 +58,5 @@ void generate_and_gradients(
     ThreeBodyType three_body_type, int nabasis, std::vector<double> &rep, std::vector<double> &grad
 );
 
-}  // namespace fchl19v2
+}  // namespace fchl19::variants
 }  // namespace kf

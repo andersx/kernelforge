@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 
 import kernelforge._ext.fchl18_kernel as kernel_mod
-import kernelforge._ext.fchl18_repr as repr_mod
+from kernelforge.representations import fchl18 as repr_mod
 
 
 class _KernelArgs(TypedDict):

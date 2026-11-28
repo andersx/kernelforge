@@ -28,7 +28,7 @@ import time
 
 import numpy as np
 
-from kernelforge._ext import invdist_repr
+from kernelforge.representations import invdist as invdist_repr
 
 from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
@@ -66,7 +66,7 @@ def load_data(n_train: int, n_test: int):
 
     X_list, dX_list = [], []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
 

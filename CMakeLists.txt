@@ -106,11 +106,8 @@ if(NOT KF_CUDA_ONLY)
 
   kf_add_cpp_module(fchl19_repr
     SOURCES  src/core/representations/fchl19_repr.cpp
+             src/core/representations/fchl19_variants.cpp
     BINDINGS src/bindings/cpu/fchl19_repr.cpp)
-
-  kf_add_cpp_module(fchl19v2_repr
-    SOURCES  src/core/representations/fchl19v2_repr.cpp
-    BINDINGS src/bindings/cpu/fchl19v2_repr.cpp)
 
   kf_add_cpp_module(invdist_repr
     SOURCES  src/core/representations/invdist_repr.cpp

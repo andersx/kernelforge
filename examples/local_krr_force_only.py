@@ -34,7 +34,7 @@ def linfit(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
 
 
 from kernelforge.cli import load_ethanol_raw_data
-from kernelforge._ext.fchl19_repr import generate_fchl_acsf_and_gradients
+from kernelforge.representations.fchl19 import generate_with_gradients
 from kernelforge._ext.local_kernels import (
     kernel_gaussian_hessian,
     kernel_gaussian_hessian_symm_rfp,
@@ -67,7 +67,7 @@ def load_data(n_train: int, n_test: int):
 
     X_list, dX_list = [], []
     for r in R:
-        x, dx = generate_fchl_acsf_and_gradients(r, z, elements=ELEMENTS)
+        x, dx = generate_with_gradients(r, z, elements=ELEMENTS)
         X_list.append(x)
         dX_list.append(dx)
 

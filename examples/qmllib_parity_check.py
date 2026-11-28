@@ -29,7 +29,7 @@ from qmllib.kernels.gradient_kernels import (
 from qmllib.representations import generate_fchl19
 
 import kernelforge._ext.local_kernels as kf_lk
-from kernelforge._ext.fchl19_repr import generate_fchl_acsf, generate_fchl_acsf_and_gradients
+from kernelforge.representations.fchl19 import generate, generate_with_gradients
 from kernelforge.linalg import rfp_to_full
 
 # ---------------------------------------------------------------------------
@@ -73,7 +73,7 @@ def _build_repr_arrays(coords_list, charges_list):
     nm = len(coords_list)
     reps_kf, reps_qml = [], []
     for coords, charges in zip(coords_list, charges_list, strict=True):
-        reps_kf.append(generate_fchl_acsf(coords, charges, elements=ELEMENTS))
+        reps_kf.append(generate(coords, charges, elements=ELEMENTS))
         reps_qml.append(generate_fchl19(charges, coords, elements=ELEMENTS, gradients=False))
 
     max_atoms = max(len(c) for c in charges_list)
@@ -106,7 +106,7 @@ def _build_repr_and_grad_arrays(coords_list, charges_list):
     reps_kf, grads_kf, reps_qml, grads_qml = [], [], [], []
 
     for coords, charges in zip(coords_list, charges_list, strict=True):
-        X_kf, dX_kf = generate_fchl_acsf_and_gradients(coords, charges, elements=ELEMENTS)
+        X_kf, dX_kf = generate_with_gradients(coords, charges, elements=ELEMENTS)
         X_qml, dX_qml = generate_fchl19(charges, coords, elements=ELEMENTS, gradients=True)
         reps_kf.append(X_kf)
         grads_kf.append(dX_kf)
@@ -166,7 +166,7 @@ def check_repr():
     coords_list, charges_list = _load_qm7b_molecules(N_REPR)
     ok = True
     for coords, charges in zip(coords_list, charges_list, strict=True):
-        X_kf = generate_fchl_acsf(coords, charges, elements=ELEMENTS)
+        X_kf = generate(coords, charges, elements=ELEMENTS)
         X_qml = generate_fchl19(charges, coords, elements=ELEMENTS, gradients=False)
         ok &= _check(
             f"repr natoms={len(charges)}",
@@ -184,7 +184,7 @@ def check_repr_gradients():
     ok = True
     for coords, charges in zip(coords_list, charges_list, strict=True):
         natoms = len(charges)
-        _X_kf, dX_kf = generate_fchl_acsf_and_gradients(coords, charges, elements=ELEMENTS)
+        _X_kf, dX_kf = generate_with_gradients(coords, charges, elements=ELEMENTS)
         _X_qml, dX_qml = generate_fchl19(charges, coords, elements=ELEMENTS, gradients=True)
         dX_qml_reshaped = dX_qml.reshape(natoms, dX_kf.shape[1], 3 * natoms)
         ok &= _check(

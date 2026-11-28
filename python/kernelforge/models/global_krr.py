@@ -8,7 +8,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from kernelforge import linalg
-from kernelforge._ext import global_kernels, invdist_repr
+from kernelforge._ext import global_kernels
+from kernelforge.representations import invdist as invdist_repr
 
 from .base import BaseModel, TrainingMode
 
@@ -53,10 +54,10 @@ def _build_repr(
     for coords in coords_list:
         coords_f64 = np.asarray(coords, dtype=np.float64)
         if with_gradients:
-            x, dx = invdist_repr.inverse_distance_upper_and_jacobian(coords_f64, eps)
+            x, dx = invdist_repr.generate_with_gradients(coords_f64, eps=eps)
             dX_list.append(dx)  # (D, M)
         else:
-            x = invdist_repr.inverse_distance_upper(coords_f64, eps)
+            x = invdist_repr.generate(coords_f64, eps=eps)
         X_list.append(x)  # (M,)
 
     X = np.array(X_list, dtype=np.float64)  # (n_mols, M)

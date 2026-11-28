@@ -29,7 +29,7 @@ import time
 import numpy as np
 
 import kernelforge._ext.fchl18_kernel as fchl18_kernel
-import kernelforge._ext.fchl18_repr as fchl18_repr
+from kernelforge.representations import fchl18 as fchl18_repr
 from kernelforge.cli import load_ethanol_raw_data
 
 # ---------------------------------------------------------------------------

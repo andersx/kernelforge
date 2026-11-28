@@ -15,7 +15,6 @@ import numpy as np
 import pytest
 
 from kernelforge import linalg
-from kernelforge._ext import invdist_repr
 from kernelforge._ext.global_kernels import (
     kernel_gaussian,
     kernel_gaussian_full,
@@ -28,6 +27,7 @@ from kernelforge._ext.global_kernels import (
     kernel_gaussian_jacobian_t,
 )
 from kernelforge.cli import load_ethanol_raw_data
+from kernelforge.representations import invdist as invdist_repr
 
 # ---------------------------------------------------------------------------
 # Ethanol data fixture: load once per module, slice as needed
@@ -41,7 +41,7 @@ def _load_ethanol(n: int):
 
     X_list, dX_list = [], []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
 
@@ -600,7 +600,7 @@ def _build_energy_force_labels(n: int):
 
     X_list, dX_list = [], []
     for r in R_list:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
 

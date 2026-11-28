@@ -8,7 +8,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 import kernelforge._ext.fchl18_kernel as fk
-import kernelforge._ext.fchl18_repr as repr_mod
+from kernelforge.representations import fchl18 as repr_mod
 
 WATER_COORDS = np.array(
     [[0.000, 0.000, 0.119], [0.000, 0.757, -0.477], [0.000, -0.757, -0.477]],

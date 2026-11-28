@@ -49,7 +49,7 @@ pytestmark = pytest.mark.skipif(
 # ---------------------------------------------------------------------------
 # CPU reference
 # ---------------------------------------------------------------------------
-from kernelforge._ext import invdist_repr  # noqa: E402
+from kernelforge.representations import invdist as invdist_repr  # noqa: E402
 
 
 def _cpu_invdist_batch(
@@ -60,7 +60,7 @@ def _cpu_invdist_batch(
     nm = coords_np.shape[0]
     results = []
     for m in range(nm):
-        x = invdist_repr.inverse_distance_upper(coords_np[m].astype(np.float64), eps)
+        x = invdist_repr.generate(coords_np[m].astype(np.float64), eps=eps)
         results.append(x)
     return np.stack(results, axis=0)  # (nm, M)
 
@@ -74,8 +74,9 @@ def _cpu_jacobian_batch(
     X_list = []
     dX_list = []
     for m in range(nm):
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(
-            coords_np[m].astype(np.float64), eps
+        x, dx = invdist_repr.generate_with_gradients(
+            coords_np[m].astype(np.float64),
+            eps=eps,
         )
         X_list.append(x)
         dX_list.append(dx)

@@ -26,7 +26,7 @@ cuda_fchl18_kernel = pytest.importorskip(
 torch = pytest.importorskip("torch", reason="PyTorch not installed")
 
 import kernelforge._ext.fchl18_kernel as cpu_kernel  # noqa: E402
-import kernelforge._ext.fchl18_repr as repr_mod  # noqa: E402
+from kernelforge.representations import fchl18 as repr_mod  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
 try:
@@ -140,10 +140,16 @@ def _gpu_hessian(coords1, z1, coords2, z2, dtype, kernel_args: _KernelArgs | Non
     max_size1 = max(len(z) for z in z1)
     max_size2 = max(len(z) for z in z2)
     x1, n1, nn1 = repr_mod.generate(
-        coords1, z1, max_size=max_size1, cut_distance=args["cut_distance"]
+        coords1,
+        z1,
+        max_size=max_size1,
+        cut_distance=args["cut_distance"],
     )
     x2, n2, nn2 = repr_mod.generate(
-        coords2, z2, max_size=max_size2, cut_distance=args["cut_distance"]
+        coords2,
+        z2,
+        max_size=max_size2,
+        cut_distance=args["cut_distance"],
     )
     coords1_pad, z1_pad = _pad_coords_z(coords1, z1, max_size1)
     coords2_pad, z2_pad = _pad_coords_z(coords2, z2, max_size2)
@@ -284,10 +290,16 @@ def test_hessian_fourier_order_cache_invalidation() -> None:
     max_size1 = len(z1[0])
     max_size2 = max(len(z) for z in z2)
     x1, n1, nn1 = repr_mod.generate(
-        coords1, z1, max_size=max_size1, cut_distance=args_base["cut_distance"]
+        coords1,
+        z1,
+        max_size=max_size1,
+        cut_distance=args_base["cut_distance"],
     )
     x2, n2, nn2 = repr_mod.generate(
-        coords2, z2, max_size=max_size2, cut_distance=args_base["cut_distance"]
+        coords2,
+        z2,
+        max_size=max_size2,
+        cut_distance=args_base["cut_distance"],
     )
     coords1_pad, z1_pad = _pad_coords_z(coords1, z1, max_size1)
     coords2_pad, z2_pad = _pad_coords_z(coords2, z2, max_size2)

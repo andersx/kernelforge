@@ -14,7 +14,7 @@ cuda_fchl18_repr = pytest.importorskip(
 )
 torch = pytest.importorskip("torch")
 
-import kernelforge._ext.fchl18_repr as cpu_repr  # noqa: E402
+from kernelforge.representations import fchl18 as cpu_repr  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
 try:
@@ -56,7 +56,10 @@ def test_generate_matches_cpu_f64() -> None:
     cut = 5.0
 
     x_cpu, n_cpu, nn_cpu = cpu_repr.generate(
-        coords_list, z_list, max_size=max_size, cut_distance=cut
+        coords_list,
+        z_list,
+        max_size=max_size,
+        cut_distance=cut,
     )
 
     coords = np.zeros((2, max_size, 3), dtype=np.float64)

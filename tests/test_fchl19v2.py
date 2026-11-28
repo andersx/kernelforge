@@ -14,7 +14,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from kernelforge._ext import fchl19v2_repr as _m
+from kernelforge.representations import fchl19 as _m
 
 # Research / experimental representation — keep out of default CI (`-k "not slow"`).
 pytestmark = pytest.mark.slow
@@ -93,12 +93,12 @@ class TestT1LogNormal:
     def test_compute_rep_size_matches(self) -> None:
         kw = self.kw()
         rep = _m.generate(COORDS_CH2, Z_CH2, **kw)
-        size = _m.compute_rep_size(
+        size = _m.rep_size(
             len(kw["elements"]),
-            kw["nRs2"],
-            kw["nRs3"],
-            2 * kw["nFourier"],
-            kw["three_body_type"],
+            nRs2=kw["nRs2"],
+            nRs3=kw["nRs3"],
+            nFourier=kw["nFourier"],
+            three_body_type=kw["three_body_type"],
         )
         assert rep.shape[1] == size
 
@@ -107,18 +107,24 @@ class TestT1LogNormal:
         coords = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)
         z = np.array([1, 1], dtype=np.int32)
         rep1 = _m.generate(
-            coords, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         shift = np.array([7.3, -2.1, 5.0])
         rep2 = _m.generate(
-            coords + shift, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords + shift,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         np.testing.assert_allclose(rep1, rep2, rtol=1e-10, atol=1e-12)
 
     def test_generate_matches_generate_and_gradients(self) -> None:
         kw = self.kw()
         rep_only = _m.generate(COORDS_CH2, Z_CH2, **kw)
-        rep_both, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep_both, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         np.testing.assert_allclose(rep_only, rep_both, rtol=1e-12, atol=1e-14)
         n, rep_size = rep_only.shape
         assert grad.shape == (n, rep_size, n * 3)
@@ -131,7 +137,7 @@ class TestT1LogNormal:
 
     def test_analytic_grad_matches_fd(self) -> None:
         kw = self.kw()
-        rep, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         n, rep_size = rep.shape
         h = 1e-6
         fd_grad = np.zeros((n, rep_size, n * 3), dtype=np.float64)
@@ -150,8 +156,11 @@ class TestT1LogNormal:
         kw = self.kw(elements=[1], nRs3=2)
         coords = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)
         z = np.array([1, 1], dtype=np.int32)
-        _, grad = _m.generate_and_gradients(
-            coords, z, **{k: v for k, v in kw.items() if k != "elements"}, elements=[1]
+        _, grad = _m.generate_with_gradients(
+            coords,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         # Sum over all atoms must be ~0 for each (center, feature, dim)
         summed = grad.reshape(grad.shape[0], grad.shape[1], -1, 3).sum(axis=2)
@@ -182,18 +191,24 @@ class TestT2GaussianR:
         coords = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)
         z = np.array([1, 1], dtype=np.int32)
         rep1 = _m.generate(
-            coords, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         shift = np.array([7.3, -2.1, 5.0])
         rep2 = _m.generate(
-            coords + shift, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords + shift,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         np.testing.assert_allclose(rep1, rep2, rtol=1e-10, atol=1e-12)
 
     def test_generate_matches_generate_and_gradients(self) -> None:
         kw = self.kw()
         rep_only = _m.generate(COORDS_CH2, Z_CH2, **kw)
-        rep_both, _ = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep_both, _ = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         np.testing.assert_allclose(rep_only, rep_both, rtol=1e-12, atol=1e-14)
 
     def test_three_body_zero_weight(self) -> None:
@@ -204,7 +219,7 @@ class TestT2GaussianR:
 
     def test_analytic_grad_matches_fd(self) -> None:
         kw = self.kw()
-        rep, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         n, rep_size = rep.shape
         h = 1e-6
         fd_grad = np.zeros((n, rep_size, n * 3), dtype=np.float64)
@@ -244,18 +259,24 @@ class TestT3GaussianLogR:
         coords = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)
         z = np.array([1, 1], dtype=np.int32)
         rep1 = _m.generate(
-            coords, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         shift = np.array([7.3, -2.1, 5.0])
         rep2 = _m.generate(
-            coords + shift, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords + shift,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         np.testing.assert_allclose(rep1, rep2, rtol=1e-10, atol=1e-12)
 
     def test_generate_matches_generate_and_gradients(self) -> None:
         kw = self.kw()
         rep_only = _m.generate(COORDS_CH2, Z_CH2, **kw)
-        rep_both, _ = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep_both, _ = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         np.testing.assert_allclose(rep_only, rep_both, rtol=1e-12, atol=1e-14)
 
     def test_three_body_zero_weight(self) -> None:
@@ -266,7 +287,7 @@ class TestT3GaussianLogR:
 
     def test_analytic_grad_matches_fd(self) -> None:
         kw = self.kw()
-        rep, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         n, rep_size = rep.shape
         h = 1e-6
         fd_grad = np.zeros((n, rep_size, n * 3), dtype=np.float64)
@@ -306,18 +327,24 @@ class TestT4GaussianRNoPow:
         coords = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)
         z = np.array([1, 1], dtype=np.int32)
         rep1 = _m.generate(
-            coords, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         shift = np.array([7.3, -2.1, 5.0])
         rep2 = _m.generate(
-            coords + shift, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords + shift,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         np.testing.assert_allclose(rep1, rep2, rtol=1e-10, atol=1e-12)
 
     def test_generate_matches_generate_and_gradients(self) -> None:
         kw = self.kw()
         rep_only = _m.generate(COORDS_CH2, Z_CH2, **kw)
-        rep_both, _ = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep_both, _ = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         np.testing.assert_allclose(rep_only, rep_both, rtol=1e-12, atol=1e-14)
 
     def test_three_body_zero_weight(self) -> None:
@@ -328,7 +355,7 @@ class TestT4GaussianRNoPow:
 
     def test_analytic_grad_matches_fd(self) -> None:
         kw = self.kw()
-        rep, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         n, rep_size = rep.shape
         h = 1e-6
         fd_grad = np.zeros((n, rep_size, n * 3), dtype=np.float64)
@@ -368,18 +395,24 @@ class TestT5Bessel:
         coords = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)
         z = np.array([1, 1], dtype=np.int32)
         rep1 = _m.generate(
-            coords, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         shift = np.array([7.3, -2.1, 5.0])
         rep2 = _m.generate(
-            coords + shift, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords + shift,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         np.testing.assert_allclose(rep1, rep2, rtol=1e-10, atol=1e-12)
 
     def test_generate_matches_generate_and_gradients(self) -> None:
         kw = self.kw()
         rep_only = _m.generate(COORDS_CH2, Z_CH2, **kw)
-        rep_both, _ = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep_both, _ = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         np.testing.assert_allclose(rep_only, rep_both, rtol=1e-12, atol=1e-14)
 
     def test_three_body_zero_weight(self) -> None:
@@ -390,7 +423,7 @@ class TestT5Bessel:
 
     def test_analytic_grad_matches_fd(self) -> None:
         kw = self.kw()
-        rep, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         n, rep_size = rep.shape
         h = 1e-6
         fd_grad = np.zeros((n, rep_size, n * 3), dtype=np.float64)
@@ -430,11 +463,17 @@ class TestA1OddFourierRbar:
         coords = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.8, 0.0]], dtype=np.float64)
         z = np.array([1, 1, 1], dtype=np.int32)
         rep1 = _m.generate(
-            coords, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         shift = np.array([7.3, -2.1, 5.0])
         rep2 = _m.generate(
-            coords + shift, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords + shift,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         np.testing.assert_allclose(rep1, rep2, rtol=1e-10, atol=1e-12)
 
@@ -447,14 +486,14 @@ class TestA1OddFourierRbar:
     def test_generate_matches_generate_and_gradients(self) -> None:
         kw = self.kw()
         rep_only = _m.generate(COORDS_CH2, Z_CH2, **kw)
-        rep_both, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep_both, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         np.testing.assert_allclose(rep_only, rep_both, rtol=1e-12, atol=1e-14)
         n, rep_size = rep_only.shape
         assert grad.shape == (n, rep_size, n * 3)
 
     def test_analytic_grad_matches_fd(self) -> None:
         kw = self.kw()
-        rep, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         n, rep_size = rep.shape
         h = 1e-6
         fd_grad = np.zeros((n, rep_size, n * 3), dtype=np.float64)
@@ -503,11 +542,17 @@ class TestA2CosineRbar:
         coords = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.8, 0.0]], dtype=np.float64)
         z = np.array([1, 1, 1], dtype=np.int32)
         rep1 = _m.generate(
-            coords, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         shift = np.array([7.3, -2.1, 5.0])
         rep2 = _m.generate(
-            coords + shift, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords + shift,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         np.testing.assert_allclose(rep1, rep2, rtol=1e-10, atol=1e-12)
 
@@ -520,14 +565,14 @@ class TestA2CosineRbar:
     def test_generate_matches_generate_and_gradients(self) -> None:
         kw = self.kw()
         rep_only = _m.generate(COORDS_CH2, Z_CH2, **kw)
-        rep_both, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep_both, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         np.testing.assert_allclose(rep_only, rep_both, rtol=1e-12, atol=1e-14)
         n, rep_size = rep_only.shape
         assert grad.shape == (n, rep_size, n * 3)
 
     def test_analytic_grad_matches_fd(self) -> None:
         kw = self.kw()
-        rep, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         n, rep_size = rep.shape
         h = 1e-6
         fd_grad = np.zeros((n, rep_size, n * 3), dtype=np.float64)
@@ -573,11 +618,17 @@ class TestA3OddFourierSplitR:
         coords = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.8, 0.0]], dtype=np.float64)
         z = np.array([1, 1, 1], dtype=np.int32)
         rep1 = _m.generate(
-            coords, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         shift = np.array([7.3, -2.1, 5.0])
         rep2 = _m.generate(
-            coords + shift, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords + shift,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         np.testing.assert_allclose(rep1, rep2, rtol=1e-10, atol=1e-12)
 
@@ -590,14 +641,14 @@ class TestA3OddFourierSplitR:
     def test_generate_matches_generate_and_gradients(self) -> None:
         kw = self.kw()
         rep_only = _m.generate(COORDS_CH2, Z_CH2, **kw)
-        rep_both, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep_both, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         np.testing.assert_allclose(rep_only, rep_both, rtol=1e-12, atol=1e-14)
         n, rep_size = rep_only.shape
         assert grad.shape == (n, rep_size, n * 3)
 
     def test_analytic_grad_matches_fd(self) -> None:
         kw = self.kw()
-        rep, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         n, rep_size = rep.shape
         h = 1e-6
         fd_grad = np.zeros((n, rep_size, n * 3), dtype=np.float64)
@@ -646,11 +697,17 @@ class TestA4CosineSplitR:
         coords = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.8, 0.0]], dtype=np.float64)
         z = np.array([1, 1, 1], dtype=np.int32)
         rep1 = _m.generate(
-            coords, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         shift = np.array([7.3, -2.1, 5.0])
         rep2 = _m.generate(
-            coords + shift, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords + shift,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         np.testing.assert_allclose(rep1, rep2, rtol=1e-10, atol=1e-12)
 
@@ -663,14 +720,14 @@ class TestA4CosineSplitR:
     def test_generate_matches_generate_and_gradients(self) -> None:
         kw = self.kw()
         rep_only = _m.generate(COORDS_CH2, Z_CH2, **kw)
-        rep_both, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep_both, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         np.testing.assert_allclose(rep_only, rep_both, rtol=1e-12, atol=1e-14)
         n, rep_size = rep_only.shape
         assert grad.shape == (n, rep_size, n * 3)
 
     def test_analytic_grad_matches_fd(self) -> None:
         kw = self.kw()
-        rep, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         n, rep_size = rep.shape
         h = 1e-6
         fd_grad = np.zeros((n, rep_size, n * 3), dtype=np.float64)
@@ -719,11 +776,17 @@ class TestA5CosineSplitRNoATM:
         coords = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.5, 0.8, 0.0]], dtype=np.float64)
         z = np.array([1, 1, 1], dtype=np.int32)
         rep1 = _m.generate(
-            coords, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         shift = np.array([7.3, -2.1, 5.0])
         rep2 = _m.generate(
-            coords + shift, z, elements=[1], **{k: v for k, v in kw.items() if k != "elements"}
+            coords + shift,
+            z,
+            elements=[1],
+            **{k: v for k, v in kw.items() if k != "elements"},
         )
         np.testing.assert_allclose(rep1, rep2, rtol=1e-10, atol=1e-12)
 
@@ -736,14 +799,14 @@ class TestA5CosineSplitRNoATM:
     def test_generate_matches_generate_and_gradients(self) -> None:
         kw = self.kw()
         rep_only = _m.generate(COORDS_CH2, Z_CH2, **kw)
-        rep_both, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep_both, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         np.testing.assert_allclose(rep_only, rep_both, rtol=1e-12, atol=1e-14)
         n, rep_size = rep_only.shape
         assert grad.shape == (n, rep_size, n * 3)
 
     def test_analytic_grad_matches_fd(self) -> None:
         kw = self.kw()
-        rep, grad = _m.generate_and_gradients(COORDS_CH2, Z_CH2, **kw)
+        rep, grad = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw)
         n, rep_size = rep.shape
         h = 1e-6
         fd_grad = np.zeros((n, rep_size, n * 3), dtype=np.float64)

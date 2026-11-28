@@ -1,315 +1,349 @@
-// C++ standard library
-#include <stdexcept>
-#include <vector>
+// kernelforge._ext.fchl19_repr — FCHL19 (FCHL-ACSF) atomic descriptors and Jacobians.
+//
+// The default basis (two_body_type="log_normal", three_body_type="odd_fourier_rbar",
+// no split-r terms) runs the optimised implementation in fchl19_repr.cpp; any other
+// basis choice runs the general implementation in fchl19_variants.cpp. Both produce
+// identical results for the default basis (verified to machine precision).
 
-// Third-party libraries
-#include <pybind11/numpy.h>
-#include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
-
-// Project headers
 #include "core/representations/fchl19_repr.hpp"
 
+#include "bindings/cpu/binding_utils.hpp"
+#include "core/representations/fchl19_variants.hpp"
+
+#include <cmath>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include <pybind11/stl.h>
+
 namespace py = pybind11;
+using kf::bindings::DArray;
+using kf::bindings::IArray;
 
-static void coords_ptr_and_natoms(
-    const py::array &arr, size_t natoms, const double *&out_ptr,
-    py::array_t<double, py::array::c_style | py::array::forcecast> &keep_alive
-) {
-    keep_alive = arr.cast<py::array_t<double, py::array::c_style | py::array::forcecast>>();
-    if (keep_alive.ndim() == 2) {
-        if (static_cast<size_t>(keep_alive.shape(0)) != natoms || keep_alive.shape(1) != 3)
-            throw std::invalid_argument("coords must have shape (n_atoms, 3)");
-    } else if (keep_alive.ndim() == 1) {
-        if (static_cast<size_t>(keep_alive.shape(0)) != natoms * 3)
-            throw std::invalid_argument("coords 1D length must be n_atoms*3");
-    } else {
-        throw std::invalid_argument("coords must be a 1D or 2D NumPy array");
+namespace {
+
+namespace var = kf::fchl19::variants;
+
+struct Params {
+    std::vector<int> elements;
+    int nRs2, nRs3, nFourier;
+    double eta2, eta3, zeta, rcut, acut, two_body_decay, three_body_decay, three_body_weight;
+    std::string two_body_type, three_body_type;
+    int nRs3_minus, nCosine;
+    double eta3_minus;
+
+    bool default_basis() const {
+        return two_body_type == "log_normal" && three_body_type == "odd_fourier_rbar" &&
+               nRs3_minus == 0;
     }
-    out_ptr = keep_alive.data();
+    int nabasis() const {
+        if (three_body_type == "odd_fourier_rbar" || three_body_type == "odd_fourier_split_r")
+            return 2 * nFourier;
+        return nCosine > 0 ? nCosine : 2 * nFourier;
+    }
+    void validate() const {
+        kf::bindings::require(!elements.empty(), "elements must not be empty");
+        kf::bindings::require(nRs2 > 0 && nRs3 > 0, "nRs2 and nRs3 must be > 0");
+        kf::bindings::require(nFourier >= 1, "nFourier must be >= 1");
+        kf::bindings::require(nRs3_minus >= 0 && nCosine >= 0, "nRs3_minus, nCosine must be >= 0");
+        kf::bindings::check_positive(rcut, "rcut");
+        kf::bindings::check_positive(acut, "acut");
+    }
+};
+
+std::vector<double> linspace_tail(int n, double top) {  // linspace(0, top, n + 1)[1:]
+    std::vector<double> v;
+    v.reserve(static_cast<std::size_t>(n));
+    for (int i = 1; i <= n; ++i)
+        v.push_back(top * double(i) / double(n));
+    return v;
 }
 
-static const int *z_ptr(
-    const py::array &arr, size_t expected,
-    py::array_t<int, py::array::c_style | py::array::forcecast> &keep_alive
-) {
-    keep_alive = arr.cast<py::array_t<int, py::array::c_style | py::array::forcecast>>();
-    if (keep_alive.ndim() != 1) throw std::invalid_argument("array must be 1D");
-    if (static_cast<size_t>(keep_alive.shape(0)) != expected)
-        throw std::invalid_argument("unexpected array length");
-    return keep_alive.data();
-}
-
-py::array_t<double> generate_fchl_acsf_py(
-    const py::array &coords,     // (n,3) or (3n,)
-    const py::array &nuclear_z,  // (n,)
-    std::vector<int> elements, int nRs2, int nRs3, int nFourier, double eta2, double eta3,
-    double zeta, double rcut, double acut, double two_body_decay, double three_body_decay,
-    double three_body_weight
-) {
-    const size_t natoms = static_cast<size_t>(nuclear_z.cast<py::array>().shape(0));
-    if (natoms == 0) throw std::invalid_argument("n_atoms must be > 0");
-
-    py::array_t<double, py::array::c_style | py::array::forcecast> coords_buf;
-    py::array_t<int, py::array::c_style | py::array::forcecast> z_buf;
-    const double *coords_p = nullptr;
-    coords_ptr_and_natoms(coords, natoms, coords_p, coords_buf);
-    const int *z_p = z_ptr(nuclear_z, natoms, z_buf);
-
-    // Default elements if not provided
-    if (elements.empty()) {
-        elements = {1, 6, 7, 8, 16};
-    }
-
-    // Construct Rs2, Rs3, Ts as in Python version
-    std::vector<double> Rs2_v, Rs3_v, Ts_v;
-    Rs2_v.reserve(nRs2);
-    Rs3_v.reserve(nRs3);
-
-    for (int i = 1; i <= nRs2; ++i) {
-        Rs2_v.push_back(rcut * static_cast<double>(i) / static_cast<double>(nRs2));
-    }
-    for (int i = 1; i <= nRs3; ++i) {
-        Rs3_v.push_back(acut * static_cast<double>(i) / static_cast<double>(nRs3));
-    }
-    Ts_v.reserve(2 * nFourier);
-    for (int i = 0; i < 2 * nFourier; ++i) {
-        Ts_v.push_back(M_PI * static_cast<double>(i) / static_cast<double>(2 * nFourier - 1));
-    }
-
-    // Normalization constant for three-body
-    double norm_three_body_weight = std::sqrt(eta3 / M_PI) * three_body_weight;
-
-    const size_t rep_size =
-        kf::fchl19::compute_rep_size(elements.size(), Rs2_v.size(), Rs3_v.size(), Ts_v.size());
-
-    py::array_t<double> out({static_cast<py::ssize_t>(natoms), static_cast<py::ssize_t>(rep_size)});
-    auto out_mut = out.mutable_unchecked<2>();
-
-    std::vector<double> rep;
-    {
-        py::gil_scoped_release release;
-        kf::fchl19::generate_fchl_acsf(
-            coords_p,
-            z_p,
-            natoms,
-            elements,
-            Rs2_v,
-            Rs3_v,
-            Ts_v,
-            eta2,
-            eta3,
-            zeta,
-            rcut,
-            acut,
-            two_body_decay,
-            three_body_decay,
-            norm_three_body_weight,
-            rep
+std::size_t rep_size(const Params &p) {
+    if (p.default_basis()) {
+        return kf::fchl19::compute_rep_size(
+            p.elements.size(),
+            std::size_t(p.nRs2),
+            std::size_t(p.nRs3),
+            std::size_t(2 * p.nFourier)
         );
     }
-
-    if (rep.size() != natoms * rep_size)
-        throw std::runtime_error("internal error: unexpected rep size");
-    const double *src = rep.data();
-    for (size_t i = 0; i < natoms; ++i)
-        for (size_t j = 0; j < rep_size; ++j)
-            out_mut(i, j) = src[i * rep_size + j];
-
-    return out;
+    return var::compute_rep_size(
+        p.elements.size(),
+        std::size_t(p.nRs2),
+        std::size_t(p.nRs3),
+        std::size_t(p.nabasis()),
+        var::three_body_type_from_string(p.three_body_type),
+        std::size_t(p.nRs3_minus)
+    );
 }
 
-// Build basis arrays matching qmllib: linspace(0,rcut,1+n)[1:] = rcut*i/n for i in 1..n
-static void build_basis_from_sizes(
-    int nRs2, int nRs3, int nFourier, double rcut, double acut, std::vector<double> &Rs2,
-    std::vector<double> &Rs3, std::vector<double> &Ts
+// Compute rep (n_atoms, rep_size) and optionally grad (n_atoms, rep_size, n_atoms, 3).
+void compute(
+    const Params &p, const double *R, const int *Z, std::size_t n_atoms, bool with_grad,
+    std::vector<double> &rep, std::vector<double> &grad
 ) {
-    Rs2.clear();
-    Rs3.clear();
-    Ts.clear();
-    Rs2.reserve(nRs2);
-    Rs3.reserve(nRs3);
-    Ts.reserve(2 * nFourier);
-    for (int i = 1; i <= nRs2; ++i)
-        Rs2.push_back(rcut * double(i) / double(nRs2));
-    for (int i = 1; i <= nRs3; ++i)
-        Rs3.push_back(acut * double(i) / double(nRs3));
-    const int nT = std::max(2 * nFourier, 2);  // ensure even >=2
-    for (int i = 0; i < nT; ++i) {
-        double x = (nT == 1 ? 0.0 : (double(i) / double(nT - 1)));
-        Ts.push_back(M_PI * x);
+    const auto Rs2 = linspace_tail(p.nRs2, p.rcut);
+    const auto Rs3 = linspace_tail(p.nRs3, p.acut);
+    const double w3 = std::sqrt(p.eta3 / M_PI) * p.three_body_weight;
+    if (p.default_basis()) {
+        std::vector<double> Ts;
+        for (int i = 0; i < 2 * p.nFourier; ++i)
+            Ts.push_back(M_PI * double(i) / double(2 * p.nFourier - 1));
+        if (with_grad) {
+            kf::fchl19::generate_fchl_acsf_and_gradients(
+                R,
+                Z,
+                n_atoms,
+                p.elements,
+                Rs2,
+                Rs3,
+                Ts,
+                p.eta2,
+                p.eta3,
+                p.zeta,
+                p.rcut,
+                p.acut,
+                p.two_body_decay,
+                p.three_body_decay,
+                w3,
+                rep,
+                grad
+            );
+        } else {
+            kf::fchl19::generate_fchl_acsf(
+                R,
+                Z,
+                n_atoms,
+                p.elements,
+                Rs2,
+                Rs3,
+                Ts,
+                p.eta2,
+                p.eta3,
+                p.zeta,
+                p.rcut,
+                p.acut,
+                p.two_body_decay,
+                p.three_body_decay,
+                w3,
+                rep
+            );
+        }
+        return;
     }
-}
-
-static py::tuple generate_fchl_acsf_rep_and_grad_py(
-    const py::array &coords,     // (n,3)
-    const py::array &nuclear_z,  // (n,)
-    std::vector<int> elements, int nRs2, int nRs3, int nFourier, double eta2, double eta3,
-    double zeta, double rcut, double acut, double two_body_decay, double three_body_decay,
-    double three_body_weight
-) {
-    const std::size_t natoms = static_cast<std::size_t>(nuclear_z.cast<py::array>().shape(0));
-    if (natoms == 0) throw std::invalid_argument("n_atoms must be > 0");
-
-    py::array_t<double, py::array::c_style | py::array::forcecast> coords_buf;
-    py::array_t<int, py::array::c_style | py::array::forcecast> z_buf;
-    const double *coords_p = nullptr;
-    coords_ptr_and_natoms(coords, natoms, coords_p, coords_buf);
-    const int *z_p = z_ptr(nuclear_z, natoms, z_buf);
-    if (elements.empty()) elements = {1, 6, 7, 8, 16};
-
-    std::vector<double> Rs2_v, Rs3_v, Ts_v;
-    build_basis_from_sizes(nRs2, nRs3, nFourier, rcut, acut, Rs2_v, Rs3_v, Ts_v);
-
-    // rescale three-body weight
-    const double w3 = std::sqrt(eta3 / M_PI) * three_body_weight;
-
-    const std::size_t rep_size =
-        kf::fchl19::compute_rep_size(elements.size(), Rs2_v.size(), Rs3_v.size(), Ts_v.size());
-
-    std::vector<double> rep, grad;
-    {
-        py::gil_scoped_release release;
-        kf::fchl19::generate_fchl_acsf_and_gradients(
-            coords_p,
-            z_p,
-            natoms,
-            elements,
-            Rs2_v,
-            Rs3_v,
-            Ts_v,
-            eta2,
-            eta3,
-            zeta,
-            rcut,
-            acut,
-            two_body_decay,
-            three_body_decay,
+    const std::vector<double> Rs3m =
+        p.nRs3_minus > 0 ? linspace_tail(p.nRs3_minus, p.acut) : std::vector<double>{};
+    const auto tb = var::two_body_type_from_string(p.two_body_type);
+    const auto ab = var::three_body_type_from_string(p.three_body_type);
+    if (with_grad) {
+        var::generate_and_gradients(
+            R,
+            Z,
+            n_atoms,
+            p.elements,
+            Rs2,
+            Rs3,
+            Rs3m,
+            p.eta2,
+            p.eta3,
+            p.eta3_minus,
+            p.zeta,
+            p.rcut,
+            p.acut,
+            p.two_body_decay,
+            p.three_body_decay,
             w3,
+            tb,
+            ab,
+            p.nabasis(),
             rep,
             grad
         );
+    } else {
+        var::generate(
+            R,
+            Z,
+            n_atoms,
+            p.elements,
+            Rs2,
+            Rs3,
+            Rs3m,
+            p.eta2,
+            p.eta3,
+            p.eta3_minus,
+            p.zeta,
+            p.rcut,
+            p.acut,
+            p.two_body_decay,
+            p.three_body_decay,
+            w3,
+            tb,
+            ab,
+            p.nabasis(),
+            rep
+        );
     }
-
-    // Wrap outputs
-    py::array_t<double> rep_arr(
-        py::array::ShapeContainer{(py::ssize_t)natoms, (py::ssize_t)rep_size}
-    );
-    auto R = rep_arr.mutable_unchecked<2>();
-    for (std::size_t i = 0; i < natoms; ++i)
-        for (std::size_t j = 0; j < rep_size; ++j)
-            R(i, j) = rep[i * rep_size + j];
-
-    py::array_t<double> grad_arr(py::array::ShapeContainer{
-        (py::ssize_t)natoms,
-        (py::ssize_t)rep_size,
-        (py::ssize_t)(3 * natoms)
-    });
-    auto G = grad_arr.mutable_unchecked<3>();
-    std::size_t idx = 0;
-    for (std::size_t i = 0; i < natoms; ++i)
-        for (std::size_t j = 0; j < rep_size; ++j)
-            for (std::size_t a = 0; a < natoms; ++a)
-                for (int d = 0; d < 3; ++d)
-                    G(i, j, 3 * a + d) = grad[idx++];
-
-    return py::make_tuple(rep_arr, grad_arr);
 }
 
-PYBIND11_MODULE(fchl19_repr, m) {
-    m.doc() = "FCHL19 representation and gradients";
+py::object run(const DArray &R, const IArray &Z, const Params &p, bool with_grad) {
+    p.validate();
+    kf::bindings::check_shape(Z, "Z", {-1}, "(n_atoms,)");
+    const py::ssize_t n = Z.shape(0);
+    kf::bindings::require(n > 0, "Z must not be empty");
+    kf::bindings::check_shape(R, "R", {n, 3}, "(n_atoms, 3)");
+    const auto rs = static_cast<py::ssize_t>(rep_size(p));
+    std::vector<double> rep, grad;
+    {
+        py::gil_scoped_release nogil;
+        compute(p, R.data(), Z.data(), std::size_t(n), with_grad, rep, grad);
+    }
+    auto X = kf::bindings::from_vector(std::move(rep), {n, rs});
+    if (!with_grad) return std::move(X);
+    auto dX = kf::bindings::from_vector(std::move(grad), {n, rs, 3 * n});
+    return py::make_tuple(X, dX);
+}
 
-    m.def(
-        "compute_rep_size",
-        &kf::fchl19::compute_rep_size,
-        py::arg("nelements"),
-        py::arg("nbasis2"),
-        py::arg("nbasis3"),
-        py::arg("nabasis"),
-        "Compute the total representation size per-atom."
-    );
+// Keyword arguments shared by generate / generate_with_gradients.
+#define KF_FCHL19_KWARGS                                                                         \
+    py::kw_only(), py::arg("elements") = std::vector<int>{1, 6, 7, 8, 16}, py::arg("nRs2") = 24, \
+                   py::arg("nRs3") = 20, py::arg("nFourier") = 1, py::arg("eta2") = 0.32,        \
+                   py::arg("eta3") = 2.7, py::arg("zeta") = M_PI, py::arg("rcut") = 8.0,         \
+                   py::arg("acut") = 8.0, py::arg("two_body_decay") = 1.8,                       \
+                   py::arg("three_body_decay") = 0.57, py::arg("three_body_weight") = 13.4,      \
+                   py::arg("two_body_type") = "log_normal",                                      \
+                   py::arg("three_body_type") = "odd_fourier_rbar", py::arg("nRs3_minus") = 0,   \
+                   py::arg("eta3_minus") = 2.7, py::arg("nCosine") = 0
 
-    m.def(
-        "generate_fchl_acsf",
-        &generate_fchl_acsf_py,
-        py::arg("coords"),
-        py::arg("nuclear_z"),
-        py::arg("elements") = std::vector<int>{1, 6, 7, 8, 16},
-        py::arg("nRs2") = 24,
-        py::arg("nRs3") = 20,
-        py::arg("nFourier") = 1,
-        py::arg("eta2") = 0.32,
-        py::arg("eta3") = 2.7,
-        py::arg("zeta") = M_PI,
-        py::arg("rcut") = 8.0,
-        py::arg("acut") = 8.0,
-        py::arg("two_body_decay") = 1.8,
-        py::arg("three_body_decay") = 0.57,
-        py::arg("three_body_weight") = 13.4,
-        R"pbdoc(
-Generate FCHL-like ACSF representation.
+template <bool WithGrad>
+py::object entry(
+    const DArray &R, const IArray &Z, std::vector<int> elements, int nRs2, int nRs3, int nFourier,
+    double eta2, double eta3, double zeta, double rcut, double acut, double two_body_decay,
+    double three_body_decay, double three_body_weight, std::string two_body_type,
+    std::string three_body_type, int nRs3_minus, double eta3_minus, int nCosine
+) {
+    const Params p{
+        std::move(elements),
+        nRs2,
+        nRs3,
+        nFourier,
+        eta2,
+        eta3,
+        zeta,
+        rcut,
+        acut,
+        two_body_decay,
+        three_body_decay,
+        three_body_weight,
+        std::move(two_body_type),
+        std::move(three_body_type),
+        nRs3_minus,
+        nCosine,
+        eta3_minus
+    };
+    return run(R, Z, p, WithGrad);
+}
 
-
+constexpr const char *kParamsDoc = R"pbdoc(
 Parameters
 ----------
-coords : ndarray, shape (n_atoms, 3) or (3*n_atoms,)
-Cartesian coordinates.
-nuclear_z : ndarray of int, shape (n_atoms,)
-Nuclear charges.
-elements : list[int], default [1,6,7,8,16]
-Unique element types present.
-nRs2 : int, default 24
-nRs3 : int, default 20
-nFourier : int, default 1
-Rs2 = linspace(0, rcut, 1+nRs2)[1:]
-Rs3 = linspace(0, acut, 1+nRs3)[1:]
-Ts = linspace(0, pi, 2*nFourier)
-eta2 : float, default 0.32
-eta3 : float, default 2.7
-zeta : float, default pi
-rcut : float, default 8.0
-acut : float, default 8.0
-two_body_decay : float, default 1.8
-three_body_decay : float, default 0.57
-three_body_weight : float, default 13.4, rescaled internally by sqrt(eta3/pi)
+R : ndarray, shape (n_atoms, 3)
+    Cartesian coordinates of one molecule (Angstrom).
+Z : ndarray, shape (n_atoms,), int32
+    Atomic numbers.
+elements : list of int, default (1, 6, 7, 8, 16)
+    Atomic numbers that define the element channels.
+nRs2, nRs3 : int
+    Number of radial basis functions for the two- and three-body terms.
+nFourier : int
+    Number of Fourier harmonics of the angular basis.
+eta2, eta3, zeta : float
+    Widths of the two-body / three-body radial and angular basis.
+rcut, acut : float
+    Two-body and three-body cutoff radii (Angstrom).
+two_body_decay, three_body_decay, three_body_weight : float
+    Distance-decay exponents and three-body weight.
+two_body_type : {"log_normal", "gaussian_r", "gaussian_log_r", "gaussian_r_no_pow", "bessel"}
+three_body_type : {"odd_fourier_rbar", "cosine_rbar", "odd_fourier_split_r",
+                   "cosine_split_r", "cosine_split_r_no_atm"}
+    Basis families; the defaults are standard FCHL19.
+nRs3_minus, eta3_minus : int, float
+    Extra radial basis for the split-r three-body variants.
+nCosine : int
+    Number of cosine terms for the cosine-series three-body variants.
+)pbdoc";
 
+}  // namespace
 
-Returns
--------
-ndarray, shape (n_atoms, rep_size)
-Per-atom representation.
-)pbdoc"
-    );
+PYBIND11_MODULE(fchl19_repr, m) {
+    m.doc() = "FCHL19 (FCHL-ACSF) atom-centred descriptors and their Jacobians.";
 
     m.def(
-        "generate_fchl_acsf_and_gradients",
-        &generate_fchl_acsf_rep_and_grad_py,
-        py::arg("coords"),
-        py::arg("nuclear_z"),
-        py::arg("elements") = std::vector<int>{1, 6, 7, 8, 16},
+        "rep_size",
+        [](std::size_t n_elements,
+           int nRs2,
+           int nRs3,
+           int nFourier,
+           std::string three_body_type,
+           int nRs3_minus,
+           int nCosine) {
+            Params p{
+                std::vector<int>(n_elements, 0),
+                nRs2,
+                nRs3,
+                nFourier,
+                0.32,
+                2.7,
+                M_PI,
+                8.0,
+                8.0,
+                1.8,
+                0.57,
+                13.4,
+                "log_normal",
+                std::move(three_body_type),
+                nRs3_minus,
+                nCosine,
+                2.7
+            };
+            return rep_size(p);
+        },
+        py::arg("n_elements"),
+        py::kw_only(),
         py::arg("nRs2") = 24,
         py::arg("nRs3") = 20,
         py::arg("nFourier") = 1,
-        py::arg("eta2") = 0.32,
-        py::arg("eta3") = 2.7,
-        py::arg("zeta") = M_PI,
-        py::arg("rcut") = 8.0,
-        py::arg("acut") = 8.0,
-        py::arg("two_body_decay") = 1.8,
-        py::arg("three_body_decay") = 0.57,
-        py::arg("three_body_weight") = 13.4,
-        R"pbdoc(
-Generate ACSF representation and its Jacobian with respect to atomic coordinates.
+        py::arg("three_body_type") = "odd_fourier_rbar",
+        py::arg("nRs3_minus") = 0,
+        py::arg("nCosine") = 0,
+        "Descriptor length per atom for the given basis sizes."
+    );
 
-This version computes gradients by **central finite differences** over coordinates
-(step size `h`, default 1e-6). It matches the representation built from internal
-Rs2/Rs3/Ts (linspace) and rescales the three-body weight by sqrt(eta3/pi).
+    static const std::string generate_doc =
+        std::string("FCHL19 descriptors of one molecule.\n") + kParamsDoc +
+        "\nReturns\n-------\nX : ndarray, shape (n_atoms, rep_size)\n";
+    static const std::string gradients_doc =
+        std::string("FCHL19 descriptors and their Jacobian with respect to R.\n") + kParamsDoc +
+        "\nReturns\n-------\nX : ndarray, shape (n_atoms, rep_size)\n"
+        "dX : ndarray, shape (n_atoms, rep_size, 3 n_atoms)\n"
+        "    ``dX[i, k, 3a + c] = d X[i, k] / d R[a, c]``.\n";
 
-Returns
--------
-(rep, grad)
-  rep : (n_atoms, rep_size)
-  grad: (n_atoms, rep_size, n_atoms, 3)
-)pbdoc"
+    m.def(
+        "generate",
+        &entry<false>,
+        py::arg("R"),
+        py::arg("Z"),
+        KF_FCHL19_KWARGS,
+        generate_doc.c_str()
+    );
+
+    m.def(
+        "generate_with_gradients",
+        &entry<true>,
+        py::arg("R"),
+        py::arg("Z"),
+        KF_FCHL19_KWARGS,
+        gradients_doc.c_str()
     );
 }

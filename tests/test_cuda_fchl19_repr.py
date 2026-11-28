@@ -23,7 +23,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from kernelforge._ext.fchl19_repr import generate_fchl_acsf as cpu_generate_fchl_acsf
+from kernelforge.representations.fchl19 import generate as cpu_generate_fchl_acsf
 
 # ---------------------------------------------------------------------------
 # Skip guards

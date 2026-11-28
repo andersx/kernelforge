@@ -22,7 +22,7 @@ cuda_fchl18_kernel = pytest.importorskip(
 torch = pytest.importorskip("torch", reason="PyTorch not installed")
 
 import kernelforge._ext.fchl18_kernel as cpu_kernel  # noqa: E402
-import kernelforge._ext.fchl18_repr as repr_mod  # noqa: E402
+from kernelforge.representations import fchl18 as repr_mod  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
 try:

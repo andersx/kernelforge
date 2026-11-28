@@ -75,6 +75,21 @@ def _uplo_v1_to_v2(kw: dict[str, Any]) -> dict[str, Any]:
     return kw
 
 
+def _rep_size_kw(kw: dict[str, Any]) -> dict[str, Any]:
+    """v1 compute_rep_size(nelements, nbasis2, nbasis3, nabasis) -> v2 rep_size(n_elements, ...)."""
+    out = {"n_elements": kw["nelements"], "nRs2": kw["nbasis2"], "nRs3": kw["nbasis3"]}
+    tbt = kw.get("three_body_type", "odd_fourier_rbar")
+    if tbt in ("odd_fourier_rbar", "odd_fourier_split_r"):
+        out["nFourier"] = kw["nabasis"] // 2
+    else:
+        out["nCosine"] = kw["nabasis"]
+    if "three_body_type" in kw:
+        out["three_body_type"] = tbt
+    if kw.get("nbasis3_minus"):
+        out["nRs3_minus"] = kw["nbasis3_minus"]
+    return out
+
+
 class V2:
     def __init__(
         self,
@@ -119,6 +134,41 @@ V2_MAP: dict[str, V2] = {
     "kernelmath.solve_svd": V2("kernelforge.linalg.solve_svd"),
     "kernelmath.condition_number_ge": V2("kernelforge.linalg.condition_number"),
     "kernelmath.get_blas_info": V2("kernelforge.linalg.blas_info"),
+    # --- representations ---------------------------------------------------
+    "invdist_repr.inverse_distance_upper": V2("kernelforge.representations.invdist.generate"),
+    "invdist_repr.inverse_distance_upper_and_jacobian": V2(
+        "kernelforge.representations.invdist.generate_with_gradients"
+    ),
+    "invdist_repr.num_pairs": V2("kernelforge.representations.invdist.n_pairs", {"N": "n_atoms"}),
+    "invdist_repr.pair_to_index": V2(
+        "kernelforge.representations.invdist.pair_index", {"N": "n_atoms"}
+    ),
+    "fchl18_repr.generate": V2(
+        "kernelforge.representations.fchl18.generate",
+        {"coords_list": "R", "nuclear_z_list": "Z"},
+    ),
+    "fchl19_repr.generate_fchl_acsf": V2(
+        "kernelforge.representations.fchl19.generate", {"coords": "R", "nuclear_z": "Z"}
+    ),
+    "fchl19_repr.generate_fchl_acsf_and_gradients": V2(
+        "kernelforge.representations.fchl19.generate_with_gradients",
+        {"coords": "R", "nuclear_z": "Z"},
+    ),
+    "fchl19_repr.compute_rep_size": V2(
+        "kernelforge.representations.fchl19.rep_size", kw=_rep_size_kw
+    ),
+    "fchl19v2_repr.generate": V2(
+        "kernelforge.representations.fchl19.generate",
+        {"coords": "R", "nuclear_z": "Z"},
+        note="fchl19v2 merged into fchl19 (basis options are keyword arguments)",
+    ),
+    "fchl19v2_repr.generate_and_gradients": V2(
+        "kernelforge.representations.fchl19.generate_with_gradients",
+        {"coords": "R", "nuclear_z": "Z"},
+    ),
+    "fchl19v2_repr.compute_rep_size": V2(
+        "kernelforge.representations.fchl19.rep_size", kw=_rep_size_kw
+    ),
 }
 
 

@@ -6,7 +6,8 @@ from typing import TypedDict
 
 import numpy as np
 
-from kernelforge._ext import fchl18_kernel, fchl18_repr
+from kernelforge._ext import fchl18_kernel
+from kernelforge.representations import fchl18 as fchl18_repr
 
 
 class _KernelParams(TypedDict):

@@ -15,12 +15,13 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from kernelforge._ext import fchl18_repr, fchl19_repr
+from kernelforge.representations import fchl18 as fchl18_repr
+from kernelforge.representations import fchl19 as fchl19_repr
 
 # ---------------------------------------------------------------------------
 # OpenMP thread-count context manager
 # ---------------------------------------------------------------------------
-# fchl19_repr.generate_fchl_acsf uses #pragma omp parallel internally.
+# fchl19_repr.generate uses #pragma omp parallel internally.
 # Parallel reductions over atoms are non-associative in floating-point, so
 # X_te varies by ~1 ULP between calls, which amplifies to ~1e-6 in K@alpha
 # for large training sets.  Pinning to 1 thread makes results bit-for-bit
@@ -109,12 +110,15 @@ def compute_fchl19(
         z_i32 = np.asarray(z, dtype=np.int32)
 
         if with_gradients:
-            x, dx = fchl19_repr.generate_fchl_acsf_and_gradients(
-                coords_f64, z_i32, elements=elements, **repr_params
+            x, dx = fchl19_repr.generate_with_gradients(
+                coords_f64,
+                z_i32,
+                elements=elements,
+                **repr_params,
             )
             dX_list.append(dx)
         else:
-            x = fchl19_repr.generate_fchl_acsf(coords_f64, z_i32, elements=elements, **repr_params)
+            x = fchl19_repr.generate(coords_f64, z_i32, elements=elements, **repr_params)
 
         X_list.append(x)
 

@@ -3,7 +3,7 @@ import pytest
 
 # adjust import to however you expose the module;
 # below assumes you installed as kernelforge.invdist per your CMake
-from kernelforge._ext import invdist_repr as invdist
+from kernelforge.representations import invdist
 
 
 def _strict_upper_pairs(N: int) -> list[tuple[int, int]]:
@@ -17,10 +17,10 @@ def test_shapes_and_ordering_and_sparsity() -> None:
     # well-separated random coords to avoid tiny distances
     R = rng.normal(size=(N, 3)) * 0.4 + np.arange(N)[:, None] * np.array([2.0, 0.0, 0.0])
 
-    x_only = invdist.inverse_distance_upper(R)
-    x, J = invdist.inverse_distance_upper_and_jacobian(R)
+    x_only = invdist.generate(R)
+    x, J = invdist.generate_with_gradients(R)
 
-    M = invdist.num_pairs(N)
+    M = invdist.n_pairs(N)
     assert x_only.shape == (M,)
     assert x.shape == (M,)
     assert J.shape == (3 * N, M)
@@ -45,9 +45,9 @@ def test_jacobian_central_difference(N: int) -> None:
     base = np.arange(N)[:, None] * np.array([1.5, 0.7, -0.6])
     R = base + rng.normal(scale=0.2, size=(N, 3))
 
-    x, J = invdist.inverse_distance_upper_and_jacobian(R)
+    x, J = invdist.generate_with_gradients(R)
 
-    M = invdist.num_pairs(N)
+    M = invdist.n_pairs(N)
     assert x.shape == (M,)
     assert J.shape == (3 * N, M)
 
@@ -64,8 +64,8 @@ def test_jacobian_central_difference(N: int) -> None:
         R_plus[k, a] += h
         R_minus[k, a] -= h
 
-        x_plus = invdist.inverse_distance_upper(R_plus)
-        x_minus = invdist.inverse_distance_upper(R_minus)
+        x_plus = invdist.generate(R_plus)
+        x_minus = invdist.generate(R_minus)
         # numerical derivative row c
         num_row = (x_plus - x_minus) / (2.0 * h)
         ana_row = J[c, :]
@@ -79,6 +79,6 @@ def test_eps_stability_no_nan_inf() -> None:
     N = 4
     R = rng.normal(size=(N, 3)) * 1e-9  # nearly coincident (stress eps path)
     # Use a reasonable eps to avoid division by zero
-    x, J = invdist.inverse_distance_upper_and_jacobian(R, eps=1e-8)
+    x, J = invdist.generate_with_gradients(R, eps=1e-8)
     assert np.isfinite(x).all()
     assert np.isfinite(J).all()

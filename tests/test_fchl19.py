@@ -3,8 +3,8 @@ from typing import Any, TypedDict
 import numpy as np
 from numpy.typing import NDArray
 
-from kernelforge._ext import fchl19_repr as _fchl
-from kernelforge._ext.fchl19_repr import generate_fchl_acsf, generate_fchl_acsf_and_gradients
+from kernelforge.representations import fchl19 as _fchl
+from kernelforge.representations.fchl19 import generate, generate_with_gradients
 
 
 class FCHL19Params(TypedDict, total=False):
@@ -33,7 +33,7 @@ def _call_generate(
     Wrapper to call the extension using named args, handling either arg order
     (coords first or nuclear_z first) depending on how it was compiled.
     """
-    fn = _fchl.generate_fchl_acsf
+    fn = _fchl.generate
     coords_typed = np.asarray(coords, dtype=np.float64)
     nuclear_z_typed = np.asarray(nuclear_z, dtype=np.int32)
 
@@ -240,8 +240,8 @@ def test_rep_matches_between_functions() -> None:
         "three_body_weight": 13.4,
     }
 
-    rep_only = generate_fchl_acsf(coords, Z, **kw)
-    rep_both, grad = generate_fchl_acsf_and_gradients(coords, Z, **kw)
+    rep_only = generate(coords, Z, **kw)
+    rep_both, grad = generate_with_gradients(coords, Z, **kw)
 
     assert rep_only.shape == rep_both.shape
     np.testing.assert_allclose(rep_only, rep_both, rtol=1e-12, atol=1e-14)
@@ -274,7 +274,7 @@ def test_analytic_grad_matches_finite_difference() -> None:
         "three_body_weight": 2.5,
     }
 
-    rep, grad = generate_fchl_acsf_and_gradients(coords, Z, **kw)
+    rep, grad = generate_with_gradients(coords, Z, **kw)
     n, rep_size = rep.shape
 
     # central finite-difference using the rep-only function
@@ -288,8 +288,8 @@ def test_analytic_grad_matches_finite_difference() -> None:
             cm = coords.copy()
             cp[a, d] += h
             cm[a, d] -= h
-            rep_p = generate_fchl_acsf(cp, Z, **kw)
-            rep_m = generate_fchl_acsf(cm, Z, **kw)
+            rep_p = generate(cp, Z, **kw)
+            rep_m = generate(cm, Z, **kw)
             fd_grad[:, :, a * 3 + d] = (rep_p - rep_m) / (2.0 * h)
 
     # Compare analytic vs FD. Use slightly looser tolerances than for exact equality.
@@ -318,10 +318,10 @@ def test_translation_invariance_and_zero_grad_under_uniform_shift() -> None:
         "three_body_weight": 1.0,
     }
 
-    rep1, grad1 = generate_fchl_acsf_and_gradients(coords, Z, **kw)
+    rep1, grad1 = generate_with_gradients(coords, Z, **kw)
 
     shift = np.array([+3.2, -1.1, +0.7])
-    rep2, _ = generate_fchl_acsf_and_gradients(coords + shift, Z, **kw)
+    rep2, _ = generate_with_gradients(coords + shift, Z, **kw)
 
     np.testing.assert_allclose(rep1, rep2, rtol=1e-12, atol=1e-14)
 

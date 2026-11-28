@@ -28,9 +28,9 @@ import numpy as np
 import pytest
 
 import kernelforge._ext.local_kernels as local_kernels
-from kernelforge._ext.fchl19_repr import generate_fchl_acsf as cpu_generate_fchl_acsf
-from kernelforge._ext.fchl19_repr import (
-    generate_fchl_acsf_and_gradients as cpu_generate_fchl_acsf_and_gradients,
+from kernelforge.representations.fchl19 import generate as cpu_generate_fchl_acsf
+from kernelforge.representations.fchl19 import (
+    generate_with_gradients as cpu_generate_fchl_acsf_and_gradients,
 )
 
 # ---------------------------------------------------------------------------

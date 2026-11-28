@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 import kernelforge._ext.fchl18_kernel as kernel_mod
-import kernelforge._ext.fchl18_repr as repr_mod
+from kernelforge.representations import fchl18 as repr_mod
 
 
 class _KernelArgs(TypedDict):
@@ -667,7 +667,10 @@ def test_repr_then_kernel_finite():
     coords_list = [c for c, _ in mols]
     z_list = [z for _, z in mols]
     x, n, nn = repr_mod.generate(
-        coords_list, z_list, max_size=10, cut_distance=KERNEL_ARGS["cut_distance"]
+        coords_list,
+        z_list,
+        max_size=10,
+        cut_distance=KERNEL_ARGS["cut_distance"],
     )
     K = kernel_mod.kernel_gaussian_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
     assert np.all(np.isfinite(K)), "Kernel contains non-finite values"

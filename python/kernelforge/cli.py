@@ -11,9 +11,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 import kernelforge._ext.fchl18_kernel as fchl18_kernel
-import kernelforge._ext.fchl18_repr as fchl18_repr
-from kernelforge._ext import global_kernels, invdist_repr
-from kernelforge._ext.fchl19_repr import generate_fchl_acsf, generate_fchl_acsf_and_gradients
+from kernelforge._ext import global_kernels
 from kernelforge._ext.kitchen_sinks import (
     rff_features,
     rff_features_elemental,
@@ -52,6 +50,9 @@ from kernelforge._ext.local_kernels import (
     kernel_gaussian_symm_rfp,
 )
 from kernelforge.linalg import blas_info
+from kernelforge.representations import fchl18 as fchl18_repr
+from kernelforge.representations import invdist as invdist_repr
+from kernelforge.representations.fchl19 import generate, generate_with_gradients
 
 PROGRAM_NAME = "Kernelforge Benchmarks"
 
@@ -156,7 +157,7 @@ def prepare_ethanol_fchl19(n_structures: int = 100) -> dict[str, Any]:
     X_list = []
     dX_list = []
     for r in R:
-        rep, grad = generate_fchl_acsf_and_gradients(r, z, elements=elements)
+        rep, grad = generate_with_gradients(r, z, elements=elements)
         X_list.append(rep)
         dX_list.append(grad)
 
@@ -179,7 +180,7 @@ def prepare_qm7b_fchl19(n_structures: int = 100) -> dict[str, Any]:
     N_list = []
     Q_list = []
     for i, r in enumerate(R):
-        rep = generate_fchl_acsf(r, z_list[i], elements=elements)
+        rep = generate(r, z_list[i], elements=elements)
         X_list.append(rep)
         N_list.append(len(rep))
         Q_list.append(z_list[i])
@@ -210,7 +211,7 @@ def benchmark_ethanol_fchl19_representations() -> tuple[float, str]:
 
     start = time.perf_counter()
     for r in R:
-        _ = generate_fchl_acsf(r, z, elements=elements)
+        _ = generate(r, z, elements=elements)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"Ethanol FCHL19 representations (N={n})"
@@ -226,7 +227,7 @@ def benchmark_ethanol_fchl19_gradients() -> tuple[float, str]:
 
     start = time.perf_counter()
     for r in R:
-        _, _ = generate_fchl_acsf_and_gradients(r, z, elements=elements)
+        _, _ = generate_with_gradients(r, z, elements=elements)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"Ethanol FCHL19 gradients (N={n})"
@@ -241,7 +242,7 @@ def benchmark_qm7b_fchl19_representations() -> tuple[float, str]:
 
     start = time.perf_counter()
     for i, r in enumerate(R):
-        _ = generate_fchl_acsf(r, z_list[i], elements=elements)
+        _ = generate(r, z_list[i], elements=elements)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"QM7b FCHL19 representations (N={len(R)})"
@@ -256,7 +257,7 @@ def benchmark_qm7b_fchl19_gradients() -> tuple[float, str]:
 
     start = time.perf_counter()
     for r, z in zip(R, z_list, strict=True):
-        _, _ = generate_fchl_acsf_and_gradients(r, z, elements=elements)
+        _, _ = generate_with_gradients(r, z, elements=elements)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, "QM7b FCHL19 gradients (N=7211)"
@@ -269,7 +270,7 @@ def benchmark_global_kernel_gaussian_symm() -> tuple[float, str]:
     R = data["R"][:n]
 
     # Generate inverse distance representations
-    X_list = [invdist_repr.inverse_distance_upper(r) for r in R]
+    X_list = [invdist_repr.generate(r) for r in R]
     X = np.array(X_list)
 
     rep_size = X.shape[1]
@@ -290,7 +291,7 @@ def benchmark_global_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     R = data["R"][:n]
 
     # Generate inverse distance representations
-    X_list = [invdist_repr.inverse_distance_upper(r) for r in R]
+    X_list = [invdist_repr.generate(r) for r in R]
     X = np.array(X_list)
 
     rep_size = X.shape[1]
@@ -310,7 +311,7 @@ def benchmark_global_kernel_gaussian() -> tuple[float, str]:
     R = data["R"][:n]
 
     # Generate inverse distance representations
-    X_list = [invdist_repr.inverse_distance_upper(r) for r in R]
+    X_list = [invdist_repr.generate(r) for r in R]
     X1 = np.array(X_list)
     X2 = np.array(X_list)
 
@@ -339,7 +340,7 @@ def benchmark_global_kernel_gaussian_jacobian() -> tuple[float, str]:
     X_list = []
     dX_list = []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
 
@@ -377,7 +378,7 @@ def benchmark_global_kernel_gaussian_jacobian_t() -> tuple[float, str]:
     X_list = []
     dX_list = []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
 
@@ -416,7 +417,7 @@ def benchmark_global_kernel_gaussian_hessian_symm_rfp() -> tuple[float, str]:
     X_list = []
     dX_list = []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
 
@@ -449,7 +450,7 @@ def benchmark_global_kernel_gaussian_hessian_symm() -> tuple[float, str]:
     X_list = []
     dX_list = []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
 
@@ -482,7 +483,7 @@ def benchmark_global_kernel_gaussian_hessian() -> tuple[float, str]:
     X_list = []
     dX_list = []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
 
@@ -518,7 +519,7 @@ def benchmark_global_kernel_gaussian_full() -> tuple[float, str]:
 
     X_list, dX_list = [], []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
 
@@ -548,7 +549,7 @@ def benchmark_global_kernel_gaussian_full_symm() -> tuple[float, str]:
 
     X_list, dX_list = [], []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
 
@@ -578,7 +579,7 @@ def benchmark_global_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
 
     X_list, dX_list = [], []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
 
@@ -606,7 +607,7 @@ def benchmark_global_kernel_gaussian_compute_alpha_desc() -> tuple[float, str]:
 
     dX_list = []
     for r in R:
-        _, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        _, dx = invdist_repr.generate_with_gradients(r)
         dX_list.append(dx)
     dX = np.array(dX_list)
     ncoords = dX.shape[1]
@@ -631,7 +632,7 @@ def benchmark_global_kernel_gaussian_hessian_matvec() -> tuple[float, str]:
 
     X_list, dX_list = [], []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
     X = np.array(X_list)
@@ -661,7 +662,7 @@ def benchmark_global_kernel_gaussian_jacobian_t_matvec() -> tuple[float, str]:
 
     X_list, dX_list = [], []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
     X = np.array(X_list)
@@ -691,7 +692,7 @@ def benchmark_global_kernel_gaussian_full_matvec() -> tuple[float, str]:
 
     X_list, dX_list = [], []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
     X = np.array(X_list)
@@ -892,7 +893,7 @@ def benchmark_cuda_global_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     data = load_ethanol_raw_data()
     n = 5000
     R = data["R"][:n]
-    X = np.array([invdist_repr.inverse_distance_upper(r) for r in R]).astype(np.float32)
+    X = np.array([invdist_repr.generate(r) for r in R]).astype(np.float32)
     sigma = 2.5
 
     X_cuda = torch.from_numpy(X).cuda()
@@ -922,7 +923,7 @@ def benchmark_cuda_global_kernel_gaussian_full_symm() -> tuple[float, str]:
 
     X_list, dX_list = [], []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
     X = np.array(X_list).astype(np.float32)
@@ -961,7 +962,7 @@ def benchmark_cuda_global_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
 
     X_list, dX_list = [], []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
     X = np.array(X_list).astype(np.float32)
@@ -1000,7 +1001,7 @@ def benchmark_cuda_global_kernel_gaussian_full_matvec() -> tuple[float, str]:
 
     X_list, dX_list = [], []
     for r in R:
-        x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+        x, dx = invdist_repr.generate_with_gradients(r)
         X_list.append(x)
         dX_list.append(dx)
     X = np.array(X_list).astype(np.float32)
@@ -1557,13 +1558,13 @@ def _make_ethanol_inputs(
     if include_dX:
         X_list, dX_list = [], []
         for r in R:
-            x, dx = invdist_repr.inverse_distance_upper_and_jacobian(r)
+            x, dx = invdist_repr.generate_with_gradients(r)
             X_list.append(x)
             dX_list.append(dx)
         X = np.array(X_list)
         dX = np.array(dX_list)
     else:
-        X = np.array([invdist_repr.inverse_distance_upper(r) for r in R])
+        X = np.array([invdist_repr.generate(r) for r in R])
         dX = None
 
     rep_size = X.shape[1]
