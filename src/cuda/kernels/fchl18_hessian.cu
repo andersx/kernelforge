@@ -25,6 +25,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "cuda/common/cuda_check.cuh"
 #include "cuda/kernels/fchl18_common.cuh"
 
 namespace kf::cuda {
@@ -1478,13 +1479,13 @@ void hess_prepare_side(
     ensure_capacity(&buf.nbr, &buf.nbr_cap, ksi_need);
 
     // The precompute kernel accumulates, and padding atoms are never written.
-    CUDA_CHECK(cudaMemset(buf.dksi, 0, dksi_need * sizeof(T)));
-    CUDA_CHECK(cudaMemset(buf.dri, 0, dksi_need * sizeof(T)));
-    CUDA_CHECK(cudaMemset(buf.cosp, 0, cosp_need * sizeof(T)));
-    CUDA_CHECK(cudaMemset(buf.sinp, 0, cosp_need * sizeof(T)));
-    CUDA_CHECK(cudaMemset(buf.dcosp, 0, dcosp_need * sizeof(T)));
-    CUDA_CHECK(cudaMemset(buf.dsinp, 0, dcosp_need * sizeof(T)));
-    CUDA_CHECK(cudaMemset(buf.dss, 0, dss_need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(buf.dksi, 0, dksi_need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(buf.dri, 0, dksi_need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(buf.cosp, 0, cosp_need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(buf.sinp, 0, cosp_need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(buf.dcosp, 0, dcosp_need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(buf.dsinp, 0, dcosp_need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(buf.dss, 0, dss_need * sizeof(T)));
 
     const int grid =
         static_cast<int>((n_atoms + kHessPrecomputeBlockSize - 1) / kHessPrecomputeBlockSize);
@@ -1508,7 +1509,7 @@ void hess_prepare_side(
         params,
         d_z_to_idx
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
 
     // Alchemy: element-mix Fourier + dFourier into the *_e buffers; side 2 of every
     // scalar-product consumer (self scalar here, hot kernel's B side) reads those.
@@ -1605,7 +1606,7 @@ void hess_prepare_side(
         params,
         d_s_prefactor
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
 }
 
 // Upload the per-molecule row/column offsets and validate the output extent.
@@ -1625,7 +1626,7 @@ inline int hess_build_pair_offsets(
     const int n_mol_pairs = lower_triangle ? (nm1 * (nm1 + 1) / 2) : (nm1 * nm2);
     std::vector<int> h_n1(static_cast<size_t>(nm1));
     std::vector<int> h_n2(static_cast<size_t>(nm2));
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         h_n1.data(),
         d_n1,
         sizeof(int) * static_cast<size_t>(nm1),
@@ -1634,7 +1635,7 @@ inline int hess_build_pair_offsets(
     if (d_n2 == d_n1 && nm2 == nm1) {
         h_n2 = h_n1;
     } else {
-        CUDA_CHECK(cudaMemcpy(
+        KF_CUDA_CHECK(cudaMemcpy(
             h_n2.data(),
             d_n2,
             sizeof(int) * static_cast<size_t>(nm2),
@@ -1664,7 +1665,7 @@ inline int hess_build_pair_offsets(
     }
     const int n_hot = h_off[static_cast<size_t>(n_mol_pairs)];
     ensure_capacity(d_pair_offset, pair_offset_cap, static_cast<size_t>(n_mol_pairs) + 1);
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         *d_pair_offset,
         h_off.data(),
         sizeof(int) * (static_cast<size_t>(n_mol_pairs) + 1),
@@ -1702,10 +1703,10 @@ void kernel_gaussian_hessian_cu_impl(
 
     HessWorkspace<T> &ws = hess_workspace<T>();
     if (ws.z_present == nullptr) {
-        CUDA_CHECK(cudaMalloc(&ws.z_present, 256 * sizeof(int)));
+        KF_CUDA_CHECK(cudaMalloc(&ws.z_present, 256 * sizeof(int)));
     }
     if (ws.z_to_idx == nullptr) {
-        CUDA_CHECK(cudaMalloc(&ws.z_to_idx, 256 * sizeof(int)));
+        KF_CUDA_CHECK(cudaMalloc(&ws.z_to_idx, 256 * sizeof(int)));
     }
 
     // Pointer keys first; fingerprint only on candidate hit (avoids 3× D2H every call).
@@ -1729,11 +1730,11 @@ void kernel_gaussian_hessian_cu_impl(
     if (train_hit) {
         pmax = ws.b_train_pmax;
         // The shared device map may have been overwritten by an intervening call.
-        CUDA_CHECK(
+        KF_CUDA_CHECK(
             cudaMemcpy(ws.z_to_idx, ws.b_train_map, 256 * sizeof(int), cudaMemcpyHostToDevice)
         );
     } else {
-        CUDA_CHECK(cudaMemset(ws.z_present, 0, 256 * sizeof(int)));
+        KF_CUDA_CHECK(cudaMemset(ws.z_present, 0, 256 * sizeof(int)));
 
         const size_t n_atoms1 = static_cast<size_t>(nm1) * max_size1;
         const size_t n_atoms2 = static_cast<size_t>(nm2) * max_size2;
@@ -1750,7 +1751,7 @@ void kernel_gaussian_hessian_cu_impl(
             max_size1,
             ws.z_present
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
         hess_mark_elements_kernel<<<grid2, kHessPrecomputeBlockSize>>>(
             d_x2,
             d_n2,
@@ -1759,16 +1760,17 @@ void kernel_gaussian_hessian_cu_impl(
             max_size2,
             ws.z_present
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
 
         int h_z_present[256];
-        CUDA_CHECK(cudaMemcpy(h_z_present, ws.z_present, 256 * sizeof(int), cudaMemcpyDeviceToHost)
+        KF_CUDA_CHECK(
+            cudaMemcpy(h_z_present, ws.z_present, 256 * sizeof(int), cudaMemcpyDeviceToHost)
         );
 
         int h_z_to_idx[256];
         pmax = build_element_map_from_flags(h_z_present, h_z_to_idx);
         if (pmax > 0 && pmax <= kMaxElements) {
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(ws.z_to_idx, h_z_to_idx, 256 * sizeof(int), cudaMemcpyHostToDevice)
             );
         }
@@ -1785,7 +1787,7 @@ void kernel_gaussian_hessian_cu_impl(
                              ? static_cast<size_t>(d_a_rows)
                              : static_cast<size_t>(d_a_rows) * static_cast<size_t>(d_b_cols);
     if (!matvec_mode) {
-        CUDA_CHECK(cudaMemset(d_hess_out, 0, out_n * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(d_hess_out, 0, out_n * sizeof(T)));
     }
 
     HessParams<T> params{};
@@ -1810,7 +1812,7 @@ void kernel_gaussian_hessian_cu_impl(
         // Rebuild the compact PD matrix from the device element map (valid on a cached
         // train hit too, where the map was not rebuilt this call).
         int h_map[256];
-        CUDA_CHECK(cudaMemcpy(h_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost));
+        KF_CUDA_CHECK(cudaMemcpy(h_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost));
         d_pdc = alchemy_upload_pdc<T>(h_map, pmax);
     }
 
@@ -1823,7 +1825,7 @@ void kernel_gaussian_hessian_cu_impl(
         h_s_prefactor[m] = static_cast<T>(g1 * std::exp(-(tw * mf) * (tw * mf) / 2.0));
     }
     ensure_capacity(&ws.s_prefactor, &ws.s_prefactor_cap, static_cast<size_t>(kMaxFourierOrder));
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         ws.s_prefactor,
         h_s_prefactor,
         static_cast<size_t>(kMaxFourierOrder) * sizeof(T),
@@ -1897,7 +1899,7 @@ void kernel_gaussian_hessian_cu_impl(
             ws.b_train_alch = alch_i;
             ws.b_train_alch_pw = alch_pw;
             ws.b_train_alch_gw = alch_gw;
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(ws.b_train_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost)
             );
         }
@@ -1984,7 +1986,7 @@ void kernel_gaussian_hessian_cu_impl(
         ws.pair_offset,
         n_hot_blocks
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
 
     if (lower_triangle && !matvec_mode) {
         hess_symm_finalize_kernel<<<n_mol_pairs, kHessBlockSize>>>(
@@ -1994,7 +1996,7 @@ void kernel_gaussian_hessian_cu_impl(
             nm1,
             static_cast<long long>(d_a_rows)
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
     }
 }
 
@@ -2064,7 +2066,8 @@ void hess_full_matvec_fused_launch(
         ws.b_train_alch = alch_i;
         ws.b_train_alch_pw = alch_pw;
         ws.b_train_alch_gw = alch_gw;
-        CUDA_CHECK(cudaMemcpy(ws.b_train_map, d_z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost)
+        KF_CUDA_CHECK(
+            cudaMemcpy(ws.b_train_map, d_z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost)
         );
     }
 
@@ -2123,7 +2126,7 @@ void hess_full_matvec_fused_launch(
         ws.pair_offset,
         n_hot_blocks
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
 }
 
 template <typename T>
@@ -2161,7 +2164,7 @@ void kernel_gaussian_hessian_matvec_fused_cu_impl(
         params.emax = kf::fchl18::kAlchemyEmaxDefault;
         // d_z_to_idx is the device element map shared with the caller's precompute.
         int h_map[256];
-        CUDA_CHECK(cudaMemcpy(h_map, d_z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost));
+        KF_CUDA_CHECK(cudaMemcpy(h_map, d_z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost));
         d_pdc = alchemy_upload_pdc<T>(h_map, pmax);
     }
     hess_full_matvec_fused_launch(
@@ -2377,7 +2380,7 @@ static void kernel_gaussian_hessian_symm_rfp_cu_impl(
     const long long rfp_n = static_cast<long long>(d_rows) * (d_rows + 1) / 2;
     const int grid = static_cast<int>((rfp_n + kHessRfpPackBlock - 1) / kHessRfpPackBlock);
     hess_pack_rfp_kernel<<<grid, kHessRfpPackBlock>>>(ws.rfp_dense, d_rfp_out, d_rows);
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
 }
 
 void kernel_gaussian_hessian_symm_cu(

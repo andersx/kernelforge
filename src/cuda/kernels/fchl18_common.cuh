@@ -17,22 +17,7 @@
 #include <cstring>
 #include <vector>
 
-#ifndef CUDA_CHECK
-    #define CUDA_CHECK(call)                      \
-        do {                                      \
-            cudaError_t _e = (call);              \
-            if (_e != cudaSuccess) {              \
-                fprintf(                          \
-                    stderr,                       \
-                    "CUDA error at %s:%d - %s\n", \
-                    __FILE__,                     \
-                    __LINE__,                     \
-                    cudaGetErrorString(_e)        \
-                );                                \
-                std::abort();                     \
-            }                                     \
-        } while (0)
-#endif
+#include "cuda/common/cuda_check.cuh"
 
 namespace kf::cuda {
 namespace fchl18 {
@@ -223,10 +208,10 @@ void ensure_capacity(T **ptr, size_t *cap, size_t need) {
         return;
     }
     if (*ptr != nullptr) {
-        CUDA_CHECK(cudaFree(*ptr));
+        KF_CUDA_CHECK(cudaFree(*ptr));
         *ptr = nullptr;
     }
-    CUDA_CHECK(cudaMalloc(ptr, need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMalloc(ptr, need * sizeof(T)));
     *cap = need;
 }
 
@@ -326,14 +311,14 @@ inline unsigned long long buffer_fingerprint(const T *d_ptr, size_t n_elem) {
     // Durable scratch for partials (one ull per block); sized for kMaxBlocks.
     static unsigned long long *d_partials = nullptr;
     if (d_partials == nullptr) {
-        CUDA_CHECK(
+        KF_CUDA_CHECK(
             cudaMalloc(&d_partials, static_cast<size_t>(kMaxBlocks) * sizeof(unsigned long long))
         );
     }
     buffer_fingerprint_partial_kernel<T><<<blocks, kThreads>>>(d_ptr, n_elem, d_partials);
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
     unsigned long long host[kMaxBlocks];
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         host,
         d_partials,
         static_cast<size_t>(blocks) * sizeof(unsigned long long),
@@ -399,7 +384,8 @@ inline const T *alchemy_upload_pd(double period_w, double group_w) {
             tmp[k] = static_cast<T>(t.h_pd[k]);
         }
         ensure_capacity(&t.d_pd, &t.pd_cap, tmp.size());
-        CUDA_CHECK(cudaMemcpy(t.d_pd, tmp.data(), tmp.size() * sizeof(T), cudaMemcpyHostToDevice));
+        KF_CUDA_CHECK(cudaMemcpy(t.d_pd, tmp.data(), tmp.size() * sizeof(T), cudaMemcpyHostToDevice)
+        );
         t.period_w = period_w;
         t.group_w = group_w;
     }
@@ -431,7 +417,7 @@ inline const T *alchemy_upload_pdc(const int *z_to_idx, int pmax) {
         }
     }
     ensure_capacity(&t.d_pdc, &t.pdc_cap, pdc.size());
-    CUDA_CHECK(cudaMemcpy(t.d_pdc, pdc.data(), pdc.size() * sizeof(T), cudaMemcpyHostToDevice));
+    KF_CUDA_CHECK(cudaMemcpy(t.d_pdc, pdc.data(), pdc.size() * sizeof(T), cudaMemcpyHostToDevice));
     return t.d_pdc;
 }
 
@@ -517,7 +503,7 @@ inline void alchemy_mix_fourier(
         pstride_fixed,
         n_inner_cap
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
 }
 
 // Warp-shuffle block reduction (blockDim.x must be a multiple of 32, <= 1024).

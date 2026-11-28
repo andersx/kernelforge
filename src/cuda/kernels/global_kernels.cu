@@ -26,44 +26,8 @@
 #include <cstdio>
 #include <cstdlib>
 
+#include "cuda/common/cuda_check.cuh"
 #include <cublas_v2.h>
-
-// ============================================================================
-// Error-checking macros
-// ============================================================================
-
-#define CUDA_CHECK(call)                      \
-    do {                                      \
-        cudaError_t _e = (call);              \
-        if (_e != cudaSuccess) {              \
-            fprintf(                          \
-                stderr,                       \
-                "CUDA error at %s:%d — %s\n", \
-                __FILE__,                     \
-                __LINE__,                     \
-                cudaGetErrorString(_e)        \
-            );                                \
-            abort();                          \
-        }                                     \
-    } while (0)
-
-#define CUBLAS_CHECK(call)                                                                       \
-    do {                                                                                         \
-        cublasStatus_t _s = (call);                                                              \
-        if (_s != CUBLAS_STATUS_SUCCESS) {                                                       \
-            fprintf(stderr, "cuBLAS error at %s:%d — status %d\n", __FILE__, __LINE__, (int)_s); \
-            abort();                                                                             \
-        }                                                                                        \
-    } while (0)
-
-#define CURFP_CHECK(call)                                                                       \
-    do {                                                                                        \
-        curfpStatus_t _s = (call);                                                              \
-        if (_s != CURFP_STATUS_SUCCESS) {                                                       \
-            fprintf(stderr, "cuRFP error at %s:%d — status %d\n", __FILE__, __LINE__, (int)_s); \
-            abort();                                                                            \
-        }                                                                                       \
-    } while (0)
 
 // ============================================================================
 // Module-level cuBLAS handle (lazily initialised, shared across all calls)
@@ -73,10 +37,7 @@ static cublasHandle_t s_cublas = nullptr;
 
 static void ensure_cublas() {
     if (!s_cublas) {
-        if (cublasCreate(&s_cublas) != CUBLAS_STATUS_SUCCESS) {
-            fprintf(stderr, "cublasCreate failed\n");
-            abort();
-        }
+        KF_CUBLAS_CHECK(cublasCreate(&s_cublas));
     }
 }
 
@@ -88,10 +49,7 @@ static curfpHandle_t s_curfp = nullptr;
 
 static void ensure_curfp() {
     if (!s_curfp) {
-        if (curfpCreate(&s_curfp) != CURFP_STATUS_SUCCESS) {
-            fprintf(stderr, "curfpCreate failed\n");
-            abort();
-        }
+        KF_CURFP_CHECK(curfpCreate(&s_curfp));
     }
 }
 
@@ -443,21 +401,21 @@ static void build_kernel_gpu_symm_lower(
 
     float *d_norms, *d_C, *d_C4, *d_V1X2, *d_U1, *d_G_batch;
 
-    CUDA_CHECK(cudaMalloc(&d_norms, (size_t)N * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_C, (size_t)N * N * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_C4, (size_t)N * N * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_V1X2, ND * N * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_U1, ND * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_norms, (size_t)N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_C, (size_t)N * N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_C4, (size_t)N * N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_V1X2, ND * N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_U1, ND * sizeof(float)));
     {
         int brows = (N < BUILD_BATCH) ? N : BUILD_BATCH;
-        CUDA_CHECK(cudaMalloc(&d_G_batch, (long long)brows * D * ND * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_G_batch, (long long)brows * D * ND * sizeof(float)));
     }
 
     const float one = 1.0f, neg2 = -2.0f, zero = 0.0f;
 
     /* Phase 1: squared distances → C, C4 */
     compute_sqnorms_kernel<<<(N + 255) / 256, 256>>>(d_X, d_norms, M, N);
-    CUBLAS_CHECK(cublasSgemm(
+    KF_CUBLAS_CHECK(cublasSgemm(
         s_cublas,
         CUBLAS_OP_T,
         CUBLAS_OP_N,
@@ -479,13 +437,13 @@ static void build_kernel_gpu_symm_lower(
         add_sym_norms_kernel<<<grd, blk>>>(d_C, d_norms, N);
         build_C_C4_kernel<<<grd, blk>>>(d_C, d_C4, inv_s2, N, N);
     }
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     /* Zero K_full */
-    CUDA_CHECK(cudaMemset(d_K_full, 0, full_rows * full_rows * sizeof(float)));
+    KF_CUDA_CHECK(cudaMemset(d_K_full, 0, full_rows * full_rows * sizeof(float)));
 
     /* Phase 2: V1X2 = dXT^T @ X, then U1 from diagonal */
-    CUBLAS_CHECK(cublasSgemm(
+    KF_CUBLAS_CHECK(cublasSgemm(
         s_cublas,
         CUBLAS_OP_T,
         CUBLAS_OP_N,
@@ -502,7 +460,7 @@ static void build_kernel_gpu_symm_lower(
         (int)ND
     ));
     extract_U_kernel<<<((int)ND + 255) / 256, 256>>>(d_V1X2, d_U1, N, D);
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     /* Phase 3: row-batched SGEMM + assemble */
     {
@@ -515,7 +473,7 @@ static void build_kernel_gpu_symm_lower(
             int n_rows = a_end - a_start;
             int n_cols = a_end * D;
 
-            CUBLAS_CHECK(cublasSgemm(
+            KF_CUBLAS_CHECK(cublasSgemm(
                 s_cublas,
                 CUBLAS_OP_T,
                 CUBLAS_OP_N,
@@ -547,11 +505,11 @@ static void build_kernel_gpu_symm_lower(
                     D,
                     full_rows
                 );
-                CUDA_CHECK(cudaGetLastError());
+                KF_CUDA_LAUNCH_CHECK();
             }
         }
     }
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     cudaFree(d_norms);
     cudaFree(d_C);
@@ -586,7 +544,7 @@ void kernel_gaussian_full_symm_cu(
         dim3 grd(((int)full_rows + 15) / 16, ((int)full_rows + 15) / 16);
         mirror_lower_to_upper_kernel<<<grd, blk>>>(d_K_full, full_rows);
     }
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 }
 
 // ---------------------------------------------------------------------------
@@ -621,25 +579,25 @@ void kernel_gaussian_full_matvec_cu(
     float *d_weight_F, *d_w_E, *d_sum_F, *d_combined;
     float *d_W_combined, *d_G_full, *d_ones_t;
 
-    CUDA_CHECK(cudaMalloc(&d_norms_q, (size_t)N_q * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_norms_t, (size_t)N_t * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_C, (long long)N_q * N_t * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_cross_F, (long long)N_q * N_t * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_self_cross_F, (size_t)N_t * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_weight_F, (long long)N_q * N_t * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_w_E, (size_t)N_q * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_sum_F, (size_t)N_q * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_combined, (size_t)N_q * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_W_combined, (long long)N_t * M * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_G_full, (long long)M * N_q * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_ones_t, (size_t)N_t * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_norms_q, (size_t)N_q * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_norms_t, (size_t)N_t * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_C, (long long)N_q * N_t * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_cross_F, (long long)N_q * N_t * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_self_cross_F, (size_t)N_t * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_weight_F, (long long)N_q * N_t * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_w_E, (size_t)N_q * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_sum_F, (size_t)N_q * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_combined, (size_t)N_q * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_W_combined, (long long)N_t * M * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_G_full, (long long)M * N_q * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_ones_t, (size_t)N_t * sizeof(float)));
 
     /* Fill ones vector */
     {
         float *h_ones = (float *)malloc(N_t * sizeof(float));
         for (int i = 0; i < N_t; i++)
             h_ones[i] = 1.0f;
-        CUDA_CHECK(cudaMemcpy(d_ones_t, h_ones, N_t * sizeof(float), cudaMemcpyHostToDevice));
+        KF_CUDA_CHECK(cudaMemcpy(d_ones_t, h_ones, N_t * sizeof(float), cudaMemcpyHostToDevice));
         free(h_ones);
     }
 
@@ -649,7 +607,7 @@ void kernel_gaussian_full_matvec_cu(
 
     /* Phase 2: build C[N_q, N_t] = K[a,b]/sigma² (col-major) */
     /* C = -2 * X_q^T @ X_t  (CUBLAS: (N_q,N_t) = X_q^T[N_q,M] @ X_t[M,N_t]) */
-    CUBLAS_CHECK(cublasSgemm(
+    KF_CUBLAS_CHECK(cublasSgemm(
         s_cublas,
         CUBLAS_OP_T,
         CUBLAS_OP_N,
@@ -671,7 +629,7 @@ void kernel_gaussian_full_matvec_cu(
         add_asym_norms_kernel<<<grd, blk>>>(d_C, d_norms_q, d_norms_t, N_q, N_t);
         build_C_kernel<<<grd, blk>>>(d_C, inv_s2, N_q, N_t);
     }
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     /* Phase 3: self_cross_F[b] = x_t[b] · alpha_desc_F[b]
      * alpha_desc_F is (M, N_t) col-major = (N_t, M) row-major.
@@ -687,7 +645,7 @@ void kernel_gaussian_full_matvec_cu(
     /* Phase 4: cross_F[a,b] = x_q[a] · alpha_desc_F[b]
      * cross_F[N_q, N_t] = X_q^T[N_q,M] @ alpha_desc_F[M,N_t]
      * cublasSgemm: (N_q, N_t) = X_q^T @ alpha_desc_F */
-    CUBLAS_CHECK(cublasSgemm(
+    KF_CUBLAS_CHECK(cublasSgemm(
         s_cublas,
         CUBLAS_OP_T,
         CUBLAS_OP_N,
@@ -703,7 +661,7 @@ void kernel_gaussian_full_matvec_cu(
         d_cross_F,
         N_q
     ));
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     /* Phase 5: weight_F[a,b] = C[a,b]/sigma² * (cross_F[a,b] - self_cross_F[b]) */
     {
@@ -721,10 +679,10 @@ void kernel_gaussian_full_matvec_cu(
     }
 
     /* Phase 6: w_E = C @ alpha_E,  sum_F = weight_F @ ones */
-    CUBLAS_CHECK(
+    KF_CUBLAS_CHECK(
         cublasSgemv(s_cublas, CUBLAS_OP_N, N_q, N_t, &one, d_C, N_q, d_alpha_E, 1, &zero, d_w_E, 1)
     );
-    CUBLAS_CHECK(cublasSgemv(
+    KF_CUBLAS_CHECK(cublasSgemv(
         s_cublas,
         CUBLAS_OP_N,
         N_q,
@@ -738,7 +696,7 @@ void kernel_gaussian_full_matvec_cu(
         d_sum_F,
         1
     ));
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     /* Phase 7: E_pred and combined */
     fused_energy_kernel<<<(N_q + 255) / 256, 256>>>(
@@ -766,7 +724,7 @@ void kernel_gaussian_full_matvec_cu(
 
     /* Phase 9: G_full[M, N_q] = W_combined[M, N_t] @ C[N_t, N_q]^T (col-major)
      * G_full[k, a] = Σ_b W_combined[k, b] * C[a, b] ✓ */
-    CUBLAS_CHECK(cublasSgemm(
+    KF_CUBLAS_CHECK(cublasSgemm(
         s_cublas,
         CUBLAS_OP_N,
         CUBLAS_OP_T,
@@ -784,7 +742,7 @@ void kernel_gaussian_full_matvec_cu(
     ));
 
     /* G_full += X_t[M, N_t] @ weight_F[N_q, N_t]^T */
-    CUBLAS_CHECK(cublasSgemm(
+    KF_CUBLAS_CHECK(cublasSgemm(
         s_cublas,
         CUBLAS_OP_N,
         CUBLAS_OP_T,
@@ -800,7 +758,7 @@ void kernel_gaussian_full_matvec_cu(
         d_G_full,
         M
     ));
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     /* G_full[:,a] -= combined[a] * X_q[:,a] */
     {
@@ -808,13 +766,13 @@ void kernel_gaussian_full_matvec_cu(
         dim3 grd((M + 15) / 16, (N_q + 15) / 16);
         subtract_scaled_cols_kernel<<<grd, blk>>>(d_G_full, d_X_q, d_combined, M, N_q);
     }
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     /* Phase 10: F_pred[a] = -dX_q[a] @ G_full[a]  (batched SGEMV)
      * dXT_q is (M, N_q*D) col-major → batch a at offset a*D*M, each (M,D) col-major, lda=M
      * G_full is (M, N_q) col-major → column a at a*M, stride M between batches
      * F_pred is (N_q*D) = (N_q, D) row-major → batch a at a*D, stride D */
-    CUBLAS_CHECK(cublasSgemvStridedBatched(
+    KF_CUBLAS_CHECK(cublasSgemvStridedBatched(
         s_cublas,
         CUBLAS_OP_T,
         M,
@@ -832,7 +790,7 @@ void kernel_gaussian_full_matvec_cu(
         (long long)D,
         N_q
     ));
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     /* Cleanup */
     cudaFree(d_norms_q);
@@ -873,8 +831,8 @@ void kernel_gaussian_symm_rfp_cu(const float *d_X, float *d_K_rfp, float sigma, 
 
     /* Allocate squared norms and a ones vector (freed after Phase 4 sync) */
     float *d_norms, *d_ones;
-    CUDA_CHECK(cudaMalloc(&d_norms, (size_t)N * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_ones, (size_t)N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_norms, (size_t)N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_ones, (size_t)N * sizeof(float)));
 
     /* Phase 1: d_norms[i] = ||X[:,i]||² */
     compute_sqnorms_kernel<<<(N + 255) / 256, 256>>>(d_X, d_norms, M, N);
@@ -883,7 +841,7 @@ void kernel_gaussian_symm_rfp_cu(const float *d_X, float *d_K_rfp, float sigma, 
     fill_ones_kernel<<<(N + 255) / 256, 256>>>(d_ones, N);
 
     /* Phase 2: d_K_rfp = -2 * X^T * X  (in RFP, TRANSR=N, UPLO=L, trans=T) */
-    CURFP_CHECK(curfpSsfrk(
+    KF_CURFP_CHECK(curfpSsfrk(
         s_curfp,
         CURFP_OP_N,            /* transr = N */
         CURFP_FILL_MODE_LOWER, /* uplo   = L */
@@ -902,7 +860,7 @@ void kernel_gaussian_symm_rfp_cu(const float *d_X, float *d_K_rfp, float sigma, 
      * With x=d_norms, y=d_ones, alpha=1: C[i,j] += norms[i] + norms[j]. */
     {
         float one = 1.0f;
-        CURFP_CHECK(curfpSsfr2(
+        KF_CURFP_CHECK(curfpSsfr2(
             s_curfp,
             CURFP_OP_N,            /* transr = N */
             CURFP_FILL_MODE_LOWER, /* uplo   = L */
@@ -918,7 +876,7 @@ void kernel_gaussian_symm_rfp_cu(const float *d_X, float *d_K_rfp, float sigma, 
 
     /* Phase 4: d_K_rfp[i] = exp(-0.5 * inv_s2 * d_K_rfp[i]) */
     apply_gaussian_rfp_kernel<<<(nt + 255) / 256, 256>>>(d_K_rfp, inv_s2, nt);
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     cudaFree(d_norms);
     cudaFree(d_ones);
@@ -945,12 +903,12 @@ void rfp_potrf_cu(float *d_K_rfp, int N, float l2, int *info, bool uplo_upper) {
             add_l2_diag_rfp_kernel<float><<<(N + 255) / 256, 256>>>(d_K_rfp, l2, N);
     }
 
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     const curfpFillMode_t uplo = uplo_upper ? CURFP_FILL_MODE_UPPER : CURFP_FILL_MODE_LOWER;
 
     /* Cholesky factorisation in-place */
-    CURFP_CHECK(curfpSpftrf(
+    KF_CURFP_CHECK(curfpSpftrf(
         s_curfp,
         CURFP_OP_N, /* transr = N */
         uplo,
@@ -970,11 +928,11 @@ void rfp_potrf_cu(double *d_K_rfp, int N, double l2, int *info, bool uplo_upper)
             add_l2_diag_rfp_kernel<double><<<(N + 255) / 256, 256>>>(d_K_rfp, l2, N);
     }
 
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     const curfpFillMode_t uplo = uplo_upper ? CURFP_FILL_MODE_UPPER : CURFP_FILL_MODE_LOWER;
 
-    CURFP_CHECK(curfpDpftrf(
+    KF_CURFP_CHECK(curfpDpftrf(
         s_curfp,
         CURFP_OP_N, /* transr = N */
         uplo,
@@ -997,7 +955,7 @@ void rfp_potrf_cu(double *d_K_rfp, int N, double l2, int *info, bool uplo_upper)
 void rfp_potrs_cu(const float *d_L_rfp, float *d_B, int N, int nrhs, bool uplo_upper) {
     ensure_curfp();
     const curfpFillMode_t uplo = uplo_upper ? CURFP_FILL_MODE_UPPER : CURFP_FILL_MODE_LOWER;
-    CURFP_CHECK(curfpSpftrs(
+    KF_CURFP_CHECK(curfpSpftrs(
         s_curfp,
         CURFP_OP_N, /* transr = N */
         uplo,
@@ -1007,13 +965,13 @@ void rfp_potrs_cu(const float *d_L_rfp, float *d_B, int N, int nrhs, bool uplo_u
         d_B,
         N
     ));
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 }
 
 void rfp_potrs_cu(const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo_upper) {
     ensure_curfp();
     const curfpFillMode_t uplo = uplo_upper ? CURFP_FILL_MODE_UPPER : CURFP_FILL_MODE_LOWER;
-    CURFP_CHECK(curfpDpftrs(
+    KF_CURFP_CHECK(curfpDpftrs(
         s_curfp,
         CURFP_OP_N, /* transr = N */
         uplo,
@@ -1023,7 +981,7 @@ void rfp_potrs_cu(const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo
         d_B,
         N
     ));
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 }
 
 // ---------------------------------------------------------------------------
@@ -1055,21 +1013,21 @@ void kernel_gaussian_full_symm_rfp_cu(
 
     float *d_norms, *d_C, *d_C4, *d_V1X2, *d_U1, *d_G_batch;
 
-    CUDA_CHECK(cudaMalloc(&d_norms, (size_t)N * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_C, (size_t)N * N * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_C4, (size_t)N * N * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_V1X2, ND * N * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_U1, ND * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_norms, (size_t)N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_C, (size_t)N * N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_C4, (size_t)N * N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_V1X2, ND * N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_U1, ND * sizeof(float)));
     {
         int brows = (N < BUILD_BATCH) ? N : BUILD_BATCH;
-        CUDA_CHECK(cudaMalloc(&d_G_batch, (long long)brows * D * ND * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_G_batch, (long long)brows * D * ND * sizeof(float)));
     }
 
     const float one = 1.0f, neg2 = -2.0f, zero = 0.0f;
 
     /* Phase 1: squared distances → C, C4 */
     compute_sqnorms_kernel<<<(N + 255) / 256, 256>>>(d_X, d_norms, M, N);
-    CUBLAS_CHECK(cublasSgemm(
+    KF_CUBLAS_CHECK(cublasSgemm(
         s_cublas,
         CUBLAS_OP_T,
         CUBLAS_OP_N,
@@ -1091,10 +1049,10 @@ void kernel_gaussian_full_symm_rfp_cu(
         add_sym_norms_kernel<<<grd, blk>>>(d_C, d_norms, N);
         build_C_C4_kernel<<<grd, blk>>>(d_C, d_C4, inv_s2, N, N);
     }
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     /* Phase 2: V1X2 = dXT^T @ X, then U1 from diagonal */
-    CUBLAS_CHECK(cublasSgemm(
+    KF_CUBLAS_CHECK(cublasSgemm(
         s_cublas,
         CUBLAS_OP_T,
         CUBLAS_OP_N,
@@ -1111,7 +1069,7 @@ void kernel_gaussian_full_symm_rfp_cu(
         (int)ND
     ));
     extract_U_kernel<<<((int)ND + 255) / 256, 256>>>(d_V1X2, d_U1, N, D);
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     /* Phase 3: row-batched SGEMM + scatter into RFP buffer */
     {
@@ -1124,7 +1082,7 @@ void kernel_gaussian_full_symm_rfp_cu(
             int n_rows = a_end - a_start;
             int n_cols = a_end * D;
 
-            CUBLAS_CHECK(cublasSgemm(
+            KF_CUBLAS_CHECK(cublasSgemm(
                 s_cublas,
                 CUBLAS_OP_T,
                 CUBLAS_OP_N,
@@ -1156,11 +1114,11 @@ void kernel_gaussian_full_symm_rfp_cu(
                     D,
                     BIG
                 );
-                CUDA_CHECK(cudaGetLastError());
+                KF_CUDA_LAUNCH_CHECK();
             }
         }
     }
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     cudaFree(d_norms);
     cudaFree(d_C);

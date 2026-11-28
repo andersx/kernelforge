@@ -11,6 +11,7 @@
 #include <cmath>
 #include <stdexcept>
 
+#include "cuda/common/cuda_check.cuh"
 #include "cuda/kernels/fchl18_common.cuh"
 
 namespace kf::cuda {
@@ -143,7 +144,7 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda_impl(
         x.data_ptr<T>(),
         nn.data_ptr<int>()
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
     return {x, nn};
 }
 

@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <vector>
 
+#include "cuda/common/cuda_check.cuh"
 #include <cublas_v2.h>
 
 namespace kf::cuda::rff {
@@ -19,36 +20,18 @@ namespace {
 // memory, more kernel launches.  1024 gives a 4x reduction at D=4096.
 static constexpr int D_TILE_DEFAULT = 1024;
 
-#define CUDA_CHECK(call)                                                            \
-    do {                                                                            \
-        cudaError_t _err = (call);                                                  \
-        TORCH_CHECK(_err == cudaSuccess, "CUDA error: ", cudaGetErrorString(_err)); \
-    } while (0)
-
-#define CUBLAS_CHECK(call)                                                                  \
-    do {                                                                                    \
-        cublasStatus_t _st = (call);                                                        \
-        TORCH_CHECK(_st == CUBLAS_STATUS_SUCCESS, "cuBLAS error: ", static_cast<int>(_st)); \
-    } while (0)
-
-#define CURFP_CHECK(call)                                                                 \
-    do {                                                                                  \
-        curfpStatus_t _st = (call);                                                       \
-        TORCH_CHECK(_st == CURFP_STATUS_SUCCESS, "cuRFP error: ", static_cast<int>(_st)); \
-    } while (0)
-
 cublasHandle_t s_cublas = nullptr;
 curfpHandle_t s_curfp = nullptr;
 
 void ensure_cublas() {
     if (s_cublas == nullptr) {
-        CUBLAS_CHECK(cublasCreate(&s_cublas));
+        KF_CUBLAS_CHECK(cublasCreate(&s_cublas));
     }
 }
 
 void ensure_curfp() {
     if (s_curfp == nullptr) {
-        CURFP_CHECK(curfpCreate(&s_curfp));
+        KF_CURFP_CHECK(curfpCreate(&s_curfp));
     }
 }
 
@@ -543,7 +526,7 @@ static torch::Tensor rff_predict_force_elemental_cached_topology_impl(
             D,
             0
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
     }
 
     const float scale = std::sqrt(2.0f / (float)D);
@@ -578,11 +561,11 @@ static torch::Tensor rff_predict_force_elemental_cached_topology_impl(
                 D,
                 scale
             );
-            CUDA_CHECK(cudaGetLastError());
+            KF_CUDA_LAUNCH_CHECK();
         }
 
         auto eff = torch::empty({n_centers_q, rep_size}, X.options());
-        CUBLAS_CHECK(cublasSgemm(
+        KF_CUBLAS_CHECK(cublasSgemm(
             s_cublas,
             CUBLAS_OP_T,
             CUBLAS_OP_N,
@@ -616,7 +599,7 @@ static torch::Tensor rff_predict_force_elemental_cached_topology_impl(
                 total_rows_q,
                 0
             );
-            CUDA_CHECK(cudaGetLastError());
+            KF_CUDA_LAUNCH_CHECK();
         }
 
         {
@@ -631,7 +614,7 @@ static torch::Tensor rff_predict_force_elemental_cached_topology_impl(
                 rep_size,
                 total_rows_q
             );
-            CUDA_CHECK(cudaGetLastError());
+            KF_CUDA_LAUNCH_CHECK();
         }
     }
 
@@ -661,7 +644,7 @@ torch::Tensor rff_gradient_elemental_chunk_sgemm(
     for (int i = 0; i <= nc; ++i)
         off_chunk[i] = offsets_cpu_ptr[start + i] - chunk_start;
     auto off_chunk_dev = torch::empty({nc + 1}, Q.options());
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         off_chunk_dev.data_ptr<int>(),
         off_chunk.data(),
         (size_t)(nc + 1) * sizeof(int),
@@ -705,7 +688,7 @@ torch::Tensor rff_gradient_elemental_chunk_sgemm(
                 dt,  // D_tile
                 d0   // d_tile_start
             );
-            CUDA_CHECK(cudaGetLastError());
+            KF_CUDA_LAUNCH_CHECK();
         }
 
         // Inner loop: elements.
@@ -715,7 +698,7 @@ torch::Tensor rff_gradient_elemental_chunk_sgemm(
             if (n_centers_q == 0 || total_rows_q == 0) continue;
 
             auto atom_map_dev = torch::empty({n_centers_q * 4}, Q.options());
-            CUDA_CHECK(cudaMemcpy(
+            KF_CUDA_CHECK(cudaMemcpy(
                 atom_map_dev.data_ptr<int>(),
                 atom_maps[q].data(),
                 (size_t)atom_maps[q].size() * sizeof(int),
@@ -740,7 +723,7 @@ torch::Tensor rff_gradient_elemental_chunk_sgemm(
                     total_rows_q,
                     start
                 );
-                CUDA_CHECK(cudaGetLastError());
+                KF_CUDA_LAUNCH_CHECK();
             }
 
             // Step 2: SGEMM  gathered_dX (total_rows_q, rep_size) @ W[q][:,d0:d0+dt]
@@ -748,7 +731,7 @@ torch::Tensor rff_gradient_elemental_chunk_sgemm(
             //   W[q] is (rep_size, D) row-major = col-major (D, rep_size), lda=D.
             //   We use lda=D (full stride) but only emit dt output columns.
             auto P = torch::empty({total_rows_q, dt}, X.options());
-            CUBLAS_CHECK(cublasSgemm(
+            KF_CUBLAS_CHECK(cublasSgemm(
                 s_cublas,
                 CUBLAS_OP_N,
                 CUBLAS_OP_N,
@@ -788,7 +771,7 @@ torch::Tensor rff_gradient_elemental_chunk_sgemm(
                     col_major,
                     d0  // d_tile_start
                 );
-                CUDA_CHECK(cudaGetLastError());
+                KF_CUDA_LAUNCH_CHECK();
             }
         }  // elements
     }  // D-tiles
@@ -798,7 +781,7 @@ torch::Tensor rff_gradient_elemental_chunk_sgemm(
 torch::Tensor make_offsets_cuda(const torch::Tensor &N) {
     int nmol = (int)N.size(0);
     std::vector<int> sizes(nmol);
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         sizes.data(),
         N.data_ptr<int>(),
         (size_t)nmol * sizeof(int),
@@ -808,7 +791,7 @@ torch::Tensor make_offsets_cuda(const torch::Tensor &N) {
     for (int i = 0; i < nmol; ++i)
         offsets[i + 1] = offsets[i] + 3 * sizes[i];
     auto offsets_cuda = torch::empty({nmol + 1}, N.options());
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         offsets_cuda.data_ptr<int>(),
         offsets.data(),
         (size_t)(nmol + 1) * sizeof(int),
@@ -831,7 +814,7 @@ torch::Tensor rff_features_chunk(
 
     // Row-major (nc, M) @ (M, D) -> row-major (nc, D). Interpreted as
     // col-major Z^T(D,nc) = W_rowmajor_as_colmajor(D,M) * X^T(M,nc).
-    CUBLAS_CHECK(cublasSgemm(
+    KF_CUBLAS_CHECK(cublasSgemm(
         s_cublas,
         CUBLAS_OP_N,
         CUBLAS_OP_N,
@@ -858,7 +841,7 @@ torch::Tensor rff_features_chunk(
         D,
         scale
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
     return Z;
 }
 
@@ -880,7 +863,7 @@ torch::Tensor rff_gradient_chunk(
     const float zero = 0.0f;
 
     // phase = X_chunk @ W + b, row-major (nc, D).
-    CUBLAS_CHECK(cublasSgemm(
+    KF_CUBLAS_CHECK(cublasSgemm(
         s_cublas,
         CUBLAS_OP_N,
         CUBLAS_OP_N,
@@ -907,10 +890,10 @@ torch::Tensor rff_gradient_chunk(
         D,
         scale
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
 
     // G = dX_chunk @ W, where dX chunk is row-major (ngrads, M).
-    CUBLAS_CHECK(cublasSgemm(
+    KF_CUBLAS_CHECK(cublasSgemm(
         s_cublas,
         CUBLAS_OP_N,
         CUBLAS_OP_N,
@@ -961,7 +944,7 @@ torch::Tensor rff_features_elemental_chunk(
         scale,
         col_major
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
     return LZ;
 }
 
@@ -996,13 +979,13 @@ torch::Tensor rff_gradient_elemental_chunk(
     int max_atoms = (int)X.size(1);
     std::vector<int> Q_cpu((size_t)nmol_total * max_atoms);
     std::vector<int> N_cpu((size_t)nmol_total);
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         Q_cpu.data(),
         Q.data_ptr<int>(),
         (size_t)nmol_total * max_atoms * sizeof(int),
         cudaMemcpyDeviceToHost
     ));
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         N_cpu.data(),
         N.data_ptr<int>(),
         (size_t)nmol_total * sizeof(int),
@@ -1075,9 +1058,9 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_symm_rfp_cuda(
     float beta = 0.0f;
 
     cudaEvent_t ev_start, ev_end;
-    CUDA_CHECK(cudaEventCreate(&ev_start));
-    CUDA_CHECK(cudaEventCreate(&ev_end));
-    CUDA_CHECK(cudaEventRecord(ev_start));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_start));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_end));
+    KF_CUDA_CHECK(cudaEventRecord(ev_start));
 
     for (int cs = 0; cs < N; cs += chunk_size) {
         int nc = std::min(chunk_size, N - cs);
@@ -1085,10 +1068,10 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_symm_rfp_cuda(
 
         if (cs == 0) {
             fill_rfp_diag_kernel<<<(D + 255) / 256, 256>>>(ZtZ_rfp.data_ptr<float>(), D, 0.0f);
-            CUDA_CHECK(cudaGetLastError());
+            KF_CUDA_LAUNCH_CHECK();
         }
 
-        CURFP_CHECK(curfpSsfrk(
+        KF_CURFP_CHECK(curfpSsfrk(
             s_curfp,
             CURFP_OP_N,
             CURFP_FILL_MODE_LOWER,
@@ -1102,7 +1085,7 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_symm_rfp_cuda(
             ZtZ_rfp.data_ptr<float>()
         ));
 
-        CUBLAS_CHECK(cublasSgemv(
+        KF_CUBLAS_CHECK(cublasSgemv(
             s_cublas,
             CUBLAS_OP_N,
             D,
@@ -1120,10 +1103,10 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_symm_rfp_cuda(
         beta = 1.0f;
     }
 
-    CUDA_CHECK(cudaEventRecord(ev_end));
-    CUDA_CHECK(cudaEventSynchronize(ev_end));
+    KF_CUDA_CHECK(cudaEventRecord(ev_end));
+    KF_CUDA_CHECK(cudaEventSynchronize(ev_end));
     float total_ms = 0.0f;
-    CUDA_CHECK(cudaEventElapsedTime(&total_ms, ev_start, ev_end));
+    KF_CUDA_CHECK(cudaEventElapsedTime(&total_ms, ev_start, ev_end));
     std::fprintf(
         stderr,
         "  [rff_gramian_symm_rfp]        chunks=%d  chunk_size=%d  D=%d  total=%.1f ms\n",
@@ -1132,8 +1115,8 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_symm_rfp_cuda(
         D,
         total_ms
     );
-    CUDA_CHECK(cudaEventDestroy(ev_start));
-    CUDA_CHECK(cudaEventDestroy(ev_end));
+    KF_CUDA_CHECK(cudaEventDestroy(ev_start));
+    KF_CUDA_CHECK(cudaEventDestroy(ev_end));
 
     return {ZtZ_rfp, ZtY};
 }
@@ -1176,10 +1159,10 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
     float beta = 0.0f;
 
     cudaEvent_t ev_start, ev_energy, ev_force;
-    CUDA_CHECK(cudaEventCreate(&ev_start));
-    CUDA_CHECK(cudaEventCreate(&ev_energy));
-    CUDA_CHECK(cudaEventCreate(&ev_force));
-    CUDA_CHECK(cudaEventRecord(ev_start));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_start));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_energy));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_force));
+    KF_CUDA_CHECK(cudaEventRecord(ev_start));
 
     for (int cs = 0; cs < N; cs += energy_chunk) {
         int nc = std::min(energy_chunk, N - cs);
@@ -1187,10 +1170,10 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
 
         if (cs == 0) {
             fill_rfp_diag_kernel<<<(D + 255) / 256, 256>>>(ZtZ_rfp.data_ptr<float>(), D, 0.0f);
-            CUDA_CHECK(cudaGetLastError());
+            KF_CUDA_LAUNCH_CHECK();
         }
 
-        CURFP_CHECK(curfpSsfrk(
+        KF_CURFP_CHECK(curfpSsfrk(
             s_curfp,
             CURFP_OP_N,
             CURFP_FILL_MODE_LOWER,
@@ -1204,7 +1187,7 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
             ZtZ_rfp.data_ptr<float>()
         ));
 
-        CUBLAS_CHECK(cublasSgemv(
+        KF_CUBLAS_CHECK(cublasSgemv(
             s_cublas,
             CUBLAS_OP_N,
             D,
@@ -1222,14 +1205,14 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
         beta = 1.0f;
     }
 
-    CUDA_CHECK(cudaEventRecord(ev_energy));
+    KF_CUDA_CHECK(cudaEventRecord(ev_energy));
 
     for (int cs = 0; cs < N; cs += force_chunk) {
         int nc = std::min(force_chunk, N - cs);
         int ngrads = nc * ncoords;
         auto G = rff_gradient_chunk(X, dX, W, b, cs, nc);
 
-        CURFP_CHECK(curfpSsfrk(
+        KF_CURFP_CHECK(curfpSsfrk(
             s_curfp,
             CURFP_OP_N,
             CURFP_FILL_MODE_LOWER,
@@ -1243,7 +1226,7 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
             ZtZ_rfp.data_ptr<float>()
         ));
 
-        CUBLAS_CHECK(cublasSgemv(
+        KF_CUBLAS_CHECK(cublasSgemv(
             s_cublas,
             CUBLAS_OP_N,
             D,
@@ -1259,12 +1242,12 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
         ));
     }
 
-    CUDA_CHECK(cudaEventRecord(ev_force));
-    CUDA_CHECK(cudaEventSynchronize(ev_force));
+    KF_CUDA_CHECK(cudaEventRecord(ev_force));
+    KF_CUDA_CHECK(cudaEventSynchronize(ev_force));
     float energy_ms = 0.0f;
     float force_ms = 0.0f;
-    CUDA_CHECK(cudaEventElapsedTime(&energy_ms, ev_start, ev_energy));
-    CUDA_CHECK(cudaEventElapsedTime(&force_ms, ev_energy, ev_force));
+    KF_CUDA_CHECK(cudaEventElapsedTime(&energy_ms, ev_start, ev_energy));
+    KF_CUDA_CHECK(cudaEventElapsedTime(&force_ms, ev_energy, ev_force));
     std::fprintf(
         stderr,
         "  [rff_full_gramian_symm_rfp]   energy=%.1f ms  force=%.1f ms  total=%.1f ms\n",
@@ -1283,9 +1266,9 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_symm_rfp_cuda(
         energy_chunk,
         force_chunk
     );
-    CUDA_CHECK(cudaEventDestroy(ev_start));
-    CUDA_CHECK(cudaEventDestroy(ev_energy));
-    CUDA_CHECK(cudaEventDestroy(ev_force));
+    KF_CUDA_CHECK(cudaEventDestroy(ev_start));
+    KF_CUDA_CHECK(cudaEventDestroy(ev_energy));
+    KF_CUDA_CHECK(cudaEventDestroy(ev_force));
 
     return {ZtZ_rfp, ZtY};
 }
@@ -1318,7 +1301,7 @@ torch::Tensor rff_predict_energy_cuda(
     for (int cs = 0; cs < N; cs += chunk_size) {
         int nc = std::min(chunk_size, N - cs);
         auto Z = rff_features_chunk(X, W, b, cs, nc);
-        CUBLAS_CHECK(cublasSgemv(
+        KF_CUBLAS_CHECK(cublasSgemv(
             s_cublas,
             CUBLAS_OP_T,
             D,
@@ -1371,7 +1354,7 @@ torch::Tensor rff_predict_force_cuda(
         int nc = std::min(chunk_size, N - cs);
         int ngrads = nc * ncoords;
         auto G = rff_gradient_chunk(X, dX, W, b, cs, nc);
-        CUBLAS_CHECK(cublasSgemv(
+        KF_CUBLAS_CHECK(cublasSgemv(
             s_cublas,
             CUBLAS_OP_T,
             D,
@@ -1467,7 +1450,7 @@ torch::Tensor rff_gradient_elemental_cuda(
 
     // Build offsets on CPU: off[i] = sum_{j<i} 3*N[j]
     std::vector<int> N_cpu((size_t)nmol);
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         N_cpu.data(),
         N.data_ptr<int>(),
         (size_t)nmol * sizeof(int),
@@ -1480,7 +1463,7 @@ torch::Tensor rff_gradient_elemental_cuda(
 
     int max_atoms = (int)X.size(1);
     std::vector<int> Q_cpu((size_t)nmol * max_atoms);
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         Q_cpu.data(),
         Q.data_ptr<int>(),
         (size_t)nmol * max_atoms * sizeof(int),
@@ -1543,7 +1526,7 @@ torch::Tensor rff_gradient_elemental_col_major_cuda(
 
     // Build offsets and Q/N CPU mirrors once.
     std::vector<int> N_cpu((size_t)nmol);
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         N_cpu.data(),
         N.data_ptr<int>(),
         (size_t)nmol * sizeof(int),
@@ -1556,7 +1539,7 @@ torch::Tensor rff_gradient_elemental_col_major_cuda(
 
     int max_atoms = (int)X.size(1);
     std::vector<int> Q_cpu((size_t)nmol * max_atoms);
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         Q_cpu.data(),
         Q.data_ptr<int>(),
         (size_t)nmol * max_atoms * sizeof(int),
@@ -1615,18 +1598,18 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_elemental_rfp_cuda(
     float beta = 0.0f;
 
     cudaEvent_t ev_start, ev_end;
-    CUDA_CHECK(cudaEventCreate(&ev_start));
-    CUDA_CHECK(cudaEventCreate(&ev_end));
-    CUDA_CHECK(cudaEventRecord(ev_start));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_start));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_end));
+    KF_CUDA_CHECK(cudaEventRecord(ev_start));
 
     for (int cs = 0; cs < nmol; cs += chunk_size) {
         int nc = std::min(chunk_size, nmol - cs);
         auto LZ = rff_features_elemental_chunk(X, Q, N, W, b, cs, nc);
         if (cs == 0) {
             fill_rfp_diag_kernel<<<(D + 255) / 256, 256>>>(ZtZ_rfp.data_ptr<float>(), D, 0.0f);
-            CUDA_CHECK(cudaGetLastError());
+            KF_CUDA_LAUNCH_CHECK();
         }
-        CURFP_CHECK(curfpSsfrk(
+        KF_CURFP_CHECK(curfpSsfrk(
             s_curfp,
             CURFP_OP_N,
             CURFP_FILL_MODE_LOWER,
@@ -1639,7 +1622,7 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_elemental_rfp_cuda(
             &beta,
             ZtZ_rfp.data_ptr<float>()
         ));
-        CUBLAS_CHECK(cublasSgemv(
+        KF_CUBLAS_CHECK(cublasSgemv(
             s_cublas,
             CUBLAS_OP_N,
             D,
@@ -1656,10 +1639,10 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_elemental_rfp_cuda(
         beta = 1.0f;
     }
 
-    CUDA_CHECK(cudaEventRecord(ev_end));
-    CUDA_CHECK(cudaEventSynchronize(ev_end));
+    KF_CUDA_CHECK(cudaEventRecord(ev_end));
+    KF_CUDA_CHECK(cudaEventSynchronize(ev_end));
     float total_ms = 0.0f;
-    CUDA_CHECK(cudaEventElapsedTime(&total_ms, ev_start, ev_end));
+    KF_CUDA_CHECK(cudaEventElapsedTime(&total_ms, ev_start, ev_end));
     std::fprintf(
         stderr,
         "  [rff_gramian_elemental_rfp]   chunks=%d  chunk_size=%d  D=%d  total=%.1f ms\n",
@@ -1668,8 +1651,8 @@ std::tuple<torch::Tensor, torch::Tensor> rff_gramian_elemental_rfp_cuda(
         D,
         total_ms
     );
-    CUDA_CHECK(cudaEventDestroy(ev_start));
-    CUDA_CHECK(cudaEventDestroy(ev_end));
+    KF_CUDA_CHECK(cudaEventDestroy(ev_start));
+    KF_CUDA_CHECK(cudaEventDestroy(ev_end));
     return {ZtZ_rfp, ZtY};
 }
 
@@ -1695,7 +1678,7 @@ torch::Tensor rff_predict_energy_elemental_cuda(
     for (int cs = 0; cs < nmol; cs += chunk_size) {
         int nc = std::min(chunk_size, nmol - cs);
         auto LZ = rff_features_elemental_chunk(X, Q, N, W, b, cs, nc);
-        CUBLAS_CHECK(cublasSgemv(
+        KF_CUBLAS_CHECK(cublasSgemv(
             s_cublas,
             CUBLAS_OP_T,
             D,
@@ -1744,19 +1727,19 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_elemental_rfp_cuda(
     float beta = 0.0f;
 
     cudaEvent_t ev_start, ev_energy, ev_force;
-    CUDA_CHECK(cudaEventCreate(&ev_start));
-    CUDA_CHECK(cudaEventCreate(&ev_energy));
-    CUDA_CHECK(cudaEventCreate(&ev_force));
-    CUDA_CHECK(cudaEventRecord(ev_start));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_start));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_energy));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_force));
+    KF_CUDA_CHECK(cudaEventRecord(ev_start));
 
     for (int cs = 0; cs < nmol; cs += energy_chunk) {
         int nc = std::min(energy_chunk, nmol - cs);
         auto LZ = rff_features_elemental_chunk(X, Q, N, W, b, cs, nc);
         if (cs == 0) {
             fill_rfp_diag_kernel<<<(D + 255) / 256, 256>>>(ZtZ_rfp.data_ptr<float>(), D, 0.0f);
-            CUDA_CHECK(cudaGetLastError());
+            KF_CUDA_LAUNCH_CHECK();
         }
-        CURFP_CHECK(curfpSsfrk(
+        KF_CURFP_CHECK(curfpSsfrk(
             s_curfp,
             CURFP_OP_N,
             CURFP_FILL_MODE_LOWER,
@@ -1769,7 +1752,7 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_elemental_rfp_cuda(
             &beta,
             ZtZ_rfp.data_ptr<float>()
         ));
-        CUBLAS_CHECK(cublasSgemv(
+        KF_CUBLAS_CHECK(cublasSgemv(
             s_cublas,
             CUBLAS_OP_N,
             D,
@@ -1786,13 +1769,13 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_elemental_rfp_cuda(
         beta = 1.0f;
     }
 
-    CUDA_CHECK(cudaEventRecord(ev_energy));
+    KF_CUDA_CHECK(cudaEventRecord(ev_energy));
 
     for (int cs = 0; cs < nmol; cs += force_chunk) {
         int nc = std::min(force_chunk, nmol - cs);
         auto G = rff_gradient_elemental_chunk(X, dX, Q, N, W, b, cs, nc);
         int ngrads = (int)G.size(0);
-        CURFP_CHECK(curfpSsfrk(
+        KF_CURFP_CHECK(curfpSsfrk(
             s_curfp,
             CURFP_OP_N,
             CURFP_FILL_MODE_LOWER,
@@ -1805,7 +1788,7 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_elemental_rfp_cuda(
             &one,
             ZtZ_rfp.data_ptr<float>()
         ));
-        CUBLAS_CHECK(cublasSgemv(
+        KF_CUBLAS_CHECK(cublasSgemv(
             s_cublas,
             CUBLAS_OP_N,
             D,
@@ -1821,12 +1804,12 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_elemental_rfp_cuda(
         ));
     }
 
-    CUDA_CHECK(cudaEventRecord(ev_force));
-    CUDA_CHECK(cudaEventSynchronize(ev_force));
+    KF_CUDA_CHECK(cudaEventRecord(ev_force));
+    KF_CUDA_CHECK(cudaEventSynchronize(ev_force));
     float energy_ms = 0.0f;
     float force_ms = 0.0f;
-    CUDA_CHECK(cudaEventElapsedTime(&energy_ms, ev_start, ev_energy));
-    CUDA_CHECK(cudaEventElapsedTime(&force_ms, ev_energy, ev_force));
+    KF_CUDA_CHECK(cudaEventElapsedTime(&energy_ms, ev_start, ev_energy));
+    KF_CUDA_CHECK(cudaEventElapsedTime(&force_ms, ev_energy, ev_force));
     std::fprintf(
         stderr,
         "  [rff_full_gramian_elemental_rfp] energy=%.1f ms  force=%.1f ms  total=%.1f ms\n",
@@ -1845,9 +1828,9 @@ std::tuple<torch::Tensor, torch::Tensor> rff_full_gramian_elemental_rfp_cuda(
         energy_chunk,
         force_chunk
     );
-    CUDA_CHECK(cudaEventDestroy(ev_start));
-    CUDA_CHECK(cudaEventDestroy(ev_energy));
-    CUDA_CHECK(cudaEventDestroy(ev_force));
+    KF_CUDA_CHECK(cudaEventDestroy(ev_start));
+    KF_CUDA_CHECK(cudaEventDestroy(ev_energy));
+    KF_CUDA_CHECK(cudaEventDestroy(ev_force));
     return {ZtZ_rfp, ZtY};
 }
 
@@ -1874,13 +1857,13 @@ torch::Tensor rff_predict_force_elemental_cuda(
     // Build CPU mirrors of Q, N, offsets once.
     std::vector<int> Q_cpu((size_t)nmol * max_atoms);
     std::vector<int> N_cpu((size_t)nmol);
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         Q_cpu.data(),
         Q.data_ptr<int>(),
         (size_t)nmol * max_atoms * sizeof(int),
         cudaMemcpyDeviceToHost
     ));
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         N_cpu.data(),
         N.data_ptr<int>(),
         (size_t)nmol * sizeof(int),
@@ -1891,7 +1874,7 @@ torch::Tensor rff_predict_force_elemental_cuda(
         offsets_cpu[i + 1] = offsets_cpu[i] + 3 * N_cpu[i];
     int total_grads = offsets_cpu[nmol];
     auto off_dev = torch::empty({nmol + 1}, Q.options());
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         off_dev.data_ptr<int>(),
         offsets_cpu.data(),
         (size_t)(nmol + 1) * sizeof(int),
@@ -1920,7 +1903,7 @@ torch::Tensor rff_predict_force_elemental_cuda(
             continue;
         }
         auto atom_map_dev = torch::empty({n_centers_q * 4}, Q.options());
-        CUDA_CHECK(cudaMemcpy(
+        KF_CUDA_CHECK(cudaMemcpy(
             atom_map_dev.data_ptr<int>(),
             atom_map_cpu.data(),
             (size_t)atom_map_cpu.size() * sizeof(int),
@@ -1930,7 +1913,7 @@ torch::Tensor rff_predict_force_elemental_cuda(
 
         std::vector<int> row_meta_cpu = build_row_meta(atom_map_cpu);
         auto row_meta_tensor = torch::empty({(long long)row_meta_cpu.size()}, Q.options());
-        CUDA_CHECK(cudaMemcpy(
+        KF_CUDA_CHECK(cudaMemcpy(
             row_meta_tensor.data_ptr<int>(),
             row_meta_cpu.data(),
             (size_t)row_meta_cpu.size() * sizeof(int),

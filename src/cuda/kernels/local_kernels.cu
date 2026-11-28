@@ -33,35 +33,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "cuda/common/cuda_check.cuh"
 #include <cublas_v2.h>
-
-// ============================================================================
-// Error-checking macros
-// ============================================================================
-
-#define CUDA_CHECK(call)                      \
-    do {                                      \
-        cudaError_t _e = (call);              \
-        if (_e != cudaSuccess) {              \
-            fprintf(                          \
-                stderr,                       \
-                "CUDA error at %s:%d — %s\n", \
-                __FILE__,                     \
-                __LINE__,                     \
-                cudaGetErrorString(_e)        \
-            );                                \
-            abort();                          \
-        }                                     \
-    } while (0)
-
-#define CUBLAS_CHECK(call)                                                                       \
-    do {                                                                                         \
-        cublasStatus_t _s = (call);                                                              \
-        if (_s != CUBLAS_STATUS_SUCCESS) {                                                       \
-            fprintf(stderr, "cuBLAS error at %s:%d — status %d\n", __FILE__, __LINE__, (int)_s); \
-            abort();                                                                             \
-        }                                                                                        \
-    } while (0)
 
 #define CUDA_LAUNCH(kernel, grid, block, shmem, stream, ...) \
     kernel<<<(grid), (block), (shmem), (stream)>>>(__VA_ARGS__)
@@ -170,7 +143,7 @@ template <typename T>
 static void ensure_device_capacity(T **ptr, size_t *cap, size_t count) {
     if (*cap >= count) return;
     if (*ptr) cudaFree(*ptr);
-    CUDA_CHECK(cudaMalloc(ptr, count * sizeof(T)));
+    KF_CUDA_CHECK(cudaMalloc(ptr, count * sizeof(T)));
     *cap = count;
 }
 
@@ -301,8 +274,8 @@ static void ensure_cached_local_training_element_cache(
     int N_t = nm_t * max_atoms_t;
     int *h_Q = (int *)malloc((size_t)N_t * sizeof(int));
     int *h_N = (int *)malloc((size_t)nm_t * sizeof(int));
-    CUDA_CHECK(cudaMemcpy(h_Q, d_Q_t, (size_t)N_t * sizeof(int), cudaMemcpyDeviceToHost));
-    CUDA_CHECK(cudaMemcpy(h_N, d_N_t, (size_t)nm_t * sizeof(int), cudaMemcpyDeviceToHost));
+    KF_CUDA_CHECK(cudaMemcpy(h_Q, d_Q_t, (size_t)N_t * sizeof(int), cudaMemcpyDeviceToHost));
+    KF_CUDA_CHECK(cudaMemcpy(h_N, d_N_t, (size_t)nm_t * sizeof(int), cudaMemcpyDeviceToHost));
 
     std::vector<int> labels;
     for (int m = 0; m < nm_t; m++) {
@@ -332,20 +305,20 @@ static void ensure_cached_local_training_element_cache(
         CachedLocalTrainingElementGroup group;
         group.label = label;
         group.count = R_t;
-        CUDA_CHECK(cudaMalloc(&group.d_indices, (size_t)R_t * sizeof(int)));
-        CUDA_CHECK(cudaMemcpy(
+        KF_CUDA_CHECK(cudaMalloc(&group.d_indices, (size_t)R_t * sizeof(int)));
+        KF_CUDA_CHECK(cudaMemcpy(
             group.d_indices,
             atom_indices.data(),
             (size_t)R_t * sizeof(int),
             cudaMemcpyHostToDevice
         ));
 
-        CUDA_CHECK(cudaMalloc(&group.d_X_t, (size_t)R_t * rep_size * sizeof(float)));
-        CUDA_CHECK(cudaMalloc(&group.d_alpha_desc, (size_t)R_t * rep_size * sizeof(float)));
-        CUDA_CHECK(cudaMalloc(&group.d_norms_t, (size_t)R_t * sizeof(float)));
-        CUDA_CHECK(cudaMalloc(&group.d_S_adF, (size_t)R_t * sizeof(float)));
-        CUDA_CHECK(cudaMalloc(&group.d_alpha_E_t, (size_t)R_t * sizeof(float)));
-        CUDA_CHECK(cudaMalloc(&group.d_combined_t, (size_t)R_t * rep_size * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&group.d_X_t, (size_t)R_t * rep_size * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&group.d_alpha_desc, (size_t)R_t * rep_size * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&group.d_norms_t, (size_t)R_t * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&group.d_S_adF, (size_t)R_t * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&group.d_alpha_E_t, (size_t)R_t * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&group.d_combined_t, (size_t)R_t * rep_size * sizeof(float)));
 
         gather_rows_kernel<<<(int)(((long long)R_t * rep_size + 255) / 256), 256>>>(
             d_X_t,
@@ -386,8 +359,8 @@ static void ensure_cached_local_training_element_cache(
             group.d_indices,
             R_t
         );
-        CUDA_CHECK(cudaGetLastError());
-        CUDA_CHECK(cudaDeviceSynchronize());
+        KF_CUDA_LAUNCH_CHECK();
+        KF_CUDA_CHECK(cudaDeviceSynchronize());
         cache.groups.push_back(group);
     }
 
@@ -409,10 +382,7 @@ static void ensure_cached_local_training_element_cache(
 
 static void ensure_cublas() {
     if (!s_cublas) {
-        if (cublasCreate(&s_cublas) != CUBLAS_STATUS_SUCCESS) {
-            fprintf(stderr, "cublasCreate failed\n");
-            abort();
-        }
+        KF_CUBLAS_CHECK(cublasCreate(&s_cublas));
     }
 }
 
@@ -1804,13 +1774,13 @@ static void build_offsets_from_host(const int *h_N, int *d_offs, int nm) {
         if (n_m < 0) n_m = 0;
         acc += 3 * n_m;
     }
-    CUDA_CHECK(cudaMemcpy(d_offs, h_offs, nm * sizeof(int), cudaMemcpyHostToDevice));
+    KF_CUDA_CHECK(cudaMemcpy(d_offs, h_offs, nm * sizeof(int), cudaMemcpyHostToDevice));
     free(h_offs);
 }
 
 static void build_offsets(const int *d_N, int *d_offs, int nm) {
     int *h_N = (int *)malloc(nm * sizeof(int));
-    CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
+    KF_CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
     build_offsets_from_host(h_N, d_offs, nm);
     free(h_N);
 }
@@ -1855,24 +1825,24 @@ void kernel_gaussian_full_symm_local_cu(
 
     // Download N for host-side pair iteration and offset construction.
     int *h_N = (int *)malloc(nm * sizeof(int));
-    CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
+    KF_CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
 
     // Build Cartesian offset array
     int *d_offs;
-    CUDA_CHECK(cudaMalloc(&d_offs, nm * sizeof(int)));
+    KF_CUDA_CHECK(cudaMalloc(&d_offs, nm * sizeof(int)));
     build_offsets_from_host(h_N, d_offs, nm);
 
     // Zero the output matrix
-    CUDA_CHECK(cudaMemset(d_K_full, 0, (long long)BIG * BIG * sizeof(float)));
+    KF_CUDA_CHECK(cudaMemset(d_K_full, 0, (long long)BIG * BIG * sizeof(float)));
 
     // CUDA events for per-stage timing
     cudaEvent_t ev_start, ev_s1, ev_s2, ev_s3, ev_s4;
-    CUDA_CHECK(cudaEventCreate(&ev_start));
-    CUDA_CHECK(cudaEventCreate(&ev_s1));
-    CUDA_CHECK(cudaEventCreate(&ev_s2));
-    CUDA_CHECK(cudaEventCreate(&ev_s3));
-    CUDA_CHECK(cudaEventCreate(&ev_s4));
-    CUDA_CHECK(cudaEventRecord(ev_start));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_start));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_s1));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_s2));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_s3));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_s4));
+    KF_CUDA_CHECK(cudaEventRecord(ev_start));
 
     // ================================================================
     // Stage 1: Build C_label matrix (N × N) — Gaussian kernel values
@@ -1888,14 +1858,14 @@ void kernel_gaussian_full_symm_local_cu(
     // cublasSgemm(T, N, N, N, rep, -2, X, rep, X, rep, 0, C, N)
 
     float *d_C, *d_norms;
-    CUDA_CHECK(cudaMalloc(&d_C, (long long)N * N * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_norms, (long long)N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_C, (long long)N * N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_norms, (long long)N * sizeof(float)));
 
     // Squared norms of each atom's descriptor
     compute_sqnorms_kernel<<<(N + 255) / 256, 256>>>(d_X, d_norms, rep_size, N);
 
     // C = -2 * X^T @ X  (col-major; d_X is rep_size × N col-major)
-    CUBLAS_CHECK(cublasSgemm(
+    KF_CUBLAS_CHECK(cublasSgemm(
         s_cublas,
         CUBLAS_OP_T,
         CUBLAS_OP_N,
@@ -1918,7 +1888,7 @@ void kernel_gaussian_full_symm_local_cu(
         dim3 blk(16, 16), grd((N + 15) / 16, (N + 15) / 16);
         build_C_label_kernel<<<grd, blk>>>(d_C, d_norms, d_Q, d_N, inv_s2, N, max_atoms);
     }
-    CUDA_CHECK(cudaEventRecord(ev_s1));
+    KF_CUDA_CHECK(cudaEventRecord(ev_s1));
 
     cudaFree(d_norms);
 
@@ -1942,16 +1912,19 @@ void kernel_gaussian_full_symm_local_cu(
 
     int *d_pair_a = nullptr;
     int *d_pair_b = nullptr;
-    CUDA_CHECK(cudaMalloc(&d_pair_a, n_pairs * sizeof(int)));
-    CUDA_CHECK(cudaMalloc(&d_pair_b, n_pairs * sizeof(int)));
-    CUDA_CHECK(cudaMemcpy(d_pair_a, pair_a.data(), n_pairs * sizeof(int), cudaMemcpyHostToDevice));
-    CUDA_CHECK(cudaMemcpy(d_pair_b, pair_b.data(), n_pairs * sizeof(int), cudaMemcpyHostToDevice));
+    KF_CUDA_CHECK(cudaMalloc(&d_pair_a, n_pairs * sizeof(int)));
+    KF_CUDA_CHECK(cudaMalloc(&d_pair_b, n_pairs * sizeof(int)));
+    KF_CUDA_CHECK(cudaMemcpy(d_pair_a, pair_a.data(), n_pairs * sizeof(int), cudaMemcpyHostToDevice)
+    );
+    KF_CUDA_CHECK(cudaMemcpy(d_pair_b, pair_b.data(), n_pairs * sizeof(int), cudaMemcpyHostToDevice)
+    );
 
     // Allocate K_FF accumulator per pair (ncols_max × ncols_max per pair)
     float *d_K_FF_pairs;
-    CUDA_CHECK(cudaMalloc(&d_K_FF_pairs, n_pairs * (long long)ncols_max * ncols_max * sizeof(float))
+    KF_CUDA_CHECK(
+        cudaMalloc(&d_K_FF_pairs, n_pairs * (long long)ncols_max * ncols_max * sizeof(float))
     );
-    CUDA_CHECK(
+    KF_CUDA_CHECK(
         cudaMemset(d_K_FF_pairs, 0, n_pairs * (long long)ncols_max * ncols_max * sizeof(float))
     );
 
@@ -1962,7 +1935,7 @@ void kernel_gaussian_full_symm_local_cu(
     if (max_batch < 1) max_batch = 1;
 
     float *d_W;
-    CUDA_CHECK(cudaMalloc(&d_W, (long long)max_batch * W_per_pair * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_W, (long long)max_batch * W_per_pair * sizeof(float)));
 
     // Build pointer arrays on host for cublasSgemmBatched
     // GEMM 1: W_cm[p] = dX_b_flat_cm[p] @ C_ab_cm^T[p]
@@ -1994,12 +1967,12 @@ void kernel_gaussian_full_symm_local_cu(
         float **d_Cptr1;
         const float **d_Aptr2, **d_Bptr2;
         float **d_Cptr2;
-        CUDA_CHECK(cudaMalloc(&d_Aptr1, max_batch * sizeof(float *)));
-        CUDA_CHECK(cudaMalloc(&d_Bptr1, max_batch * sizeof(float *)));
-        CUDA_CHECK(cudaMalloc(&d_Cptr1, max_batch * sizeof(float *)));
-        CUDA_CHECK(cudaMalloc(&d_Aptr2, max_batch * sizeof(float *)));
-        CUDA_CHECK(cudaMalloc(&d_Bptr2, max_batch * sizeof(float *)));
-        CUDA_CHECK(cudaMalloc(&d_Cptr2, max_batch * sizeof(float *)));
+        KF_CUDA_CHECK(cudaMalloc(&d_Aptr1, max_batch * sizeof(float *)));
+        KF_CUDA_CHECK(cudaMalloc(&d_Bptr1, max_batch * sizeof(float *)));
+        KF_CUDA_CHECK(cudaMalloc(&d_Cptr1, max_batch * sizeof(float *)));
+        KF_CUDA_CHECK(cudaMalloc(&d_Aptr2, max_batch * sizeof(float *)));
+        KF_CUDA_CHECK(cudaMalloc(&d_Bptr2, max_batch * sizeof(float *)));
+        KF_CUDA_CHECK(cudaMalloc(&d_Cptr2, max_batch * sizeof(float *)));
 
         // Process pairs in chunks of max_batch to limit W memory
         for (long long chunk_start = 0; chunk_start < n_pairs; chunk_start += max_batch) {
@@ -2025,26 +1998,26 @@ void kernel_gaussian_full_symm_local_cu(
                 h_C2[cidx] = d_K_FF_pairs + (long long)pidx * ncols_max * ncols_max;
             }
 
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(d_Aptr1, h_A1.data(), chunk_sz * sizeof(float *), cudaMemcpyHostToDevice)
             );
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(d_Bptr1, h_B1.data(), chunk_sz * sizeof(float *), cudaMemcpyHostToDevice)
             );
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(d_Cptr1, h_C1.data(), chunk_sz * sizeof(float *), cudaMemcpyHostToDevice)
             );
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(d_Aptr2, h_A2.data(), chunk_sz * sizeof(float *), cudaMemcpyHostToDevice)
             );
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(d_Bptr2, h_B2.data(), chunk_sz * sizeof(float *), cudaMemcpyHostToDevice)
             );
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(d_Cptr2, h_C2.data(), chunk_sz * sizeof(float *), cudaMemcpyHostToDevice)
             );
 
-            CUBLAS_CHECK(cublasSgemmBatched(
+            KF_CUBLAS_CHECK(cublasSgemmBatched(
                 s_cublas,
                 CUBLAS_OP_N,
                 CUBLAS_OP_T,
@@ -2062,7 +2035,7 @@ void kernel_gaussian_full_symm_local_cu(
                 chunk_sz
             ));
 
-            CUBLAS_CHECK(cublasSgemmBatched(
+            KF_CUBLAS_CHECK(cublasSgemmBatched(
                 s_cublas,
                 CUBLAS_OP_N,
                 CUBLAS_OP_T,
@@ -2133,14 +2106,15 @@ void kernel_gaussian_full_symm_local_cu(
         float **d_Cptr2 = nullptr;
 
         if (max_group_pairs > 0) {
-            CUDA_CHECK(cudaMalloc(&d_W_nu, (long long)max_group_pairs * max_group_W * sizeof(float))
+            KF_CUDA_CHECK(
+                cudaMalloc(&d_W_nu, (long long)max_group_pairs * max_group_W * sizeof(float))
             );
-            CUDA_CHECK(cudaMalloc(&d_Aptr1, max_group_pairs * sizeof(float *)));
-            CUDA_CHECK(cudaMalloc(&d_Bptr1, max_group_pairs * sizeof(float *)));
-            CUDA_CHECK(cudaMalloc(&d_Cptr1, max_group_pairs * sizeof(float *)));
-            CUDA_CHECK(cudaMalloc(&d_Aptr2, max_group_pairs * sizeof(float *)));
-            CUDA_CHECK(cudaMalloc(&d_Bptr2, max_group_pairs * sizeof(float *)));
-            CUDA_CHECK(cudaMalloc(&d_Cptr2, max_group_pairs * sizeof(float *)));
+            KF_CUDA_CHECK(cudaMalloc(&d_Aptr1, max_group_pairs * sizeof(float *)));
+            KF_CUDA_CHECK(cudaMalloc(&d_Bptr1, max_group_pairs * sizeof(float *)));
+            KF_CUDA_CHECK(cudaMalloc(&d_Cptr1, max_group_pairs * sizeof(float *)));
+            KF_CUDA_CHECK(cudaMalloc(&d_Aptr2, max_group_pairs * sizeof(float *)));
+            KF_CUDA_CHECK(cudaMalloc(&d_Bptr2, max_group_pairs * sizeof(float *)));
+            KF_CUDA_CHECK(cudaMalloc(&d_Cptr2, max_group_pairs * sizeof(float *)));
         }
 
         for (const auto &kv : groups) {
@@ -2172,44 +2146,44 @@ void kernel_gaussian_full_symm_local_cu(
                 h_C2[idx] = d_K_FF_pairs + (long long)p * ncols_max * ncols_max;
             }
 
-            CUDA_CHECK(cudaMemcpy(
+            KF_CUDA_CHECK(cudaMemcpy(
                 d_Aptr1,
                 h_A1.data(),
                 group_pairs * sizeof(float *),
                 cudaMemcpyHostToDevice
             ));
-            CUDA_CHECK(cudaMemcpy(
+            KF_CUDA_CHECK(cudaMemcpy(
                 d_Bptr1,
                 h_B1.data(),
                 group_pairs * sizeof(float *),
                 cudaMemcpyHostToDevice
             ));
-            CUDA_CHECK(cudaMemcpy(
+            KF_CUDA_CHECK(cudaMemcpy(
                 d_Cptr1,
                 h_C1.data(),
                 group_pairs * sizeof(float *),
                 cudaMemcpyHostToDevice
             ));
-            CUDA_CHECK(cudaMemcpy(
+            KF_CUDA_CHECK(cudaMemcpy(
                 d_Aptr2,
                 h_A2.data(),
                 group_pairs * sizeof(float *),
                 cudaMemcpyHostToDevice
             ));
-            CUDA_CHECK(cudaMemcpy(
+            KF_CUDA_CHECK(cudaMemcpy(
                 d_Bptr2,
                 h_B2.data(),
                 group_pairs * sizeof(float *),
                 cudaMemcpyHostToDevice
             ));
-            CUDA_CHECK(cudaMemcpy(
+            KF_CUDA_CHECK(cudaMemcpy(
                 d_Cptr2,
                 h_C2.data(),
                 group_pairs * sizeof(float *),
                 cudaMemcpyHostToDevice
             ));
 
-            CUBLAS_CHECK(cublasSgemmBatched(
+            KF_CUBLAS_CHECK(cublasSgemmBatched(
                 s_cublas,
                 CUBLAS_OP_N,
                 CUBLAS_OP_T,
@@ -2227,7 +2201,7 @@ void kernel_gaussian_full_symm_local_cu(
                 group_pairs
             ));
 
-            CUBLAS_CHECK(cublasSgemmBatched(
+            KF_CUBLAS_CHECK(cublasSgemmBatched(
                 s_cublas,
                 CUBLAS_OP_N,
                 CUBLAS_OP_T,
@@ -2255,7 +2229,7 @@ void kernel_gaussian_full_symm_local_cu(
             cudaFree(d_Cptr2);
         }
     }
-    CUDA_CHECK(cudaEventRecord(ev_s2));
+    KF_CUDA_CHECK(cudaEventRecord(ev_s2));
 
     // ================================================================
     // Stage 3: VA/VB via SGEMM, rank-1 correction via SGEMM,
@@ -2273,7 +2247,7 @@ void kernel_gaussian_full_symm_local_cu(
 
         // 4a. Precompute self-dot products S for all atoms
         float *d_S;
-        CUDA_CHECK(cudaMalloc(&d_S, (long long)N * lda * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_S, (long long)N * lda * sizeof(float)));
         precompute_self_dots_kernel<<<(N + 255) / 256, 256>>>(
             d_X,
             d_dX,
@@ -2299,10 +2273,16 @@ void kernel_gaussian_full_symm_local_cu(
         if (max_chunk_pairs < 1) max_chunk_pairs = 1;
 
         float *d_P_ab, *d_P_ba, *d_WA, *d_VB_buf;
-        CUDA_CHECK(cudaMalloc(&d_P_ab, (long long)max_chunk_pairs * P_ab_per_pair * sizeof(float)));
-        CUDA_CHECK(cudaMalloc(&d_P_ba, (long long)max_chunk_pairs * P_ba_per_pair * sizeof(float)));
-        CUDA_CHECK(cudaMalloc(&d_WA, (long long)max_chunk_pairs * WA_per_pair * sizeof(float)));
-        CUDA_CHECK(cudaMalloc(&d_VB_buf, (long long)max_chunk_pairs * VB_per_pair * sizeof(float)));
+        KF_CUDA_CHECK(
+            cudaMalloc(&d_P_ab, (long long)max_chunk_pairs * P_ab_per_pair * sizeof(float))
+        );
+        KF_CUDA_CHECK(
+            cudaMalloc(&d_P_ba, (long long)max_chunk_pairs * P_ba_per_pair * sizeof(float))
+        );
+        KF_CUDA_CHECK(cudaMalloc(&d_WA, (long long)max_chunk_pairs * WA_per_pair * sizeof(float)));
+        KF_CUDA_CHECK(
+            cudaMalloc(&d_VB_buf, (long long)max_chunk_pairs * VB_per_pair * sizeof(float))
+        );
 
         int scalar_acc_sz = 1 + 2 * ncM;
         size_t smem_precomp = (size_t)scalar_acc_sz * sizeof(float);
@@ -2319,12 +2299,12 @@ void kernel_gaussian_full_symm_local_cu(
         const float **d_Aptr_ba, **d_Bptr_ba;
         float **d_Cptr_ba;
 
-        CUDA_CHECK(cudaMalloc(&d_Aptr_ab, max_batch_pab * sizeof(float *)));
-        CUDA_CHECK(cudaMalloc(&d_Bptr_ab, max_batch_pab * sizeof(float *)));
-        CUDA_CHECK(cudaMalloc(&d_Cptr_ab, max_batch_pab * sizeof(float *)));
-        CUDA_CHECK(cudaMalloc(&d_Aptr_ba, max_batch_pab * sizeof(float *)));
-        CUDA_CHECK(cudaMalloc(&d_Bptr_ba, max_batch_pab * sizeof(float *)));
-        CUDA_CHECK(cudaMalloc(&d_Cptr_ba, max_batch_pab * sizeof(float *)));
+        KF_CUDA_CHECK(cudaMalloc(&d_Aptr_ab, max_batch_pab * sizeof(float *)));
+        KF_CUDA_CHECK(cudaMalloc(&d_Bptr_ab, max_batch_pab * sizeof(float *)));
+        KF_CUDA_CHECK(cudaMalloc(&d_Cptr_ab, max_batch_pab * sizeof(float *)));
+        KF_CUDA_CHECK(cudaMalloc(&d_Aptr_ba, max_batch_pab * sizeof(float *)));
+        KF_CUDA_CHECK(cudaMalloc(&d_Bptr_ba, max_batch_pab * sizeof(float *)));
+        KF_CUDA_CHECK(cudaMalloc(&d_Cptr_ba, max_batch_pab * sizeof(float *)));
 
         for (long long chunk_start = 0; chunk_start < n_pairs; chunk_start += max_chunk_pairs) {
             int chunk_sz = (int)std::min((long long)max_chunk_pairs, n_pairs - chunk_start);
@@ -2354,7 +2334,7 @@ void kernel_gaussian_full_symm_local_cu(
             );
 
             // P_ab GEMMs (padded to max_atoms/ncols_max)
-            CUBLAS_CHECK(cublasSgemmBatched(
+            KF_CUBLAS_CHECK(cublasSgemmBatched(
                 s_cublas,
                 CUBLAS_OP_N,
                 CUBLAS_OP_N,
@@ -2373,7 +2353,7 @@ void kernel_gaussian_full_symm_local_cu(
             ));
 
             // P_ba GEMMs
-            CUBLAS_CHECK(cublasSgemmBatched(
+            KF_CUBLAS_CHECK(cublasSgemmBatched(
                 s_cublas,
                 CUBLAS_OP_N,
                 CUBLAS_OP_N,
@@ -2419,7 +2399,7 @@ void kernel_gaussian_full_symm_local_cu(
 
             // Rank-1 SGEMM: K_FF_pairs += WA^T @ VB
             {
-                CUBLAS_CHECK(cublasSgemmStridedBatched(
+                KF_CUBLAS_CHECK(cublasSgemmStridedBatched(
                     s_cublas,
                     CUBLAS_OP_T,
                     CUBLAS_OP_N,
@@ -2455,7 +2435,7 @@ void kernel_gaussian_full_symm_local_cu(
         cudaFree(d_WA);
         cudaFree(d_VB_buf);
     }
-    CUDA_CHECK(cudaEventRecord(ev_s3));
+    KF_CUDA_CHECK(cudaEventRecord(ev_s3));
 
     // ================================================================
     // Stage 4: scatter K_FF (static + rank-1) into K_full.
@@ -2471,9 +2451,9 @@ void kernel_gaussian_full_symm_local_cu(
         ncols_max,
         BIG
     );
-    CUDA_CHECK(cudaDeviceSynchronize());
-    CUDA_CHECK(cudaEventRecord(ev_s4));
-    CUDA_CHECK(cudaEventSynchronize(ev_s4));
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaEventRecord(ev_s4));
+    KF_CUDA_CHECK(cudaEventSynchronize(ev_s4));
 
     // Print per-stage timing
     {
@@ -2518,11 +2498,12 @@ void compute_alpha_desc_local_cu(
 ) {
     // Build offset array
     int *d_offs;
-    CUDA_CHECK(cudaMalloc(&d_offs, nm * sizeof(int)));
+    KF_CUDA_CHECK(cudaMalloc(&d_offs, nm * sizeof(int)));
     build_offsets(d_N, d_offs, nm);
 
     // Zero output
-    CUDA_CHECK(cudaMemset(d_alpha_desc, 0, (long long)nm * max_atoms * rep_size * sizeof(float)));
+    KF_CUDA_CHECK(cudaMemset(d_alpha_desc, 0, (long long)nm * max_atoms * rep_size * sizeof(float))
+    );
 
     int total = nm * max_atoms;
     int block = 256;
@@ -2538,7 +2519,7 @@ void compute_alpha_desc_local_cu(
         max_atoms,
         rep_size
     );
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     cudaFree(d_offs);
 }
@@ -2560,25 +2541,25 @@ void kernel_gaussian_full_matvec_local_cu(
 
     // Build query Cartesian offset array
     int *d_offs_q;
-    CUDA_CHECK(cudaMalloc(&d_offs_q, nm_q * sizeof(int)));
+    KF_CUDA_CHECK(cudaMalloc(&d_offs_q, nm_q * sizeof(int)));
     build_offsets(d_N_q, d_offs_q, nm_q);
 
     // Allocate per-atom accumulators
     long long n_q_atoms = (long long)nm_q * max_atoms_q;
     float *d_E_partial, *d_G_acc, *d_wE_arr;
-    CUDA_CHECK(cudaMalloc(&d_E_partial, n_q_atoms * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_G_acc, n_q_atoms * rep_size * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_wE_arr, n_q_atoms * sizeof(float)));
-    CUDA_CHECK(cudaMemset(d_E_partial, 0, n_q_atoms * sizeof(float)));
-    CUDA_CHECK(cudaMemset(d_G_acc, 0, n_q_atoms * rep_size * sizeof(float)));
-    CUDA_CHECK(cudaMemset(d_wE_arr, 0, n_q_atoms * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_E_partial, n_q_atoms * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_G_acc, n_q_atoms * rep_size * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_wE_arr, n_q_atoms * sizeof(float)));
+    KF_CUDA_CHECK(cudaMemset(d_E_partial, 0, n_q_atoms * sizeof(float)));
+    KF_CUDA_CHECK(cudaMemset(d_G_acc, 0, n_q_atoms * rep_size * sizeof(float)));
+    KF_CUDA_CHECK(cudaMemset(d_wE_arr, 0, n_q_atoms * sizeof(float)));
 
     cudaEvent_t ev_mv0, ev_mv1, ev_mv2, ev_mv3;
-    CUDA_CHECK(cudaEventCreate(&ev_mv0));
-    CUDA_CHECK(cudaEventCreate(&ev_mv1));
-    CUDA_CHECK(cudaEventCreate(&ev_mv2));
-    CUDA_CHECK(cudaEventCreate(&ev_mv3));
-    CUDA_CHECK(cudaEventRecord(ev_mv0));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_mv0));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_mv1));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_mv2));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_mv3));
+    KF_CUDA_CHECK(cudaEventRecord(ev_mv0));
 
     // Phase 1: SGEMM-based accumulation of E_partial, G_acc, wE
     //
@@ -2595,15 +2576,15 @@ void kernel_gaussian_full_matvec_local_cu(
 
         // 1a. Squared norms for query and training atoms
         float *d_norms_q, *d_norms_t;
-        CUDA_CHECK(cudaMalloc(&d_norms_q, N_q * sizeof(float)));
-        CUDA_CHECK(cudaMalloc(&d_norms_t, N_t * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_norms_q, N_q * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_norms_t, N_t * sizeof(float)));
         compute_sqnorms_kernel<<<(N_q + 255) / 256, 256>>>(d_X_q, d_norms_q, rep_size, N_q);
         compute_sqnorms_kernel<<<(N_t + 255) / 256, 256>>>(d_X_t, d_norms_t, rep_size, N_t);
 
         // 1b. C_qt = -2 * X_q^T @ X_t  (col-major: (N_q, N_t))
         float *d_C_qt;
-        CUDA_CHECK(cudaMalloc(&d_C_qt, (long long)N_q * N_t * sizeof(float)));
-        CUBLAS_CHECK(cublasSgemm(
+        KF_CUDA_CHECK(cudaMalloc(&d_C_qt, (long long)N_q * N_t * sizeof(float)));
+        KF_CUBLAS_CHECK(cublasSgemm(
             s_cublas,
             CUBLAS_OP_T,
             CUBLAS_OP_N,
@@ -2638,13 +2619,13 @@ void kernel_gaussian_full_matvec_local_cu(
                 max_atoms_t
             );
         }
-        CUDA_CHECK(cudaDeviceSynchronize());
+        KF_CUDA_CHECK(cudaDeviceSynchronize());
         cudaFree(d_norms_q);
         cudaFree(d_norms_t);
 
         // 2. Precompute S_adF[t] = Σ_k X_t[t,k] * alpha_desc[t,k]
         float *d_S_adF;
-        CUDA_CHECK(cudaMalloc(&d_S_adF, N_t * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_S_adF, N_t * sizeof(float)));
         precompute_S_adF_kernel<<<(N_t + 255) / 256, 256>>>(
             d_X_t,
             d_alpha_desc,
@@ -2658,8 +2639,8 @@ void kernel_gaussian_full_matvec_local_cu(
 
         // 3. inner_F(Nq, Nt) = X_q @ adF^T
         float *d_inner_F;
-        CUDA_CHECK(cudaMalloc(&d_inner_F, (long long)N_q * N_t * sizeof(float)));
-        CUBLAS_CHECK(cublasSgemm(
+        KF_CUDA_CHECK(cudaMalloc(&d_inner_F, (long long)N_q * N_t * sizeof(float)));
+        KF_CUBLAS_CHECK(cublasSgemm(
             s_cublas,
             CUBLAS_OP_T,
             CUBLAS_OP_N,
@@ -2679,11 +2660,11 @@ void kernel_gaussian_full_matvec_local_cu(
         // 4. Allocate row-sum buffer and build expd_iF = -(C_qt/σ²) *
         //    (inner_F - S_adF broadcast). Also corrects inner_F in-place.
         float *d_row_expd_iF;
-        CUDA_CHECK(cudaMalloc(&d_row_expd_iF, N_q * sizeof(float)));
-        CUDA_CHECK(cudaMemset(d_row_expd_iF, 0, N_q * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_row_expd_iF, N_q * sizeof(float)));
+        KF_CUDA_CHECK(cudaMemset(d_row_expd_iF, 0, N_q * sizeof(float)));
 
         float *d_expd_iF;
-        CUDA_CHECK(cudaMalloc(&d_expd_iF, (long long)N_q * N_t * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_expd_iF, (long long)N_q * N_t * sizeof(float)));
         {
             long long total = (long long)N_q * N_t;
             int blk = 256;
@@ -2699,13 +2680,13 @@ void kernel_gaussian_full_matvec_local_cu(
                 N_t
             );
         }
-        CUDA_CHECK(cudaDeviceSynchronize());
+        KF_CUDA_CHECK(cudaDeviceSynchronize());
         cudaFree(d_S_adF);
 
         // 5. Precompute alpha_E_t[t] = alpha_E[mol(t)] and
         //    combined_t[t,k] = alpha_desc[t,k] + alpha_E_t[t] * X_t[t,k]
         float *d_alpha_E_t;
-        CUDA_CHECK(cudaMalloc(&d_alpha_E_t, N_t * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_alpha_E_t, N_t * sizeof(float)));
         precompute_alpha_E_expand_kernel<<<(N_t + 255) / 256, 256>>>(
             d_alpha_E,
             d_N_t,
@@ -2716,7 +2697,7 @@ void kernel_gaussian_full_matvec_local_cu(
         );
 
         float *d_combined_t;
-        CUDA_CHECK(cudaMalloc(&d_combined_t, (long long)N_t * rep_size * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_combined_t, (long long)N_t * rep_size * sizeof(float)));
         {
             long long total = (long long)N_t * rep_size;
             precompute_combined_train_kernel<<<(int)((total + 255) / 256), 256>>>(
@@ -2733,7 +2714,7 @@ void kernel_gaussian_full_matvec_local_cu(
         }
 
         // 6. G_acc = C_qt @ combined_t  (col-major NT)
-        CUBLAS_CHECK(cublasSgemm(
+        KF_CUBLAS_CHECK(cublasSgemm(
             s_cublas,
             CUBLAS_OP_N,
             CUBLAS_OP_T,
@@ -2752,7 +2733,7 @@ void kernel_gaussian_full_matvec_local_cu(
         cudaFree(d_combined_t);
 
         // 7. G_acc -= expd_iF @ X_t  (col-major NT, beta=1 accumulate)
-        CUBLAS_CHECK(cublasSgemm(
+        KF_CUBLAS_CHECK(cublasSgemm(
             s_cublas,
             CUBLAS_OP_N,
             CUBLAS_OP_T,
@@ -2769,7 +2750,7 @@ void kernel_gaussian_full_matvec_local_cu(
             rep_size
         ));
 
-        CUDA_CHECK(cudaDeviceSynchronize());
+        KF_CUDA_CHECK(cudaDeviceSynchronize());
 
         // 8. E_partial and wE (per query atom). row_sum_expd_iF already built.
         {
@@ -2800,7 +2781,7 @@ void kernel_gaussian_full_matvec_local_cu(
                 rep_size
             );
         }
-        CUDA_CHECK(cudaDeviceSynchronize());
+        KF_CUDA_CHECK(cudaDeviceSynchronize());
 
         cudaFree(d_C_qt);
         cudaFree(d_inner_F);
@@ -2808,7 +2789,7 @@ void kernel_gaussian_full_matvec_local_cu(
         cudaFree(d_alpha_E_t);
         cudaFree(d_row_expd_iF);
     }
-    CUDA_CHECK(cudaEventRecord(ev_mv1));
+    KF_CUDA_CHECK(cudaEventRecord(ev_mv1));
 
     // Phase 2: reduce E_partial → E_pred (sum over query atoms per molecule)
     {
@@ -2823,9 +2804,9 @@ void kernel_gaussian_full_matvec_local_cu(
             nm_q,
             max_atoms_q
         );
-        CUDA_CHECK(cudaDeviceSynchronize());
+        KF_CUDA_CHECK(cudaDeviceSynchronize());
     }
-    CUDA_CHECK(cudaEventRecord(ev_mv2));
+    KF_CUDA_CHECK(cudaEventRecord(ev_mv2));
 
     // Phase 3: back-project G_acc → F_pred via dX_q^T @ G_acc per query molecule
     {
@@ -2842,10 +2823,10 @@ void kernel_gaussian_full_matvec_local_cu(
             max_atoms_q,
             rep_size
         );
-        CUDA_CHECK(cudaDeviceSynchronize());
+        KF_CUDA_CHECK(cudaDeviceSynchronize());
     }
-    CUDA_CHECK(cudaEventRecord(ev_mv3));
-    CUDA_CHECK(cudaEventSynchronize(ev_mv3));
+    KF_CUDA_CHECK(cudaEventRecord(ev_mv3));
+    KF_CUDA_CHECK(cudaEventSynchronize(ev_mv3));
 
     {
         float t1, t2, t3;
@@ -2933,7 +2914,7 @@ void kernel_gaussian_precompute_train_local_cu(
         );
     }
 
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 }
 
 // ===========================================================================
@@ -2962,7 +2943,7 @@ static void kernel_gaussian_full_matvec_cached_local_impl(
     int max_atoms_q, int max_atoms_t, int rep_size, int naq_q
 ) {
     ensure_cublas();
-    CUBLAS_CHECK(cublasSetStream(s_cublas, stream));
+    KF_CUBLAS_CHECK(cublasSetStream(s_cublas, stream));
 
     float inv_s2 = 1.0f / (sigma * sigma);
     ensure_cached_local_matvec_scratch(nm_q, max_atoms_q, rep_size, nm_t, max_atoms_t);
@@ -2993,9 +2974,9 @@ static void kernel_gaussian_full_matvec_cached_local_impl(
     float *d_E_partial = s_cached_local_matvec_scratch.d_E_partial;
     float *d_G_acc = s_cached_local_matvec_scratch.d_G_acc;
     float *d_wE_arr = s_cached_local_matvec_scratch.d_wE_arr;
-    CUDA_CHECK(cudaMemset(d_E_partial, 0, n_q_atoms * sizeof(float)));
-    CUDA_CHECK(cudaMemset(d_G_acc, 0, n_q_atoms * rep_size * sizeof(float)));
-    CUDA_CHECK(cudaMemset(d_wE_arr, 0, n_q_atoms * sizeof(float)));
+    KF_CUDA_CHECK(cudaMemset(d_E_partial, 0, n_q_atoms * sizeof(float)));
+    KF_CUDA_CHECK(cudaMemset(d_G_acc, 0, n_q_atoms * rep_size * sizeof(float)));
+    KF_CUDA_CHECK(cudaMemset(d_wE_arr, 0, n_q_atoms * sizeof(float)));
 
     // Phase 1: SGEMM-based accumulation of E_partial, G_acc, wE
     {
@@ -3023,19 +3004,19 @@ static void kernel_gaussian_full_matvec_cached_local_impl(
         float *d_C_qt = s_cached_local_matvec_scratch.d_C_qt;
         float *d_inner_F = s_cached_local_matvec_scratch.d_inner_F;
         float *d_row_expd_iF = s_cached_local_matvec_scratch.d_row_expd_iF;
-        CUDA_CHECK(cudaMemsetAsync(
+        KF_CUDA_CHECK(cudaMemsetAsync(
             d_C_qt,
             0,
             (long long)N_q * (long long)(nm_t * max_atoms_t) * sizeof(float),
             stream
         ));
-        CUDA_CHECK(cudaMemsetAsync(
+        KF_CUDA_CHECK(cudaMemsetAsync(
             d_inner_F,
             0,
             (long long)N_q * (long long)(nm_t * max_atoms_t) * sizeof(float),
             stream
         ));
-        CUDA_CHECK(cudaMemsetAsync(d_row_expd_iF, 0, N_q * sizeof(float), stream));
+        KF_CUDA_CHECK(cudaMemsetAsync(d_row_expd_iF, 0, N_q * sizeof(float), stream));
 
         float *d_X_q_elem = s_cached_local_matvec_scratch.d_X_q_elem;
         float *d_norms_q_elem = s_cached_local_matvec_scratch.d_norms_q_elem;
@@ -3054,7 +3035,7 @@ static void kernel_gaussian_full_matvec_cached_local_impl(
                 query_count = d_query_counts_by_group[group_idx];
                 d_query_indices = const_cast<int *>(d_query_indices_by_group[group_idx]);
             } else {
-                CUDA_CHECK(cudaMemsetAsync(d_query_count, 0, sizeof(int), stream));
+                KF_CUDA_CHECK(cudaMemsetAsync(d_query_count, 0, sizeof(int), stream));
                 CUDA_LAUNCH(
                     gather_active_query_indices_kernel,
                     (N_q + 255) / 256,
@@ -3069,19 +3050,19 @@ static void kernel_gaussian_full_matvec_cached_local_impl(
                     nm_q,
                     max_atoms_q
                 );
-                CUDA_CHECK(
+                KF_CUDA_CHECK(
                     cudaMemcpy(&query_count, d_query_count, sizeof(int), cudaMemcpyDeviceToHost)
                 );
             }
             if (query_count == 0) continue;
 
-            CUDA_CHECK(cudaMemsetAsync(
+            KF_CUDA_CHECK(cudaMemsetAsync(
                 d_G_acc_elem,
                 0,
                 (size_t)query_count * rep_size * sizeof(float),
                 stream
             ));
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemsetAsync(d_row_expd_iF_elem, 0, (size_t)query_count * sizeof(float), stream)
             );
 
@@ -3109,7 +3090,7 @@ static void kernel_gaussian_full_matvec_cached_local_impl(
                 query_count
             );
 
-            CUBLAS_CHECK(cublasSgemm(
+            KF_CUBLAS_CHECK(cublasSgemm(
                 s_cublas,
                 CUBLAS_OP_T,
                 CUBLAS_OP_N,
@@ -3144,7 +3125,7 @@ static void kernel_gaussian_full_matvec_cached_local_impl(
                 );
             }
 
-            CUBLAS_CHECK(cublasSgemm(
+            KF_CUBLAS_CHECK(cublasSgemm(
                 s_cublas,
                 CUBLAS_OP_T,
                 CUBLAS_OP_N,
@@ -3182,7 +3163,7 @@ static void kernel_gaussian_full_matvec_cached_local_impl(
                 );
             }
 
-            CUBLAS_CHECK(cublasSgemm(
+            KF_CUBLAS_CHECK(cublasSgemm(
                 s_cublas,
                 CUBLAS_OP_N,
                 CUBLAS_OP_T,
@@ -3199,7 +3180,7 @@ static void kernel_gaussian_full_matvec_cached_local_impl(
                 rep_size
             ));
 
-            CUBLAS_CHECK(cublasSgemm(
+            KF_CUBLAS_CHECK(cublasSgemm(
                 s_cublas,
                 CUBLAS_OP_N,
                 CUBLAS_OP_T,
@@ -3503,19 +3484,19 @@ void kernel_gaussian_symm_local_cu(
     const float neg2 = -2.0f, zero_f = 0.0f;
 
     // Zero K_EE
-    CUDA_CHECK(cudaMemset(d_KEE, 0, (long long)nm * nm * sizeof(float)));
+    KF_CUDA_CHECK(cudaMemset(d_KEE, 0, (long long)nm * nm * sizeof(float)));
 
     // Precompute all squared norms
     float *d_norms;
-    CUDA_CHECK(cudaMalloc(&d_norms, N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_norms, N * sizeof(float)));
     compute_sqnorms_kernel<<<(N + 255) / 256, 256>>>(d_X, d_norms, rep_size, N);
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     // Download Q and N to host for element screening
     int *h_Q = (int *)malloc(N * sizeof(int));
     int *h_N = (int *)malloc(nm * sizeof(int));
-    CUDA_CHECK(cudaMemcpy(h_Q, d_Q, N * sizeof(int), cudaMemcpyDeviceToHost));
-    CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
+    KF_CUDA_CHECK(cudaMemcpy(h_Q, d_Q, N * sizeof(int), cudaMemcpyDeviceToHost));
+    KF_CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
 
     // Collect distinct element labels
     std::vector<int> labels;
@@ -3549,13 +3530,13 @@ void kernel_gaussian_symm_local_cu(
 
         // Upload atom indices to GPU and gather X rows + norms via GPU kernels
         int *d_atom_indices;
-        CUDA_CHECK(cudaMalloc(&d_atom_indices, R * sizeof(int)));
-        CUDA_CHECK(
+        KF_CUDA_CHECK(cudaMalloc(&d_atom_indices, R * sizeof(int)));
+        KF_CUDA_CHECK(
             cudaMemcpy(d_atom_indices, atom_indices.data(), R * sizeof(int), cudaMemcpyHostToDevice)
         );
 
         float *d_X_elem;
-        CUDA_CHECK(cudaMalloc(&d_X_elem, (long long)R * rep_size * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_X_elem, (long long)R * rep_size * sizeof(float)));
         gather_rows_kernel<<<((long long)R * rep_size + 255) / 256, 256>>>(
             d_X,
             d_X_elem,
@@ -3565,7 +3546,7 @@ void kernel_gaussian_symm_local_cu(
         );
 
         float *d_norms_elem;
-        CUDA_CHECK(cudaMalloc(&d_norms_elem, R * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_norms_elem, R * sizeof(float)));
         gather_scalars_kernel<<<(R + 255) / 256, 256>>>(d_norms, d_norms_elem, d_atom_indices, R);
 
         cudaFree(d_atom_indices);
@@ -3577,11 +3558,11 @@ void kernel_gaussian_symm_local_cu(
             tile_R /= 2;
 
         float *d_C_elem;
-        CUDA_CHECK(cudaMalloc(&d_C_elem, (long long)tile_R * tile_R * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_C_elem, (long long)tile_R * tile_R * sizeof(float)));
 
         // Pre-allocate mol index buffer for scatter (2 * tile_R ints)
         int *d_mol_elem;
-        CUDA_CHECK(cudaMalloc(&d_mol_elem, 2 * tile_R * sizeof(int)));
+        KF_CUDA_CHECK(cudaMalloc(&d_mol_elem, 2 * tile_R * sizeof(int)));
 
         for (int ri = 0; ri < R; ri += tile_R) {
             int ni = std::min(tile_R, R - ri);
@@ -3589,7 +3570,7 @@ void kernel_gaussian_symm_local_cu(
                 int nj = std::min(tile_R, R - rj);
                 if (rj + nj > ri + ni) nj = ri + ni - rj;
 
-                CUBLAS_CHECK(cublasSgemm(
+                KF_CUBLAS_CHECK(cublasSgemm(
                     s_cublas,
                     CUBLAS_OP_T,
                     CUBLAS_OP_N,
@@ -3629,13 +3610,13 @@ void kernel_gaussian_symm_local_cu(
                 // Need mol_of_atom on GPU.
                 // Upload mol_of_atom indices for this tile.
                 {
-                    CUDA_CHECK(cudaMemcpy(
+                    KF_CUDA_CHECK(cudaMemcpy(
                         d_mol_elem,
                         mol_of_atom.data() + ri,
                         ni * sizeof(int),
                         cudaMemcpyHostToDevice
                     ));
-                    CUDA_CHECK(cudaMemcpy(
+                    KF_CUDA_CHECK(cudaMemcpy(
                         d_mol_elem + tile_R,
                         mol_of_atom.data() + rj,
                         nj * sizeof(int),
@@ -3658,7 +3639,7 @@ void kernel_gaussian_symm_local_cu(
                         ri != rj ? 1 : 0
                     );
 
-                    CUDA_CHECK(cudaDeviceSynchronize());
+                    KF_CUDA_CHECK(cudaDeviceSynchronize());
                 }
             }
         }
@@ -3775,19 +3756,19 @@ void kernel_gaussian_symm_rfp_local_cu(
     const float neg2 = -2.0f, zero_f = 0.0f;
 
     /* Zero the RFP output */
-    CUDA_CHECK(cudaMemset(d_K_rfp, 0, (long long)nt * sizeof(float)));
+    KF_CUDA_CHECK(cudaMemset(d_K_rfp, 0, (long long)nt * sizeof(float)));
 
     /* Precompute all squared norms */
     float *d_norms;
-    CUDA_CHECK(cudaMalloc(&d_norms, N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_norms, N * sizeof(float)));
     compute_sqnorms_kernel<<<(N + 255) / 256, 256>>>(d_X, d_norms, rep_size, N);
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     /* Download Q and N to host for element screening */
     int *h_Q = (int *)malloc(N * sizeof(int));
     int *h_N = (int *)malloc(nm * sizeof(int));
-    CUDA_CHECK(cudaMemcpy(h_Q, d_Q, N * sizeof(int), cudaMemcpyDeviceToHost));
-    CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
+    KF_CUDA_CHECK(cudaMemcpy(h_Q, d_Q, N * sizeof(int), cudaMemcpyDeviceToHost));
+    KF_CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
 
     /* Collect distinct element labels */
     std::vector<int> labels;
@@ -3818,13 +3799,13 @@ void kernel_gaussian_symm_rfp_local_cu(
 
         /* Upload atom indices; gather X rows and norms on GPU */
         int *d_atom_indices;
-        CUDA_CHECK(cudaMalloc(&d_atom_indices, R * sizeof(int)));
-        CUDA_CHECK(
+        KF_CUDA_CHECK(cudaMalloc(&d_atom_indices, R * sizeof(int)));
+        KF_CUDA_CHECK(
             cudaMemcpy(d_atom_indices, atom_indices.data(), R * sizeof(int), cudaMemcpyHostToDevice)
         );
 
         float *d_X_elem;
-        CUDA_CHECK(cudaMalloc(&d_X_elem, (long long)R * rep_size * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_X_elem, (long long)R * rep_size * sizeof(float)));
         gather_rows_kernel<<<((long long)R * rep_size + 255) / 256, 256>>>(
             d_X,
             d_X_elem,
@@ -3834,7 +3815,7 @@ void kernel_gaussian_symm_rfp_local_cu(
         );
 
         float *d_norms_elem;
-        CUDA_CHECK(cudaMalloc(&d_norms_elem, R * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_norms_elem, R * sizeof(float)));
         gather_scalars_kernel<<<(R + 255) / 256, 256>>>(d_norms, d_norms_elem, d_atom_indices, R);
 
         cudaFree(d_atom_indices);
@@ -3846,10 +3827,10 @@ void kernel_gaussian_symm_rfp_local_cu(
             tile_R /= 2;
 
         float *d_C_elem;
-        CUDA_CHECK(cudaMalloc(&d_C_elem, (long long)tile_R * tile_R * sizeof(float)));
+        KF_CUDA_CHECK(cudaMalloc(&d_C_elem, (long long)tile_R * tile_R * sizeof(float)));
 
         int *d_mol_elem;
-        CUDA_CHECK(cudaMalloc(&d_mol_elem, 2 * tile_R * sizeof(int)));
+        KF_CUDA_CHECK(cudaMalloc(&d_mol_elem, 2 * tile_R * sizeof(int)));
 
         for (int ri = 0; ri < R; ri += tile_R) {
             int ni = std::min(tile_R, R - ri);
@@ -3858,7 +3839,7 @@ void kernel_gaussian_symm_rfp_local_cu(
                 if (rj + nj > ri + ni) nj = ri + ni - rj;
 
                 /* SGEMM: C_elem = -2 * X[ri-group]^T * X[rj-group] (col-major, ni×nj) */
-                CUBLAS_CHECK(cublasSgemm(
+                KF_CUBLAS_CHECK(cublasSgemm(
                     s_cublas,
                     CUBLAS_OP_T,
                     CUBLAS_OP_N,
@@ -3896,13 +3877,13 @@ void kernel_gaussian_symm_rfp_local_cu(
                  * Off-diagonal tiles: always scatter; the transposed tile (rj,ri)
                  *   is never computed (loop rj<=ri), so no double-counting. */
                 {
-                    CUDA_CHECK(cudaMemcpy(
+                    KF_CUDA_CHECK(cudaMemcpy(
                         d_mol_elem,
                         mol_of_atom.data() + ri,
                         ni * sizeof(int),
                         cudaMemcpyHostToDevice
                     ));
-                    CUDA_CHECK(cudaMemcpy(
+                    KF_CUDA_CHECK(cudaMemcpy(
                         d_mol_elem + tile_R,
                         mol_of_atom.data() + rj,
                         nj * sizeof(int),
@@ -3922,7 +3903,7 @@ void kernel_gaussian_symm_rfp_local_cu(
                         ri == rj ? 1 : 0
                     );
 
-                    CUDA_CHECK(cudaDeviceSynchronize());
+                    KF_CUDA_CHECK(cudaDeviceSynchronize());
                 }
             }
         }
@@ -3955,14 +3936,14 @@ void kernel_gaussian_rect_local_cu(
     const float neg2 = -2.0f, zero_f = 0.0f;
 
     float *d_C, *d_norms_q, *d_norms_t;
-    CUDA_CHECK(cudaMalloc(&d_C, (long long)N_q * N_t * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_norms_q, N_q * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_norms_t, N_t * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_C, (long long)N_q * N_t * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_norms_q, N_q * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_norms_t, N_t * sizeof(float)));
 
     compute_sqnorms_kernel<<<(N_q + 255) / 256, 256>>>(d_X_q, d_norms_q, rep_size, N_q);
     compute_sqnorms_kernel<<<(N_t + 255) / 256, 256>>>(d_X_t, d_norms_t, rep_size, N_t);
 
-    CUBLAS_CHECK(cublasSgemm(
+    KF_CUBLAS_CHECK(cublasSgemm(
         s_cublas,
         CUBLAS_OP_T,
         CUBLAS_OP_N,
@@ -3996,7 +3977,7 @@ void kernel_gaussian_rect_local_cu(
             max_atoms_t
         );
     }
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
     cudaFree(d_norms_q);
     cudaFree(d_norms_t);
 
@@ -4016,7 +3997,7 @@ void kernel_gaussian_rect_local_cu(
             N_q
         );
     }
-    CUDA_CHECK(cudaDeviceSynchronize());
+    KF_CUDA_CHECK(cudaDeviceSynchronize());
 
     cudaFree(d_C);
 }
@@ -4264,31 +4245,31 @@ void kernel_gaussian_full_symm_rfp_local_cu(
     const float neg2 = -2.0f, zero_f = 0.0f, one_f = 1.0f;
 
     int *h_N = (int *)malloc(nm * sizeof(int));
-    CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
+    KF_CUDA_CHECK(cudaMemcpy(h_N, d_N, nm * sizeof(int), cudaMemcpyDeviceToHost));
 
     int *d_offs;
-    CUDA_CHECK(cudaMalloc(&d_offs, nm * sizeof(int)));
+    KF_CUDA_CHECK(cudaMalloc(&d_offs, nm * sizeof(int)));
     build_offsets_from_host(h_N, d_offs, nm);
 
     /* Zero the RFP output */
-    CUDA_CHECK(cudaMemset(d_K_rfp, 0, (size_t)nt * sizeof(float)));
+    KF_CUDA_CHECK(cudaMemset(d_K_rfp, 0, (size_t)nt * sizeof(float)));
 
     cudaEvent_t ev_start, ev_s1, ev_s2_total, ev_s3_total, ev_s4_total;
-    CUDA_CHECK(cudaEventCreate(&ev_start));
-    CUDA_CHECK(cudaEventCreate(&ev_s1));
-    CUDA_CHECK(cudaEventCreate(&ev_s2_total));
-    CUDA_CHECK(cudaEventCreate(&ev_s3_total));
-    CUDA_CHECK(cudaEventCreate(&ev_s4_total));
-    CUDA_CHECK(cudaEventRecord(ev_start));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_start));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_s1));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_s2_total));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_s3_total));
+    KF_CUDA_CHECK(cudaEventCreate(&ev_s4_total));
+    KF_CUDA_CHECK(cudaEventRecord(ev_start));
 
     /* ===== Stage 1: build C_label (NxN) ===== */
     float *d_C, *d_norms;
-    CUDA_CHECK(cudaMalloc(&d_C, (long long)N * N * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_norms, (long long)N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_C, (long long)N * N * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_norms, (long long)N * sizeof(float)));
 
     compute_sqnorms_kernel<<<(N + 255) / 256, 256>>>(d_X, d_norms, rep_size, N);
 
-    CUBLAS_CHECK(cublasSgemm(
+    KF_CUBLAS_CHECK(cublasSgemm(
         s_cublas,
         CUBLAS_OP_T,
         CUBLAS_OP_N,
@@ -4308,7 +4289,7 @@ void kernel_gaussian_full_symm_rfp_local_cu(
         dim3 blk(16, 16), grd((N + 15) / 16, (N + 15) / 16);
         build_C_label_kernel<<<grd, blk>>>(d_C, d_norms, d_Q, d_N, inv_s2, N, max_atoms);
     }
-    CUDA_CHECK(cudaEventRecord(ev_s1));
+    KF_CUDA_CHECK(cudaEventRecord(ev_s1));
     cudaFree(d_norms);
 
     /* ===== Pair indices, persistent ===== */
@@ -4322,10 +4303,12 @@ void kernel_gaussian_full_symm_rfp_local_cu(
 
     int *d_pair_a = nullptr;
     int *d_pair_b = nullptr;
-    CUDA_CHECK(cudaMalloc(&d_pair_a, n_pairs * sizeof(int)));
-    CUDA_CHECK(cudaMalloc(&d_pair_b, n_pairs * sizeof(int)));
-    CUDA_CHECK(cudaMemcpy(d_pair_a, pair_a.data(), n_pairs * sizeof(int), cudaMemcpyHostToDevice));
-    CUDA_CHECK(cudaMemcpy(d_pair_b, pair_b.data(), n_pairs * sizeof(int), cudaMemcpyHostToDevice));
+    KF_CUDA_CHECK(cudaMalloc(&d_pair_a, n_pairs * sizeof(int)));
+    KF_CUDA_CHECK(cudaMalloc(&d_pair_b, n_pairs * sizeof(int)));
+    KF_CUDA_CHECK(cudaMemcpy(d_pair_a, pair_a.data(), n_pairs * sizeof(int), cudaMemcpyHostToDevice)
+    );
+    KF_CUDA_CHECK(cudaMemcpy(d_pair_b, pair_b.data(), n_pairs * sizeof(int), cudaMemcpyHostToDevice)
+    );
 
     bool uniform = true;
     int na0 = h_N[0];
@@ -4366,14 +4349,15 @@ void kernel_gaussian_full_symm_rfp_local_cu(
 
     /* Persistent chunk-sized buffers (allocated once, reused per chunk) */
     float *d_K_FF_chunk;
-    CUDA_CHECK(cudaMalloc(&d_K_FF_chunk, (long long)max_chunk_pairs * K_FF_per_pair * sizeof(float))
+    KF_CUDA_CHECK(
+        cudaMalloc(&d_K_FF_chunk, (long long)max_chunk_pairs * K_FF_per_pair * sizeof(float))
     );
 
     float *d_P_ab, *d_P_ba, *d_WA, *d_VB_buf;
-    CUDA_CHECK(cudaMalloc(&d_P_ab, (long long)max_chunk_pairs * P_ab_per_pair * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_P_ba, (long long)max_chunk_pairs * P_ba_per_pair * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_WA, (long long)max_chunk_pairs * WA_per_pair * sizeof(float)));
-    CUDA_CHECK(cudaMalloc(&d_VB_buf, (long long)max_chunk_pairs * VB_per_pair * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_P_ab, (long long)max_chunk_pairs * P_ab_per_pair * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_P_ba, (long long)max_chunk_pairs * P_ba_per_pair * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_WA, (long long)max_chunk_pairs * WA_per_pair * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_VB_buf, (long long)max_chunk_pairs * VB_per_pair * sizeof(float)));
 
     /* Stage 2 workspace (cublas batched gemm intermediate W).
      * Cap controlled by env var KF_LOCAL_RFP_W_GB (default 0.5 GiB).
@@ -4390,11 +4374,11 @@ void kernel_gaussian_full_symm_rfp_local_cu(
         (int)std::min((long long)max_chunk_pairs, max_W_mem / std::max(W_per_pair, 1LL));
     if (max_batch < 1) max_batch = 1;
     float *d_W;
-    CUDA_CHECK(cudaMalloc(&d_W, (long long)max_batch * W_per_pair * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_W, (long long)max_batch * W_per_pair * sizeof(float)));
 
     /* Stage 3 pointer arrays (sized for max chunk) */
     float *d_S;
-    CUDA_CHECK(cudaMalloc(&d_S, (long long)N * lda * sizeof(float)));
+    KF_CUDA_CHECK(cudaMalloc(&d_S, (long long)N * lda * sizeof(float)));
     precompute_self_dots_kernel<<<(N + 255) / 256, 256>>>(
         d_X,
         d_dX,
@@ -4411,24 +4395,24 @@ void kernel_gaussian_full_symm_rfp_local_cu(
     float **d_Cptr_ab;
     const float **d_Aptr_ba, **d_Bptr_ba;
     float **d_Cptr_ba;
-    CUDA_CHECK(cudaMalloc(&d_Aptr_ab, max_batch_pab * sizeof(float *)));
-    CUDA_CHECK(cudaMalloc(&d_Bptr_ab, max_batch_pab * sizeof(float *)));
-    CUDA_CHECK(cudaMalloc(&d_Cptr_ab, max_batch_pab * sizeof(float *)));
-    CUDA_CHECK(cudaMalloc(&d_Aptr_ba, max_batch_pab * sizeof(float *)));
-    CUDA_CHECK(cudaMalloc(&d_Bptr_ba, max_batch_pab * sizeof(float *)));
-    CUDA_CHECK(cudaMalloc(&d_Cptr_ba, max_batch_pab * sizeof(float *)));
+    KF_CUDA_CHECK(cudaMalloc(&d_Aptr_ab, max_batch_pab * sizeof(float *)));
+    KF_CUDA_CHECK(cudaMalloc(&d_Bptr_ab, max_batch_pab * sizeof(float *)));
+    KF_CUDA_CHECK(cudaMalloc(&d_Cptr_ab, max_batch_pab * sizeof(float *)));
+    KF_CUDA_CHECK(cudaMalloc(&d_Aptr_ba, max_batch_pab * sizeof(float *)));
+    KF_CUDA_CHECK(cudaMalloc(&d_Bptr_ba, max_batch_pab * sizeof(float *)));
+    KF_CUDA_CHECK(cudaMalloc(&d_Cptr_ba, max_batch_pab * sizeof(float *)));
 
     /* Stage 2 batched-pointer arrays (sized for max batch) */
     const float **d_Aptr1, **d_Bptr1;
     float **d_Cptr1;
     const float **d_Aptr2, **d_Bptr2;
     float **d_Cptr2;
-    CUDA_CHECK(cudaMalloc(&d_Aptr1, max_batch * sizeof(float *)));
-    CUDA_CHECK(cudaMalloc(&d_Bptr1, max_batch * sizeof(float *)));
-    CUDA_CHECK(cudaMalloc(&d_Cptr1, max_batch * sizeof(float *)));
-    CUDA_CHECK(cudaMalloc(&d_Aptr2, max_batch * sizeof(float *)));
-    CUDA_CHECK(cudaMalloc(&d_Bptr2, max_batch * sizeof(float *)));
-    CUDA_CHECK(cudaMalloc(&d_Cptr2, max_batch * sizeof(float *)));
+    KF_CUDA_CHECK(cudaMalloc(&d_Aptr1, max_batch * sizeof(float *)));
+    KF_CUDA_CHECK(cudaMalloc(&d_Bptr1, max_batch * sizeof(float *)));
+    KF_CUDA_CHECK(cudaMalloc(&d_Cptr1, max_batch * sizeof(float *)));
+    KF_CUDA_CHECK(cudaMalloc(&d_Aptr2, max_batch * sizeof(float *)));
+    KF_CUDA_CHECK(cudaMalloc(&d_Bptr2, max_batch * sizeof(float *)));
+    KF_CUDA_CHECK(cudaMalloc(&d_Cptr2, max_batch * sizeof(float *)));
 
     int scalar_acc_sz = 1 + 2 * (3 * max_atoms);
     size_t smem_precomp = (size_t)scalar_acc_sz * sizeof(float);
@@ -4479,7 +4463,7 @@ void kernel_gaussian_full_symm_rfp_local_cu(
         int chunk_sz = (int)std::min((long long)max_chunk_pairs, n_pairs - chunk_start);
 
         /* Zero this chunk's K_FF */
-        CUDA_CHECK(
+        KF_CUDA_CHECK(
             cudaMemsetAsync(d_K_FF_chunk, 0, (long long)chunk_sz * K_FF_per_pair * sizeof(float))
         );
 
@@ -4516,44 +4500,44 @@ void kernel_gaussian_full_symm_rfp_local_cu(
                     h_C2[cidx] = d_K_FF_chunk + local_idx * K_FF_per_pair;
                 }
 
-                CUDA_CHECK(cudaMemcpy(
+                KF_CUDA_CHECK(cudaMemcpy(
                     d_Aptr1,
                     h_A1.data(),
                     inner_sz * sizeof(float *),
                     cudaMemcpyHostToDevice
                 ));
-                CUDA_CHECK(cudaMemcpy(
+                KF_CUDA_CHECK(cudaMemcpy(
                     d_Bptr1,
                     h_B1.data(),
                     inner_sz * sizeof(float *),
                     cudaMemcpyHostToDevice
                 ));
-                CUDA_CHECK(cudaMemcpy(
+                KF_CUDA_CHECK(cudaMemcpy(
                     d_Cptr1,
                     h_C1.data(),
                     inner_sz * sizeof(float *),
                     cudaMemcpyHostToDevice
                 ));
-                CUDA_CHECK(cudaMemcpy(
+                KF_CUDA_CHECK(cudaMemcpy(
                     d_Aptr2,
                     h_A2.data(),
                     inner_sz * sizeof(float *),
                     cudaMemcpyHostToDevice
                 ));
-                CUDA_CHECK(cudaMemcpy(
+                KF_CUDA_CHECK(cudaMemcpy(
                     d_Bptr2,
                     h_B2.data(),
                     inner_sz * sizeof(float *),
                     cudaMemcpyHostToDevice
                 ));
-                CUDA_CHECK(cudaMemcpy(
+                KF_CUDA_CHECK(cudaMemcpy(
                     d_Cptr2,
                     h_C2.data(),
                     inner_sz * sizeof(float *),
                     cudaMemcpyHostToDevice
                 ));
 
-                CUBLAS_CHECK(cublasSgemmBatched(
+                KF_CUBLAS_CHECK(cublasSgemmBatched(
                     s_cublas,
                     CUBLAS_OP_N,
                     CUBLAS_OP_T,
@@ -4571,7 +4555,7 @@ void kernel_gaussian_full_symm_rfp_local_cu(
                     inner_sz
                 ));
 
-                CUBLAS_CHECK(cublasSgemmBatched(
+                KF_CUBLAS_CHECK(cublasSgemmBatched(
                     s_cublas,
                     CUBLAS_OP_N,
                     CUBLAS_OP_T,
@@ -4634,44 +4618,44 @@ void kernel_gaussian_full_symm_rfp_local_cu(
                         h_C2[idx] = d_K_FF_chunk + local_idx * K_FF_per_pair;
                     }
 
-                    CUDA_CHECK(cudaMemcpy(
+                    KF_CUDA_CHECK(cudaMemcpy(
                         d_Aptr1,
                         h_A1.data(),
                         inner_sz * sizeof(float *),
                         cudaMemcpyHostToDevice
                     ));
-                    CUDA_CHECK(cudaMemcpy(
+                    KF_CUDA_CHECK(cudaMemcpy(
                         d_Bptr1,
                         h_B1.data(),
                         inner_sz * sizeof(float *),
                         cudaMemcpyHostToDevice
                     ));
-                    CUDA_CHECK(cudaMemcpy(
+                    KF_CUDA_CHECK(cudaMemcpy(
                         d_Cptr1,
                         h_C1.data(),
                         inner_sz * sizeof(float *),
                         cudaMemcpyHostToDevice
                     ));
-                    CUDA_CHECK(cudaMemcpy(
+                    KF_CUDA_CHECK(cudaMemcpy(
                         d_Aptr2,
                         h_A2.data(),
                         inner_sz * sizeof(float *),
                         cudaMemcpyHostToDevice
                     ));
-                    CUDA_CHECK(cudaMemcpy(
+                    KF_CUDA_CHECK(cudaMemcpy(
                         d_Bptr2,
                         h_B2.data(),
                         inner_sz * sizeof(float *),
                         cudaMemcpyHostToDevice
                     ));
-                    CUDA_CHECK(cudaMemcpy(
+                    KF_CUDA_CHECK(cudaMemcpy(
                         d_Cptr2,
                         h_C2.data(),
                         inner_sz * sizeof(float *),
                         cudaMemcpyHostToDevice
                     ));
 
-                    CUBLAS_CHECK(cublasSgemmBatched(
+                    KF_CUBLAS_CHECK(cublasSgemmBatched(
                         s_cublas,
                         CUBLAS_OP_N,
                         CUBLAS_OP_T,
@@ -4689,7 +4673,7 @@ void kernel_gaussian_full_symm_rfp_local_cu(
                         inner_sz
                     ));
 
-                    CUBLAS_CHECK(cublasSgemmBatched(
+                    KF_CUBLAS_CHECK(cublasSgemmBatched(
                         s_cublas,
                         CUBLAS_OP_N,
                         CUBLAS_OP_T,
@@ -4736,7 +4720,7 @@ void kernel_gaussian_full_symm_rfp_local_cu(
             chunk_sz
         );
 
-        CUBLAS_CHECK(cublasSgemmBatched(
+        KF_CUBLAS_CHECK(cublasSgemmBatched(
             s_cublas,
             CUBLAS_OP_N,
             CUBLAS_OP_N,
@@ -4754,7 +4738,7 @@ void kernel_gaussian_full_symm_rfp_local_cu(
             batch_pab
         ));
 
-        CUBLAS_CHECK(cublasSgemmBatched(
+        KF_CUBLAS_CHECK(cublasSgemmBatched(
             s_cublas,
             CUBLAS_OP_N,
             CUBLAS_OP_N,
@@ -4797,7 +4781,7 @@ void kernel_gaussian_full_symm_rfp_local_cu(
 
         /* Rank-1 SGEMM: K_FF_chunk += WA^T * VB.  Note: writes into the chunk
            buffer starting at offset 0 (not chunk_start * ...). */
-        CUBLAS_CHECK(cublasSgemmStridedBatched(
+        KF_CUBLAS_CHECK(cublasSgemmStridedBatched(
             s_cublas,
             CUBLAS_OP_T,
             CUBLAS_OP_N,
@@ -4846,7 +4830,7 @@ void kernel_gaussian_full_symm_rfp_local_cu(
     }
 
     cudaEventRecord(ev_s4_total);
-    CUDA_CHECK(cudaEventSynchronize(ev_s4_total));
+    KF_CUDA_CHECK(cudaEventSynchronize(ev_s4_total));
 
     {
         float t1;

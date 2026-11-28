@@ -16,6 +16,8 @@
 
 #include <cuda_runtime.h>
 
+#include "cuda/common/cuda_check.cuh"
+
 namespace kf::cuda {
 namespace invdist {
 
@@ -164,7 +166,7 @@ torch::Tensor inverse_distance_upper_cuda(const torch::Tensor &coords, int n_ato
         eps * eps,
         X.data_ptr<float>()
     );
-    TORCH_CHECK(cudaGetLastError() == cudaSuccess, "invdist_kernel launch failed");
+    KF_CUDA_LAUNCH_CHECK();
 
     return X;
 }
@@ -198,7 +200,7 @@ std::tuple<torch::Tensor, torch::Tensor> inverse_distance_upper_and_jacobian_cud
         X.data_ptr<float>(),
         dX.data_ptr<float>()
     );
-    TORCH_CHECK(cudaGetLastError() == cudaSuccess, "invdist_jacobian_kernel launch failed");
+    KF_CUDA_LAUNCH_CHECK();
 
     return {X, dX};
 }

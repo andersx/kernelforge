@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "cuda/common/cuda_check.cuh"
 #include "cuda/kernels/fchl18_common.cuh"
 
 namespace kf::cuda {
@@ -153,7 +154,7 @@ void launch_scatter(
         dst_row0,
         dst_col0
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
 }
 
 struct FullParams {
@@ -187,7 +188,7 @@ void kernel_gaussian_full_cu_impl(
     const int full_rows = nm1 + d_a_rows;
     const int full_cols = nm2 + d_b_cols;
     const size_t full_n = static_cast<size_t>(full_rows) * static_cast<size_t>(full_cols);
-    CUDA_CHECK(cudaMemset(d_K_out, 0, full_n * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(d_K_out, 0, full_n * sizeof(T)));
 
     FullScratch<T> &sc = full_scratch<T>();
     ensure_capacity(&sc.EE, &sc.EE_cap, static_cast<size_t>(nm1) * nm2);
@@ -344,7 +345,7 @@ void kernel_gaussian_full_symm_cu_impl(
     }
 
     const int BIG = nm + D;
-    CUDA_CHECK(cudaMemset(d_K_out, 0, static_cast<size_t>(BIG) * BIG * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(d_K_out, 0, static_cast<size_t>(BIG) * BIG * sizeof(T)));
 
     FullScratch<T> &sc = full_scratch<T>();
     ensure_capacity(&sc.EE, &sc.EE_cap, static_cast<size_t>(nm) * nm);
@@ -445,7 +446,7 @@ void kernel_gaussian_full_symm_cu_impl(
         const long long n = static_cast<long long>(D) * nm;
         const int grid = static_cast<int>((n + kFullScatterBlock - 1) / kFullScatterBlock);
         full_scatter_jac_and_mirror_kernel<<<grid, kFullScatterBlock>>>(sc.FE, d_K_out, D, nm, BIG);
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
     }
 
     launch_scatter(sc.FF, d_K_out, D, D, BIG, nm, nm);
@@ -462,7 +463,7 @@ void kernel_gaussian_full_symm_rfp_cu_impl(
 
     const int BIG = nm + D;
     const size_t rfp_len = static_cast<size_t>(BIG) * (BIG + 1) / 2;
-    CUDA_CHECK(cudaMemset(d_rfp_out, 0, rfp_len * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(d_rfp_out, 0, rfp_len * sizeof(T)));
 
     FullScratch<T> &sc = full_scratch<T>();
     ensure_capacity(&sc.EE, &sc.EE_cap, static_cast<size_t>(nm) * nm);
@@ -561,19 +562,19 @@ void kernel_gaussian_full_symm_rfp_cu_impl(
         const long long n = static_cast<long long>(nm) * (nm + 1) / 2;
         const int grid = static_cast<int>((n + kFullScatterBlock - 1) / kFullScatterBlock);
         full_pack_scalar_rfp_kernel<<<grid, kFullScatterBlock>>>(sc.EE, d_rfp_out, nm, BIG);
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
     }
     {
         const long long n = static_cast<long long>(D) * nm;
         const int grid = static_cast<int>((n + kFullScatterBlock - 1) / kFullScatterBlock);
         full_pack_jac_rfp_kernel<<<grid, kFullScatterBlock>>>(sc.FE, d_rfp_out, D, nm, BIG);
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
     }
     {
         const long long n = static_cast<long long>(D) * (D + 1) / 2;
         const int grid = static_cast<int>((n + kFullScatterBlock - 1) / kFullScatterBlock);
         full_pack_hess_rfp_kernel<<<grid, kFullScatterBlock>>>(sc.FF, d_rfp_out, D, nm, BIG);
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
     }
 }
 

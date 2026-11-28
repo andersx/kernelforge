@@ -30,6 +30,7 @@
 #include <stdexcept>
 #include <vector>
 
+#include "cuda/common/cuda_check.cuh"
 #include "cuda/kernels/fchl18_common.cuh"
 
 namespace kf::cuda {
@@ -2114,10 +2115,10 @@ void kernel_gaussian_jacobian_cu_impl(
 
     JacWorkspace<T> &ws = jac_workspace<T>();
     if (ws.z_present == nullptr) {
-        CUDA_CHECK(cudaMalloc(&ws.z_present, 256 * sizeof(int)));
+        KF_CUDA_CHECK(cudaMalloc(&ws.z_present, 256 * sizeof(int)));
     }
     if (ws.z_to_idx == nullptr) {
-        CUDA_CHECK(cudaMalloc(&ws.z_to_idx, 256 * sizeof(int)));
+        KF_CUDA_CHECK(cudaMalloc(&ws.z_to_idx, 256 * sizeof(int)));
     }
 
     const bool cache_A = (nm1 > nm2);
@@ -2161,14 +2162,14 @@ void kernel_gaussian_jacobian_cu_impl(
     if (hit_A || hit_B) {
         pmax = hit_A ? ws.tr_A_pmax : ws.tr_B_pmax;
         // The shared device map may have been overwritten by an intervening call.
-        CUDA_CHECK(cudaMemcpy(
+        KF_CUDA_CHECK(cudaMemcpy(
             ws.z_to_idx,
             hit_A ? ws.tr_A_map : ws.tr_B_map,
             256 * sizeof(int),
             cudaMemcpyHostToDevice
         ));
     } else {
-        CUDA_CHECK(cudaMemset(ws.z_present, 0, 256 * sizeof(int)));
+        KF_CUDA_CHECK(cudaMemset(ws.z_present, 0, 256 * sizeof(int)));
         jac_mark_elements_kernel<<<grid1, kPrecomputeBlockSize>>>(
             d_x1,
             d_n1,
@@ -2177,7 +2178,7 @@ void kernel_gaussian_jacobian_cu_impl(
             max_size1,
             ws.z_present
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
         jac_mark_elements_kernel<<<grid2, kPrecomputeBlockSize>>>(
             d_x2,
             d_n2,
@@ -2186,15 +2187,16 @@ void kernel_gaussian_jacobian_cu_impl(
             max_size2,
             ws.z_present
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
 
         int h_z_present[256];
-        CUDA_CHECK(cudaMemcpy(h_z_present, ws.z_present, 256 * sizeof(int), cudaMemcpyDeviceToHost)
+        KF_CUDA_CHECK(
+            cudaMemcpy(h_z_present, ws.z_present, 256 * sizeof(int), cudaMemcpyDeviceToHost)
         );
         int h_z_to_idx[256];
         pmax = build_element_map_from_flags(h_z_present, h_z_to_idx);
         if (pmax > 0 && pmax <= kMaxElements) {
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(ws.z_to_idx, h_z_to_idx, 256 * sizeof(int), cudaMemcpyHostToDevice)
             );
         }
@@ -2204,7 +2206,7 @@ void kernel_gaussian_jacobian_cu_impl(
                          : (matvec_mode == 2) ? static_cast<size_t>(nm2)
                                               : static_cast<size_t>(d_a_rows) * nm2;
     if (matvec_mode == 0) {
-        CUDA_CHECK(cudaMemset(d_jac_out, 0, out_n * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(d_jac_out, 0, out_n * sizeof(T)));
     }
     if (pmax == 0) {
         return;
@@ -2235,7 +2237,7 @@ void kernel_gaussian_jacobian_cu_impl(
         // The element map is only re-uploaded on a cold path; rebuild the host copy
         // from the device map so the compact PD matrix always matches z_to_idx.
         int h_map[256];
-        CUDA_CHECK(cudaMemcpy(h_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost));
+        KF_CUDA_CHECK(cudaMemcpy(h_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost));
         d_pdc = alchemy_upload_pdc<T>(h_map, pmax);
     }
 
@@ -2248,7 +2250,7 @@ void kernel_gaussian_jacobian_cu_impl(
         h_s_prefactor[m] = static_cast<T>(g1 * std::exp(-(tw * mf) * (tw * mf) / 2.0));
     }
     ensure_capacity(&ws.s_prefactor, &ws.s_prefactor_cap, static_cast<size_t>(kMaxFourierOrder));
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         ws.s_prefactor,
         h_s_prefactor,
         static_cast<size_t>(kMaxFourierOrder) * sizeof(T),
@@ -2320,7 +2322,7 @@ void kernel_gaussian_jacobian_cu_impl(
         nbr1 = ws.tr_nbr1;
         row_off = ws.tr_row_offset;
         if (!hit_A) {
-            CUDA_CHECK(cudaMemcpy(
+            KF_CUDA_CHECK(cudaMemcpy(
                 row_off,
                 ws.row_offset,
                 (static_cast<size_t>(nm1) + 1) * sizeof(int),
@@ -2419,13 +2421,13 @@ void kernel_gaussian_jacobian_cu_impl(
     }
 
     if (!hit_A) {
-        CUDA_CHECK(cudaMemset(dksi1, 0, dksi1_need * sizeof(T)));
-        CUDA_CHECK(cudaMemset(dri1, 0, dksi1_need * sizeof(T)));
-        CUDA_CHECK(cudaMemset(cosp1, 0, cosp1_need * sizeof(T)));
-        CUDA_CHECK(cudaMemset(sinp1, 0, cosp1_need * sizeof(T)));
-        CUDA_CHECK(cudaMemset(dcosp1, 0, dcosp1_need * sizeof(T)));
-        CUDA_CHECK(cudaMemset(dsinp1, 0, dcosp1_need * sizeof(T)));
-        CUDA_CHECK(cudaMemset(dss1, 0, dss1_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(dksi1, 0, dksi1_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(dri1, 0, dksi1_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(cosp1, 0, cosp1_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(sinp1, 0, cosp1_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(dcosp1, 0, dcosp1_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(dsinp1, 0, dcosp1_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(dss1, 0, dss1_need * sizeof(T)));
         jac_precompute_a_kernel<<<grid1, kPrecomputeBlockSize>>>(
             d_x1,
             d_n1,
@@ -2445,7 +2447,7 @@ void kernel_gaussian_jacobian_cu_impl(
             params,
             ws.z_to_idx
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
         // Alchemy: element-mix A's Fourier into scratch for the self scalar (side 2).
         const T *cosp1_e = cosp1;
         const T *sinp1_e = sinp1;
@@ -2508,7 +2510,7 @@ void kernel_gaussian_jacobian_cu_impl(
             params,
             ws.s_prefactor
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
         if (cache_A) {
             ws.tr_A_x = d_x1;
             ws.tr_A_n = d_n1;
@@ -2517,7 +2519,7 @@ void kernel_gaussian_jacobian_cu_impl(
             ws.tr_A_nm = nm1;
             ws.tr_A_max = max_size1;
             ws.tr_A_pmax = pmax;
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(ws.tr_A_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost)
             );
             ws.tr_A_fourier_order = fourier_order;
@@ -2545,8 +2547,8 @@ void kernel_gaussian_jacobian_cu_impl(
                 sinp2 = ws.sin_eff;
             }
         } else {
-            CUDA_CHECK(cudaMemset(cosp2, 0, cosp2_need * sizeof(T)));
-            CUDA_CHECK(cudaMemset(sinp2, 0, cosp2_need * sizeof(T)));
+            KF_CUDA_CHECK(cudaMemset(cosp2, 0, cosp2_need * sizeof(T)));
+            KF_CUDA_CHECK(cudaMemset(sinp2, 0, cosp2_need * sizeof(T)));
             jac_precompute_b_kernel<<<grid2, kPrecomputeBlockSize>>>(
                 d_x2,
                 d_n2,
@@ -2559,7 +2561,7 @@ void kernel_gaussian_jacobian_cu_impl(
                 params,
                 ws.z_to_idx
             );
-            CUDA_CHECK(cudaGetLastError());
+            KF_CUDA_LAUNCH_CHECK();
             const T *cosp2_e = cosp2;
             const T *sinp2_e = sinp2;
             if (use_alchemy) {
@@ -2616,14 +2618,14 @@ void kernel_gaussian_jacobian_cu_impl(
                 params,
                 ws.s_prefactor
             );
-            CUDA_CHECK(cudaGetLastError());
+            KF_CUDA_LAUNCH_CHECK();
             if (use_alchemy) {
                 // Keep the element-mixed Fourier in the (cached) B buffers: the pack and
                 // the amu-strided fallback read side-2 data from here.
-                CUDA_CHECK(
+                KF_CUDA_CHECK(
                     cudaMemcpy(cosp2, ws.cos_eff, cosp2_need * sizeof(T), cudaMemcpyDeviceToDevice)
                 );
-                CUDA_CHECK(
+                KF_CUDA_CHECK(
                     cudaMemcpy(sinp2, ws.sin_eff, cosp2_need * sizeof(T), cudaMemcpyDeviceToDevice)
                 );
             }
@@ -2645,7 +2647,7 @@ void kernel_gaussian_jacobian_cu_impl(
             pmax,
             fourier_order
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
         // Do not cache B when aliased to A — tr_ksi2 was never written.
         if (cache_B && !same_ab) {
             ws.tr_B_x = d_x2;
@@ -2655,7 +2657,7 @@ void kernel_gaussian_jacobian_cu_impl(
             ws.tr_B_nm = nm2;
             ws.tr_B_max = max_size2;
             ws.tr_B_pmax = pmax;
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(ws.tr_B_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost)
             );
             ws.tr_B_fourier_order = fourier_order;
@@ -2707,7 +2709,7 @@ void kernel_gaussian_jacobian_cu_impl(
         ws.s_prefactor,
         d_E_k
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
 }
 
 // One-shot EF full_matvec: shared element map + single query-side A precompute,
@@ -2728,10 +2730,10 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
 
     JacWorkspace<T> &ws = jac_workspace<T>();
     if (ws.z_present == nullptr) {
-        CUDA_CHECK(cudaMalloc(&ws.z_present, 256 * sizeof(int)));
+        KF_CUDA_CHECK(cudaMalloc(&ws.z_present, 256 * sizeof(int)));
     }
     if (ws.z_to_idx == nullptr) {
-        CUDA_CHECK(cudaMalloc(&ws.z_to_idx, 256 * sizeof(int)));
+        KF_CUDA_CHECK(cudaMalloc(&ws.z_to_idx, 256 * sizeof(int)));
     }
 
     const size_t n_atoms_q = static_cast<size_t>(nm_q) * max_size_q;
@@ -2741,7 +2743,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
     const int grid_tr =
         static_cast<int>((n_atoms_tr + kPrecomputeBlockSize - 1) / kPrecomputeBlockSize);
 
-    CUDA_CHECK(cudaMemset(ws.z_present, 0, 256 * sizeof(int)));
+    KF_CUDA_CHECK(cudaMemset(ws.z_present, 0, 256 * sizeof(int)));
     jac_mark_elements_kernel<<<grid_q, kPrecomputeBlockSize>>>(
         d_x_q,
         d_n_q,
@@ -2750,7 +2752,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
         max_size_q,
         ws.z_present
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
     jac_mark_elements_kernel<<<grid_tr, kPrecomputeBlockSize>>>(
         d_x_tr,
         d_n_tr,
@@ -2759,10 +2761,10 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
         max_size_tr,
         ws.z_present
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
 
     int h_z_present[256];
-    CUDA_CHECK(cudaMemcpy(h_z_present, ws.z_present, 256 * sizeof(int), cudaMemcpyDeviceToHost));
+    KF_CUDA_CHECK(cudaMemcpy(h_z_present, ws.z_present, 256 * sizeof(int), cudaMemcpyDeviceToHost));
     int h_z_to_idx[256];
     const int pmax = build_element_map_from_flags(h_z_present, h_z_to_idx);
     if (pmax == 0) {
@@ -2771,7 +2773,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
     if (pmax > kMaxElements) {
         throw std::invalid_argument("too many distinct elements for cuda_fchl18_kernel");
     }
-    CUDA_CHECK(cudaMemcpy(ws.z_to_idx, h_z_to_idx, 256 * sizeof(int), cudaMemcpyHostToDevice));
+    KF_CUDA_CHECK(cudaMemcpy(ws.z_to_idx, h_z_to_idx, 256 * sizeof(int), cudaMemcpyHostToDevice));
 
     JacParams<T> params{};
     params.two_body_width = two_body_width;
@@ -2807,7 +2809,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
         h_s_prefactor[m] = static_cast<T>(g1 * std::exp(-(tw * mf) * (tw * mf) / 2.0));
     }
     ensure_capacity(&ws.s_prefactor, &ws.s_prefactor_cap, static_cast<size_t>(kMaxFourierOrder));
-    CUDA_CHECK(cudaMemcpy(
+    KF_CUDA_CHECK(cudaMemcpy(
         ws.s_prefactor,
         h_s_prefactor,
         static_cast<size_t>(kMaxFourierOrder) * sizeof(T),
@@ -2963,13 +2965,13 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
     };
 
     // Query side A (shared by J + H).
-    CUDA_CHECK(cudaMemset(ws.dksi1, 0, dksi_q_need * sizeof(T)));
-    CUDA_CHECK(cudaMemset(ws.dri1, 0, dksi_q_need * sizeof(T)));
-    CUDA_CHECK(cudaMemset(ws.cosp1, 0, cosp_q_need * sizeof(T)));
-    CUDA_CHECK(cudaMemset(ws.sinp1, 0, cosp_q_need * sizeof(T)));
-    CUDA_CHECK(cudaMemset(ws.dcosp1, 0, dcosp_q_need * sizeof(T)));
-    CUDA_CHECK(cudaMemset(ws.dsinp1, 0, dcosp_q_need * sizeof(T)));
-    CUDA_CHECK(cudaMemset(ws.dss1, 0, dss_q_need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(ws.dksi1, 0, dksi_q_need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(ws.dri1, 0, dksi_q_need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(ws.cosp1, 0, cosp_q_need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(ws.sinp1, 0, cosp_q_need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(ws.dcosp1, 0, dcosp_q_need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(ws.dsinp1, 0, dcosp_q_need * sizeof(T)));
+    KF_CUDA_CHECK(cudaMemset(ws.dss1, 0, dss_q_need * sizeof(T)));
     jac_precompute_a_kernel<<<grid_q, kPrecomputeBlockSize>>>(
         d_x_q,
         d_n_q,
@@ -2989,7 +2991,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
         params,
         ws.z_to_idx
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
     const T *cosp1_e = ws.cosp1;
     const T *sinp1_e = ws.sinp1;
     if (use_alchemy) {
@@ -3017,12 +3019,12 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
         params,
         ws.s_prefactor
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
 
     // Query side B light (Jt only): same molecule, no gradients.
     if (compute_energy) {
-        CUDA_CHECK(cudaMemset(ws.cosp2, 0, n_atoms_q * fstride_q * sizeof(T)));
-        CUDA_CHECK(cudaMemset(ws.sinp2, 0, n_atoms_q * fstride_q * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(ws.cosp2, 0, n_atoms_q * fstride_q * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(ws.sinp2, 0, n_atoms_q * fstride_q * sizeof(T)));
         jac_precompute_b_kernel<<<grid_q, kPrecomputeBlockSize>>>(
             d_x_q,
             d_n_q,
@@ -3035,7 +3037,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
             params,
             ws.z_to_idx
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
         const T *cosp2q_e = ws.cosp2;
         const T *sinp2q_e = ws.sinp2;
         if (use_alchemy) {
@@ -3058,13 +3060,13 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
             params,
             ws.s_prefactor
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
         if (use_alchemy) {
             // Pack (and the Jt hot kernel) read the element-mixed side-2 Fourier.
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(ws.cosp2, ws.cos_eff, cosp_q_need * sizeof(T), cudaMemcpyDeviceToDevice)
             );
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(ws.sinp2, ws.sin_eff, cosp_q_need * sizeof(T), cudaMemcpyDeviceToDevice)
             );
         }
@@ -3085,7 +3087,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
             pmax,
             fourier_order
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
     }
 
     T *tr_ksi1 = ws.ksi1;
@@ -3135,13 +3137,13 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
     }
 
     if (!hit_tr_A) {
-        CUDA_CHECK(cudaMemset(tr_dksi1, 0, dksi_tr_need * sizeof(T)));
-        CUDA_CHECK(cudaMemset(tr_dri1, 0, dksi_tr_need * sizeof(T)));
-        CUDA_CHECK(cudaMemset(tr_cosp1, 0, cosp_tr_need * sizeof(T)));
-        CUDA_CHECK(cudaMemset(tr_sinp1, 0, cosp_tr_need * sizeof(T)));
-        CUDA_CHECK(cudaMemset(tr_dcosp1, 0, dcosp_tr_need * sizeof(T)));
-        CUDA_CHECK(cudaMemset(tr_dsinp1, 0, dcosp_tr_need * sizeof(T)));
-        CUDA_CHECK(cudaMemset(tr_dss1, 0, dss_tr_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(tr_dksi1, 0, dksi_tr_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(tr_dri1, 0, dksi_tr_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(tr_cosp1, 0, cosp_tr_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(tr_sinp1, 0, cosp_tr_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(tr_dcosp1, 0, dcosp_tr_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(tr_dsinp1, 0, dcosp_tr_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(tr_dss1, 0, dss_tr_need * sizeof(T)));
         jac_precompute_a_kernel<<<grid_tr, kPrecomputeBlockSize>>>(
             d_x_tr,
             d_n_tr,
@@ -3161,7 +3163,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
             params,
             ws.z_to_idx
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
         const T *tr_cosp1_e = tr_cosp1;
         const T *tr_sinp1_e = tr_sinp1;
         if (use_alchemy) {
@@ -3189,7 +3191,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
             params,
             ws.s_prefactor
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
         if (cache_tr_A) {
             fill_coord_offsets_device(
                 d_n_tr,
@@ -3207,7 +3209,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
             ws.tr_A_nm = nm_tr;
             ws.tr_A_max = max_size_tr;
             ws.tr_A_pmax = pmax;
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(ws.tr_A_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost)
             );
             ws.tr_A_fourier_order = fourier_order;
@@ -3220,8 +3222,8 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
     }
 
     if (!hit_tr_B) {
-        CUDA_CHECK(cudaMemset(tr_cosp2, 0, cosp_tr_need * sizeof(T)));
-        CUDA_CHECK(cudaMemset(tr_sinp2, 0, cosp_tr_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(tr_cosp2, 0, cosp_tr_need * sizeof(T)));
+        KF_CUDA_CHECK(cudaMemset(tr_sinp2, 0, cosp_tr_need * sizeof(T)));
         jac_precompute_b_kernel<<<grid_tr, kPrecomputeBlockSize>>>(
             d_x_tr,
             d_n_tr,
@@ -3234,7 +3236,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
             params,
             ws.z_to_idx
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
         const T *tr_cosp2_e = tr_cosp2;
         const T *tr_sinp2_e = tr_sinp2;
         if (use_alchemy) {
@@ -3257,13 +3259,13 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
             params,
             ws.s_prefactor
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
         if (use_alchemy) {
             // Cached B buffers (and the pack below) hold the element-mixed Fourier.
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(tr_cosp2, ws.cos_eff, cosp_tr_need * sizeof(T), cudaMemcpyDeviceToDevice)
             );
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(tr_sinp2, ws.sin_eff, cosp_tr_need * sizeof(T), cudaMemcpyDeviceToDevice)
             );
         }
@@ -3284,7 +3286,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
             pmax,
             fourier_order
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
         if (cache_tr_B) {
             ws.tr_B_x = d_x_tr;
             ws.tr_B_n = d_n_tr;
@@ -3293,7 +3295,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
             ws.tr_B_nm = nm_tr;
             ws.tr_B_max = max_size_tr;
             ws.tr_B_pmax = pmax;
-            CUDA_CHECK(
+            KF_CUDA_CHECK(
                 cudaMemcpy(ws.tr_B_map, ws.z_to_idx, 256 * sizeof(int), cudaMemcpyDeviceToHost)
             );
             ws.tr_B_fourier_order = fourier_order;
@@ -3346,7 +3348,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
             ws.s_prefactor,
             static_cast<T *>(nullptr)
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
     }
 
     const int n_hot_j = nm_q * nm_tr * max_size_q;
@@ -3389,7 +3391,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
         ws.s_prefactor,
         compute_energy ? d_E : nullptr
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
 
     kernel_gaussian_hessian_matvec_fused_cu(
         d_x_q,

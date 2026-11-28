@@ -38,26 +38,12 @@
 #include <unordered_map>
 #include <vector>
 
+#include "cuda/common/cuda_check.cuh"
 #include <torch/extension.h>
 
 // ---------------------------------------------------------------------------
 // Error-checking macros
 // ---------------------------------------------------------------------------
-
-#define CUDA_CHECK(call)                      \
-    do {                                      \
-        cudaError_t _e = (call);              \
-        if (_e != cudaSuccess) {              \
-            fprintf(                          \
-                stderr,                       \
-                "CUDA error at %s:%d — %s\n", \
-                __FILE__,                     \
-                __LINE__,                     \
-                cudaGetErrorString(_e)        \
-            );                                \
-            abort();                          \
-        }                                     \
-    } while (0)
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -99,7 +85,7 @@ static int shared_mem_per_block_cached(int device) {
         if (it != cache.end()) return it->second;
     }
     int value = 0;
-    CUDA_CHECK(cudaDeviceGetAttribute(&value, cudaDevAttrMaxSharedMemoryPerBlock, device));
+    KF_CUDA_CHECK(cudaDeviceGetAttribute(&value, cudaDevAttrMaxSharedMemoryPerBlock, device));
     {
         std::lock_guard<std::mutex> lock(mtx);
         cache[device] = value;
@@ -1293,7 +1279,7 @@ torch::Tensor generate_fchl_acsf_cuda(
         three_body_weight_norm
     );
 
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
 
     return out;
 }
@@ -1400,7 +1386,7 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_cuda(
         three_body_decay,
         three_body_weight_norm
     );
-    CUDA_CHECK(cudaGetLastError());
+    KF_CUDA_LAUNCH_CHECK();
 
     return std::make_tuple(rep, grad);
 }
@@ -1480,7 +1466,7 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_md_sin
             rcut,
             two_body_decay
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
 
         dim3 grid_three((unsigned int)natoms, (unsigned int)natoms, (unsigned int)natoms);
         fchl19_md_single_three_body_grad_kernel<<<grid_three, MD_THREE_BODY_BLOCK, smem_bytes>>>(
@@ -1502,7 +1488,7 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_md_sin
             three_body_decay,
             three_body_weight_norm
         );
-        CUDA_CHECK(cudaGetLastError());
+        KF_CUDA_LAUNCH_CHECK();
     }
 
     return std::make_tuple(rep, grad);
