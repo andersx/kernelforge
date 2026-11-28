@@ -1,0 +1,56 @@
+{
+ "calls": [
+  {
+   "args": {
+    "coords": {
+     "dtype": "float32",
+     "key": "inverse_distance_upper.default.in.coords",
+     "kind": "tensor"
+    },
+    "n_atoms": {
+     "kind": "scalar",
+     "value": 4
+    }
+   },
+   "case": "default",
+   "fn": "inverse_distance_upper",
+   "out": {
+    "dtype": "float32",
+    "key": "inverse_distance_upper.default.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "coords": {
+     "dtype": "float32",
+     "key": "inverse_distance_upper.default.in.coords",
+     "kind": "tensor"
+    },
+    "n_atoms": {
+     "kind": "scalar",
+     "value": 4
+    }
+   },
+   "case": "default",
+   "fn": "inverse_distance_upper_and_jacobian",
+   "out": {
+    "items": [
+     {
+      "dtype": "float32",
+      "key": "inverse_distance_upper.default.out",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float32",
+      "key": "inverse_distance_upper_and_jacobian.default.out.1",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   }
+  }
+ ],
+ "module": "cuda_invdist_repr",
+ "skipped": {}
+}

@@ -79,6 +79,7 @@ testpaths = ["tests"]
 markers = [
     "integration: marks tests that require external datasets (deselect with '-m not integration')",
     "slow: marks tests that are slow to run",
+    "cuda: requires a CUDA GPU and the kernelforge-cuda extensions (auto-skipped otherwise)",
 ]
 
 [tool.setuptools_scm]

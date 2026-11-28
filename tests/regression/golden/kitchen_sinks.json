@@ -1,0 +1,811 @@
+{
+ "calls": [
+  {
+   "args": {
+    "W": {
+     "key": "rff_features.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features.default.in.X",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features.default.in.b",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_features",
+   "out": {
+    "key": "rff_features.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "W": {
+     "key": "rff_features.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features.default.in.X",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features.default.in.b",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "rff_gradient.default.in.dX",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_gradient",
+   "out": {
+    "key": "rff_gradient.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "W": {
+     "key": "rff_features.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features.default.in.X",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features.default.in.b",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "rff_gradient.default.in.dX",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_full",
+   "out": {
+    "key": "rff_full.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "W": {
+     "key": "rff_features.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features.default.in.X",
+     "kind": "array"
+    },
+    "Y": {
+     "key": "rff_gramian_symm.default.in.Y",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features.default.in.b",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_gramian_symm",
+   "out": {
+    "items": [
+     {
+      "key": "rff_gramian_symm.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "rff_gramian_symm.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "F": {
+     "key": "rff_gradient_gramian_symm.default.in.F",
+     "kind": "array"
+    },
+    "W": {
+     "key": "rff_features.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features.default.in.X",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features.default.in.b",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "rff_gradient.default.in.dX",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_gradient_gramian_symm",
+   "out": {
+    "items": [
+     {
+      "key": "rff_gradient_gramian_symm.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "rff_gradient_gramian_symm.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "F": {
+     "key": "rff_gradient_gramian_symm.default.in.F",
+     "kind": "array"
+    },
+    "W": {
+     "key": "rff_features.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features.default.in.X",
+     "kind": "array"
+    },
+    "Y": {
+     "key": "rff_gramian_symm.default.in.Y",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features.default.in.b",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "rff_gradient.default.in.dX",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_full_gramian_symm",
+   "out": {
+    "items": [
+     {
+      "key": "rff_full_gramian_symm.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "rff_full_gramian_symm.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "W": {
+     "key": "rff_features.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features.default.in.X",
+     "kind": "array"
+    },
+    "Y": {
+     "key": "rff_gramian_symm.default.in.Y",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features.default.in.b",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_gramian_symm_rfp",
+   "out": {
+    "items": [
+     {
+      "key": "rff_gramian_symm_rfp.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "rff_gramian_symm.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "F": {
+     "key": "rff_gradient_gramian_symm.default.in.F",
+     "kind": "array"
+    },
+    "W": {
+     "key": "rff_features.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features.default.in.X",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features.default.in.b",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "rff_gradient.default.in.dX",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_gradient_gramian_symm_rfp",
+   "out": {
+    "items": [
+     {
+      "key": "rff_gradient_gramian_symm_rfp.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "rff_gradient_gramian_symm.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "F": {
+     "key": "rff_gradient_gramian_symm.default.in.F",
+     "kind": "array"
+    },
+    "W": {
+     "key": "rff_features.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features.default.in.X",
+     "kind": "array"
+    },
+    "Y": {
+     "key": "rff_gramian_symm.default.in.Y",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features.default.in.b",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "rff_gradient.default.in.dX",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_full_gramian_symm_rfp",
+   "out": {
+    "items": [
+     {
+      "key": "rff_full_gramian_symm_rfp.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "rff_full_gramian_symm.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "Q": {
+     "items": [
+      {
+       "key": "rff_features_elemental.default.in.Q.0",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.1",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.2",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "W": {
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_features_elemental",
+   "out": {
+    "key": "rff_features_elemental.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Q": {
+     "items": [
+      {
+       "key": "rff_features_elemental.default.in.Q.0",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.1",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.2",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "W": {
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "rff_gradient_elemental.default.in.dX",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_gradient_elemental",
+   "out": {
+    "key": "rff_gradient_elemental.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Q": {
+     "items": [
+      {
+       "key": "rff_features_elemental.default.in.Q.0",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.1",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.2",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "W": {
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "rff_gradient_elemental.default.in.dX",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_full_elemental",
+   "out": {
+    "key": "rff_full_elemental.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Q": {
+     "items": [
+      {
+       "key": "rff_features_elemental.default.in.Q.0",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.1",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.2",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "W": {
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "array"
+    },
+    "Y": {
+     "key": "rff_gramian_elemental.default.in.Y",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_gramian_elemental",
+   "out": {
+    "items": [
+     {
+      "key": "rff_gramian_elemental.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "rff_gramian_elemental.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "F": {
+     "key": "rff_gradient_gramian_elemental.default.in.F",
+     "kind": "array"
+    },
+    "Q": {
+     "items": [
+      {
+       "key": "rff_features_elemental.default.in.Q.0",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.1",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.2",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "W": {
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "rff_gradient_elemental.default.in.dX",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_gradient_gramian_elemental",
+   "out": {
+    "items": [
+     {
+      "key": "rff_gradient_gramian_elemental.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "rff_gradient_gramian_elemental.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "F": {
+     "key": "rff_gradient_gramian_elemental.default.in.F",
+     "kind": "array"
+    },
+    "Q": {
+     "items": [
+      {
+       "key": "rff_features_elemental.default.in.Q.0",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.1",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.2",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "W": {
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "array"
+    },
+    "Y": {
+     "key": "rff_gramian_elemental.default.in.Y",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "rff_gradient_elemental.default.in.dX",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_full_gramian_elemental",
+   "out": {
+    "items": [
+     {
+      "key": "rff_full_gramian_elemental.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "rff_full_gramian_elemental.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "Q": {
+     "items": [
+      {
+       "key": "rff_features_elemental.default.in.Q.0",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.1",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.2",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "W": {
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "array"
+    },
+    "Y": {
+     "key": "rff_gramian_elemental.default.in.Y",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_gramian_elemental_rfp",
+   "out": {
+    "items": [
+     {
+      "key": "rff_gramian_elemental_rfp.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "rff_gramian_elemental.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "F": {
+     "key": "rff_gradient_gramian_elemental.default.in.F",
+     "kind": "array"
+    },
+    "Q": {
+     "items": [
+      {
+       "key": "rff_features_elemental.default.in.Q.0",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.1",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.2",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "W": {
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "rff_gradient_elemental.default.in.dX",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_gradient_gramian_elemental_rfp",
+   "out": {
+    "items": [
+     {
+      "key": "rff_gradient_gramian_elemental_rfp.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "rff_gradient_gramian_elemental.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "F": {
+     "key": "rff_gradient_gramian_elemental.default.in.F",
+     "kind": "array"
+    },
+    "Q": {
+     "items": [
+      {
+       "key": "rff_features_elemental.default.in.Q.0",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.1",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.2",
+       "kind": "array"
+      },
+      {
+       "key": "rff_features_elemental.default.in.Q.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "W": {
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "array"
+    },
+    "X": {
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "array"
+    },
+    "Y": {
+     "key": "rff_gramian_elemental.default.in.Y",
+     "kind": "array"
+    },
+    "b": {
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "rff_gradient_elemental.default.in.dX",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "rff_full_gramian_elemental_rfp",
+   "out": {
+    "items": [
+     {
+      "key": "rff_full_gramian_elemental_rfp.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "rff_full_gramian_elemental.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  }
+ ],
+ "module": "kitchen_sinks",
+ "skipped": {}
+}

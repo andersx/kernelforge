@@ -1,0 +1,170 @@
+{
+ "calls": [
+  {
+   "args": {
+    "nabasis": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "nbasis2": {
+     "kind": "scalar",
+     "value": 24
+    },
+    "nbasis3": {
+     "kind": "scalar",
+     "value": 20
+    },
+    "nelements": {
+     "kind": "scalar",
+     "value": 3
+    }
+   },
+   "case": "default",
+   "fn": "compute_rep_size",
+   "out": {
+    "kind": "scalar",
+    "value": 312
+   }
+  },
+  {
+   "args": {
+    "coords": {
+     "key": "generate_fchl_acsf.default.in.coords",
+     "kind": "array"
+    },
+    "elements": {
+     "kind": "scalar",
+     "value": [
+      1,
+      6,
+      8
+     ]
+    },
+    "nuclear_z": {
+     "key": "generate_fchl_acsf.default.in.nuclear_z",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "generate_fchl_acsf",
+   "out": {
+    "key": "generate_fchl_acsf.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "coords": {
+     "key": "generate_fchl_acsf.default.in.coords",
+     "kind": "array"
+    },
+    "elements": {
+     "kind": "scalar",
+     "value": [
+      1,
+      6,
+      8
+     ]
+    },
+    "nRs2": {
+     "kind": "scalar",
+     "value": 4
+    },
+    "nRs3": {
+     "kind": "scalar",
+     "value": 3
+    },
+    "nuclear_z": {
+     "key": "generate_fchl_acsf.default.in.nuclear_z",
+     "kind": "array"
+    }
+   },
+   "case": "small",
+   "fn": "generate_fchl_acsf",
+   "out": {
+    "key": "generate_fchl_acsf.small.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "coords": {
+     "key": "generate_fchl_acsf.default.in.coords",
+     "kind": "array"
+    },
+    "elements": {
+     "kind": "scalar",
+     "value": [
+      1,
+      6,
+      8
+     ]
+    },
+    "nuclear_z": {
+     "key": "generate_fchl_acsf.default.in.nuclear_z",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "generate_fchl_acsf_and_gradients",
+   "out": {
+    "items": [
+     {
+      "key": "generate_fchl_acsf_and_gradients.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "generate_fchl_acsf_and_gradients.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords": {
+     "key": "generate_fchl_acsf.default.in.coords",
+     "kind": "array"
+    },
+    "elements": {
+     "kind": "scalar",
+     "value": [
+      1,
+      6,
+      8
+     ]
+    },
+    "nRs2": {
+     "kind": "scalar",
+     "value": 4
+    },
+    "nRs3": {
+     "kind": "scalar",
+     "value": 3
+    },
+    "nuclear_z": {
+     "key": "generate_fchl_acsf.default.in.nuclear_z",
+     "kind": "array"
+    }
+   },
+   "case": "small",
+   "fn": "generate_fchl_acsf_and_gradients",
+   "out": {
+    "items": [
+     {
+      "key": "generate_fchl_acsf_and_gradients.small.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "generate_fchl_acsf_and_gradients.small.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  }
+ ],
+ "module": "fchl19_repr",
+ "skipped": {}
+}

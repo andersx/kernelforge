@@ -1,0 +1,78 @@
+{
+ "calls": [
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "generate.f64.in.N",
+     "kind": "tensor"
+    },
+    "Z": {
+     "dtype": "int32",
+     "key": "generate.f64.in.Z",
+     "kind": "tensor"
+    },
+    "coords": {
+     "dtype": "float64",
+     "key": "generate.f64.in.coords",
+     "kind": "tensor"
+    }
+   },
+   "case": "f64",
+   "fn": "generate",
+   "out": {
+    "items": [
+     {
+      "dtype": "float64",
+      "key": "generate.f64.out.0",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "int32",
+      "key": "generate.f64.out.1",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "generate.f64.in.N",
+     "kind": "tensor"
+    },
+    "Z": {
+     "dtype": "int32",
+     "key": "generate.f64.in.Z",
+     "kind": "tensor"
+    },
+    "coords": {
+     "dtype": "float32",
+     "key": "generate.f32.in.coords",
+     "kind": "tensor"
+    }
+   },
+   "case": "f32",
+   "fn": "generate",
+   "out": {
+    "items": [
+     {
+      "dtype": "float32",
+      "key": "generate.f32.out.0",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "int32",
+      "key": "generate.f64.out.1",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   }
+  }
+ ],
+ "module": "cuda_fchl18_repr",
+ "skipped": {}
+}

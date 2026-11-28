@@ -1,0 +1,212 @@
+{
+ "calls": [
+  {
+   "args": {
+    "X": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_symm.default.in.X",
+     "kind": "tensor"
+    },
+    "dX": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_symm.default.in.dX",
+     "kind": "tensor"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 1.3
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_full_symm",
+   "out": {
+    "dtype": "float32",
+    "key": "kernel_gaussian_full_symm.default.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "X": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_symm.default.in.X",
+     "kind": "tensor"
+    },
+    "dX": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_symm.default.in.dX",
+     "kind": "tensor"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 1.3
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_full_symm_rfp",
+   "out": {
+    "dtype": "float32",
+    "key": "kernel_gaussian_full_symm_rfp.default.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "X_q": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_matvec.default.in.X_q",
+     "kind": "tensor"
+    },
+    "X_t": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_symm.default.in.X",
+     "kind": "tensor"
+    },
+    "alpha_E": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_E",
+     "kind": "tensor"
+    },
+    "alpha_desc_F": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_desc_F",
+     "kind": "tensor"
+    },
+    "dX_q": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_matvec.default.in.dX_q",
+     "kind": "tensor"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 1.3
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_full_matvec",
+   "out": {
+    "items": [
+     {
+      "dtype": "float32",
+      "key": "kernel_gaussian_full_matvec.default.out.0",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float32",
+      "key": "kernel_gaussian_full_matvec.default.out.1",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "X": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_symm.default.in.X",
+     "kind": "tensor"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 1.3
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_symm_rfp",
+   "out": {
+    "dtype": "float32",
+    "key": "kernel_gaussian_symm_rfp.default.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "K_rfp": {
+     "dtype": "float64",
+     "key": "rfp_potrf.uplo_L.in.K_rfp",
+     "kind": "tensor"
+    },
+    "N": {
+     "kind": "scalar",
+     "value": 7
+    },
+    "_rhs": {
+     "dtype": "float64",
+     "key": "rfp_potrf.uplo_L.in._rhs",
+     "kind": "tensor"
+    },
+    "l2": {
+     "kind": "scalar",
+     "value": 0.001
+    }
+   },
+   "case": "uplo_L",
+   "fn": "rfp_potrf",
+   "out": {
+    "items": [
+     {
+      "kind": "scalar",
+      "value": 0
+     },
+     {
+      "dtype": "float64",
+      "key": "rfp_potrf.uplo_L.out.1",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float64",
+      "key": "rfp_potrf.uplo_L.out.2",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "K_rfp": {
+     "dtype": "float64",
+     "key": "rfp_potrf.uplo_U.in.K_rfp",
+     "kind": "tensor"
+    },
+    "N": {
+     "kind": "scalar",
+     "value": 7
+    },
+    "_rhs": {
+     "dtype": "float64",
+     "key": "rfp_potrf.uplo_L.in._rhs",
+     "kind": "tensor"
+    },
+    "l2": {
+     "kind": "scalar",
+     "value": 0.001
+    }
+   },
+   "case": "uplo_U",
+   "fn": "rfp_potrf",
+   "out": {
+    "items": [
+     {
+      "kind": "scalar",
+      "value": 0
+     },
+     {
+      "dtype": "float64",
+      "key": "rfp_potrf.uplo_U.out.1",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float64",
+      "key": "rfp_potrf.uplo_U.out.2",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   }
+  }
+ ],
+ "module": "cuda_global_kernels",
+ "skipped": {}
+}

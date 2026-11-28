@@ -1,0 +1,5281 @@
+{
+ "calls": [
+  {
+   "args": {
+    "N1": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN1": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X1": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian",
+   "out": {
+    "key": "kernel_gaussian.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N1": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN1": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X1": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian",
+   "out": {
+    "key": "kernel_gaussian.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N1": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN1": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X1": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian",
+   "out": {
+    "key": "kernel_gaussian.atm_off.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N1": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN1": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X1": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian",
+   "out": {
+    "key": "kernel_gaussian.alchemy.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N1": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN1": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X1": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian",
+   "out": {
+    "key": "kernel_gaussian.nondefault.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "Z_A": {
+     "key": "kernel_gaussian_gradient.default.in.Z_A",
+     "kind": "array"
+    },
+    "coords_A": {
+     "key": "kernel_gaussian_gradient.default.in.coords_A",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_gradient",
+   "out": {
+    "key": "kernel_gaussian_gradient.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "Z_A": {
+     "key": "kernel_gaussian_gradient.default.in.Z_A",
+     "kind": "array"
+    },
+    "coords_A": {
+     "key": "kernel_gaussian_gradient.default.in.coords_A",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian_gradient",
+   "out": {
+    "key": "kernel_gaussian_gradient.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "Z_A": {
+     "key": "kernel_gaussian_gradient.default.in.Z_A",
+     "kind": "array"
+    },
+    "coords_A": {
+     "key": "kernel_gaussian_gradient.default.in.coords_A",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian_gradient",
+   "out": {
+    "key": "kernel_gaussian_gradient.atm_off.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "Z_A": {
+     "key": "kernel_gaussian_gradient.default.in.Z_A",
+     "kind": "array"
+    },
+    "coords_A": {
+     "key": "kernel_gaussian_gradient.default.in.coords_A",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian_gradient",
+   "out": {
+    "key": "kernel_gaussian_gradient.alchemy.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "Z_A": {
+     "key": "kernel_gaussian_gradient.default.in.Z_A",
+     "kind": "array"
+    },
+    "coords_A": {
+     "key": "kernel_gaussian_gradient.default.in.coords_A",
+     "kind": "array"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian_gradient",
+   "out": {
+    "key": "kernel_gaussian_gradient.nondefault.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_symm",
+   "out": {
+    "key": "kernel_gaussian_symm.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian_symm",
+   "out": {
+    "key": "kernel_gaussian_symm.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian_symm",
+   "out": {
+    "key": "kernel_gaussian_symm.atm_off.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian_symm",
+   "out": {
+    "key": "kernel_gaussian_symm.alchemy.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian_symm",
+   "out": {
+    "key": "kernel_gaussian_symm.nondefault.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_hessian",
+   "out": {
+    "key": "kernel_gaussian_hessian.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian_hessian",
+   "out": {
+    "key": "kernel_gaussian_hessian.atm_on.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian_hessian",
+   "out": {
+    "key": "kernel_gaussian_hessian.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian_hessian",
+   "out": {
+    "key": "kernel_gaussian_hessian.alchemy.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian_hessian",
+   "out": {
+    "key": "kernel_gaussian_hessian.nondefault.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_hessian_symm",
+   "out": {
+    "key": "kernel_gaussian_hessian_symm.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian_hessian_symm",
+   "out": {
+    "key": "kernel_gaussian_hessian_symm.atm_on.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian_hessian_symm",
+   "out": {
+    "key": "kernel_gaussian_hessian_symm.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian_hessian_symm",
+   "out": {
+    "key": "kernel_gaussian_hessian_symm.alchemy.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian_hessian_symm",
+   "out": {
+    "key": "kernel_gaussian_hessian_symm.nondefault.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_hessian_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_hessian_symm_rfp.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian_hessian_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_hessian_symm_rfp.atm_on.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian_hessian_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_hessian_symm_rfp.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian_hessian_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_hessian_symm_rfp.alchemy.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian_hessian_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_hessian_symm_rfp.nondefault.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_symm_rfp.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_symm_rfp.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_symm_rfp.atm_off.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_symm_rfp.alchemy.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_symm_rfp.nondefault.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_jacobian",
+   "out": {
+    "key": "kernel_gaussian_jacobian.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian_jacobian",
+   "out": {
+    "key": "kernel_gaussian_jacobian.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian_jacobian",
+   "out": {
+    "key": "kernel_gaussian_jacobian.atm_off.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian_jacobian",
+   "out": {
+    "key": "kernel_gaussian_jacobian.alchemy.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N2": {
+     "key": "kernel_gaussian.default.in.N2",
+     "kind": "array"
+    },
+    "NN2": {
+     "key": "kernel_gaussian.default.in.NN2",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian.default.in.X2",
+     "kind": "array"
+    },
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian_jacobian",
+   "out": {
+    "key": "kernel_gaussian_jacobian.nondefault.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "NN_test": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "N_test": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "X_test": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "Z_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_jacobian_t",
+   "out": {
+    "key": "kernel_gaussian_jacobian_t.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "NN_test": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "N_test": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "X_test": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "Z_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian_jacobian_t",
+   "out": {
+    "key": "kernel_gaussian_jacobian_t.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "NN_test": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "N_test": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "X_test": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "Z_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian_jacobian_t",
+   "out": {
+    "key": "kernel_gaussian_jacobian_t.atm_off.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "NN_test": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "N_test": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "X_test": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "Z_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian_jacobian_t",
+   "out": {
+    "key": "kernel_gaussian_jacobian_t.alchemy.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "NN_test": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "N_test": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "X_test": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "Z_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian_jacobian_t",
+   "out": {
+    "key": "kernel_gaussian_jacobian_t.nondefault.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_full",
+   "out": {
+    "key": "kernel_gaussian_full.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian_full",
+   "out": {
+    "key": "kernel_gaussian_full.atm_on.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian_full",
+   "out": {
+    "key": "kernel_gaussian_full.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian_full",
+   "out": {
+    "key": "kernel_gaussian_full.alchemy.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian_full",
+   "out": {
+    "key": "kernel_gaussian_full.nondefault.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_full_symm",
+   "out": {
+    "key": "kernel_gaussian_full_symm.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian_full_symm",
+   "out": {
+    "key": "kernel_gaussian_full_symm.atm_on.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian_full_symm",
+   "out": {
+    "key": "kernel_gaussian_full_symm.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian_full_symm",
+   "out": {
+    "key": "kernel_gaussian_full_symm.alchemy.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian_full_symm",
+   "out": {
+    "key": "kernel_gaussian_full_symm.nondefault.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_full_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_full_symm_rfp.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian_full_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_full_symm_rfp.atm_on.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian_full_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_full_symm_rfp.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian_full_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_full_symm_rfp.alchemy.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian_full_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_full_symm_rfp.nondefault.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_E": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_E",
+     "kind": "array"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_full_matvec",
+   "out": {
+    "items": [
+     {
+      "key": "kernel_gaussian_full_matvec.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "kernel_gaussian_full_matvec.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_E": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_E",
+     "kind": "array"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian_full_matvec",
+   "out": {
+    "items": [
+     {
+      "key": "kernel_gaussian_full_matvec.atm_on.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "kernel_gaussian_full_matvec.atm_on.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_E": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_E",
+     "kind": "array"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian_full_matvec",
+   "out": {
+    "items": [
+     {
+      "key": "kernel_gaussian_full_matvec.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "kernel_gaussian_full_matvec.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_E": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_E",
+     "kind": "array"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian_full_matvec",
+   "out": {
+    "items": [
+     {
+      "key": "kernel_gaussian_full_matvec.alchemy.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "kernel_gaussian_full_matvec.alchemy.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_E": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_E",
+     "kind": "array"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian_full_matvec",
+   "out": {
+    "items": [
+     {
+      "key": "kernel_gaussian_full_matvec.nondefault.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "kernel_gaussian_full_matvec.nondefault.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_hessian_matvec",
+   "out": {
+    "key": "kernel_gaussian_hessian_matvec.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian_hessian_matvec",
+   "out": {
+    "key": "kernel_gaussian_hessian_matvec.atm_on.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian_hessian_matvec",
+   "out": {
+    "key": "kernel_gaussian_hessian_matvec.atm_off.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian_hessian_matvec",
+   "out": {
+    "key": "kernel_gaussian_hessian_matvec.alchemy.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "Z_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.Z_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "Z_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_A_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_gradient.default.in.coords_A",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_B_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian_hessian_matvec",
+   "out": {
+    "key": "kernel_gaussian_hessian_matvec.nondefault.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "NN_test": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "N_test": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "X_test": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "Z_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_jacobian_t_matvec",
+   "out": {
+    "key": "kernel_gaussian_jacobian_t_matvec.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "NN_test": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "N_test": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "X_test": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "Z_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "atm_on",
+   "fn": "kernel_gaussian_jacobian_t_matvec",
+   "out": {
+    "key": "kernel_gaussian_jacobian_t_matvec.atm_on.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "NN_test": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "N_test": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "X_test": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "Z_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_atm": {
+     "kind": "scalar",
+     "value": false
+    }
+   },
+   "case": "atm_off",
+   "fn": "kernel_gaussian_jacobian_t_matvec",
+   "out": {
+    "key": "kernel_gaussian_jacobian_t_matvec.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "NN_test": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "N_test": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "X_test": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "Z_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "use_alchemy": {
+     "kind": "scalar",
+     "value": true
+    }
+   },
+   "case": "alchemy",
+   "fn": "kernel_gaussian_jacobian_t_matvec",
+   "out": {
+    "key": "kernel_gaussian_jacobian_t_matvec.alchemy.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "NN_test": {
+     "key": "kernel_gaussian.default.in.NN1",
+     "kind": "array"
+    },
+    "N_test": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "X_test": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "Z_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.Z_A_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "alpha_F": {
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_F",
+     "kind": "array"
+    },
+    "coords_train_list": {
+     "items": [
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.2",
+       "kind": "array"
+      },
+      {
+       "key": "kernel_gaussian_hessian.default.in.coords_B_list.3",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "cut_distance": {
+     "kind": "scalar",
+     "value": 4.0
+    },
+    "cut_start": {
+     "kind": "scalar",
+     "value": 0.8
+    },
+    "fourier_order": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.5
+    },
+    "three_body_width": {
+     "kind": "scalar",
+     "value": 2.0
+    },
+    "two_body_power": {
+     "kind": "scalar",
+     "value": 4.0
+    }
+   },
+   "case": "nondefault",
+   "fn": "kernel_gaussian_jacobian_t_matvec",
+   "out": {
+    "key": "kernel_gaussian_jacobian_t_matvec.nondefault.out",
+    "kind": "array"
+   }
+  }
+ ],
+ "module": "fchl18_kernel",
+ "skipped": {}
+}

@@ -1,0 +1,230 @@
+{
+ "calls": [
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "generate_fchl_acsf.default.in.N",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "generate_fchl_acsf.default.in.Q",
+     "kind": "tensor"
+    },
+    "coords": {
+     "dtype": "float32",
+     "key": "generate_fchl_acsf.default.in.coords",
+     "kind": "tensor"
+    },
+    "deterministic": {
+     "kind": "scalar",
+     "value": true
+    },
+    "nelements": {
+     "kind": "scalar",
+     "value": 3
+    }
+   },
+   "case": "default",
+   "fn": "generate_fchl_acsf",
+   "out": {
+    "dtype": "float32",
+    "key": "generate_fchl_acsf.default.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "generate_fchl_acsf.default.in.N",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "generate_fchl_acsf.default.in.Q",
+     "kind": "tensor"
+    },
+    "coords": {
+     "dtype": "float32",
+     "key": "generate_fchl_acsf.default.in.coords",
+     "kind": "tensor"
+    },
+    "deterministic": {
+     "kind": "scalar",
+     "value": true
+    },
+    "nRs2": {
+     "kind": "scalar",
+     "value": 4
+    },
+    "nRs3": {
+     "kind": "scalar",
+     "value": 3
+    },
+    "nelements": {
+     "kind": "scalar",
+     "value": 3
+    }
+   },
+   "case": "small",
+   "fn": "generate_fchl_acsf",
+   "out": {
+    "dtype": "float32",
+    "key": "generate_fchl_acsf.small.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "generate_fchl_acsf.default.in.N",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "generate_fchl_acsf.default.in.Q",
+     "kind": "tensor"
+    },
+    "coords": {
+     "dtype": "float32",
+     "key": "generate_fchl_acsf.default.in.coords",
+     "kind": "tensor"
+    },
+    "deterministic": {
+     "kind": "scalar",
+     "value": true
+    },
+    "nelements": {
+     "kind": "scalar",
+     "value": 3
+    }
+   },
+   "case": "default",
+   "fn": "generate_fchl_acsf_and_gradients",
+   "out": {
+    "items": [
+     {
+      "dtype": "float32",
+      "key": "generate_fchl_acsf_and_gradients.default.out.0",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float32",
+      "key": "generate_fchl_acsf_and_gradients.default.out.1",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "generate_fchl_acsf.default.in.N",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "generate_fchl_acsf.default.in.Q",
+     "kind": "tensor"
+    },
+    "coords": {
+     "dtype": "float32",
+     "key": "generate_fchl_acsf.default.in.coords",
+     "kind": "tensor"
+    },
+    "deterministic": {
+     "kind": "scalar",
+     "value": true
+    },
+    "nRs2": {
+     "kind": "scalar",
+     "value": 4
+    },
+    "nRs3": {
+     "kind": "scalar",
+     "value": 3
+    },
+    "nelements": {
+     "kind": "scalar",
+     "value": 3
+    }
+   },
+   "case": "small",
+   "fn": "generate_fchl_acsf_and_gradients",
+   "out": {
+    "items": [
+     {
+      "dtype": "float32",
+      "key": "generate_fchl_acsf_and_gradients.small.out.0",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float32",
+      "key": "generate_fchl_acsf_and_gradients.small.out.1",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "generate_fchl_acsf_and_gradients_md_single.default.in.N",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "generate_fchl_acsf_and_gradients_md_single.default.in.Q",
+     "kind": "tensor"
+    },
+    "coords": {
+     "dtype": "float32",
+     "key": "generate_fchl_acsf_and_gradients_md_single.default.in.coords",
+     "kind": "tensor"
+    },
+    "deterministic": {
+     "kind": "scalar",
+     "value": false
+    },
+    "nRs2": {
+     "kind": "scalar",
+     "value": 4
+    },
+    "nRs3": {
+     "kind": "scalar",
+     "value": 3
+    },
+    "nelements": {
+     "kind": "scalar",
+     "value": 3
+    }
+   },
+   "case": "default",
+   "fn": "generate_fchl_acsf_and_gradients_md_single",
+   "out": {
+    "items": [
+     {
+      "dtype": "float32",
+      "key": "generate_fchl_acsf_and_gradients_md_single.default.out.0",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float32",
+      "key": "generate_fchl_acsf_and_gradients_md_single.default.out.1",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   }
+  }
+ ],
+ "module": "cuda_fchl19_repr",
+ "skipped": {}
+}

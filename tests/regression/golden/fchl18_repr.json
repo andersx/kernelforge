@@ -1,0 +1,67 @@
+{
+ "calls": [
+  {
+   "args": {
+    "coords_list": {
+     "items": [
+      {
+       "key": "generate.default.in.coords_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "generate.default.in.coords_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "generate.default.in.coords_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "max_size": {
+     "kind": "scalar",
+     "value": 5
+    },
+    "nuclear_z_list": {
+     "items": [
+      {
+       "key": "generate.default.in.nuclear_z_list.0",
+       "kind": "array"
+      },
+      {
+       "key": "generate.default.in.nuclear_z_list.1",
+       "kind": "array"
+      },
+      {
+       "key": "generate.default.in.nuclear_z_list.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "default",
+   "fn": "generate",
+   "out": {
+    "items": [
+     {
+      "key": "generate.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "generate.default.out.1",
+      "kind": "array"
+     },
+     {
+      "key": "generate.default.out.2",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  }
+ ],
+ "module": "fchl18_repr",
+ "skipped": {}
+}
