@@ -15,7 +15,7 @@ cuda_fchl18_kernel = pytest.importorskip(
 )
 torch = pytest.importorskip("torch")
 
-import kernelforge._ext.fchl18_kernel as cpu_kernel  # noqa: E402
+from kernelforge.kernels import fchl18 as cpu_kernel  # noqa: E402
 from kernelforge.representations import fchl18 as repr_mod  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
@@ -156,7 +156,7 @@ def test_cuda_full_matvec_matches_cpu():
     alpha_E = np.array([0.5])
     alpha_F = np.linspace(0.1, 0.2, off_B)
 
-    E_cpu, F_cpu = cpu_kernel.kernel_gaussian_full_matvec(
+    E_cpu, F_cpu = cpu_kernel.kernel_full_matvec(
         coords_A,
         z_A,
         coords_B,

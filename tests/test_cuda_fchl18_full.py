@@ -19,8 +19,8 @@ cuda_fchl18_kernel = pytest.importorskip(
 
 torch = pytest.importorskip("torch", reason="PyTorch not installed")
 
-import kernelforge._ext.fchl18_kernel as cpu_kernel  # noqa: E402
 from kernelforge import linalg  # noqa: E402
+from kernelforge.kernels import fchl18 as cpu_kernel  # noqa: E402
 from kernelforge.representations import fchl18 as repr_mod  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
@@ -174,8 +174,13 @@ def test_full_matches_cpu_f64() -> None:
     z_B = [AMMONIA_Z, METHANE_Z]
 
     K_gpu, n_a, n_b, d_a, d_b = _gpu_full(coords_A, z_A, coords_B, z_B, torch.float64)
-    K_cpu = cpu_kernel.kernel_gaussian_full(
-        coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS
+    K_cpu = cpu_kernel.kernel_full(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
 
     assert K_gpu.shape == (n_a + d_a, n_b + d_b)
@@ -196,7 +201,7 @@ def test_full_matches_cpu_f64_atm() -> None:
     K_gpu = cuda_fchl18_kernel.kernel_gaussian_full(
         x1, x2, n1, n2, nn1, nn2, c1, z1, c2, z2, sigma=SIGMA, **args
     )
-    K_cpu = cpu_kernel.kernel_gaussian_full(coords_A, z_A, coords_B, z_B, sigma=SIGMA, **args)
+    K_cpu = cpu_kernel.kernel_full(coords_A, z_A, coords_B, z_B, sigma=SIGMA, **args)
 
     assert K_gpu.shape == (len(coords_A) + d_a, len(coords_B) + d_b)
     np.testing.assert_allclose(K_gpu.cpu().numpy(), K_cpu, rtol=1e-9, atol=1e-11)
@@ -263,7 +268,7 @@ def test_full_symm_matches_cpu_and_asym() -> None:
         .numpy()
     )
     K_asym, _, _, _, _ = _gpu_full(coords, zs, coords, zs, torch.float64)
-    K_cpu = cpu_kernel.kernel_gaussian_full_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    K_cpu = cpu_kernel.kernel_full_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
 
     assert K_symm.shape == (nm + D, nm + D)
     np.testing.assert_allclose(K_symm, K_symm.T, rtol=0.0, atol=1e-14)

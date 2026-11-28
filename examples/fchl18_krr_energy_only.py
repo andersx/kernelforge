@@ -9,9 +9,9 @@ kernel_gaussian_gradient.
 
 Kernel usage
 ------------
-  Training kernel :  fchl18_kernel.kernel_gaussian_symm    — scalar, symmetric
-  Predict energies:  fchl18_kernel.kernel_gaussian          — scalar, asymmetric
-  Predict forces  :  fchl18_kernel.kernel_gaussian_gradient — coordinate Jacobian
+  Training kernel :  fchl18_kernel.kernel_symm    — scalar, symmetric
+  Predict energies:  fchl18_kernel.kernel          — scalar, asymmetric
+  Predict forces  :  fchl18_kernel.kernel_gradient — coordinate Jacobian
                      G[alpha, mu, b] = dK(A,b)/dR_A[alpha,mu]
                      F_pred = -(G @ alpha)  shape (n_atoms, 3)
 
@@ -28,7 +28,7 @@ import time
 
 import numpy as np
 
-import kernelforge._ext.fchl18_kernel as fchl18_kernel
+from kernelforge.kernels import fchl18 as fchl18_kernel
 from kernelforge.representations import fchl18 as fchl18_repr
 from kernelforge.cli import load_ethanol_raw_data
 
@@ -136,7 +136,7 @@ def main():
     # 2. Build training kernel  —  scalar, symmetric
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_tr = fchl18_kernel.kernel_gaussian_symm(x_tr, n_tr, nn_tr, sigma=SIGMA, **KERNEL_ARGS)
+    K_tr = fchl18_kernel.kernel_symm(x_tr, n_tr, nn_tr, sigma=SIGMA, **KERNEL_ARGS)
     print(f"\n[2] Training kernel built in {time.perf_counter() - t0:.3f}s")
     print(f"    K_train shape: {K_tr.shape}")
 
@@ -161,8 +161,15 @@ def main():
     # 5. Test prediction — energies
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_te = fchl18_kernel.kernel_gaussian(
-        x_te, x_tr, n_te, n_tr, nn_te, nn_tr, sigma=SIGMA, **KERNEL_ARGS
+    K_te = fchl18_kernel.kernel(
+        x_te,
+        n_te,
+        nn_te,
+        x_tr,
+        n_tr,
+        nn_tr,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     E_te_pred = K_te @ alpha
     print(f"\n[5] Test energies predicted in {time.perf_counter() - t0:.4f}s")
@@ -179,8 +186,14 @@ def main():
     t0 = time.perf_counter()
     F_te_pred = np.zeros_like(F_te)  # (N_test, 9, 3)
     for i, coords_A in enumerate(R_te):
-        G = fchl18_kernel.kernel_gaussian_gradient(
-            coords_A, z, x_tr, n_tr, nn_tr, sigma=SIGMA, **KERNEL_ARGS
+        G = fchl18_kernel.kernel_gradient(
+            coords_A,
+            z,
+            x_tr,
+            n_tr,
+            nn_tr,
+            sigma=SIGMA,
+            **KERNEL_ARGS,
         )  # shape (n_atoms, 3, N_train)
         F_te_pred[i] = -(G @ alpha)  # (n_atoms, 3)
     print(f"\n[6] Test forces predicted in {time.perf_counter() - t0:.4f}s")

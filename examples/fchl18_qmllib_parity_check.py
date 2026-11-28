@@ -46,7 +46,7 @@ from qmllib.representations.fchl import fchl_scalar_kernels as fsk
 from qmllib.representations.fchl import generate_fchl18
 from qmllib.representations.fchl.fchl_representations import generate_fchl18_displaced
 
-import kernelforge._ext.fchl18_kernel as km
+from kernelforge.kernels import fchl18 as km
 from kernelforge.representations import fchl18 as rm
 
 # ---------------------------------------------------------------------------
@@ -144,7 +144,7 @@ def check_scalar_symm():
         K_qml = fsk.get_local_symmetric_kernels(
             X_qml, alchemy="off", kernel_args={"sigma": [sigma]}
         )[0]
-        K_kf = km.kernel_gaussian_symm(x_kf, n_kf, nn_kf, sigma=sigma, **KARGS)
+        K_kf = km.kernel_symm(x_kf, n_kf, nn_kf, sigma=sigma, **KARGS)
         ok &= _check(
             f"kernel_gaussian_symm sigma={sigma}",
             K_kf,
@@ -178,12 +178,12 @@ def check_scalar_asymm():
         K_qml = fsk.get_local_kernels(
             X_qml_all[:nm1], X_qml_all[nm1:], alchemy="off", kernel_args={"sigma": [sigma]}
         )[0]
-        K_kf = km.kernel_gaussian(
+        K_kf = km.kernel(
             x_kf1,
-            x_kf2,
             n_kf1,
-            n_kf2,
             nn_kf1,
+            x_kf2,
+            n_kf2,
             nn_kf2,
             sigma=sigma,
             **KARGS,
@@ -270,7 +270,7 @@ def check_jacobian():
         for j in range(nB_set):
             n_Bj = n_atoms[nA_set + j]
             # kf analytic: dK[Bj, A_batch]/dR_Bj, shape (n_Bj, 3, nA_set)
-            J_kf_j = km.kernel_gaussian_gradient(
+            J_kf_j = km.kernel_gradient(
                 coords_all[nA_set + j],
                 charges_all[nA_set + j].astype(np.int32),
                 x_kf_A,

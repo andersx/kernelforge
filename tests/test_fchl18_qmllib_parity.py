@@ -30,7 +30,7 @@ from qmllib.representations.fchl.fchl_nxt import (  # noqa: E402
     generate_fchl18_displaced,
 )
 
-import kernelforge._ext.fchl18_kernel as km  # noqa: E402
+from kernelforge.kernels import fchl18 as km  # noqa: E402
 from kernelforge.representations import fchl18 as rm  # noqa: E402
 
 pytestmark = pytest.mark.integration
@@ -106,11 +106,11 @@ def test_qmllib_scalar_symm_atm() -> None:
     x_kf, n_kf, nn_kf = _build_kf_repr(coords_list, charges_list)
 
     K_qml = fsk.get_local_symmetric_kernels(X_qml, alchemy="off", kernel_args={"sigma": [SIGMA]})[0]
-    K_kf = km.kernel_gaussian_symm(x_kf, n_kf, nn_kf, sigma=SIGMA, **KARGS)
+    K_kf = km.kernel_symm(x_kf, n_kf, nn_kf, sigma=SIGMA, **KARGS)
     np.testing.assert_allclose(K_kf, K_qml, rtol=KERN_RTOL, atol=KERN_ATOL)
 
     kargs_off: _KernelArgs = {**KARGS, "use_atm": False}
-    K_off = km.kernel_gaussian_symm(x_kf, n_kf, nn_kf, sigma=SIGMA, **kargs_off)
+    K_off = km.kernel_symm(x_kf, n_kf, nn_kf, sigma=SIGMA, **kargs_off)
     assert not np.allclose(K_kf, K_off, rtol=1e-8, atol=1e-10)
 
 
@@ -164,7 +164,7 @@ def test_qmllib_jacobian_atm_fd() -> None:
 
     for j in range(nB_set):
         n_Bj = n_atoms[nA_set + j]
-        J_kf_j = km.kernel_gaussian_gradient(
+        J_kf_j = km.kernel_gradient(
             coords_all[nA_set + j],
             charges_all[nA_set + j].astype(np.int32),
             x_kf_A,

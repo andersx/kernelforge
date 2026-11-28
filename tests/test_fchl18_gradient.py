@@ -10,7 +10,7 @@ gradient computed directly from kernel_gaussian.
 
 import numpy as np
 
-import kernelforge._ext.fchl18_kernel as kernel_mod
+from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
 
 # ---------------------------------------------------------------------------
@@ -92,8 +92,8 @@ def _numerical_gradient(coords_A, z_A, x2, n2, nn2, kernel_args, eps=1e-4):
             x_m, n_m, nn_m = _make_repr([coords_m], [z_A])
 
             # K[A_perturbed, B]
-            Kp = kernel_mod.kernel_gaussian(x_p, x2, n_p, n2, nn_p, nn2, **kernel_args)  # (1, nm2)
-            Km = kernel_mod.kernel_gaussian(x_m, x2, n_m, n2, nn_m, nn2, **kernel_args)  # (1, nm2)
+            Kp = kernel_mod.kernel(x_p, n_p, nn_p, x2, n2, nn2, **kernel_args)  # (1, nm2)
+            Km = kernel_mod.kernel(x_m, n_m, nn_m, x2, n2, nn2, **kernel_args)  # (1, nm2)
 
             grad_num[alpha, mu, :] = (Kp[0] - Km[0]) / (2.0 * eps)
 
@@ -102,7 +102,7 @@ def _numerical_gradient(coords_A, z_A, x2, n2, nn2, kernel_args, eps=1e-4):
 
 def _analytical_gradient(coords_A, z_A, x2, n2, nn2, kernel_args):
     """Call the analytical gradient function."""
-    return kernel_mod.kernel_gaussian_gradient(coords_A, z_A, x2, n2, nn2, **kernel_args)
+    return kernel_mod.kernel_gradient(coords_A, z_A, x2, n2, nn2, **kernel_args)
 
 
 # ---------------------------------------------------------------------------
@@ -245,8 +245,14 @@ def test_gradient_output_shape():
         [WATER_COORDS, METHANE_COORDS], [WATER_Z, METHANE_Z], max_size=5, cut_distance=1e6
     )
 
-    G = kernel_mod.kernel_gaussian_gradient(
-        WATER_COORDS, WATER_Z, x2, n2, nn2, sigma=2.5, cut_distance=1e6
+    G = kernel_mod.kernel_gradient(
+        WATER_COORDS,
+        WATER_Z,
+        x2,
+        n2,
+        nn2,
+        sigma=2.5,
+        cut_distance=1e6,
     )
 
     assert G.shape == (3, 3, 2), f"Expected (3, 3, 2), got {G.shape}"
@@ -261,8 +267,14 @@ def test_gradient_antisymmetry_at_equilibrium():
     the numerical and analytical agree in sign).
     """
     x2, n2, nn2 = _make_repr([WATER_COORDS], [WATER_Z], max_size=3, cut_distance=1e6)
-    G = kernel_mod.kernel_gaussian_gradient(
-        WATER_COORDS, WATER_Z, x2, n2, nn2, sigma=2.5, cut_distance=1e6
+    G = kernel_mod.kernel_gradient(
+        WATER_COORDS,
+        WATER_Z,
+        x2,
+        n2,
+        nn2,
+        sigma=2.5,
+        cut_distance=1e6,
     )
     # The gradient should be finite (not NaN/Inf)
     assert np.all(np.isfinite(G)), "Gradient contains NaN or Inf"

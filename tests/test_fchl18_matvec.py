@@ -4,7 +4,7 @@ from typing import TypedDict
 
 import numpy as np
 
-import kernelforge._ext.fchl18_kernel as kernel_mod
+from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
 
 
@@ -75,12 +75,18 @@ def test_hessian_matvec_matches_dense():
     coords_B = [AMMONIA_COORDS, WATER_COORDS]
     z_B = [AMMONIA_Z, WATER_Z]
 
-    H = kernel_mod.kernel_gaussian_hessian(coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS)
+    H = kernel_mod.kernel_hessian(coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS)
     alpha_F = np.random.default_rng(0).standard_normal(H.shape[1])
     F_ref = H @ alpha_F
 
-    F_mv = kernel_mod.kernel_gaussian_hessian_matvec(
-        coords_A, z_A, coords_B, z_B, alpha_F, sigma=SIGMA, **KERNEL_ARGS
+    F_mv = kernel_mod.kernel_hessian_matvec(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        alpha_F,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     np.testing.assert_allclose(F_mv, F_ref, rtol=1e-12, atol=1e-12)
 
@@ -92,14 +98,27 @@ def test_jacobian_t_matvec_matches_dense():
     z_test = [WATER_Z, HF_Z]
     x_te, n_te, nn_te = repr_mod.generate(coords_test, z_test, max_size=max(len(z) for z in z_test))
 
-    Jt = kernel_mod.kernel_gaussian_jacobian_t(
-        coords_train, z_train, x_te, n_te, nn_te, sigma=SIGMA, **KERNEL_ARGS
+    Jt = kernel_mod.kernel_jacobian_t(
+        x_te,
+        n_te,
+        nn_te,
+        coords_train,
+        z_train,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     alpha_F = np.random.default_rng(1).standard_normal(Jt.shape[1])
     E_ref = Jt @ alpha_F
 
-    E_mv = kernel_mod.kernel_gaussian_jacobian_t_matvec(
-        coords_train, z_train, x_te, n_te, nn_te, alpha_F, sigma=SIGMA, **KERNEL_ARGS
+    E_mv = kernel_mod.kernel_jacobian_t_matvec(
+        x_te,
+        n_te,
+        nn_te,
+        coords_train,
+        z_train,
+        alpha_F,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     np.testing.assert_allclose(E_mv, E_ref, rtol=1e-12, atol=1e-12)
 
@@ -113,15 +132,20 @@ def test_full_matvec_matches_dense():
     off_B = _offsets(z_B)
     D_B = off_B[-1]
 
-    K_full = kernel_mod.kernel_gaussian_full(
-        coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS
+    K_full = kernel_mod.kernel_full(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     alpha_E = np.random.default_rng(2).standard_normal(N_B)
     alpha_F = np.random.default_rng(3).standard_normal(D_B)
     alpha = np.concatenate([alpha_E, alpha_F])
     y_ref = K_full @ alpha
 
-    E_mv, F_mv = kernel_mod.kernel_gaussian_full_matvec(
+    E_mv, F_mv = kernel_mod.kernel_full_matvec(
         coords_A,
         z_A,
         coords_B,
@@ -145,7 +169,7 @@ def test_full_matvec_compute_energy_false():
     alpha_E = np.array([1.0])
     alpha_F = np.ones(off_B[-1])
 
-    E_mv, F_mv = kernel_mod.kernel_gaussian_full_matvec(
+    E_mv, F_mv = kernel_mod.kernel_full_matvec(
         coords_A,
         z_A,
         coords_B,
@@ -158,7 +182,7 @@ def test_full_matvec_compute_energy_false():
     )
     assert E_mv.shape == (1,)
     np.testing.assert_allclose(E_mv, 0.0, atol=0.0)
-    _, F_with_e = kernel_mod.kernel_gaussian_full_matvec(
+    _, F_with_e = kernel_mod.kernel_full_matvec(
         coords_A,
         z_A,
         coords_B,
@@ -184,19 +208,38 @@ def test_full_matvec_alchemy_matches_dense():
         "alchemy_group_width": 2.3,
     }
 
-    K_full = kernel_mod.kernel_gaussian_full(
-        coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS, **alch
+    K_full = kernel_mod.kernel_full(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
+        **alch,
     )
-    K_off = kernel_mod.kernel_gaussian_full(
-        coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS
+    K_off = kernel_mod.kernel_full(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     alpha_E = np.random.default_rng(4).standard_normal(len(z_B))
     alpha_F = np.random.default_rng(5).standard_normal(off_B[-1])
     alpha = np.concatenate([alpha_E, alpha_F])
     y_ref = K_full @ alpha
 
-    E_mv, F_mv = kernel_mod.kernel_gaussian_full_matvec(
-        coords_A, z_A, coords_B, z_B, alpha_E, alpha_F, sigma=SIGMA, **KERNEL_ARGS, **alch
+    E_mv, F_mv = kernel_mod.kernel_full_matvec(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        alpha_E,
+        alpha_F,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
+        **alch,
     )
     n_a = len(z_A)
     np.testing.assert_allclose(E_mv, y_ref[:n_a], rtol=1e-12, atol=1e-12)

@@ -30,7 +30,7 @@ import time
 
 import numpy as np
 
-import kernelforge._ext.fchl18_kernel as fchl18_kernel
+from kernelforge.kernels import fchl18 as fchl18_kernel
 from kernelforge.representations import fchl18 as fchl18_repr
 from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
@@ -135,7 +135,7 @@ def main():
     #    Length = N_train*D * (N_train*D + 1) / 2
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_rfp = fchl18_kernel.kernel_gaussian_hessian_symm_rfp(R_tr, Z_tr, sigma=SIGMA, **KERNEL_ARGS)
+    K_rfp = fchl18_kernel.kernel_hessian_symm_rfp(R_tr, Z_tr, sigma=SIGMA, **KERNEL_ARGS)
     ND = N_TRAIN * D
     print(f"\n[2] Training Hessian kernel (RFP) built in {time.perf_counter() - t0:.3f}s")
     print(f"    rfp length={len(K_rfp)}  ({len(K_rfp) * 8 / 1024**2:.1f} MB)")
@@ -163,8 +163,13 @@ def main():
     #    K_te shape: (N_test*D, N_train*D)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_te_hess = fchl18_kernel.kernel_gaussian_hessian(
-        R_te, Z_te, R_tr, Z_tr, sigma=SIGMA, **KERNEL_ARGS
+    K_te_hess = fchl18_kernel.kernel_hessian(
+        R_te,
+        Z_te,
+        R_tr,
+        Z_tr,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     F_te_pred = (K_te_hess @ alpha).reshape(N_TEST, D)
     del K_te_hess
@@ -192,12 +197,12 @@ def main():
         cut_distance=KERNEL_ARGS["cut_distance"],
     )
 
-    K_te_jt = fchl18_kernel.kernel_gaussian_jacobian_t(
-        R_tr,
-        Z_tr,  # training: raw coords (gradient query)
+    K_te_jt = fchl18_kernel.kernel_jacobian_t(
         x_te,
         n_te,
-        nn_te,  # test: pre-computed repr (gradient reference set)
+        nn_te,
+        R_tr,
+        Z_tr,
         sigma=SIGMA,
         **KERNEL_ARGS,
     )  # shape (N_test, N_train*D)

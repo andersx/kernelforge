@@ -17,7 +17,7 @@ from typing import TypedDict
 
 import numpy as np
 
-import kernelforge._ext.fchl18_kernel as kernel_mod
+from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
 
 
@@ -130,7 +130,7 @@ def test_full_shape():
     N_B = 3
     D_B = (4 + 5 + 3) * 3  # 36
 
-    K = kernel_mod.kernel_gaussian_full(coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS)
+    K = kernel_mod.kernel_full(coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS)
     assert K.shape == (N_A + D_A, N_B + D_B), f"Expected ({N_A + D_A}, {N_B + D_B}), got {K.shape}"
     assert K.dtype == np.float64
 
@@ -143,8 +143,13 @@ def test_full_scalar_block_matches_kernel_gaussian():
     z_B = [AMMONIA_Z, METHANE_Z]
     N_A, N_B = 2, 2
 
-    K_full = kernel_mod.kernel_gaussian_full(
-        coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS
+    K_full = kernel_mod.kernel_full(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
 
     # Reference scalar block from kernel_gaussian
@@ -152,8 +157,15 @@ def test_full_scalar_block_matches_kernel_gaussian():
     all_z = z_A + z_B
     x_A, n_A, nn_A = _make_repr(coords_A, z_A)
     x_B, n_B, nn_B = _make_repr(coords_B, z_B)
-    K_scalar = kernel_mod.kernel_gaussian(
-        x_A, x_B, n_A, n_B, nn_A, nn_B, sigma=SIGMA, **KERNEL_ARGS
+    K_scalar = kernel_mod.kernel(
+        x_A,
+        n_A,
+        nn_A,
+        x_B,
+        n_B,
+        nn_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
 
     np.testing.assert_allclose(
@@ -174,14 +186,25 @@ def test_full_jact_block_matches_jacobian_t():
     N_A, N_B = 2, 2
     D_B = (4 + 5) * 3
 
-    K_full = kernel_mod.kernel_gaussian_full(
-        coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS
+    K_full = kernel_mod.kernel_full(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
 
     x_A, n_A, nn_A = _make_repr(coords_A, z_A)
     # Differentiate B against A representations → (N_A, D_B)
-    Jt = kernel_mod.kernel_gaussian_jacobian_t(
-        coords_B, z_B, x_A, n_A, nn_A, sigma=SIGMA, **KERNEL_ARGS
+    Jt = kernel_mod.kernel_jacobian_t(
+        x_A,
+        n_A,
+        nn_A,
+        coords_B,
+        z_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
 
     np.testing.assert_allclose(
@@ -202,13 +225,24 @@ def test_full_jac_block_matches_gradient():
     N_A, N_B = 2, 2
     D_water = 3 * 3
 
-    K_full = kernel_mod.kernel_gaussian_full(
-        coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS
+    K_full = kernel_mod.kernel_full(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
 
     x_B, n_B, nn_B = _make_repr(coords_B, z_B)
-    G = kernel_mod.kernel_gaussian_gradient(
-        WATER_COORDS, WATER_Z, x_B, n_B, nn_B, sigma=SIGMA, **KERNEL_ARGS
+    G = kernel_mod.kernel_gradient(
+        WATER_COORDS,
+        WATER_Z,
+        x_B,
+        n_B,
+        nn_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     # G[alpha, mu, b] → rows of jac block for water
     G_flat = G.reshape(D_water, N_B)
@@ -231,13 +265,24 @@ def test_full_jac_block_matches_jacobian():
     N_A, N_B = 2, 2
     D_A = (3 + 2) * 3
 
-    K_full = kernel_mod.kernel_gaussian_full(
-        coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS
+    K_full = kernel_mod.kernel_full(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
 
     x_B, n_B, nn_B = _make_repr(coords_B, z_B)
-    J = kernel_mod.kernel_gaussian_jacobian(
-        coords_A, z_A, x_B, n_B, nn_B, sigma=SIGMA, **KERNEL_ARGS
+    J = kernel_mod.kernel_jacobian(
+        coords_A,
+        z_A,
+        x_B,
+        n_B,
+        nn_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
 
     np.testing.assert_allclose(
@@ -259,15 +304,26 @@ def test_full_jact_block_matches_gradient():
     N_B = 1
     D_B = 4 * 3
 
-    K_full = kernel_mod.kernel_gaussian_full(
-        coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS
+    K_full = kernel_mod.kernel_full(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     jac_t_block = K_full[:N_A, N_B:]  # (1, D_B)
 
     # Reference from kernel_gaussian_gradient(B_j, repr_A)
     x_A, n_A, nn_A = _make_repr(coords_A, z_A)
-    G = kernel_mod.kernel_gaussian_gradient(
-        AMMONIA_COORDS, AMMONIA_Z, x_A, n_A, nn_A, sigma=SIGMA, **KERNEL_ARGS
+    G = kernel_mod.kernel_gradient(
+        AMMONIA_COORDS,
+        AMMONIA_Z,
+        x_A,
+        n_A,
+        nn_A,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     # G[beta, nu, i] = dK(B_j, A_i)/dR_B[beta,nu]; shape (4, 3, 1)
     jac_t_ref = G.reshape(1, -1)  # (1, D_B) with row=A_i, col=B_j_flat
@@ -292,13 +348,23 @@ def test_full_hessian_block_matches_hessian():
     N_B = 1
     D_B = 4 * 3
 
-    K_full = kernel_mod.kernel_gaussian_full(
-        coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS
+    K_full = kernel_mod.kernel_full(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     H_block = K_full[N_A:, N_B:]
 
-    H_ref = kernel_mod.kernel_gaussian_hessian(
-        coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS
+    H_ref = kernel_mod.kernel_hessian(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
 
     np.testing.assert_allclose(
@@ -323,7 +389,7 @@ def test_full_symm_shape():
     D = (3 + 4) * 3
     BIG = N + D
 
-    K = kernel_mod.kernel_gaussian_full_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    K = kernel_mod.kernel_full_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
     assert K.shape == (BIG, BIG), f"Expected ({BIG},{BIG}), got {K.shape}"
     assert K.dtype == np.float64
 
@@ -332,7 +398,7 @@ def test_full_symm_is_symmetric():
     """kernel_gaussian_full_symm output is exactly symmetric."""
     coords = [WATER_COORDS, AMMONIA_COORDS]
     zs = [WATER_Z, AMMONIA_Z]
-    K = kernel_mod.kernel_gaussian_full_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    K = kernel_mod.kernel_full_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
     np.testing.assert_array_equal(K, K.T, err_msg="full_symm kernel is not exactly symmetric")
 
 
@@ -341,8 +407,8 @@ def test_full_symm_matches_full_asymm():
     coords = [WATER_COORDS, HF_COORDS]
     zs = [WATER_Z, HF_Z]
 
-    K_symm = kernel_mod.kernel_gaussian_full_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
-    K_asym = kernel_mod.kernel_gaussian_full(coords, zs, coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    K_symm = kernel_mod.kernel_full_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    K_asym = kernel_mod.kernel_full(coords, zs, coords, zs, sigma=SIGMA, **KERNEL_ARGS)
 
     np.testing.assert_allclose(
         K_symm,
@@ -369,7 +435,7 @@ def test_full_symm_rfp_shape():
     D = (3 + 4) * 3
     BIG = N + D
 
-    rfp = kernel_mod.kernel_gaussian_full_symm_rfp(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    rfp = kernel_mod.kernel_full_symm_rfp(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
     assert rfp.shape == (BIG * (BIG + 1) // 2,), (
         f"Expected ({BIG * (BIG + 1) // 2},), got {rfp.shape}"
     )
@@ -384,8 +450,8 @@ def test_full_symm_rfp_matches_full_symm():
     D = (3 + 2) * 3
     BIG = N + D
 
-    K_full = kernel_mod.kernel_gaussian_full_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
-    rfp = kernel_mod.kernel_gaussian_full_symm_rfp(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    K_full = kernel_mod.kernel_full_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    rfp = kernel_mod.kernel_full_symm_rfp(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
     K_unpacked = _rfp_to_full(rfp, BIG)
 
     np.testing.assert_allclose(
@@ -408,8 +474,8 @@ def test_full_symm_rfp_single_mol():
     D = 3 * 3
     BIG = N + D
 
-    K_full = kernel_mod.kernel_gaussian_full_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
-    rfp = kernel_mod.kernel_gaussian_full_symm_rfp(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    K_full = kernel_mod.kernel_full_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    rfp = kernel_mod.kernel_full_symm_rfp(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
     K_unpacked = _rfp_to_full(rfp, BIG)
 
     np.testing.assert_allclose(K_unpacked, K_full, rtol=1e-12, atol=1e-14)
@@ -422,10 +488,10 @@ def test_full_use_atm_runs_and_finite():
     coords = [WATER_COORDS, AMMONIA_COORDS]
     zs = [WATER_Z, AMMONIA_Z]
 
-    K = kernel_mod.kernel_gaussian_full(coords, zs, coords, zs, sigma=SIGMA, **args)
+    K = kernel_mod.kernel_full(coords, zs, coords, zs, sigma=SIGMA, **args)
     assert np.all(np.isfinite(K)), "kernel_gaussian_full(use_atm=True) has non-finite values"
 
-    K_sym = kernel_mod.kernel_gaussian_full_symm(coords, zs, sigma=SIGMA, **args)
+    K_sym = kernel_mod.kernel_full_symm(coords, zs, sigma=SIGMA, **args)
     assert np.all(np.isfinite(K_sym)), (
         "kernel_gaussian_full_symm(use_atm=True) has non-finite values"
     )
@@ -433,7 +499,7 @@ def test_full_use_atm_runs_and_finite():
         K_sym, K_sym.T, err_msg="kernel_gaussian_full_symm(use_atm=True) not symmetric"
     )
 
-    rfp = kernel_mod.kernel_gaussian_full_symm_rfp(coords, zs, sigma=SIGMA, **args)
+    rfp = kernel_mod.kernel_full_symm_rfp(coords, zs, sigma=SIGMA, **args)
     assert np.all(np.isfinite(rfp)), (
         "kernel_gaussian_full_symm_rfp(use_atm=True) has non-finite values"
     )
@@ -452,12 +518,12 @@ def test_full_use_atm_block_consistency():
     D_A = 3 * 3  # water: 3 atoms
     D_B = 4 * 3  # ammonia: 4 atoms
 
-    K_full = kernel_mod.kernel_gaussian_full(coords_A, z_A, coords_B, z_B, sigma=SIGMA, **args)
+    K_full = kernel_mod.kernel_full(coords_A, z_A, coords_B, z_B, sigma=SIGMA, **args)
 
     # EE block == kernel_gaussian
     x_A, n_A, nn_A = _make_repr(coords_A, z_A)
     x_B, n_B, nn_B = _make_repr(coords_B, z_B)
-    K_scalar = kernel_mod.kernel_gaussian(x_A, x_B, n_A, n_B, nn_A, nn_B, sigma=SIGMA, **args)
+    K_scalar = kernel_mod.kernel(x_A, n_A, nn_A, x_B, n_B, nn_B, sigma=SIGMA, **args)
     np.testing.assert_allclose(
         K_full[:N_A, :N_B],
         K_scalar,
@@ -467,7 +533,7 @@ def test_full_use_atm_block_consistency():
     )
 
     # FE block == kernel_gaussian_jacobian
-    J = kernel_mod.kernel_gaussian_jacobian(coords_A, z_A, x_B, n_B, nn_B, sigma=SIGMA, **args)
+    J = kernel_mod.kernel_jacobian(coords_A, z_A, x_B, n_B, nn_B, sigma=SIGMA, **args)
     np.testing.assert_allclose(
         K_full[N_A : N_A + D_A, :N_B],
         J,
@@ -477,7 +543,7 @@ def test_full_use_atm_block_consistency():
     )
 
     # EF block == kernel_gaussian_jacobian_t(B, repr_A)
-    Jt = kernel_mod.kernel_gaussian_jacobian_t(coords_B, z_B, x_A, n_A, nn_A, sigma=SIGMA, **args)
+    Jt = kernel_mod.kernel_jacobian_t(x_A, n_A, nn_A, coords_B, z_B, sigma=SIGMA, **args)
     np.testing.assert_allclose(
         K_full[:N_A, N_B:],
         Jt,
@@ -487,8 +553,14 @@ def test_full_use_atm_block_consistency():
     )
 
     # Also EF == gradient(B, repr_A) reshaped
-    G = kernel_mod.kernel_gaussian_gradient(
-        AMMONIA_COORDS, AMMONIA_Z, x_A, n_A, nn_A, sigma=SIGMA, **args
+    G = kernel_mod.kernel_gradient(
+        AMMONIA_COORDS,
+        AMMONIA_Z,
+        x_A,
+        n_A,
+        nn_A,
+        sigma=SIGMA,
+        **args,
     )
     jac_t_ref = G.reshape(1, -1)
     np.testing.assert_allclose(
@@ -500,7 +572,7 @@ def test_full_use_atm_block_consistency():
     )
 
     # FF block == kernel_gaussian_hessian
-    H = kernel_mod.kernel_gaussian_hessian(coords_A, z_A, coords_B, z_B, sigma=SIGMA, **args)
+    H = kernel_mod.kernel_hessian(coords_A, z_A, coords_B, z_B, sigma=SIGMA, **args)
     np.testing.assert_allclose(
         K_full[N_A:, N_B:],
         H,
@@ -517,8 +589,8 @@ def test_full_use_atm_symm_matches_asymm():
     coords = [WATER_COORDS, HF_COORDS]
     zs = [WATER_Z, HF_Z]
 
-    K_symm = kernel_mod.kernel_gaussian_full_symm(coords, zs, sigma=SIGMA, **args)
-    K_asym = kernel_mod.kernel_gaussian_full(coords, zs, coords, zs, sigma=SIGMA, **args)
+    K_symm = kernel_mod.kernel_full_symm(coords, zs, sigma=SIGMA, **args)
+    K_asym = kernel_mod.kernel_full(coords, zs, coords, zs, sigma=SIGMA, **args)
     np.testing.assert_allclose(
         K_symm,
         K_asym,
@@ -538,8 +610,8 @@ def test_full_use_atm_rfp_matches_symm():
     D = (3 + 2) * 3
     BIG = N + D
 
-    K_full = kernel_mod.kernel_gaussian_full_symm(coords, zs, sigma=SIGMA, **args)
-    rfp = kernel_mod.kernel_gaussian_full_symm_rfp(coords, zs, sigma=SIGMA, **args)
+    K_full = kernel_mod.kernel_full_symm(coords, zs, sigma=SIGMA, **args)
+    rfp = kernel_mod.kernel_full_symm_rfp(coords, zs, sigma=SIGMA, **args)
     K_unpacked = _rfp_to_full(rfp, BIG)
     np.testing.assert_allclose(
         K_unpacked,
@@ -559,10 +631,10 @@ def test_full_active_cutoff_runs_and_finite():
     coords = [WATER_COORDS, AMMONIA_COORDS]
     zs = [WATER_Z, AMMONIA_Z]
 
-    K = kernel_mod.kernel_gaussian_full(coords, zs, coords, zs, sigma=SIGMA, **args)
+    K = kernel_mod.kernel_full(coords, zs, coords, zs, sigma=SIGMA, **args)
     assert np.all(np.isfinite(K)), "kernel_gaussian_full(active cutoff) has non-finite values"
 
-    K_sym = kernel_mod.kernel_gaussian_full_symm(coords, zs, sigma=SIGMA, **args)
+    K_sym = kernel_mod.kernel_full_symm(coords, zs, sigma=SIGMA, **args)
     assert np.all(np.isfinite(K_sym)), (
         "kernel_gaussian_full_symm(active cutoff) has non-finite values"
     )
@@ -570,7 +642,7 @@ def test_full_active_cutoff_runs_and_finite():
         K_sym, K_sym.T, err_msg="kernel_gaussian_full_symm(active cutoff) not symmetric"
     )
 
-    rfp = kernel_mod.kernel_gaussian_full_symm_rfp(coords, zs, sigma=SIGMA, **args)
+    rfp = kernel_mod.kernel_full_symm_rfp(coords, zs, sigma=SIGMA, **args)
     assert np.all(np.isfinite(rfp)), (
         "kernel_gaussian_full_symm_rfp(active cutoff) has non-finite values"
     )

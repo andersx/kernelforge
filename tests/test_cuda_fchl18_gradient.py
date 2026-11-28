@@ -15,7 +15,7 @@ cuda_fchl18_kernel = pytest.importorskip(
 )
 torch = pytest.importorskip("torch")
 
-import kernelforge._ext.fchl18_kernel as cpu_kernel  # noqa: E402
+from kernelforge.kernels import fchl18 as cpu_kernel  # noqa: E402
 from kernelforge.representations import fchl18 as repr_mod  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
@@ -123,8 +123,14 @@ def test_gradient_matches_cpu_and_jacobian() -> None:
         .cpu()
         .numpy()
     )
-    G_cpu = cpu_kernel.kernel_gaussian_gradient(
-        WATER_COORDS, WATER_Z, x2, n2, nn2, sigma=SIGMA, **KERNEL_ARGS
+    G_cpu = cpu_kernel.kernel_gradient(
+        WATER_COORDS,
+        WATER_Z,
+        x2,
+        n2,
+        nn2,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     J_gpu = (
         cuda_fchl18_kernel.kernel_gaussian_jacobian(

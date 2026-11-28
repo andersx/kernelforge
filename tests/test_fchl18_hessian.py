@@ -20,7 +20,7 @@ from typing import TypedDict
 import numpy as np
 import pytest
 
-import kernelforge._ext.fchl18_kernel as kernel_mod
+from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
 
 
@@ -105,7 +105,7 @@ def _make_repr(coords_list, z_list, cut_distance=1e6):
 
 def _analytical_hessian(coords_A_list, z_A_list, coords_B_list, z_B_list, kernel_args, sigma):
     """Call kernel_gaussian_hessian and return (D_A, D_B) array."""
-    return kernel_mod.kernel_gaussian_hessian(
+    return kernel_mod.kernel_hessian(
         coords_A_list,
         z_A_list,
         coords_B_list,
@@ -146,8 +146,15 @@ def _numerical_hessian(coords_A, z_A, coords_B, z_B, kernel_args, sigma, eps=5e-
             def K(ca, cb):
                 xa, na_arr, nna = _make_repr([ca], [z_A], cut_distance=cut)
                 xb, nb_arr, nnb = _make_repr([cb], [z_B], cut_distance=cut)
-                return kernel_mod.kernel_gaussian(
-                    xa, xb, na_arr, nb_arr, nna, nnb, sigma=sigma, **kernel_args
+                return kernel_mod.kernel(
+                    xa,
+                    na_arr,
+                    nna,
+                    xb,
+                    nb_arr,
+                    nnb,
+                    sigma=sigma,
+                    **kernel_args,
                 )[0, 0]
 
             H_num[amu, bnu] = (K(A_p, B_p) - K(A_p, B_m) - K(A_m, B_p) + K(A_m, B_m)) / (
@@ -351,11 +358,21 @@ def test_hessian_use_atm_and_cutoff_matches_numerical():
 
 def test_hessian_transpose_symmetry_water_ammonia():
     """H(A, B) == H(B, A).T  (asymmetric hessian transpose identity)."""
-    H_AB = kernel_mod.kernel_gaussian_hessian(
-        [WATER_COORDS], [WATER_Z], [AMMONIA_COORDS], [AMMONIA_Z], sigma=SIGMA, **KERNEL_ARGS
+    H_AB = kernel_mod.kernel_hessian(
+        [WATER_COORDS],
+        [WATER_Z],
+        [AMMONIA_COORDS],
+        [AMMONIA_Z],
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
-    H_BA = kernel_mod.kernel_gaussian_hessian(
-        [AMMONIA_COORDS], [AMMONIA_Z], [WATER_COORDS], [WATER_Z], sigma=SIGMA, **KERNEL_ARGS
+    H_BA = kernel_mod.kernel_hessian(
+        [AMMONIA_COORDS],
+        [AMMONIA_Z],
+        [WATER_COORDS],
+        [WATER_Z],
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     np.testing.assert_allclose(
         H_AB,
@@ -373,11 +390,21 @@ def test_hessian_transpose_symmetry_batch():
     coords_B = [AMMONIA_COORDS, METHANE_COORDS]
     z_B = [AMMONIA_Z, METHANE_Z]
 
-    H_AB = kernel_mod.kernel_gaussian_hessian(
-        coords_A, z_A, coords_B, z_B, sigma=SIGMA, **KERNEL_ARGS
+    H_AB = kernel_mod.kernel_hessian(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
-    H_BA = kernel_mod.kernel_gaussian_hessian(
-        coords_B, z_B, coords_A, z_A, sigma=SIGMA, **KERNEL_ARGS
+    H_BA = kernel_mod.kernel_hessian(
+        coords_B,
+        z_B,
+        coords_A,
+        z_A,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     np.testing.assert_allclose(
         H_AB,
@@ -392,11 +419,21 @@ def test_hessian_transpose_symmetry_use_atm():
     """H(A, B) == H(B, A).T holds with use_atm=True."""
     args = copy.copy(KERNEL_ARGS)
     args["use_atm"] = True
-    H_AB = kernel_mod.kernel_gaussian_hessian(
-        [WATER_COORDS], [WATER_Z], [AMMONIA_COORDS], [AMMONIA_Z], sigma=SIGMA, **args
+    H_AB = kernel_mod.kernel_hessian(
+        [WATER_COORDS],
+        [WATER_Z],
+        [AMMONIA_COORDS],
+        [AMMONIA_Z],
+        sigma=SIGMA,
+        **args,
     )
-    H_BA = kernel_mod.kernel_gaussian_hessian(
-        [AMMONIA_COORDS], [AMMONIA_Z], [WATER_COORDS], [WATER_Z], sigma=SIGMA, **args
+    H_BA = kernel_mod.kernel_hessian(
+        [AMMONIA_COORDS],
+        [AMMONIA_Z],
+        [WATER_COORDS],
+        [WATER_Z],
+        sigma=SIGMA,
+        **args,
     )
     np.testing.assert_allclose(
         H_AB,
@@ -441,11 +478,23 @@ def _numerical_hessian_from_jacobian(coords_A, z_A, coords_B, z_B, kernel_args, 
 
         # kernel_gaussian_gradient(coords_A, z_A, x_B, n_B, nn_B, ...)
         # returns dK[A_query, B_training]/dR_A, shape (n_atoms_A, 3, nm_B=1)
-        grad_p = kernel_mod.kernel_gaussian_gradient(
-            coords_A, z_A, x_Bp, n_Bp, nn_Bp, sigma=sigma, **kernel_args
+        grad_p = kernel_mod.kernel_gradient(
+            coords_A,
+            z_A,
+            x_Bp,
+            n_Bp,
+            nn_Bp,
+            sigma=sigma,
+            **kernel_args,
         )  # (n_atoms_A, 3, 1)
-        grad_m = kernel_mod.kernel_gaussian_gradient(
-            coords_A, z_A, x_Bm, n_Bm, nn_Bm, sigma=sigma, **kernel_args
+        grad_m = kernel_mod.kernel_gradient(
+            coords_A,
+            z_A,
+            x_Bm,
+            n_Bm,
+            nn_Bm,
+            sigma=sigma,
+            **kernel_args,
         )  # (n_atoms_A, 3, 1)
 
         # d(grad_A)/d(R_B[beta,nu]) ~ (grad_p - grad_m) / (2*eps)

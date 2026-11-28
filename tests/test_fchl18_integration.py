@@ -22,8 +22,8 @@ from typing import TypedDict
 import numpy as np
 import pytest
 
-import kernelforge._ext.fchl18_kernel as kernel_mod
 from kernelforge.cli import load_qm7b_raw_data
+from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
 
 
@@ -124,8 +124,12 @@ def test_krr_fchl18_qm7b():
     import time
 
     t_start = time.time()
-    K_sym = kernel_mod.kernel_gaussian_symm(
-        x_train, n_train_arr, nn_train, sigma=sigma, **KERNEL_ARGS
+    K_sym = kernel_mod.kernel_symm(
+        x_train,
+        n_train_arr,
+        nn_train,
+        sigma=sigma,
+        **KERNEL_ARGS,
     )
     t_end = time.time()
     print(f"Symmetric kernel computed in {t_end - t_start:.2f} seconds")
@@ -136,12 +140,12 @@ def test_krr_fchl18_qm7b():
     # Verify symmetric kernel matches asymmetric self-kernel
     # ------------------------------------------------------------------
     t_start = time.time()
-    K_asym = kernel_mod.kernel_gaussian(
+    K_asym = kernel_mod.kernel(
         x_train,
-        x_train,
-        n_train_arr,
         n_train_arr,
         nn_train,
+        x_train,
+        n_train_arr,
         nn_train,
         sigma=sigma,
         **KERNEL_ARGS,
@@ -168,12 +172,12 @@ def test_krr_fchl18_qm7b():
     # ------------------------------------------------------------------
     # Predict on test set
     # ------------------------------------------------------------------
-    K_test = kernel_mod.kernel_gaussian(
+    K_test = kernel_mod.kernel(
         x_test,
-        x_train,
         n_test_arr,
-        n_train_arr,
         nn_test,
+        x_train,
+        n_train_arr,
         nn_train,
         sigma=sigma,
         **KERNEL_ARGS,

@@ -25,78 +25,35 @@
 namespace py = pybind11;
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_symm_rfp
-//
-// Takes raw coords+charges for N molecules, generates FCHL18 representations
-// internally, then computes the symmetric scalar kernel packed into RFP format.
-//
-// Returns ndarray shape (N*(N+1)//2,), upper-triangle RFP (TRANSR='N', UPLO='U').
+// kernel_symm_rfp: symmetric (nm, nm) kernel of precomputed FCHL18 representations,
+// written directly into RFP storage (TRANSR='N', UPLO='U'; no nm x nm temporary).
 // ---------------------------------------------------------------------------
 py::array_t<double> kernel_gaussian_symm_rfp_py(
-    const py::list &coords_list, const py::list &z_list, double sigma, double two_body_scaling,
-    double two_body_width, double two_body_power, double three_body_scaling,
-    double three_body_width, double three_body_power, double cut_start, double cut_distance,
-    int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
-    double alchemy_group_width
+    const py::array_t<double, py::array::c_style | py::array::forcecast> &x,
+    const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &n,
+    const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &nn, double sigma,
+    double two_body_scaling, double two_body_width, double two_body_power,
+    double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
+    double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
+    double alchemy_period_width, double alchemy_group_width
 ) {
-    const int nm = static_cast<int>(coords_list.size());
-    if (static_cast<int>(z_list.size()) != nm)
-        throw std::invalid_argument("coords_list and z_list must have the same length");
-    if (nm == 0) throw std::invalid_argument("kernel_gaussian_symm_rfp: empty molecule list");
-
-    // Parse all molecules
-    std::vector<kf::fchl18::MolData> mols(nm);
-    for (int a = 0; a < nm; ++a)
-        mols[a] = kf::fchl18::parse_mol(coords_list[a], z_list[a]);
-
-    // Find max_size (max atom count across molecules)
-    int max_size = 0;
-    for (int a = 0; a < nm; ++a)
-        max_size = std::max(max_size, mols[a].n_atoms);
-
-    // Generate representation for all molecules:
-    //   x_all  : (nm, max_size, 5, max_size)
-    //   n_all  : (nm,)
-    //   nn_all : (nm, max_size)
-    const std::size_t repr_stride = static_cast<std::size_t>(max_size) * 5 * max_size;
-    std::vector<double> x_all(static_cast<std::size_t>(nm) * repr_stride, 1e100);
-    std::vector<int> n_all(nm, 0);
-    std::vector<int> nn_all(static_cast<std::size_t>(nm) * max_size, 0);
-
-    for (int a = 0; a < nm; ++a) {
-        std::vector<double> x_mol;
-        std::vector<int> nn_mol;
-        kf::fchl18::generate_fchl18(
-            mols[a].coords.data(),
-            mols[a].z.data(),
-            mols[a].n_atoms,
-            max_size,
-            cut_distance,
-            x_mol,
-            nn_mol
-        );
-        n_all[a] = mols[a].n_atoms;
-        // Copy into stacked arrays
-        std::copy(
-            x_mol.begin(),
-            x_mol.end(),
-            x_all.begin() + static_cast<std::ptrdiff_t>(a) * repr_stride
-        );
-        for (int i = 0; i < max_size; ++i)
-            nn_all[static_cast<std::size_t>(a) * max_size + i] = nn_mol[i];
-    }
+    if (x.ndim() != 4 || x.shape(2) != 5)
+        throw std::invalid_argument("X must have shape (n, max_size, 5, max_size)");
+    const int nm = static_cast<int>(x.shape(0));
+    const int max_size = static_cast<int>(x.shape(1));
+    if (n.ndim() != 1 || n.shape(0) != nm) throw std::invalid_argument("N must have shape (n,)");
+    if (nn.ndim() != 2 || nn.shape(0) != nm || nn.shape(1) != max_size)
+        throw std::invalid_argument("NN must have shape (n, max_size)");
 
     const std::size_t N = static_cast<std::size_t>(nm);
-    const std::size_t rfp_len = N * (N + 1) / 2;
-    py::array_t<double> K_rfp(static_cast<py::ssize_t>(rfp_len));
-
+    py::array_t<double> K_rfp(static_cast<py::ssize_t>(N * (N + 1) / 2));
+    double *out = K_rfp.mutable_data();
     {
         py::gil_scoped_release release;
-        // Writes the upper triangle directly into RFP storage (no N*N temporary).
         kf::fchl18::kernel_gaussian_symm_rfp_core(
-            x_all.data(),
-            n_all.data(),
-            nn_all.data(),
+            x.data(),
+            reinterpret_cast<const int *>(n.data()),
+            reinterpret_cast<const int *>(nn.data()),
             nm,
             max_size,
             sigma,
@@ -110,12 +67,11 @@ py::array_t<double> kernel_gaussian_symm_rfp_py(
             cut_distance,
             fourier_order,
             use_atm,
-            K_rfp.mutable_data(),
+            out,
             use_alchemy,
             alchemy_period_width,
             alchemy_group_width
         );
     }
-
     return K_rfp;
 }

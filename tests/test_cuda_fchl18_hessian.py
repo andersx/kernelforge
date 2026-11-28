@@ -25,7 +25,7 @@ cuda_fchl18_kernel = pytest.importorskip(
 
 torch = pytest.importorskip("torch", reason="PyTorch not installed")
 
-import kernelforge._ext.fchl18_kernel as cpu_kernel  # noqa: E402
+from kernelforge.kernels import fchl18 as cpu_kernel  # noqa: E402
 from kernelforge.representations import fchl18 as repr_mod  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
@@ -172,7 +172,7 @@ def _gpu_hessian(coords1, z1, coords2, z2, dtype, kernel_args: _KernelArgs | Non
 
 def _cpu_hessian(coords1, z1, coords2, z2, kernel_args: _KernelArgs | None = None):
     args: _KernelArgs = KERNEL_ARGS if kernel_args is None else kernel_args
-    return cpu_kernel.kernel_gaussian_hessian(coords1, z1, coords2, z2, sigma=SIGMA, **args)
+    return cpu_kernel.kernel_hessian(coords1, z1, coords2, z2, sigma=SIGMA, **args)
 
 
 def test_hessian_shape_dtype() -> None:
@@ -419,7 +419,7 @@ def test_hessian_symm_matches_cpu_and_rect() -> None:
         .cpu()
         .numpy()
     )
-    H_cpu = cpu_kernel.kernel_gaussian_hessian_symm(coords, z, sigma=SIGMA, **KERNEL_ARGS)
+    H_cpu = cpu_kernel.kernel_hessian_symm(coords, z, sigma=SIGMA, **KERNEL_ARGS)
     H_rect = _gpu_hessian(coords, z, coords, z, torch.float64).cpu().numpy()
 
     np.testing.assert_allclose(H_symm, H_cpu, rtol=1e-9, atol=1e-11)
@@ -465,5 +465,5 @@ def test_hessian_symm_rfp_unpacks() -> None:
     H_unpacked = linalg.rfp_to_full(H_rfp, D)
     np.testing.assert_allclose(H_unpacked, H_dense, rtol=1e-14, atol=1e-14)
 
-    H_cpu_rfp = cpu_kernel.kernel_gaussian_hessian_symm_rfp(coords, z, sigma=SIGMA, **KERNEL_ARGS)
+    H_cpu_rfp = cpu_kernel.kernel_hessian_symm_rfp(coords, z, sigma=SIGMA, **KERNEL_ARGS)
     np.testing.assert_allclose(H_rfp, H_cpu_rfp, rtol=1e-9, atol=1e-11)

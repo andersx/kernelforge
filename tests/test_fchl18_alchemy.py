@@ -7,7 +7,7 @@ from typing import TypedDict
 import numpy as np
 import pytest
 
-from kernelforge._ext import fchl18_kernel
+from kernelforge.kernels import fchl18 as fchl18_kernel
 from kernelforge.representations import fchl18 as fchl18_repr
 
 
@@ -56,38 +56,38 @@ def _water_and_hf(max_size: int = 4) -> tuple:
 
 def test_alchemy_off_matches_default() -> None:
     X, N, NN, _, _ = _water_and_hf()
-    K0 = fchl18_kernel.kernel_gaussian_symm(X, N, NN, **KP)
-    K1 = fchl18_kernel.kernel_gaussian_symm(X, N, NN, **KP, use_alchemy=False)
+    K0 = fchl18_kernel.kernel_symm(X, N, NN, **KP)
+    K1 = fchl18_kernel.kernel_symm(X, N, NN, use_alchemy=False, **KP)
     assert np.allclose(K0, K1)
 
 
 def test_tiny_widths_near_identity() -> None:
     """Very small alchemy widths ≈ alchemy off (pd ≈ δ_ij for present elements)."""
     X, N, NN, _, _ = _water_and_hf()
-    K_off = fchl18_kernel.kernel_gaussian_symm(X, N, NN, **KP, use_alchemy=False)
-    K_tiny = fchl18_kernel.kernel_gaussian_symm(
+    K_off = fchl18_kernel.kernel_symm(X, N, NN, use_alchemy=False, **KP)
+    K_tiny = fchl18_kernel.kernel_symm(
         X,
         N,
         NN,
-        **KP,
         use_alchemy=True,
         alchemy_period_width=1e-4,
         alchemy_group_width=1e-4,
+        **KP,
     )
     assert np.allclose(K_off, K_tiny, rtol=1e-5, atol=1e-6)
 
 
 def test_alchemy_changes_kernel_and_couples_species() -> None:
     X, N, NN, _, _ = _water_and_hf()
-    K_off = fchl18_kernel.kernel_gaussian_symm(X, N, NN, **KP, use_alchemy=False)
-    K_on = fchl18_kernel.kernel_gaussian_symm(
+    K_off = fchl18_kernel.kernel_symm(X, N, NN, use_alchemy=False, **KP)
+    K_on = fchl18_kernel.kernel_symm(
         X,
         N,
         NN,
-        **KP,
         use_alchemy=True,
         alchemy_period_width=1.6,
         alchemy_group_width=1.6,
+        **KP,
     )
     assert K_on.shape == K_off.shape
     assert not np.allclose(K_off, K_on)
@@ -97,26 +97,26 @@ def test_alchemy_changes_kernel_and_couples_species() -> None:
 
 def test_asymmetric_alchemy_matches_symm_block() -> None:
     X, N, NN, _, _ = _water_and_hf()
-    Ks = fchl18_kernel.kernel_gaussian_symm(
+    Ks = fchl18_kernel.kernel_symm(
         X,
         N,
         NN,
-        **KP,
         use_alchemy=True,
         alchemy_period_width=1.6,
         alchemy_group_width=1.6,
+        **KP,
     )
-    Ka = fchl18_kernel.kernel_gaussian(
-        X,
+    Ka = fchl18_kernel.kernel(
         X,
         N,
+        NN,
+        X,
         N,
         NN,
-        NN,
-        **KP,
         use_alchemy=True,
         alchemy_period_width=1.6,
         alchemy_group_width=1.6,
+        **KP,
     )
     assert np.allclose(Ks, Ka)
 
@@ -158,13 +158,13 @@ def test_qmllib_periodic_table_parity() -> None:
     )[0]
 
     X, N, NN = fchl18_repr.generate(coords, z, max_size=max_size, cut_distance=5.0)
-    K_kf = fchl18_kernel.kernel_gaussian_symm(
+    K_kf = fchl18_kernel.kernel_symm(
         X,
         N,
         NN,
-        **KP,
         use_alchemy=True,
         alchemy_period_width=1.6,
         alchemy_group_width=1.6,
+        **KP,
     )
     np.testing.assert_allclose(K_kf, K_qml, rtol=1e-5, atol=1e-6)

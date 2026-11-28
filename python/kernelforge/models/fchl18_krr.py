@@ -8,8 +8,8 @@ from typing import Any, cast
 import numpy as np
 from numpy.typing import NDArray
 
-import kernelforge._ext.fchl18_kernel as fchl18_kernel
 from kernelforge import linalg
+from kernelforge.kernels import fchl18 as fchl18_kernel
 from kernelforge.representations import fchl18 as fchl18_repr
 
 from .base import BaseModel, TrainingMode
@@ -131,8 +131,12 @@ class FCHL18KRRModel(BaseModel):
             if energies is None:
                 msg = "energies must be provided for energy_only mode"
                 raise ValueError(msg)
-            K_tr = fchl18_kernel.kernel_gaussian_symm(
-                x, n_atoms, n_neighbors, sigma=self.sigma, **kp
+            K_tr = fchl18_kernel.kernel_symm(
+                x,
+                n_atoms,
+                n_neighbors,
+                sigma=self.sigma,
+                **kp,
             )
             K_tr[np.diag_indices_from(K_tr)] += self.l2
             self._y_train = energies
@@ -145,8 +149,11 @@ class FCHL18KRRModel(BaseModel):
                 msg = "forces must be provided for force_only mode"
                 raise ValueError(msg)
             F_flat = forces.ravel()
-            K_rfp = fchl18_kernel.kernel_gaussian_hessian_symm_rfp(
-                coords_f64, z_f64, sigma=self.sigma, **kp
+            K_rfp = fchl18_kernel.kernel_hessian_symm_rfp(
+                coords_f64,
+                z_f64,
+                sigma=self.sigma,
+                **kp,
             )
             self._y_train = F_flat
             self._alpha = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=self.l2)
@@ -161,7 +168,7 @@ class FCHL18KRRModel(BaseModel):
             # Forces stored with negated sign: full kernel uses +dK/dR convention
             F_neg = -forces  # (n_train, n_atoms*3)
             y_tr = np.concatenate([energies, F_neg.ravel()])
-            K = fchl18_kernel.kernel_gaussian_full_symm(coords_f64, z_f64, sigma=self.sigma, **kp)
+            K = fchl18_kernel.kernel_full_symm(coords_f64, z_f64, sigma=self.sigma, **kp)
             K[np.diag_indices_from(K)] += self.l2
             self._y_train = y_tr
             self._alpha = np.linalg.solve(K, y_tr)
@@ -216,8 +223,15 @@ class FCHL18KRRModel(BaseModel):
                     max_size=self.max_size,
                     cut_distance=cut_distance,
                 )
-                K_e = fchl18_kernel.kernel_gaussian(
-                    x_te, self._x_tr, n_te, self._n_tr, nn_te, self._nn_tr, sigma=self.sigma, **kp
+                K_e = fchl18_kernel.kernel(
+                    x_te,
+                    n_te,
+                    nn_te,
+                    self._x_tr,
+                    self._n_tr,
+                    self._nn_tr,
+                    sigma=self.sigma,
+                    **kp,
                 )
                 E_pred = K_e @ alpha
             else:
@@ -227,8 +241,14 @@ class FCHL18KRRModel(BaseModel):
                 # Per-molecule gradients keep peak memory O(n_atoms * n_train).
                 F_parts = []
                 for coords_A, z_A in zip(coords_te, z_te, strict=True):
-                    G = fchl18_kernel.kernel_gaussian_gradient(
-                        coords_A, z_A, self._x_tr, self._n_tr, self._nn_tr, sigma=self.sigma, **kp
+                    G = fchl18_kernel.kernel_gradient(
+                        coords_A,
+                        z_A,
+                        self._x_tr,
+                        self._n_tr,
+                        self._nn_tr,
+                        sigma=self.sigma,
+                        **kp,
                     )
                     F_parts.append(-(G @ alpha).ravel())
                 F_pred = np.concatenate(F_parts)
@@ -237,8 +257,14 @@ class FCHL18KRRModel(BaseModel):
 
         elif mode == "force_only":
             if compute_forces:
-                F_pred = fchl18_kernel.kernel_gaussian_hessian_matvec(
-                    coords_te, z_te, self._R_tr, self._Z_tr, alpha, sigma=self.sigma, **kp
+                F_pred = fchl18_kernel.kernel_hessian_matvec(
+                    coords_te,
+                    z_te,
+                    self._R_tr,
+                    self._Z_tr,
+                    alpha,
+                    sigma=self.sigma,
+                    **kp,
                 )
             else:
                 F_pred = np.empty(0, dtype=np.float64)
@@ -250,12 +276,12 @@ class FCHL18KRRModel(BaseModel):
                     max_size=self.max_size,
                     cut_distance=cut_distance,
                 )
-                E_pred = fchl18_kernel.kernel_gaussian_jacobian_t_matvec(
-                    self._R_tr,
-                    self._Z_tr,
+                E_pred = fchl18_kernel.kernel_jacobian_t_matvec(
                     x_te,
                     n_te,
                     nn_te,
+                    self._R_tr,
+                    self._Z_tr,
                     alpha,
                     sigma=self.sigma,
                     **kp,
@@ -267,7 +293,7 @@ class FCHL18KRRModel(BaseModel):
             alpha_E = alpha[: self._n_train]
             alpha_F = alpha[self._n_train :]
             if compute_forces:
-                E_pred, F_block = fchl18_kernel.kernel_gaussian_full_matvec(
+                E_pred, F_block = fchl18_kernel.kernel_full_matvec(
                     coords_te,
                     z_te,
                     self._R_tr,
@@ -290,24 +316,24 @@ class FCHL18KRRModel(BaseModel):
                     cut_distance=cut_distance,
                 )
                 E_ee = (
-                    fchl18_kernel.kernel_gaussian(
+                    fchl18_kernel.kernel(
                         x_te,
-                        self._x_tr,
                         n_te,
-                        self._n_tr,
                         nn_te,
+                        self._x_tr,
+                        self._n_tr,
                         self._nn_tr,
                         sigma=self.sigma,
                         **kp,
                     )
                     @ alpha_E
                 )
-                E_ef = fchl18_kernel.kernel_gaussian_jacobian_t_matvec(
-                    self._R_tr,
-                    self._Z_tr,
+                E_ef = fchl18_kernel.kernel_jacobian_t_matvec(
                     x_te,
                     n_te,
                     nn_te,
+                    self._R_tr,
+                    self._Z_tr,
                     alpha_F,
                     sigma=self.sigma,
                     **kp,

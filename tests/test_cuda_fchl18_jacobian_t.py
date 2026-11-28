@@ -16,7 +16,7 @@ cuda_fchl18_kernel = pytest.importorskip(
 
 torch = pytest.importorskip("torch", reason="PyTorch not installed")
 
-import kernelforge._ext.fchl18_kernel as cpu_kernel  # noqa: E402
+from kernelforge.kernels import fchl18 as cpu_kernel  # noqa: E402
 from kernelforge.representations import fchl18 as repr_mod  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
@@ -169,8 +169,14 @@ def _gpu_jacobian(coords1, z1, coords2, z2, dtype):
 def _cpu_jacobian_t(coords1, z1, coords2, z2):
     max_size2 = max(len(z) for z in z2)
     x2, n2, nn2 = repr_mod.generate(coords2, z2, max_size=max_size2, cut_distance=1e6)
-    return cpu_kernel.kernel_gaussian_jacobian_t(
-        coords1, z1, x2, n2, nn2, sigma=SIGMA, **KERNEL_ARGS
+    return cpu_kernel.kernel_jacobian_t(
+        x2,
+        n2,
+        nn2,
+        coords1,
+        z1,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
 
 

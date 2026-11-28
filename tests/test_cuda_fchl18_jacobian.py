@@ -21,7 +21,7 @@ cuda_fchl18_kernel = pytest.importorskip(
 
 torch = pytest.importorskip("torch", reason="PyTorch not installed")
 
-import kernelforge._ext.fchl18_kernel as cpu_kernel  # noqa: E402
+from kernelforge.kernels import fchl18 as cpu_kernel  # noqa: E402
 from kernelforge.representations import fchl18 as repr_mod  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
@@ -155,7 +155,7 @@ def _gpu_jacobian(coords1, z1, coords2, z2, dtype):
 def _cpu_jacobian(coords1, z1, coords2, z2):
     max_size2 = max(len(z) for z in z2)
     x2, n2, nn2 = repr_mod.generate(coords2, z2, max_size=max_size2, cut_distance=1e6)
-    return cpu_kernel.kernel_gaussian_jacobian(coords1, z1, x2, n2, nn2, sigma=SIGMA, **KERNEL_ARGS)
+    return cpu_kernel.kernel_jacobian(coords1, z1, x2, n2, nn2, sigma=SIGMA, **KERNEL_ARGS)
 
 
 def test_jacobian_shape_dtype() -> None:
@@ -264,8 +264,14 @@ def test_jacobian_inplace_geometry_cache_invalidation() -> None:
         .numpy()
     )
     assert not np.allclose(J0, J1, rtol=1e-12, atol=1e-12)
-    J1_cpu = cpu_kernel.kernel_gaussian_jacobian(
-        coords1, z1, x2_mut, n2, nn2, sigma=SIGMA, **KERNEL_ARGS
+    J1_cpu = cpu_kernel.kernel_jacobian(
+        coords1,
+        z1,
+        x2_mut,
+        n2,
+        nn2,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     np.testing.assert_allclose(J1, J1_cpu, rtol=1e-9, atol=1e-11)
 
@@ -316,7 +322,7 @@ def test_jacobian_fourier_order_cache_invalidation() -> None:
             .cpu()
             .numpy()
         )
-        J_cpu = cpu_kernel.kernel_gaussian_jacobian(coords1, z1, x2, n2, nn2, sigma=SIGMA, **args)
+        J_cpu = cpu_kernel.kernel_jacobian(coords1, z1, x2, n2, nn2, sigma=SIGMA, **args)
         np.testing.assert_allclose(J_gpu, J_cpu, rtol=1e-9, atol=1e-11)
 
 
@@ -351,7 +357,7 @@ def test_jacobian_matches_cpu_f64_no_atm() -> None:
         .cpu()
         .numpy()
     )
-    J_cpu = cpu_kernel.kernel_gaussian_jacobian(coords1, z1, x2, n2, nn2, sigma=SIGMA, **args)
+    J_cpu = cpu_kernel.kernel_jacobian(coords1, z1, x2, n2, nn2, sigma=SIGMA, **args)
 
     np.testing.assert_allclose(J_gpu, J_cpu, rtol=1e-9, atol=1e-11)
 

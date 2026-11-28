@@ -3,14 +3,14 @@
 Verifies:
   1. Shape and dtype of output.
   2. RFP packing matches the full symmetric kernel (kernel_gaussian_symm).
-  3. kernel_gaussian_symm(K) == unpack(kernel_gaussian_symm_rfp(K)).
+  3. kernel_gaussian_symm(K) == unpack(kernel_symm_rfp(K)).
 """
 
 from typing import TypedDict
 
 import numpy as np
 
-import kernelforge._ext.fchl18_kernel as kernel_mod
+from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
 
 
@@ -84,7 +84,6 @@ def _make_repr(coords_list, z_list, cut_distance=1e6):
 
 def _rfp_to_full(rfp, n):
     """Unpack upper-triangle RFP vector into full (n, n) symmetric matrix."""
-    from kernelforge._ext.fchl18_kernel import kernel_gaussian_symm_rfp  # noqa: F401
 
     # Use numpy to unpack: rfp_index_upper_N convention (TRANSR='N', UPLO='U')
     # We rebuild by iterating the same indexing used in C++.
@@ -115,7 +114,7 @@ def test_symm_rfp_shape_and_dtype():
     coords = [WATER_COORDS, AMMONIA_COORDS, METHANE_COORDS]
     zs = [WATER_Z, AMMONIA_Z, METHANE_Z]
     N = len(coords)
-    rfp = kernel_mod.kernel_gaussian_symm_rfp(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    rfp = kernel_mod.kernel_symm_rfp(*_make_repr(coords, zs), sigma=SIGMA, **KERNEL_ARGS)
     assert rfp.ndim == 1
     assert rfp.shape[0] == N * (N + 1) // 2
     assert rfp.dtype == np.float64
@@ -128,8 +127,8 @@ def test_symm_rfp_matches_full_kernel():
     N = len(coords)
 
     x, n, nn = _make_repr(coords, zs)
-    K_full = kernel_mod.kernel_gaussian_symm(x, n, nn, sigma=SIGMA, **KERNEL_ARGS)
-    rfp = kernel_mod.kernel_gaussian_symm_rfp(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    K_full = kernel_mod.kernel_symm(x, n, nn, sigma=SIGMA, **KERNEL_ARGS)
+    rfp = kernel_mod.kernel_symm_rfp(*_make_repr(coords, zs), sigma=SIGMA, **KERNEL_ARGS)
     K_unpacked = _rfp_to_full(rfp, N)
 
     np.testing.assert_allclose(
@@ -146,7 +145,7 @@ def test_symm_rfp_positive_diagonal():
     coords = [WATER_COORDS, AMMONIA_COORDS, HF_COORDS]
     zs = [WATER_Z, AMMONIA_Z, HF_Z]
     N = len(coords)
-    rfp = kernel_mod.kernel_gaussian_symm_rfp(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    rfp = kernel_mod.kernel_symm_rfp(*_make_repr(coords, zs), sigma=SIGMA, **KERNEL_ARGS)
     K = _rfp_to_full(rfp, N)
     for i in range(N):
         assert K[i, i] > 0.0, f"K[{i},{i}] = {K[i, i]} is not positive"
@@ -156,11 +155,11 @@ def test_symm_rfp_single_molecule():
     """Single molecule: output length = 1, value = K(mol, mol)."""
     coords = [WATER_COORDS]
     zs = [WATER_Z]
-    rfp = kernel_mod.kernel_gaussian_symm_rfp(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    rfp = kernel_mod.kernel_symm_rfp(*_make_repr(coords, zs), sigma=SIGMA, **KERNEL_ARGS)
     assert rfp.shape == (1,)
     # Must equal the self-kernel from kernel_gaussian_symm
     x, n, nn = _make_repr(coords, zs)
-    K_full = kernel_mod.kernel_gaussian_symm(x, n, nn, sigma=SIGMA, **KERNEL_ARGS)
+    K_full = kernel_mod.kernel_symm(x, n, nn, sigma=SIGMA, **KERNEL_ARGS)
     np.testing.assert_allclose(rfp[0], K_full[0, 0], rtol=1e-12)
 
 
@@ -169,7 +168,7 @@ def test_symm_rfp_heterogeneous_molecules():
     coords = [WATER_COORDS, HF_COORDS, METHANE_COORDS]
     zs = [WATER_Z, HF_Z, METHANE_Z]
     N = len(coords)
-    rfp = kernel_mod.kernel_gaussian_symm_rfp(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    rfp = kernel_mod.kernel_symm_rfp(*_make_repr(coords, zs), sigma=SIGMA, **KERNEL_ARGS)
     assert rfp.shape == (N * (N + 1) // 2,)
 
 
@@ -177,6 +176,6 @@ def test_symm_rfp_sigma_sensitivity():
     """Different sigma values produce different results."""
     coords = [WATER_COORDS, AMMONIA_COORDS]
     zs = [WATER_Z, AMMONIA_Z]
-    rfp1 = kernel_mod.kernel_gaussian_symm_rfp(coords, zs, sigma=1.0, **KERNEL_ARGS)
-    rfp2 = kernel_mod.kernel_gaussian_symm_rfp(coords, zs, sigma=5.0, **KERNEL_ARGS)
+    rfp1 = kernel_mod.kernel_symm_rfp(*_make_repr(coords, zs), sigma=1.0, **KERNEL_ARGS)
+    rfp2 = kernel_mod.kernel_symm_rfp(*_make_repr(coords, zs), sigma=5.0, **KERNEL_ARGS)
     assert not np.allclose(rfp1, rfp2), "Different sigma should give different kernels"

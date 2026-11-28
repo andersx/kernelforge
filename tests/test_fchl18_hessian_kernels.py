@@ -14,7 +14,7 @@ from typing import TypedDict
 
 import numpy as np
 
-import kernelforge._ext.fchl18_kernel as kernel_mod
+from kernelforge.kernels import fchl18 as kernel_mod
 
 
 class _KernelArgs(TypedDict):
@@ -87,8 +87,11 @@ KERNEL_ARGS: _KernelArgs = {
 
 def test_hessian_symm_shape_single():
     """Shape (D, D) = (n_atoms*3, n_atoms*3) for single molecule."""
-    H = kernel_mod.kernel_gaussian_hessian_symm(
-        [WATER_COORDS], [WATER_Z], sigma=SIGMA, **KERNEL_ARGS
+    H = kernel_mod.kernel_hessian_symm(
+        [WATER_COORDS],
+        [WATER_Z],
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )
     D = 3 * 3  # water has 3 atoms
     assert H.shape == (D, D), f"Expected ({D},{D}), got {H.shape}"
@@ -100,7 +103,7 @@ def test_hessian_symm_shape_batch():
     coords = [WATER_COORDS, AMMONIA_COORDS, HF_COORDS]
     zs = [WATER_Z, AMMONIA_Z, HF_Z]
     D = (3 + 4 + 2) * 3  # 27
-    H = kernel_mod.kernel_gaussian_hessian_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    H = kernel_mod.kernel_hessian_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
     assert H.shape == (D, D), f"Expected ({D},{D}), got {H.shape}"
 
 
@@ -108,7 +111,7 @@ def test_hessian_symm_is_symmetric():
     """H[i,j] == H[j,i] exactly (bit-for-bit symmetric)."""
     coords = [WATER_COORDS, AMMONIA_COORDS]
     zs = [WATER_Z, AMMONIA_Z]
-    H = kernel_mod.kernel_gaussian_hessian_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    H = kernel_mod.kernel_hessian_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
     np.testing.assert_array_equal(
         H, H.T, err_msg="kernel_gaussian_hessian_symm is not exactly symmetric"
     )
@@ -119,8 +122,8 @@ def test_hessian_symm_matches_hessian_asymm():
     coords = [WATER_COORDS, AMMONIA_COORDS]
     zs = [WATER_Z, AMMONIA_Z]
 
-    H_symm = kernel_mod.kernel_gaussian_hessian_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
-    H_asym = kernel_mod.kernel_gaussian_hessian(coords, zs, coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    H_symm = kernel_mod.kernel_hessian_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    H_asym = kernel_mod.kernel_hessian(coords, zs, coords, zs, sigma=SIGMA, **KERNEL_ARGS)
 
     np.testing.assert_allclose(
         H_symm,
@@ -139,8 +142,8 @@ def test_hessian_symm_matches_hessian_three_mols():
     coords = [WATER_COORDS, HF_COORDS, METHANE_COORDS]
     zs = [WATER_Z, HF_Z, METHANE_Z]
 
-    H_symm = kernel_mod.kernel_gaussian_hessian_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
-    H_asym = kernel_mod.kernel_gaussian_hessian(coords, zs, coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    H_symm = kernel_mod.kernel_hessian_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    H_asym = kernel_mod.kernel_hessian(coords, zs, coords, zs, sigma=SIGMA, **KERNEL_ARGS)
 
     np.testing.assert_allclose(
         H_symm, H_asym, rtol=1e-10, atol=1e-12, err_msg="3-mol batch: hessian_symm != hessian_asymm"
@@ -154,8 +157,8 @@ def test_hessian_symm_matches_rfp():
     D = (3 + 4) * 3
     BIG = D
 
-    H_full = kernel_mod.kernel_gaussian_hessian_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
-    rfp = kernel_mod.kernel_gaussian_hessian_symm_rfp(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    H_full = kernel_mod.kernel_hessian_symm(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
+    rfp = kernel_mod.kernel_hessian_symm_rfp(coords, zs, sigma=SIGMA, **KERNEL_ARGS)
 
     # Unpack RFP
     k = BIG // 2
@@ -184,8 +187,11 @@ def test_hessian_symm_use_atm_is_symmetric():
     """use_atm=True: kernel_gaussian_hessian_symm output is still exactly symmetric."""
     args = copy.copy(KERNEL_ARGS)
     args["use_atm"] = True
-    H = kernel_mod.kernel_gaussian_hessian_symm(
-        [WATER_COORDS, AMMONIA_COORDS], [WATER_Z, AMMONIA_Z], sigma=SIGMA, **args
+    H = kernel_mod.kernel_hessian_symm(
+        [WATER_COORDS, AMMONIA_COORDS],
+        [WATER_Z, AMMONIA_Z],
+        sigma=SIGMA,
+        **args,
     )
     np.testing.assert_array_equal(H, H.T, err_msg="use_atm=True: hessian_symm not symmetric")
 
@@ -196,8 +202,8 @@ def test_hessian_symm_use_atm_matches_asymm():
     args["use_atm"] = True
     mols = [WATER_COORDS, AMMONIA_COORDS]
     zs = [WATER_Z, AMMONIA_Z]
-    H_sym = kernel_mod.kernel_gaussian_hessian_symm(mols, zs, sigma=SIGMA, **args)
-    H_asy = kernel_mod.kernel_gaussian_hessian(mols, zs, mols, zs, sigma=SIGMA, **args)
+    H_sym = kernel_mod.kernel_hessian_symm(mols, zs, sigma=SIGMA, **args)
+    H_asy = kernel_mod.kernel_hessian(mols, zs, mols, zs, sigma=SIGMA, **args)
     np.testing.assert_allclose(
         H_sym, H_asy, rtol=1e-10, atol=1e-12, err_msg="use_atm=True: hessian_symm != hessian_asymm"
     )
@@ -208,8 +214,11 @@ def test_hessian_symm_active_cutoff_is_symmetric():
     args = copy.copy(KERNEL_ARGS)
     args["cut_start"] = 0.5
     args["cut_distance"] = 2.0
-    H = kernel_mod.kernel_gaussian_hessian_symm(
-        [WATER_COORDS, AMMONIA_COORDS], [WATER_Z, AMMONIA_Z], sigma=SIGMA, **args
+    H = kernel_mod.kernel_hessian_symm(
+        [WATER_COORDS, AMMONIA_COORDS],
+        [WATER_Z, AMMONIA_Z],
+        sigma=SIGMA,
+        **args,
     )
     np.testing.assert_array_equal(H, H.T, err_msg="active cutoff: hessian_symm not symmetric")
 
@@ -221,8 +230,8 @@ def test_hessian_symm_active_cutoff_matches_asymm():
     args["cut_distance"] = 2.0
     mols = [WATER_COORDS, AMMONIA_COORDS]
     zs = [WATER_Z, AMMONIA_Z]
-    H_sym = kernel_mod.kernel_gaussian_hessian_symm(mols, zs, sigma=SIGMA, **args)
-    H_asy = kernel_mod.kernel_gaussian_hessian(mols, zs, mols, zs, sigma=SIGMA, **args)
+    H_sym = kernel_mod.kernel_hessian_symm(mols, zs, sigma=SIGMA, **args)
+    H_asy = kernel_mod.kernel_hessian(mols, zs, mols, zs, sigma=SIGMA, **args)
     np.testing.assert_allclose(
         H_sym, H_asy, rtol=1e-10, atol=1e-12, err_msg="active cutoff: hessian_symm != hessian_asymm"
     )

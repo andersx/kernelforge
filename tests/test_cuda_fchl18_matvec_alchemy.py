@@ -19,7 +19,7 @@ cuda_kernel = pytest.importorskip(
 )
 torch = pytest.importorskip("torch", reason="PyTorch not installed")
 
-import kernelforge._ext.fchl18_kernel as cpu_kernel  # noqa: E402
+from kernelforge.kernels import fchl18 as cpu_kernel  # noqa: E402
 from kernelforge.representations import fchl18 as repr_mod  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
@@ -255,7 +255,7 @@ def test_full_matvec_fused_alchemy_matches_cpu() -> None:
     e_gpu, f_gpu = cuda_kernel.kernel_gaussian_full_matvec(
         *_pair_args(a, b), alpha_E, alpha_F, sigma=SIGMA, **kp
     )
-    e_cpu, f_cpu = cpu_kernel.kernel_gaussian_full_matvec(
+    e_cpu, f_cpu = cpu_kernel.kernel_full_matvec(
         QUERY2_COORDS,
         QUERY2_Z,
         TRAIN_COORDS,

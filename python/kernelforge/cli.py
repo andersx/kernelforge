@@ -10,7 +10,6 @@ from typing import Any, TypedDict
 import numpy as np
 from numpy.typing import NDArray
 
-import kernelforge._ext.fchl18_kernel as fchl18_kernel
 from kernelforge._ext.kitchen_sinks import (
     rff_features,
     rff_features_elemental,
@@ -31,6 +30,7 @@ from kernelforge._ext.kitchen_sinks import (
     rff_gramian_symm,
     rff_gramian_symm_rfp,
 )
+from kernelforge.kernels import fchl18 as fchl18_kernel
 from kernelforge.kernels import global_ as global_kernels
 from kernelforge.kernels.local import (
     compute_alpha_desc,
@@ -2010,7 +2010,7 @@ def benchmark_fchl18_kernel_gaussian_symm_qm7b() -> tuple[float, str]:
     x, na, nn = d["x"], d["na"], d["nn"]
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian_symm(x, na, nn, sigma=2.5, **_FCHL18_KERNEL_ARGS)
+    _ = fchl18_kernel.kernel_symm(x, na, nn, sigma=2.5, **_FCHL18_KERNEL_ARGS)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"fchl18::kernel_gaussian_symm (QM7b, N={n})"
@@ -2023,7 +2023,7 @@ def benchmark_fchl18_kernel_gaussian_qm7b() -> tuple[float, str]:
     x, na, nn = d["x"], d["na"], d["nn"]
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian(x, x, na, na, nn, nn, sigma=2.5, **_FCHL18_KERNEL_ARGS)
+    _ = fchl18_kernel.kernel(x, na, nn, x, na, nn, sigma=2.5, **_FCHL18_KERNEL_ARGS)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"fchl18::kernel_gaussian (QM7b, N={n}x{n})"
@@ -2035,8 +2035,12 @@ def benchmark_fchl18_kernel_gaussian_symm_rfp_qm7b() -> tuple[float, str]:
     d = _prepare_fchl18_qm7b(n)
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian_symm_rfp(
-        d["coords"], d["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = fchl18_kernel.kernel_symm_rfp(
+        d["x"],
+        d["na"],
+        d["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2051,8 +2055,14 @@ def benchmark_fchl18_kernel_gaussian_gradient_qm7b() -> tuple[float, str]:
     z_a = d["z"][0]
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian_gradient(
-        coords_a, z_a, d["x"], d["na"], d["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = fchl18_kernel.kernel_gradient(
+        coords_a,
+        z_a,
+        d["x"],
+        d["na"],
+        d["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2065,8 +2075,14 @@ def benchmark_fchl18_kernel_gaussian_jacobian_qm7b() -> tuple[float, str]:
     d = _prepare_fchl18_qm7b(n)
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian_jacobian(
-        d["coords"], d["z"], d["x"], d["na"], d["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = fchl18_kernel.kernel_jacobian(
+        d["coords"],
+        d["z"],
+        d["x"],
+        d["na"],
+        d["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2079,8 +2095,14 @@ def benchmark_fchl18_kernel_gaussian_jacobian_t_qm7b() -> tuple[float, str]:
     d = _prepare_fchl18_qm7b(n)
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian_jacobian_t(
-        d["coords"], d["z"], d["x"], d["na"], d["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = fchl18_kernel.kernel_jacobian_t(
+        d["x"],
+        d["na"],
+        d["nn"],
+        d["coords"],
+        d["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2093,8 +2115,13 @@ def benchmark_fchl18_kernel_gaussian_hessian_qm7b() -> tuple[float, str]:
     d = _prepare_fchl18_qm7b(n)
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian_hessian(
-        d["coords"], d["z"], d["coords"], d["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = fchl18_kernel.kernel_hessian(
+        d["coords"],
+        d["z"],
+        d["coords"],
+        d["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2107,8 +2134,11 @@ def benchmark_fchl18_kernel_gaussian_hessian_symm_qm7b() -> tuple[float, str]:
     d = _prepare_fchl18_qm7b(n)
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian_hessian_symm(
-        d["coords"], d["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = fchl18_kernel.kernel_hessian_symm(
+        d["coords"],
+        d["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2121,8 +2151,11 @@ def benchmark_fchl18_kernel_gaussian_hessian_symm_rfp_qm7b() -> tuple[float, str
     d = _prepare_fchl18_qm7b(n)
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian_hessian_symm_rfp(
-        d["coords"], d["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = fchl18_kernel.kernel_hessian_symm_rfp(
+        d["coords"],
+        d["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2135,8 +2168,13 @@ def benchmark_fchl18_kernel_gaussian_full_qm7b() -> tuple[float, str]:
     d = _prepare_fchl18_qm7b(n)
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian_full(
-        d["coords"], d["z"], d["coords"], d["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = fchl18_kernel.kernel_full(
+        d["coords"],
+        d["z"],
+        d["coords"],
+        d["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2149,8 +2187,11 @@ def benchmark_fchl18_kernel_gaussian_full_symm_qm7b() -> tuple[float, str]:
     d = _prepare_fchl18_qm7b(n)
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian_full_symm(
-        d["coords"], d["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = fchl18_kernel.kernel_full_symm(
+        d["coords"],
+        d["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2163,8 +2204,11 @@ def benchmark_fchl18_kernel_gaussian_full_symm_rfp_qm7b() -> tuple[float, str]:
     d = _prepare_fchl18_qm7b(n)
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian_full_symm_rfp(
-        d["coords"], d["z"], sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = fchl18_kernel.kernel_full_symm_rfp(
+        d["coords"],
+        d["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2180,8 +2224,14 @@ def benchmark_fchl18_kernel_gaussian_hessian_matvec_qm7b() -> tuple[float, str]:
     alpha_F = rng.standard_normal(d_total)
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian_hessian_matvec(
-        d["coords"], d["z"], d["coords"], d["z"], alpha_F, sigma=2.5, **_FCHL18_KERNEL_ARGS
+    _ = fchl18_kernel.kernel_hessian_matvec(
+        d["coords"],
+        d["z"],
+        d["coords"],
+        d["z"],
+        alpha_F,
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
     )
     elapsed = (time.perf_counter() - start) * 1000
 
@@ -2197,12 +2247,12 @@ def benchmark_fchl18_kernel_gaussian_jacobian_t_matvec_qm7b() -> tuple[float, st
     alpha_F = rng.standard_normal(d_total)
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian_jacobian_t_matvec(
-        d["coords"],
-        d["z"],
+    _ = fchl18_kernel.kernel_jacobian_t_matvec(
         d["x"],
         d["na"],
         d["nn"],
+        d["coords"],
+        d["z"],
         alpha_F,
         sigma=2.5,
         **_FCHL18_KERNEL_ARGS,
@@ -2222,7 +2272,7 @@ def benchmark_fchl18_kernel_gaussian_full_matvec_qm7b() -> tuple[float, str]:
     alpha_F = rng.standard_normal(d_total)
 
     start = time.perf_counter()
-    _ = fchl18_kernel.kernel_gaussian_full_matvec(
+    _ = fchl18_kernel.kernel_full_matvec(
         d["coords"],
         d["z"],
         d["coords"],

@@ -12,7 +12,7 @@ from typing import TypedDict
 import numpy as np
 import pytest
 
-import kernelforge._ext.fchl18_kernel as kernel_mod
+from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
 
 
@@ -535,13 +535,13 @@ def _small_batch(n_mols=4, seed=0):
 def test_kernel_gaussian_shape():
     x1, n1, nn1 = _small_batch(3, seed=0)
     x2, n2, nn2 = _small_batch(4, seed=1)
-    K = kernel_mod.kernel_gaussian(x1, x2, n1, n2, nn1, nn2, sigma=2.5, **KERNEL_ARGS)
+    K = kernel_mod.kernel(x1, n1, nn1, x2, n2, nn2, sigma=2.5, **KERNEL_ARGS)
     assert K.shape == (3, 4)
 
 
 def test_kernel_gaussian_symm_shape():
     x, n, nn = _small_batch(5, seed=2)
-    K = kernel_mod.kernel_gaussian_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
+    K = kernel_mod.kernel_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
     assert K.shape == (5, 5)
 
 
@@ -549,29 +549,29 @@ def test_kernel_gaussian_nonneg():
     """Gaussian kernel values must be non-negative."""
     x1, n1, nn1 = _small_batch(3, seed=3)
     x2, n2, nn2 = _small_batch(3, seed=4)
-    K = kernel_mod.kernel_gaussian(x1, x2, n1, n2, nn1, nn2, sigma=2.5, **KERNEL_ARGS)
+    K = kernel_mod.kernel(x1, n1, nn1, x2, n2, nn2, sigma=2.5, **KERNEL_ARGS)
     assert np.all(K >= 0.0)
 
 
 def test_kernel_gaussian_symm_is_symmetric():
     """Symmetric kernel must be exactly symmetric."""
     x, n, nn = _small_batch(6, seed=5)
-    K = kernel_mod.kernel_gaussian_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
+    K = kernel_mod.kernel_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
     np.testing.assert_allclose(K, K.T, atol=1e-13)
 
 
 def test_kernel_gaussian_symm_matches_asym_self():
     """kernel_gaussian_symm(X) must equal kernel_gaussian(X, X)."""
     x, n, nn = _small_batch(4, seed=6)
-    K_sym = kernel_mod.kernel_gaussian_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
-    K_asym = kernel_mod.kernel_gaussian(x, x, n, n, nn, nn, sigma=2.5, **KERNEL_ARGS)
+    K_sym = kernel_mod.kernel_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
+    K_asym = kernel_mod.kernel(x, n, nn, x, n, nn, sigma=2.5, **KERNEL_ARGS)
     np.testing.assert_allclose(K_sym, K_asym, rtol=1e-12, atol=1e-13)
 
 
 def test_kernel_gaussian_psd():
     """Symmetric kernel matrix should be positive semidefinite."""
     x, n, nn = _small_batch(5, seed=7)
-    K = kernel_mod.kernel_gaussian_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
+    K = kernel_mod.kernel_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
     eigvals = np.linalg.eigvalsh(K)
     assert np.all(eigvals >= -1e-8), f"Min eigenvalue {np.min(eigvals):.3e} < -1e-8"
 
@@ -579,12 +579,12 @@ def test_kernel_gaussian_psd():
 def test_kernel_gaussian_diagonal_equals_self_kernel():
     """K_sym[a,a] must equal K_asym(mol_a, mol_a)."""
     x, n, nn = _small_batch(4, seed=8)
-    K_sym = kernel_mod.kernel_gaussian_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
+    K_sym = kernel_mod.kernel_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
     for a in range(int(x.shape[0])):
         xa = x[a : a + 1]
         na = n[a : a + 1]
         nna = nn[a : a + 1]
-        K_self = kernel_mod.kernel_gaussian(xa, xa, na, na, nna, nna, sigma=2.5, **KERNEL_ARGS)
+        K_self = kernel_mod.kernel(xa, na, nna, xa, na, nna, sigma=2.5, **KERNEL_ARGS)
         assert K_sym[a, a] == pytest.approx(K_self[0, 0], rel=1e-10)
 
 
@@ -597,7 +597,7 @@ def test_kernel_gaussian_matches_reference(seed):
     kargs = copy.copy(KERNEL_ARGS)
     kargs["fourier_order"] = 1  # reference is slow; reduce order
 
-    K_cpp = kernel_mod.kernel_gaussian(x, x, n, n, nn, nn, sigma=2.5, **kargs)
+    K_cpp = kernel_mod.kernel(x, n, nn, x, n, nn, sigma=2.5, **kargs)
     K_ref = _ref_kernel_gaussian(
         x,
         n,
@@ -630,7 +630,7 @@ def test_kernel_gaussian_nonzero_if_no_shared_species():
     x1, n1, nn1 = repr_mod.generate([coords_h], [Z_h], max_size=5, cut_distance=8.0)
     x2, n2, nn2 = repr_mod.generate([coords_o], [Z_o], max_size=5, cut_distance=8.0)
 
-    K = kernel_mod.kernel_gaussian(x1, x2, n1, n2, nn1, nn2, sigma=2.5, **KERNEL_ARGS)
+    K = kernel_mod.kernel(x1, n1, nn1, x2, n2, nn2, sigma=2.5, **KERNEL_ARGS)
     assert K.shape == (1, 1)
     # Cross-species pairs contribute exp(-0.5*(s_ii+s_jj)/sigma^2) > 0
     assert K[0, 0] > 0.0
@@ -653,8 +653,8 @@ def test_kernel_gaussian_same_molecule_larger_than_disjoint_species():
     xA, nA, nnA = repr_mod.generate([coords_o], [Z_o], max_size=5, cut_distance=8.0)
     xB, nB, nnB = repr_mod.generate([coords_n], [Z_n], max_size=5, cut_distance=8.0)
 
-    KAA = kernel_mod.kernel_gaussian(xA, xA, nA, nA, nnA, nnA, sigma=2.5, **KERNEL_ARGS)[0, 0]
-    KAB = kernel_mod.kernel_gaussian(xA, xB, nA, nB, nnA, nnB, sigma=2.5, **KERNEL_ARGS)[0, 0]
+    KAA = kernel_mod.kernel(xA, nA, nnA, xA, nA, nnA, sigma=2.5, **KERNEL_ARGS)[0, 0]
+    KAB = kernel_mod.kernel(xA, nA, nnA, xB, nB, nnB, sigma=2.5, **KERNEL_ARGS)[0, 0]
 
     assert KAA > 0.0
     assert KAB > 0.0  # non-zero: cross-species pairs contribute exp(-0.5*(s_ii+s_jj)/sigma^2)
@@ -672,15 +672,15 @@ def test_repr_then_kernel_finite():
         max_size=10,
         cut_distance=KERNEL_ARGS["cut_distance"],
     )
-    K = kernel_mod.kernel_gaussian_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
+    K = kernel_mod.kernel_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
     assert np.all(np.isfinite(K)), "Kernel contains non-finite values"
 
 
 def test_kernel_invalid_sigma():
     x, n, nn = _small_batch(2, seed=0)
     with pytest.raises(Exception):
-        kernel_mod.kernel_gaussian(x, x, n, n, nn, nn, sigma=0.0, **KERNEL_ARGS)
+        kernel_mod.kernel(x, n, nn, x, n, nn, sigma=0.0, **KERNEL_ARGS)
     with pytest.raises(Exception):
-        kernel_mod.kernel_gaussian(x, x, n, n, nn, nn, sigma=-1.0, **KERNEL_ARGS)
+        kernel_mod.kernel(x, n, nn, x, n, nn, sigma=-1.0, **KERNEL_ARGS)
     with pytest.raises(Exception):
-        kernel_mod.kernel_gaussian_symm(x, n, nn, sigma=0.0, **KERNEL_ARGS)
+        kernel_mod.kernel_symm(x, n, nn, sigma=0.0, **KERNEL_ARGS)

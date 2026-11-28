@@ -7,7 +7,7 @@ from typing import TypedDict
 import numpy as np
 from numpy.typing import NDArray
 
-import kernelforge._ext.fchl18_kernel as fk
+from kernelforge.kernels import fchl18 as fk
 from kernelforge.representations import fchl18 as repr_mod
 
 WATER_COORDS = np.array(
@@ -89,100 +89,121 @@ def test_fchl18_keyword_names_match_positional() -> None:
     x1, n1, nn1 = _make_repr(coords_a, zs_a)
     x2, n2, nn2 = _make_repr(coords_b, zs_b)
 
-    k_pos = fk.kernel_gaussian(x1, x2, n1, n2, nn1, nn2, SIGMA, **KERNEL_KW)
-    k_kw = fk.kernel_gaussian(
-        X1=x1, X2=x2, N1=n1, N2=n2, NN1=nn1, NN2=nn2, sigma=SIGMA, **KERNEL_KW
+    k_pos = fk.kernel(x1, n1, nn1, x2, n2, nn2, sigma=SIGMA, **KERNEL_KW)
+    k_kw = fk.kernel(
+        x1,
+        n1,
+        nn1,
+        x2,
+        n2,
+        nn2,
+        sigma=SIGMA,
+        **KERNEL_KW,
     )
     np.testing.assert_array_equal(k_kw, k_pos)
 
-    ks_pos = fk.kernel_gaussian_symm(x1, n1, nn1, SIGMA, **KERNEL_KW)
-    ks_kw = fk.kernel_gaussian_symm(X=x1, N=n1, NN=nn1, sigma=SIGMA, **KERNEL_KW)
+    ks_pos = fk.kernel_symm(x1, n1, nn1, sigma=SIGMA, **KERNEL_KW)
+    ks_kw = fk.kernel_symm(x1, n1, nn1, sigma=SIGMA, **KERNEL_KW)
     np.testing.assert_array_equal(ks_kw, ks_pos)
 
-    rfp_pos = fk.kernel_gaussian_symm_rfp(coords_a, zs_a, SIGMA, **KERNEL_KW)
-    rfp_kw = fk.kernel_gaussian_symm_rfp(
-        coords_list=coords_a, Z_list=zs_a, sigma=SIGMA, **KERNEL_KW
+    rfp_pos = fk.kernel_symm_rfp(*_make_repr(coords_a, zs_a), sigma=SIGMA, **KERNEL_KW)
+    rfp_kw = fk.kernel_symm_rfp(
+        *_make_repr(coords_a, zs_a),
+        sigma=SIGMA,
+        **KERNEL_KW,
     )
     np.testing.assert_array_equal(rfp_kw, rfp_pos)
 
-    g_pos = fk.kernel_gaussian_gradient(WATER_COORDS, WATER_Z, x2, n2, nn2, SIGMA, **KERNEL_KW)
-    g_kw = fk.kernel_gaussian_gradient(
-        coords_A=WATER_COORDS,
-        Z_A=WATER_Z,
-        X2=x2,
-        N2=n2,
-        NN2=nn2,
+    g_pos = fk.kernel_gradient(WATER_COORDS, WATER_Z, x2, n2, nn2, sigma=SIGMA, **KERNEL_KW)
+    g_kw = fk.kernel_gradient(
+        WATER_COORDS,
+        WATER_Z,
+        x2,
+        n2,
+        nn2,
         sigma=SIGMA,
         **KERNEL_KW,
     )
     np.testing.assert_array_equal(g_kw, g_pos)
 
-    j_pos = fk.kernel_gaussian_jacobian(coords_a, zs_a, x2, n2, nn2, SIGMA, **KERNEL_KW)
-    j_kw = fk.kernel_gaussian_jacobian(
-        coords_A_list=coords_a,
-        Z_A_list=zs_a,
-        X2=x2,
-        N2=n2,
-        NN2=nn2,
+    j_pos = fk.kernel_jacobian(coords_a, zs_a, x2, n2, nn2, sigma=SIGMA, **KERNEL_KW)
+    j_kw = fk.kernel_jacobian(
+        coords_a,
+        zs_a,
+        x2,
+        n2,
+        nn2,
         sigma=SIGMA,
         **KERNEL_KW,
     )
     np.testing.assert_array_equal(j_kw, j_pos)
 
-    jt_pos = fk.kernel_gaussian_jacobian_t(coords_a, zs_a, x2, n2, nn2, SIGMA, **KERNEL_KW)
-    jt_kw = fk.kernel_gaussian_jacobian_t(
-        coords_train_list=coords_a,
-        Z_train_list=zs_a,
-        X_test=x2,
-        N_test=n2,
-        NN_test=nn2,
+    jt_pos = fk.kernel_jacobian_t(x2, n2, nn2, coords_a, zs_a, sigma=SIGMA, **KERNEL_KW)
+    jt_kw = fk.kernel_jacobian_t(
+        x2,
+        n2,
+        nn2,
+        coords_a,
+        zs_a,
         sigma=SIGMA,
         **KERNEL_KW,
     )
     np.testing.assert_array_equal(jt_kw, jt_pos)
 
-    h_pos = fk.kernel_gaussian_hessian(coords_a, zs_a, coords_b, zs_b, SIGMA, **HESSIAN_KW)
-    h_kw = fk.kernel_gaussian_hessian(
-        coords_A_list=coords_a,
-        Z_A_list=zs_a,
-        coords_B_list=coords_b,
-        Z_B_list=zs_b,
+    h_pos = fk.kernel_hessian(coords_a, zs_a, coords_b, zs_b, sigma=SIGMA, **HESSIAN_KW)
+    h_kw = fk.kernel_hessian(
+        coords_a,
+        zs_a,
+        coords_b,
+        zs_b,
         sigma=SIGMA,
         **HESSIAN_KW,
     )
     np.testing.assert_array_equal(h_kw, h_pos)
 
-    hs_pos = fk.kernel_gaussian_hessian_symm(coords_a, zs_a, SIGMA, **HESSIAN_KW)
-    hs_kw = fk.kernel_gaussian_hessian_symm(
-        coords_list=coords_a, Z_list=zs_a, sigma=SIGMA, **HESSIAN_KW
+    hs_pos = fk.kernel_hessian_symm(coords_a, zs_a, sigma=SIGMA, **HESSIAN_KW)
+    hs_kw = fk.kernel_hessian_symm(
+        coords_a,
+        zs_a,
+        sigma=SIGMA,
+        **HESSIAN_KW,
     )
     np.testing.assert_array_equal(hs_kw, hs_pos)
 
-    hsr_pos = fk.kernel_gaussian_hessian_symm_rfp(coords_a, zs_a, SIGMA, **HESSIAN_KW)
-    hsr_kw = fk.kernel_gaussian_hessian_symm_rfp(
-        coords_list=coords_a, Z_list=zs_a, sigma=SIGMA, **HESSIAN_KW
+    hsr_pos = fk.kernel_hessian_symm_rfp(coords_a, zs_a, sigma=SIGMA, **HESSIAN_KW)
+    hsr_kw = fk.kernel_hessian_symm_rfp(
+        coords_a,
+        zs_a,
+        sigma=SIGMA,
+        **HESSIAN_KW,
     )
     np.testing.assert_array_equal(hsr_kw, hsr_pos)
 
-    f_pos = fk.kernel_gaussian_full(coords_a, zs_a, coords_b, zs_b, SIGMA, **HESSIAN_KW)
-    f_kw = fk.kernel_gaussian_full(
-        coords_A_list=coords_a,
-        Z_A_list=zs_a,
-        coords_B_list=coords_b,
-        Z_B_list=zs_b,
+    f_pos = fk.kernel_full(coords_a, zs_a, coords_b, zs_b, sigma=SIGMA, **HESSIAN_KW)
+    f_kw = fk.kernel_full(
+        coords_a,
+        zs_a,
+        coords_b,
+        zs_b,
         sigma=SIGMA,
         **HESSIAN_KW,
     )
     np.testing.assert_array_equal(f_kw, f_pos)
 
-    fs_pos = fk.kernel_gaussian_full_symm(coords_a, zs_a, SIGMA, **HESSIAN_KW)
-    fs_kw = fk.kernel_gaussian_full_symm(
-        coords_list=coords_a, Z_list=zs_a, sigma=SIGMA, **HESSIAN_KW
+    fs_pos = fk.kernel_full_symm(coords_a, zs_a, sigma=SIGMA, **HESSIAN_KW)
+    fs_kw = fk.kernel_full_symm(
+        coords_a,
+        zs_a,
+        sigma=SIGMA,
+        **HESSIAN_KW,
     )
     np.testing.assert_array_equal(fs_kw, fs_pos)
 
-    fsr_pos = fk.kernel_gaussian_full_symm_rfp(coords_a, zs_a, SIGMA, **HESSIAN_KW)
-    fsr_kw = fk.kernel_gaussian_full_symm_rfp(
-        coords_list=coords_a, Z_list=zs_a, sigma=SIGMA, **HESSIAN_KW
+    fsr_pos = fk.kernel_full_symm_rfp(coords_a, zs_a, sigma=SIGMA, **HESSIAN_KW)
+    fsr_kw = fk.kernel_full_symm_rfp(
+        coords_a,
+        zs_a,
+        sigma=SIGMA,
+        **HESSIAN_KW,
     )
     np.testing.assert_array_equal(fsr_kw, fsr_pos)

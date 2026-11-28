@@ -25,6 +25,7 @@
 #include "bindings/cpu/fchl18_hessian.hpp"
 #include "bindings/cpu/fchl18_jacobian.hpp"
 #include "bindings/cpu/fchl18_scalar.hpp"
+#include "core/kernels/fchl18_params.hpp"
 
 namespace py = pybind11;
 
@@ -45,10 +46,10 @@ static inline const int *i32_data(
 // ---------------------------------------------------------------------------
 static py::array_t<double> kernel_gaussian_py(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &x1,
-    const py::array_t<double, py::array::c_style | py::array::forcecast> &x2,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &n1,
-    const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &n2,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &nn1,
+    const py::array_t<double, py::array::c_style | py::array::forcecast> &x2,
+    const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &n2,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &nn2, double sigma,
     double two_body_scaling, double two_body_width, double two_body_power,
     double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
@@ -390,10 +391,10 @@ static py::array_t<double> kernel_gaussian_hessian_symm_rfp_py(
 //   Shape: (N_test, N_train * D)
 // ---------------------------------------------------------------------------
 static py::array_t<double> kernel_gaussian_jacobian_t_py(
-    const py::list &coords_train_list, const py::list &z_train_list,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &x_test,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &n_test,
-    const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &nn_test, double sigma,
+    const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &nn_test,
+    const py::list &coords_train_list, const py::list &z_train_list, double sigma,
     double two_body_scaling, double two_body_width, double two_body_power,
     double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
     double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
@@ -522,10 +523,10 @@ static py::array_t<double> kernel_gaussian_hessian_matvec_py(
 // kernel_gaussian_jacobian_t_matvec: E += J^T @ alpha_F
 // ---------------------------------------------------------------------------
 static py::array_t<double> kernel_gaussian_jacobian_t_matvec_py(
-    const py::list &coords_train_list, const py::list &z_train_list,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &x_test,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &n_test,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &nn_test,
+    const py::list &coords_train_list, const py::list &z_train_list,
     const py::array_t<double> &alpha_F, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
@@ -611,531 +612,774 @@ ndarray, shape (nm1, nm2), float64
 )pbdoc";
 
     m.def(
-        "kernel_gaussian",
+        "kernel",
         &kernel_gaussian_py,
         py::arg("X1"),
-        py::arg("X2"),
         py::arg("N1"),
-        py::arg("N2"),
         py::arg("NN1"),
+        py::arg("X2"),
+        py::arg("N2"),
         py::arg("NN2"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 0.5,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        kg_doc
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        kg_doc,
+        R"pbdoc(
+FCHL18 kernel matrix between two sets of representations.
+
+Parameters
+----------
+X1 : ndarray, shape (n1, max_size, 5, max_size)
+N1, NN1 : ndarray, int32
+    From ``representations.fchl18.generate``.
+X2 : ndarray, shape (n2, max_size, 5, max_size)
+N2, NN2 : ndarray, int32
+    From ``representations.fchl28.generate``.
+sigma : float
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
+
+Returns
+-------
+K : ndarray, shape (n1, n2)
+)pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_symm",
+        "kernel_symm",
         &kernel_gaussian_symm_py,
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 0.5,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        "Compute the symmetric FCHL18 Gaussian kernel matrix K[a, b] = K[b, a]."
-    );
-
-    m.def(
-        "kernel_gaussian_gradient",
-        &kernel_gaussian_gradient_py,
-        py::arg("coords_A"),
-        py::arg("Z_A"),
-        py::arg("X2"),
-        py::arg("N2"),
-        py::arg("NN2"),
-        py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 0.5,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        "Compute dK[A,b]/dR_A[alpha,mu]. Returns shape (n_atoms_A, 3, nm2)."
-    );
-
-    m.def(
-        "kernel_gaussian_hessian",
-        &kernel_gaussian_hessian_py,
-        py::arg("coords_A_list"),
-        py::arg("Z_A_list"),
-        py::arg("coords_B_list"),
-        py::arg("Z_B_list"),
-        py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        "Compute d²K[A,B]/dR_A dR_B. Returns shape (D_A, D_B)."
-    );
-
-    m.def(
-        "kernel_gaussian_hessian_symm_rfp",
-        &kernel_gaussian_hessian_symm_rfp_py,
-        py::arg("coords_list"),
-        py::arg("Z_list"),
-        py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
-        "Compute symmetric Hessian kernel in RFP format. Output length N*D*(N*D+1)//2."
-    );
-
-    m.def(
-        "kernel_gaussian_jacobian_t",
-        &kernel_gaussian_jacobian_t_py,
-        py::arg("coords_train_list"),
-        py::arg("Z_train_list"),
-        py::arg("X_test"),
-        py::arg("N_test"),
-        py::arg("NN_test"),
-        py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 0.5,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
         R"pbdoc(
-Compute the FCHL18 Jacobian-transpose kernel for energy prediction from force coefficients.
-
-K_jt[i, col_offset[j] + d] = dK(test_i, train_j) / dR_{train_j}[d]
-
-Shape: (N_test, D_total) where D_total = sum_j n_atoms_j * 3.
-For homogeneous training sets (all same atom count), D_total = N_train * D.
-
-Given force KRR coefficients alpha (shape D_total) solved from the Hessian kernel,
-energy predictions are:
-
-    E_pred = K_jt @ alpha       (shape N_test,)
+Symmetric FCHL18 kernel matrix of one set.
 
 Parameters
 ----------
-coords_train_list : list of ndarray, each shape (n_atoms_j, 3), float64
-    Cartesian coordinates of the N_train training molecules.
-Z_train_list : list of ndarray, each shape (n_atoms_j,), int32
-    Nuclear charges of the training molecules.
-X_test : ndarray, shape (N_test, max_size, 5, max_size), float64
-    Pre-computed FCHL18 representations of the test molecules.
-N_test : ndarray, shape (N_test,), int32
-NN_test : ndarray, shape (N_test, max_size), int32
+X : ndarray, shape (n, max_size, 5, max_size)
+N, NN : ndarray, int32
+    From ``representations.fchl18.generate``.
 sigma : float
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
 
 Returns
 -------
-ndarray, shape (N_test, D_total), float64
-    K_jt[i, col_offset[j]+d] = dK(test_i, train_j) / dR_{train_j}[d]
+K : ndarray, shape (n, n)
+)pbdoc"
+    );
+
+    m.def(
+        "kernel_gradient",
+        &kernel_gaussian_gradient_py,
+        py::arg("R"),
+        py::arg("Z"),
+        py::arg("X2"),
+        py::arg("N2"),
+        py::arg("NN2"),
+        py::kw_only(),
+        py::arg("sigma"),
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        R"pbdoc(
+Gradient of the kernel of ONE molecule against a set, with respect to its coordinates.
+
+Parameters
+----------
+R : ndarray, shape (n_atoms, 3)
+Z : ndarray, shape (n_atoms,), int32
+X2 : ndarray, shape (n2, max_size, 5, max_size)
+N2, NN2 : ndarray, int32
+    From ``representations.fchl28.generate``.
+sigma : float
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
+
+Returns
+-------
+G : ndarray, shape (n_atoms, 3, n2)
+)pbdoc"
+    );
+
+    m.def(
+        "kernel_hessian",
+        &kernel_gaussian_hessian_py,
+        py::arg("R1"),
+        py::arg("Z1"),
+        py::arg("R2"),
+        py::arg("Z2"),
+        py::kw_only(),
+        py::arg("sigma"),
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        R"pbdoc(
+Force-force (second derivative) FCHL18 kernel between two sets.
+
+Parameters
+----------
+R1 : list of ndarray, each (n_i, 3)
+Z1 : list of ndarray, each (n_i,), int32
+R2 : list of ndarray, each (n_i, 3)
+Z2 : list of ndarray, each (n_i,), int32
+sigma : float
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
+
+Returns
+-------
+H : ndarray, shape (3 sum(n_atoms1), 3 sum(n_atoms2))
+)pbdoc"
+    );
+
+    m.def(
+        "kernel_hessian_symm_rfp",
+        &kernel_gaussian_hessian_symm_rfp_py,
+        py::arg("R"),
+        py::arg("Z"),
+        py::kw_only(),
+        py::arg("sigma"),
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        R"pbdoc(
+Symmetric force-force FCHL18 kernel in RFP packed storage.
+
+Parameters
+----------
+R : list of ndarray, each (n_i, 3)
+Z : list of ndarray, each (n_i,), int32
+sigma : float
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
+
+Returns
+-------
+H_rfp : ndarray, shape (D (D + 1) / 2,)
+)pbdoc"
+    );
+
+    m.def(
+        "kernel_jacobian_t",
+        &kernel_gaussian_jacobian_t_py,
+        py::arg("X1"),
+        py::arg("N1"),
+        py::arg("NN1"),
+        py::arg("R2"),
+        py::arg("Z2"),
+        py::kw_only(),
+        py::arg("sigma"),
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
+        R"pbdoc(
+Kernel derivative with respect to the coordinates of set 2.
+
+Parameters
+----------
+X1 : ndarray, shape (n1, max_size, 5, max_size)
+N1, NN1 : ndarray, int32
+    From ``representations.fchl18.generate``.
+R2 : list of ndarray, each (n_i, 3)
+Z2 : list of ndarray, each (n_i,), int32
+sigma : float
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
+
+Returns
+-------
+K : ndarray, shape (n1, 3 sum(n_atoms2))
 )pbdoc"
     );
 
     // ---- New kernels ----
 
     m.def(
-        "kernel_gaussian_symm_rfp",
+        "kernel_symm_rfp",
         &kernel_gaussian_symm_rfp_py,
-        py::arg("coords_list"),
-        py::arg("Z_list"),
+        py::arg("X"),
+        py::arg("N"),
+        py::arg("NN"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 0.5,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
         R"pbdoc(
-Compute the symmetric FCHL18 scalar kernel in RFP (Rectangular Full Packed) format.
-
-Takes raw Cartesian coordinates and nuclear charges; generates representations internally.
-Equivalent to kernel_gaussian_symm but packed into upper-triangle RFP format for use
-with cho_solve_rfp.
+Symmetric FCHL18 kernel in RFP packed storage (TRANSR='N', UPLO='U').
 
 Parameters
 ----------
-coords_list : list of ndarray, each shape (n_atoms_i, 3), float64
-Z_list : list of ndarray, each shape (n_atoms_i,), int32
+X : ndarray, shape (n, max_size, 5, max_size)
+N, NN : ndarray, int32
+    From ``representations.fchl18.generate``.
 sigma : float
-(remaining hyperparameters same as kernel_gaussian)
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
 
 Returns
 -------
-ndarray, shape (N*(N+1)//2,), float64
-    Upper-triangle RFP-packed scalar kernel (TRANSR='N', UPLO='U').
+K_rfp : ndarray, shape (n (n + 1) / 2,)
 )pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_jacobian",
+        "kernel_jacobian",
         &kernel_gaussian_jacobian_py,
-        py::arg("coords_A_list"),
-        py::arg("Z_A_list"),
+        py::arg("R1"),
+        py::arg("Z1"),
         py::arg("X2"),
         py::arg("N2"),
         py::arg("NN2"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 0.5,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
         R"pbdoc(
-Compute the FCHL18 Jacobian kernel dK/dR_A.
-
-J[row, b] = dK(A_i, B_b) / dR_{A_i}[flat_coord]
-where row = row_offset_i + atom_alpha*3 + mu.
+Kernel derivative with respect to the coordinates of set 1.
 
 Parameters
 ----------
-coords_A_list : list of ndarray, each shape (n_atoms_i, 3), float64
-    Raw Cartesian coordinates for query molecules.
-Z_A_list : list of ndarray, each shape (n_atoms_i,), int32
-    Nuclear charges for query molecules.
-X2 : ndarray, shape (N_B, max_size, 5, max_size), float64
-    Pre-computed FCHL18 representations of training molecules B.
-N2 : ndarray, shape (N_B,), int32
-NN2 : ndarray, shape (N_B, max_size), int32
+R1 : list of ndarray, each (n_i, 3)
+Z1 : list of ndarray, each (n_i,), int32
+X2 : ndarray, shape (n2, max_size, 5, max_size)
+N2, NN2 : ndarray, int32
+    From ``representations.fchl28.generate``.
 sigma : float
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
 
 Returns
 -------
-ndarray, shape (D_A, N_B), float64
-    D_A = sum_i n_atoms_i * 3
+K : ndarray, shape (3 sum(n_atoms1), n2)
 )pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_hessian_symm",
+        "kernel_hessian_symm",
         &kernel_gaussian_hessian_symm_py,
-        py::arg("coords_list"),
-        py::arg("Z_list"),
+        py::arg("R"),
+        py::arg("Z"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
         R"pbdoc(
-Compute the symmetric FCHL18 Hessian kernel (full matrix).
-
-Equivalent to kernel_gaussian_hessian(mols, mols, ...) but exploits symmetry:
-only lower triangle of molecule blocks is computed, then mirrored.
+Symmetric force-force FCHL18 kernel of one set.
 
 Parameters
 ----------
-coords_list : list of ndarray, each shape (n_atoms_i, 3), float64
-Z_list : list of ndarray, each shape (n_atoms_i,), int32
+R : list of ndarray, each (n_i, 3)
+Z : list of ndarray, each (n_i,), int32
 sigma : float
-cut_start : float, default 1.0
-use_atm : bool, default False
-use_alchemy : bool, default False
-alchemy_period_width : float, default 1.6
-alchemy_group_width : float, default 1.6
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
 
 Returns
 -------
-ndarray, shape (D, D), float64
-    D = sum_i n_atoms_i * 3.  Full symmetric matrix.
+H : ndarray, shape (D, D), D = 3 sum(n_atoms)
 )pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full",
+        "kernel_full",
         &kernel_gaussian_full_py,
-        py::arg("coords_A_list"),
-        py::arg("Z_A_list"),
-        py::arg("coords_B_list"),
-        py::arg("Z_B_list"),
+        py::arg("R1"),
+        py::arg("Z1"),
+        py::arg("R2"),
+        py::arg("Z2"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
         R"pbdoc(
-Compute the full combined energy+force FCHL18 kernel (asymmetric).
-
-Shape: (N_A*(1+D_A), N_B*(1+D_B)) where D_i = sum_mol n_atoms_i * 3.
-
-Block layout:
-  [0:N_A,  0:N_B ]  scalar   K[a,b]
-  [0:N_A,  N_B:  ]  jac_t    dK/dR_B
-  [N_A:,   0:N_B ]  jac      dK/dR_A
-  [N_A:,   N_B:  ]  hessian  d²K/dR_A dR_B
+Combined energy + force FCHL18 kernel ``[[K, J_t], [J, H]]``.
 
 Parameters
 ----------
-coords_A_list, Z_A_list : N_A query molecules (raw coords + charges)
-coords_B_list, Z_B_list : N_B training molecules
+R1 : list of ndarray, each (n_i, 3)
+Z1 : list of ndarray, each (n_i,), int32
+R2 : list of ndarray, each (n_i, 3)
+Z2 : list of ndarray, each (n_i,), int32
 sigma : float
-cut_start : float, default 1.0
-use_atm : bool, default False
-use_alchemy : bool, default False
-alchemy_period_width : float, default 1.6
-alchemy_group_width : float, default 1.6
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
 
 Returns
 -------
-ndarray, shape (N_A+D_A_total, N_B+D_B_total), float64
+K : ndarray, shape (n1 + 3 sum(n_atoms1), n2 + 3 sum(n_atoms2))
 )pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full_symm",
+        "kernel_full_symm",
         &kernel_gaussian_full_symm_py,
-        py::arg("coords_list"),
-        py::arg("Z_list"),
+        py::arg("R"),
+        py::arg("Z"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
         R"pbdoc(
-Compute the full combined energy+force FCHL18 kernel (symmetric training set).
-
-Shape: (N*(1+D), N*(1+D)) where D = sum_i n_atoms_i * 3. Full matrix filled.
+Symmetric combined energy + force FCHL18 kernel of one set.
 
 Parameters
 ----------
-coords_list, Z_list : N training molecules
+R : list of ndarray, each (n_i, 3)
+Z : list of ndarray, each (n_i,), int32
 sigma : float
-cut_start : float, default 1.0
-use_atm : bool, default False
-use_alchemy : bool, default False
-alchemy_period_width : float, default 1.6
-alchemy_group_width : float, default 1.6
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
 
 Returns
 -------
-ndarray, shape (N+D, N+D), float64
+K : ndarray, shape (D, D), D = n + 3 sum(n_atoms)
 )pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full_symm_rfp",
+        "kernel_full_symm_rfp",
         &kernel_gaussian_full_symm_rfp_py,
-        py::arg("coords_list"),
-        py::arg("Z_list"),
+        py::arg("R"),
+        py::arg("Z"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
         R"pbdoc(
-Compute the full combined energy+force FCHL18 kernel (symmetric, RFP format).
-
-Output length = BIG*(BIG+1)//2 where BIG = N + D.
-Compatible with cho_solve_rfp.
+Symmetric combined energy + force FCHL18 kernel in RFP packed storage.
 
 Parameters
 ----------
-coords_list, Z_list : N training molecules
+R : list of ndarray, each (n_i, 3)
+Z : list of ndarray, each (n_i,), int32
 sigma : float
-cut_start : float, default 1.0
-use_atm : bool, default False
-use_alchemy : bool, default False
-alchemy_period_width : float, default 1.6
-alchemy_group_width : float, default 1.6
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
 
 Returns
 -------
-ndarray, shape (BIG*(BIG+1)//2,), float64
-    Upper-triangle RFP-packed full kernel.
+K_rfp : ndarray, shape (D (D + 1) / 2,)
 )pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_full_matvec",
+        "kernel_full_matvec",
         &kernel_gaussian_full_matvec_py,
-        py::arg("coords_A_list"),
-        py::arg("Z_A_list"),
-        py::arg("coords_B_list"),
-        py::arg("Z_B_list"),
+        py::arg("R1"),
+        py::arg("Z1"),
+        py::arg("R2"),
+        py::arg("Z2"),
         py::arg("alpha_E"),
         py::arg("alpha_F"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
         py::arg("compute_energy") = true,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
         R"pbdoc(
-Contracted energy+force inference without materialising the full kernel matrix.
+Energies and forces from the combined kernel without forming it.
 
-Returns (E, F_block) where E has shape (N_A,) and F_block has shape (D_A,)
-matching ``K_full @ [alpha_E; alpha_F]`` with the same block layout as
-``kernel_gaussian_full``.  Pass ``compute_energy=False`` to skip energy terms.
+Parameters
+----------
+R1 : list of ndarray, each (n_i, 3)
+Z1 : list of ndarray, each (n_i,), int32
+R2 : list of ndarray, each (n_i, 3)
+Z2 : list of ndarray, each (n_i,), int32
+alpha_E : ndarray, shape (n2,)
+alpha_F : ndarray, shape (3 sum(n_atoms2),)
+compute_energy : bool
+    Set False to skip the energy part.
+sigma : float
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
+
+Returns
+-------
+E : ndarray, shape (n1,)
+F : ndarray, shape (3 sum(n_atoms1),)
 )pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_hessian_matvec",
+        "kernel_hessian_matvec",
         &kernel_gaussian_hessian_matvec_py,
-        py::arg("coords_A_list"),
-        py::arg("Z_A_list"),
-        py::arg("coords_B_list"),
-        py::arg("Z_B_list"),
+        py::arg("R1"),
+        py::arg("Z1"),
+        py::arg("R2"),
+        py::arg("Z2"),
         py::arg("alpha_F"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
         R"pbdoc(
-Compute F = H @ alpha_F without materialising the Hessian matrix.
+Forces ``H(set1, set2) @ alpha_F`` without forming the Hessian kernel.
 
-Returns ndarray of shape (D_A,) where D_A = sum_i n_atoms_i * 3 for query molecules.
+Parameters
+----------
+R1 : list of ndarray, each (n_i, 3)
+Z1 : list of ndarray, each (n_i,), int32
+R2 : list of ndarray, each (n_i, 3)
+Z2 : list of ndarray, each (n_i,), int32
+alpha_F : ndarray, shape (3 sum(n_atoms2),)
+sigma : float
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
+
+Returns
+-------
+F : ndarray, shape (3 sum(n_atoms1),)
 )pbdoc"
     );
 
     m.def(
-        "kernel_gaussian_jacobian_t_matvec",
+        "kernel_jacobian_t_matvec",
         &kernel_gaussian_jacobian_t_matvec_py,
-        py::arg("coords_train_list"),
-        py::arg("Z_train_list"),
-        py::arg("X_test"),
-        py::arg("N_test"),
-        py::arg("NN_test"),
+        py::arg("X1"),
+        py::arg("N1"),
+        py::arg("NN1"),
+        py::arg("R2"),
+        py::arg("Z2"),
         py::arg("alpha_F"),
+        py::kw_only(),
         py::arg("sigma"),
-        py::arg("two_body_scaling") = 2.0,
-        py::arg("two_body_width") = 0.1,
-        py::arg("two_body_power") = 6.0,
-        py::arg("three_body_scaling") = 2.0,
-        py::arg("three_body_width") = 3.0,
-        py::arg("three_body_power") = 3.0,
-        py::arg("cut_start") = 1.0,
-        py::arg("cut_distance") = 1e6,
-        py::arg("fourier_order") = 1,
-        py::arg("use_atm") = false,
-        py::arg("use_alchemy") = false,
-        py::arg("alchemy_period_width") = 1.6,
-        py::arg("alchemy_group_width") = 1.6,
+        py::arg("two_body_scaling") = kf::fchl18::kDefaultParams.two_body_scaling,
+        py::arg("two_body_width") = kf::fchl18::kDefaultParams.two_body_width,
+        py::arg("two_body_power") = kf::fchl18::kDefaultParams.two_body_power,
+        py::arg("three_body_scaling") = kf::fchl18::kDefaultParams.three_body_scaling,
+        py::arg("three_body_width") = kf::fchl18::kDefaultParams.three_body_width,
+        py::arg("three_body_power") = kf::fchl18::kDefaultParams.three_body_power,
+        py::arg("cut_start") = kf::fchl18::kDefaultParams.cut_start,
+        py::arg("cut_distance") = kf::fchl18::kDefaultParams.cut_distance,
+        py::arg("fourier_order") = kf::fchl18::kDefaultParams.fourier_order,
+        py::arg("use_atm") = kf::fchl18::kDefaultParams.use_atm,
+        py::arg("use_alchemy") = kf::fchl18::kDefaultParams.use_alchemy,
+        py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
+        py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
         R"pbdoc(
-Compute E = J^T @ alpha_F without materialising the Jacobian-transpose block.
+Energies ``J_t(set1, set2) @ alpha_F`` without forming the Jacobian kernel.
 
-Returns ndarray of shape (N_test,).
+Parameters
+----------
+X1 : ndarray, shape (n1, max_size, 5, max_size)
+N1, NN1 : ndarray, int32
+    From ``representations.fchl18.generate``.
+R2 : list of ndarray, each (n_i, 3)
+Z2 : list of ndarray, each (n_i,), int32
+alpha_F : ndarray, shape (3 sum(n_atoms2),)
+sigma : float
+    Kernel width.
+two_body_scaling, two_body_width, two_body_power : float
+three_body_scaling, three_body_width, three_body_power : float
+    Two- and three-body weights, widths and distance-decay powers.
+cut_start, cut_distance : float
+    Smooth cutoff starts at ``cut_start * cut_distance`` and reaches zero at ``cut_distance``.
+fourier_order : int
+    Angular Fourier expansion order.
+use_atm : bool
+    Include the Axilrod-Teller-Muto three-body factor.
+use_alchemy, alchemy_period_width, alchemy_group_width
+    Periodic-table alchemy (similarity between different elements).
+
+Returns
+-------
+E : ndarray, shape (n1,)
 )pbdoc"
     );
 }

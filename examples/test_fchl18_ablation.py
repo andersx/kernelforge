@@ -24,7 +24,7 @@ import time
 import numpy as np
 import pytest
 
-import kernelforge._ext.fchl18_kernel as kernel_mod
+from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
 from kernelforge.cli import load_qm7b_raw_data
 
@@ -115,7 +115,7 @@ def _run_krr(
 
     # Symmetric train kernel (timed)
     t0 = time.perf_counter()
-    K_sym = kernel_mod.kernel_gaussian_symm(x_tr, n_tr, nn_tr, sigma=sigma, **kernel_args)
+    K_sym = kernel_mod.kernel_symm(x_tr, n_tr, nn_tr, sigma=sigma, **kernel_args)
     kernel_time = time.perf_counter() - t0
 
     # Solve KRR
@@ -124,8 +124,15 @@ def _run_krr(
     alpha = np.linalg.solve(K_reg, y_tr)
 
     # Predict on test set
-    K_te = kernel_mod.kernel_gaussian(
-        x_te, x_tr, n_te, n_tr, nn_te, nn_tr, sigma=sigma, **kernel_args
+    K_te = kernel_mod.kernel(
+        x_te,
+        n_te,
+        nn_te,
+        x_tr,
+        n_tr,
+        nn_tr,
+        sigma=sigma,
+        **kernel_args,
     )
     y_pred = K_te @ alpha
     mae = float(np.mean(np.abs(y_te - y_pred)))
@@ -761,13 +768,20 @@ def test_fchl18_multi_split():
         x_tr, n_tr, nn_tr, y_tr = xp[:n_train], np_[:n_train], nnp[:n_train], yp[:n_train]
         x_te, n_te, nn_te, y_te = xp[n_train:], np_[n_train:], nnp[n_train:], yp[n_train:]
 
-        K_sym = kernel_mod.kernel_gaussian_symm(x_tr, n_tr, nn_tr, sigma=SIGMA, **kernel_args)
+        K_sym = kernel_mod.kernel_symm(x_tr, n_tr, nn_tr, sigma=SIGMA, **kernel_args)
         K_reg = K_sym.copy()
         K_reg[np.diag_indices_from(K_reg)] += LLAMBDA
         alpha = np.linalg.solve(K_reg, y_tr)
 
-        K_te = kernel_mod.kernel_gaussian(
-            x_te, x_tr, n_te, n_tr, nn_te, nn_tr, sigma=SIGMA, **kernel_args
+        K_te = kernel_mod.kernel(
+            x_te,
+            n_te,
+            nn_te,
+            x_tr,
+            n_tr,
+            nn_tr,
+            sigma=SIGMA,
+            **kernel_args,
         )
         return float(np.mean(np.abs(y_te - K_te @ alpha)))
 
@@ -893,13 +907,20 @@ def test_fchl18_learning_curve():
         nn_tr = nnp[:n_train]
         y_tr = yp[:n_train]
 
-        K_sym = kernel_mod.kernel_gaussian_symm(x_tr, n_tr, nn_tr, sigma=SIGMA, **kernel_args)
+        K_sym = kernel_mod.kernel_symm(x_tr, n_tr, nn_tr, sigma=SIGMA, **kernel_args)
         K_reg = K_sym.copy()
         K_reg[np.diag_indices_from(K_reg)] += LLAMBDA
         alpha = np.linalg.solve(K_reg, y_tr)
 
-        K_te = kernel_mod.kernel_gaussian(
-            x_te, x_tr, n_te, n_tr, nn_te, nn_tr, sigma=SIGMA, **kernel_args
+        K_te = kernel_mod.kernel(
+            x_te,
+            n_te,
+            nn_te,
+            x_tr,
+            n_tr,
+            nn_tr,
+            sigma=SIGMA,
+            **kernel_args,
         )
         return float(np.mean(np.abs(y_te - K_te @ alpha)))
 

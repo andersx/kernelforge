@@ -90,6 +90,16 @@ def _rep_size_kw(kw: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _fchl18_symm_rfp_from_coords(f: Callable[..., Any], kw: dict[str, Any]) -> Any:
+    """v1 kernel_gaussian_symm_rfp took coordinates and built the representation with the
+    kernel's cut_distance; v2 kernel_symm_rfp takes the representation."""
+    from kernelforge.representations import fchl18
+
+    R, Z = kw.pop("coords_list"), kw.pop("Z_list")
+    X, N, NN = fchl18.generate(R, Z, cut_distance=kw["cut_distance"])
+    return f(X, N, NN, **kw)
+
+
 class V2:
     def __init__(
         self,
@@ -98,6 +108,7 @@ class V2:
         kw: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
         out: Callable[[Any], Any] | None = None,
         note: str = "",
+        call: Callable[[Callable[..., Any], dict[str, Any]], Any] | None = None,
     ) -> None:
         self.target, self.rename, self.kw, self.out, self.note = (
             target,
@@ -106,6 +117,7 @@ class V2:
             out,
             note,
         )
+        self.call = call
 
     def thunk(self, kwargs: dict[str, Any]) -> Thunk:
         module, fn = self.target.rsplit(".", 1)
@@ -113,6 +125,9 @@ class V2:
         kw = {self.rename.get(k, k): v for k, v in kwargs.items()}
         if self.kw is not None:
             kw = self.kw(kw)
+        if self.call is not None:
+            call = self.call
+            return lambda: call(f, kw)
         return lambda: f(**kw)
 
 
@@ -253,6 +268,66 @@ V2_MAP: dict[str, V2] = {
     "local_kernels.kernel_gaussian_local_full_matvec": V2(
         "kernelforge.kernels.local.kernel_full_matvec",
         {"Q": "Z", "Q1": "Z1", "Q2": "Z2", "alpha_desc_F": "alpha_desc"},
+    ),
+    # --- FCHL18 kernels (CPU) ---
+    "fchl18_kernel.kernel_gaussian": V2("kernelforge.kernels.fchl18.kernel", {}),
+    "fchl18_kernel.kernel_gaussian_symm": V2("kernelforge.kernels.fchl18.kernel_symm", {}),
+    "fchl18_kernel.kernel_gaussian_symm_rfp": V2(
+        "kernelforge.kernels.fchl18.kernel_symm_rfp", {}, call=_fchl18_symm_rfp_from_coords
+    ),
+    "fchl18_kernel.kernel_gaussian_gradient": V2(
+        "kernelforge.kernels.fchl18.kernel_gradient", {"coords_A": "R", "Z_A": "Z"}
+    ),
+    "fchl18_kernel.kernel_gaussian_jacobian": V2(
+        "kernelforge.kernels.fchl18.kernel_jacobian", {"coords_A_list": "R1", "Z_A_list": "Z1"}
+    ),
+    "fchl18_kernel.kernel_gaussian_jacobian_t": V2(
+        "kernelforge.kernels.fchl18.kernel_jacobian_t",
+        {
+            "coords_train_list": "R2",
+            "Z_train_list": "Z2",
+            "X_test": "X1",
+            "N_test": "N1",
+            "NN_test": "NN1",
+        },
+    ),
+    "fchl18_kernel.kernel_gaussian_hessian": V2(
+        "kernelforge.kernels.fchl18.kernel_hessian",
+        {"coords_A_list": "R1", "Z_A_list": "Z1", "coords_B_list": "R2", "Z_B_list": "Z2"},
+    ),
+    "fchl18_kernel.kernel_gaussian_hessian_symm": V2(
+        "kernelforge.kernels.fchl18.kernel_hessian_symm", {"coords_list": "R", "Z_list": "Z"}
+    ),
+    "fchl18_kernel.kernel_gaussian_hessian_symm_rfp": V2(
+        "kernelforge.kernels.fchl18.kernel_hessian_symm_rfp", {"coords_list": "R", "Z_list": "Z"}
+    ),
+    "fchl18_kernel.kernel_gaussian_full": V2(
+        "kernelforge.kernels.fchl18.kernel_full",
+        {"coords_A_list": "R1", "Z_A_list": "Z1", "coords_B_list": "R2", "Z_B_list": "Z2"},
+    ),
+    "fchl18_kernel.kernel_gaussian_full_symm": V2(
+        "kernelforge.kernels.fchl18.kernel_full_symm", {"coords_list": "R", "Z_list": "Z"}
+    ),
+    "fchl18_kernel.kernel_gaussian_full_symm_rfp": V2(
+        "kernelforge.kernels.fchl18.kernel_full_symm_rfp", {"coords_list": "R", "Z_list": "Z"}
+    ),
+    "fchl18_kernel.kernel_gaussian_full_matvec": V2(
+        "kernelforge.kernels.fchl18.kernel_full_matvec",
+        {"coords_A_list": "R1", "Z_A_list": "Z1", "coords_B_list": "R2", "Z_B_list": "Z2"},
+    ),
+    "fchl18_kernel.kernel_gaussian_hessian_matvec": V2(
+        "kernelforge.kernels.fchl18.kernel_hessian_matvec",
+        {"coords_A_list": "R1", "Z_A_list": "Z1", "coords_B_list": "R2", "Z_B_list": "Z2"},
+    ),
+    "fchl18_kernel.kernel_gaussian_jacobian_t_matvec": V2(
+        "kernelforge.kernels.fchl18.kernel_jacobian_t_matvec",
+        {
+            "coords_train_list": "R2",
+            "Z_train_list": "Z2",
+            "X_test": "X1",
+            "N_test": "N1",
+            "NN_test": "NN1",
+        },
     ),
 }
 

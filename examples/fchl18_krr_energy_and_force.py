@@ -12,8 +12,8 @@ BIG×BIG system (BIG = N + D, D = N_train * n_atoms * 3):
 
 Kernel usage
 ------------
-  Training kernel :  fchl18_kernel.kernel_gaussian_full_symm_rfp  — full, symmetric, RFP
-  Predict E + F   :  fchl18_kernel.kernel_gaussian_full            — full, asymmetric
+  Training kernel :  fchl18_kernel.kernel_full_symm_rfp  — full, symmetric, RFP
+  Predict E + F   :  fchl18_kernel.kernel_full            — full, asymmetric
                      shape (N_test*(1+D_test), N_train*(1+D_train))
 
 The prediction kernel applied to alpha gives:
@@ -37,7 +37,7 @@ import time
 
 import numpy as np
 
-import kernelforge._ext.fchl18_kernel as fchl18_kernel
+from kernelforge.kernels import fchl18 as fchl18_kernel
 from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
 
@@ -144,7 +144,7 @@ def main():
     #    Length = BIG_tr * (BIG_tr + 1) / 2
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_rfp = fchl18_kernel.kernel_gaussian_full_symm(R_tr, Z_tr, sigma=SIGMA, **KERNEL_ARGS)
+    K_rfp = fchl18_kernel.kernel_full_symm(R_tr, Z_tr, sigma=SIGMA, **KERNEL_ARGS)
     print(f"\n[2] Training kernel (full, RFP) built in {time.perf_counter() - t0:.3f}s")
     print(f"    rfp length={len(K_rfp)}  ({len(K_rfp) * 8 / 1024**2:.1f} MB)")
     # assert len(K_rfp) == BIG_tr * (BIG_tr + 1) // 2
@@ -177,8 +177,13 @@ def main():
     #    y_pred[N_test:]   = forces (flattened)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_pred = fchl18_kernel.kernel_gaussian_full(
-        R_te, Z_te, R_tr, Z_tr, sigma=SIGMA, **KERNEL_ARGS
+    K_pred = fchl18_kernel.kernel_full(
+        R_te,
+        Z_te,
+        R_tr,
+        Z_tr,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
     )  # (BIG_te, BIG_tr)
     y_te_pred = K_pred @ alpha  # (BIG_te,)
     del K_pred

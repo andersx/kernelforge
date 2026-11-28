@@ -21,7 +21,7 @@ cuda_fchl18_kernel = pytest.importorskip(
 
 torch = pytest.importorskip("torch", reason="PyTorch not installed")
 
-import kernelforge._ext.fchl18_kernel as cpu_kernel  # noqa: E402
+from kernelforge.kernels import fchl18 as cpu_kernel  # noqa: E402
 from kernelforge.representations import fchl18 as repr_mod  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
@@ -154,7 +154,7 @@ def test_kernel_gaussian_matches_cpu() -> None:
     x1, n1, nn1 = repr_mod.generate(coords1, z1, max_size=max_size1, cut_distance=1e6)
     x2, n2, nn2 = repr_mod.generate(coords2, z2, max_size=max_size2, cut_distance=1e6)
 
-    K_cpu = cpu_kernel.kernel_gaussian(x1, x2, n1, n2, nn1, nn2, sigma=2.5, **KERNEL_ARGS)
+    K_cpu = cpu_kernel.kernel(x1, n1, nn1, x2, n2, nn2, sigma=2.5, **KERNEL_ARGS)
     K_gpu = cuda_fchl18_kernel.kernel_gaussian(
         _to_cuda_f32(x1),
         _to_cuda_f32(x2),
@@ -269,7 +269,7 @@ def test_kernel_gaussian_symm_matches_cpu() -> None:
     max_size = max(len(zi) for zi in z)
     x, n, nn = repr_mod.generate(coords, z, max_size=max_size, cut_distance=1e6)
 
-    K_cpu = cpu_kernel.kernel_gaussian_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
+    K_cpu = cpu_kernel.kernel_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
     K_gpu = cuda_fchl18_kernel.kernel_gaussian_symm(
         _to_cuda_f32(x),
         _to_cuda_i32(n),
