@@ -25,6 +25,25 @@ CUDA_EXT_HINT = (
 )
 
 
+def _check_companion_version() -> None:
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        cuda_version = version("kernelforge-cuda")
+    except PackageNotFoundError:
+        return  # monorepo build: extensions are part of this kernelforge install
+    try:
+        cpu_version = version("kernelforge")
+    except PackageNotFoundError:
+        return
+    if cuda_version != cpu_version:
+        msg = (
+            f"kernelforge-cuda {cuda_version} does not match kernelforge {cpu_version}; "
+            "install matching versions (pip install 'kernelforge[cuda]')."
+        )
+        raise ImportError(msg)
+
+
 def _check_torch_version(mod: ModuleType) -> None:
     import torch
 
@@ -50,6 +69,7 @@ def ext(name: str) -> ModuleType:
         except ImportError as e:
             msg = f"{name} is not available.\n{CUDA_EXT_HINT}"
             raise ImportError(msg) from e
+        _check_companion_version()
         _check_torch_version(mod)
         _cache[name] = mod
     return _cache[name]

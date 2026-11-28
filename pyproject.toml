@@ -49,7 +49,8 @@ ase = [
 # PyTorch separately if you need GPU execution.
 cuda = [
     "torch>=2.2; sys_platform == 'linux'",
-    "kernelforge-cuda>=0.3.0; sys_platform == 'linux' and python_version < '3.16'",
+    # Same release series as kernelforge (kernelforge.cuda also checks the exact version).
+    "kernelforge-cuda>=2.0,<2.1; sys_platform == 'linux' and python_version < '3.16'",
 ]
 
 [project.scripts]

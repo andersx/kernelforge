@@ -104,6 +104,7 @@ wheel-cpu:
 
 wheel-cuda:
 	uv pip install 'setuptools-scm>=8' scikit-build-core pybind11
+	$(UV_RUN) python packaging/kernelforge-cuda/pin_torch.py
 	cd packaging/kernelforge-cuda && \
 	TORCH_CUDA_ARCH_LIST="$(TORCH_ARCH_PROBE)" CMAKE_BUILD_PARALLEL_LEVEL="$(NPROC)" \
 	CMAKE_ARGS="$(CMAKE_ARGS_BASE) $(CUDA_CMAKE_ARGS) -DKF_CUDA_ONLY=ON" \
