@@ -27,19 +27,12 @@
 #include <cstdlib>
 
 #include "cuda/common/cuda_check.cuh"
+#include "cuda/common/device.cuh"
 #include <cublas_v2.h>
 
 // ============================================================================
 // Module-level cuBLAS handle (lazily initialised, shared across all calls)
 // ============================================================================
-
-static cublasHandle_t s_cublas = nullptr;
-
-static void ensure_cublas() {
-    if (!s_cublas) {
-        KF_CUBLAS_CHECK(cublasCreate(&s_cublas));
-    }
-}
 
 // ============================================================================
 // Module-level cuRFP handle (lazily initialised, shared across all calls)
@@ -51,6 +44,7 @@ static void ensure_curfp() {
     if (!s_curfp) {
         KF_CURFP_CHECK(curfpCreate(&s_curfp));
     }
+    KF_CURFP_CHECK(curfpSetStream(s_curfp, kf::cuda::current_stream()));
 }
 
 // ============================================================================
@@ -401,22 +395,34 @@ static void build_kernel_gpu_symm_lower(
 
     float *d_norms, *d_C, *d_C4, *d_V1X2, *d_U1, *d_G_batch;
 
-    KF_CUDA_CHECK(cudaMalloc(&d_norms, (size_t)N * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_C, (size_t)N * N * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_C4, (size_t)N * N * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_V1X2, ND * N * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_U1, ND * sizeof(float)));
+    kf::cuda::DeviceAlloc d_norms_mem((size_t)N * sizeof(float));
+    d_norms = d_norms_mem.as<std::remove_pointer_t<decltype(d_norms)>>();
+    kf::cuda::DeviceAlloc d_C_mem((size_t)N * N * sizeof(float));
+    d_C = d_C_mem.as<std::remove_pointer_t<decltype(d_C)>>();
+    kf::cuda::DeviceAlloc d_C4_mem((size_t)N * N * sizeof(float));
+    d_C4 = d_C4_mem.as<std::remove_pointer_t<decltype(d_C4)>>();
+    kf::cuda::DeviceAlloc d_V1X2_mem(ND * N * sizeof(float));
+    d_V1X2 = d_V1X2_mem.as<std::remove_pointer_t<decltype(d_V1X2)>>();
+    kf::cuda::DeviceAlloc d_U1_mem(ND * sizeof(float));
+    d_U1 = d_U1_mem.as<std::remove_pointer_t<decltype(d_U1)>>();
     {
         int brows = (N < BUILD_BATCH) ? N : BUILD_BATCH;
-        KF_CUDA_CHECK(cudaMalloc(&d_G_batch, (long long)brows * D * ND * sizeof(float)));
+        d_G_batch = static_cast<decltype(d_G_batch)>(
+            kf::cuda::device_malloc((long long)brows * D * ND * sizeof(float))
+        );
     }
 
     const float one = 1.0f, neg2 = -2.0f, zero = 0.0f;
 
     /* Phase 1: squared distances → C, C4 */
-    compute_sqnorms_kernel<<<(N + 255) / 256, 256>>>(d_X, d_norms, M, N);
+    compute_sqnorms_kernel<<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
+        d_X,
+        d_norms,
+        M,
+        N
+    );
     KF_CUBLAS_CHECK(cublasSgemm(
-        s_cublas,
+        kf::cuda::blas_handle(),
         CUBLAS_OP_T,
         CUBLAS_OP_N,
         N,
@@ -434,17 +440,17 @@ static void build_kernel_gpu_symm_lower(
     {
         dim3 blk(16, 16);
         dim3 grd((N + 15) / 16, (N + 15) / 16);
-        add_sym_norms_kernel<<<grd, blk>>>(d_C, d_norms, N);
-        build_C_C4_kernel<<<grd, blk>>>(d_C, d_C4, inv_s2, N, N);
+        add_sym_norms_kernel<<<grd, blk, 0, kf::cuda::current_stream()>>>(d_C, d_norms, N);
+        build_C_C4_kernel<<<grd, blk, 0, kf::cuda::current_stream()>>>(d_C, d_C4, inv_s2, N, N);
     }
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 
     /* Zero K_full */
-    KF_CUDA_CHECK(cudaMemset(d_K_full, 0, full_rows * full_rows * sizeof(float)));
+    kf::cuda::memset_async(d_K_full, 0, full_rows * full_rows * sizeof(float));
 
     /* Phase 2: V1X2 = dXT^T @ X, then U1 from diagonal */
     KF_CUBLAS_CHECK(cublasSgemm(
-        s_cublas,
+        kf::cuda::blas_handle(),
         CUBLAS_OP_T,
         CUBLAS_OP_N,
         (int)ND,
@@ -459,8 +465,13 @@ static void build_kernel_gpu_symm_lower(
         d_V1X2,
         (int)ND
     ));
-    extract_U_kernel<<<((int)ND + 255) / 256, 256>>>(d_V1X2, d_U1, N, D);
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    extract_U_kernel<<<((int)ND + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
+        d_V1X2,
+        d_U1,
+        N,
+        D
+    );
+    kf::cuda::stream_sync();
 
     /* Phase 3: row-batched SGEMM + assemble */
     {
@@ -474,7 +485,7 @@ static void build_kernel_gpu_symm_lower(
             int n_cols = a_end * D;
 
             KF_CUBLAS_CHECK(cublasSgemm(
-                s_cublas,
+                kf::cuda::blas_handle(),
                 CUBLAS_OP_T,
                 CUBLAS_OP_N,
                 n_rows * D,
@@ -491,7 +502,11 @@ static void build_kernel_gpu_symm_lower(
             ));
 
             for (int a = a_start; a < a_end; a++) {
-                assemble_row_kernel<<<a + 1, (DD < 1024 ? DD : 1024)>>>(
+                assemble_row_kernel<<<
+                    a + 1,
+                    (DD < 1024 ? DD : 1024),
+                    0,
+                    kf::cuda::current_stream()>>>(
                     d_K_full,
                     d_G_batch + (long long)(a - a_start) * D,
                     n_rows * D,
@@ -509,14 +524,9 @@ static void build_kernel_gpu_symm_lower(
             }
         }
     }
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 
-    cudaFree(d_norms);
-    cudaFree(d_C);
-    cudaFree(d_C4);
-    cudaFree(d_V1X2);
-    cudaFree(d_U1);
-    cudaFree(d_G_batch);
+    kf::cuda::device_free(d_G_batch);
 }
 
 // ============================================================================
@@ -531,8 +541,6 @@ namespace kf::cuda::global {
 void kernel_gaussian_full_symm_cu(
     const float *d_X, const float *d_dXT, float *d_K_full, float sigma, int N, int M, int D
 ) {
-    ensure_cublas();
-
     long long full_rows = (long long)N * (1 + D);
 
     /* Build lower triangle */
@@ -542,9 +550,12 @@ void kernel_gaussian_full_symm_cu(
     {
         dim3 blk(16, 16);
         dim3 grd(((int)full_rows + 15) / 16, ((int)full_rows + 15) / 16);
-        mirror_lower_to_upper_kernel<<<grd, blk>>>(d_K_full, full_rows);
+        mirror_lower_to_upper_kernel<<<grd, blk, 0, kf::cuda::current_stream()>>>(
+            d_K_full,
+            full_rows
+        );
     }
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 }
 
 // ---------------------------------------------------------------------------
@@ -567,8 +578,6 @@ void kernel_gaussian_full_matvec_cu(
     const float *d_alpha_desc_F, float *d_E_pred, float *d_F_pred, float sigma, int N_q, int N_t,
     int M, int D
 ) {
-    ensure_cublas();
-
     float inv_s2 = 1.0f / (sigma * sigma);
     float sigma2 = sigma * sigma;
     float neg2 = -2.0f;
@@ -579,36 +588,58 @@ void kernel_gaussian_full_matvec_cu(
     float *d_weight_F, *d_w_E, *d_sum_F, *d_combined;
     float *d_W_combined, *d_G_full, *d_ones_t;
 
-    KF_CUDA_CHECK(cudaMalloc(&d_norms_q, (size_t)N_q * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_norms_t, (size_t)N_t * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_C, (long long)N_q * N_t * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_cross_F, (long long)N_q * N_t * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_self_cross_F, (size_t)N_t * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_weight_F, (long long)N_q * N_t * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_w_E, (size_t)N_q * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_sum_F, (size_t)N_q * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_combined, (size_t)N_q * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_W_combined, (long long)N_t * M * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_G_full, (long long)M * N_q * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_ones_t, (size_t)N_t * sizeof(float)));
+    kf::cuda::DeviceAlloc d_norms_q_mem((size_t)N_q * sizeof(float));
+    d_norms_q = d_norms_q_mem.as<std::remove_pointer_t<decltype(d_norms_q)>>();
+    kf::cuda::DeviceAlloc d_norms_t_mem((size_t)N_t * sizeof(float));
+    d_norms_t = d_norms_t_mem.as<std::remove_pointer_t<decltype(d_norms_t)>>();
+    kf::cuda::DeviceAlloc d_C_mem((long long)N_q * N_t * sizeof(float));
+    d_C = d_C_mem.as<std::remove_pointer_t<decltype(d_C)>>();
+    kf::cuda::DeviceAlloc d_cross_F_mem((long long)N_q * N_t * sizeof(float));
+    d_cross_F = d_cross_F_mem.as<std::remove_pointer_t<decltype(d_cross_F)>>();
+    kf::cuda::DeviceAlloc d_self_cross_F_mem((size_t)N_t * sizeof(float));
+    d_self_cross_F = d_self_cross_F_mem.as<std::remove_pointer_t<decltype(d_self_cross_F)>>();
+    kf::cuda::DeviceAlloc d_weight_F_mem((long long)N_q * N_t * sizeof(float));
+    d_weight_F = d_weight_F_mem.as<std::remove_pointer_t<decltype(d_weight_F)>>();
+    kf::cuda::DeviceAlloc d_w_E_mem((size_t)N_q * sizeof(float));
+    d_w_E = d_w_E_mem.as<std::remove_pointer_t<decltype(d_w_E)>>();
+    kf::cuda::DeviceAlloc d_sum_F_mem((size_t)N_q * sizeof(float));
+    d_sum_F = d_sum_F_mem.as<std::remove_pointer_t<decltype(d_sum_F)>>();
+    kf::cuda::DeviceAlloc d_combined_mem((size_t)N_q * sizeof(float));
+    d_combined = d_combined_mem.as<std::remove_pointer_t<decltype(d_combined)>>();
+    kf::cuda::DeviceAlloc d_W_combined_mem((long long)N_t * M * sizeof(float));
+    d_W_combined = d_W_combined_mem.as<std::remove_pointer_t<decltype(d_W_combined)>>();
+    kf::cuda::DeviceAlloc d_G_full_mem((long long)M * N_q * sizeof(float));
+    d_G_full = d_G_full_mem.as<std::remove_pointer_t<decltype(d_G_full)>>();
+    kf::cuda::DeviceAlloc d_ones_t_mem((size_t)N_t * sizeof(float));
+    d_ones_t = d_ones_t_mem.as<std::remove_pointer_t<decltype(d_ones_t)>>();
 
     /* Fill ones vector */
     {
         float *h_ones = (float *)malloc(N_t * sizeof(float));
         for (int i = 0; i < N_t; i++)
             h_ones[i] = 1.0f;
-        KF_CUDA_CHECK(cudaMemcpy(d_ones_t, h_ones, N_t * sizeof(float), cudaMemcpyHostToDevice));
+        kf::cuda::memcpy_sync(d_ones_t, h_ones, N_t * sizeof(float), cudaMemcpyHostToDevice);
         free(h_ones);
     }
 
     /* Phase 1: squared norms */
-    compute_sqnorms_kernel<<<(N_q + 255) / 256, 256>>>(d_X_q, d_norms_q, M, N_q);
-    compute_sqnorms_kernel<<<(N_t + 255) / 256, 256>>>(d_X_t, d_norms_t, M, N_t);
+    compute_sqnorms_kernel<<<(N_q + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
+        d_X_q,
+        d_norms_q,
+        M,
+        N_q
+    );
+    compute_sqnorms_kernel<<<(N_t + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
+        d_X_t,
+        d_norms_t,
+        M,
+        N_t
+    );
 
     /* Phase 2: build C[N_q, N_t] = K[a,b]/sigma² (col-major) */
     /* C = -2 * X_q^T @ X_t  (CUBLAS: (N_q,N_t) = X_q^T[N_q,M] @ X_t[M,N_t]) */
     KF_CUBLAS_CHECK(cublasSgemm(
-        s_cublas,
+        kf::cuda::blas_handle(),
         CUBLAS_OP_T,
         CUBLAS_OP_N,
         N_q,
@@ -626,10 +657,16 @@ void kernel_gaussian_full_matvec_cu(
     {
         dim3 blk(16, 16);
         dim3 grd((N_q + 15) / 16, (N_t + 15) / 16);
-        add_asym_norms_kernel<<<grd, blk>>>(d_C, d_norms_q, d_norms_t, N_q, N_t);
-        build_C_kernel<<<grd, blk>>>(d_C, inv_s2, N_q, N_t);
+        add_asym_norms_kernel<<<grd, blk, 0, kf::cuda::current_stream()>>>(
+            d_C,
+            d_norms_q,
+            d_norms_t,
+            N_q,
+            N_t
+        );
+        build_C_kernel<<<grd, blk, 0, kf::cuda::current_stream()>>>(d_C, inv_s2, N_q, N_t);
     }
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 
     /* Phase 3: self_cross_F[b] = x_t[b] · alpha_desc_F[b]
      * alpha_desc_F is (M, N_t) col-major = (N_t, M) row-major.
@@ -640,13 +677,19 @@ void kernel_gaussian_full_matvec_cu(
     /* So the raw pointer layout (N_t*M floats) is identical whether read as (N_t,M) row-major
      * or (M,N_t) col-major — the index formula is the same (k + b*M). ✓ */
     /* X_t is (M, N_t) col-major; read as (N_t, M) row-major: element [b,k] at b*M+k = k+b*M. ✓ */
-    row_dot_kernel<<<(N_t + 255) / 256, 256>>>(d_self_cross_F, d_X_t, d_alpha_desc_F, N_t, M);
+    row_dot_kernel<<<(N_t + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
+        d_self_cross_F,
+        d_X_t,
+        d_alpha_desc_F,
+        N_t,
+        M
+    );
 
     /* Phase 4: cross_F[a,b] = x_q[a] · alpha_desc_F[b]
      * cross_F[N_q, N_t] = X_q^T[N_q,M] @ alpha_desc_F[M,N_t]
      * cublasSgemm: (N_q, N_t) = X_q^T @ alpha_desc_F */
     KF_CUBLAS_CHECK(cublasSgemm(
-        s_cublas,
+        kf::cuda::blas_handle(),
         CUBLAS_OP_T,
         CUBLAS_OP_N,
         N_q,
@@ -661,13 +704,13 @@ void kernel_gaussian_full_matvec_cu(
         d_cross_F,
         N_q
     ));
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 
     /* Phase 5: weight_F[a,b] = C[a,b]/sigma² * (cross_F[a,b] - self_cross_F[b]) */
     {
         dim3 blk(16, 16);
         dim3 grd((N_q + 15) / 16, (N_t + 15) / 16);
-        build_weight_F_kernel<<<grd, blk>>>(
+        build_weight_F_kernel<<<grd, blk, 0, kf::cuda::current_stream()>>>(
             d_weight_F,
             d_C,
             d_cross_F,
@@ -679,11 +722,22 @@ void kernel_gaussian_full_matvec_cu(
     }
 
     /* Phase 6: w_E = C @ alpha_E,  sum_F = weight_F @ ones */
-    KF_CUBLAS_CHECK(
-        cublasSgemv(s_cublas, CUBLAS_OP_N, N_q, N_t, &one, d_C, N_q, d_alpha_E, 1, &zero, d_w_E, 1)
-    );
     KF_CUBLAS_CHECK(cublasSgemv(
-        s_cublas,
+        kf::cuda::blas_handle(),
+        CUBLAS_OP_N,
+        N_q,
+        N_t,
+        &one,
+        d_C,
+        N_q,
+        d_alpha_E,
+        1,
+        &zero,
+        d_w_E,
+        1
+    ));
+    KF_CUBLAS_CHECK(cublasSgemv(
+        kf::cuda::blas_handle(),
         CUBLAS_OP_N,
         N_q,
         N_t,
@@ -696,10 +750,10 @@ void kernel_gaussian_full_matvec_cu(
         d_sum_F,
         1
     ));
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 
     /* Phase 7: E_pred and combined */
-    fused_energy_kernel<<<(N_q + 255) / 256, 256>>>(
+    fused_energy_kernel<<<(N_q + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
         d_E_pred,
         d_combined,
         d_w_E,
@@ -712,7 +766,7 @@ void kernel_gaussian_full_matvec_cu(
      * All (N_t, M) row-major layout (identical byte-layout as (M, N_t) col-major pointer) */
     {
         int total = N_t * M;
-        build_W_combined_kernel<<<(total + 255) / 256, 256>>>(
+        build_W_combined_kernel<<<(total + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
             d_W_combined,
             d_X_t,
             d_alpha_E,
@@ -725,7 +779,7 @@ void kernel_gaussian_full_matvec_cu(
     /* Phase 9: G_full[M, N_q] = W_combined[M, N_t] @ C[N_t, N_q]^T (col-major)
      * G_full[k, a] = Σ_b W_combined[k, b] * C[a, b] ✓ */
     KF_CUBLAS_CHECK(cublasSgemm(
-        s_cublas,
+        kf::cuda::blas_handle(),
         CUBLAS_OP_N,
         CUBLAS_OP_T,
         M,
@@ -743,7 +797,7 @@ void kernel_gaussian_full_matvec_cu(
 
     /* G_full += X_t[M, N_t] @ weight_F[N_q, N_t]^T */
     KF_CUBLAS_CHECK(cublasSgemm(
-        s_cublas,
+        kf::cuda::blas_handle(),
         CUBLAS_OP_N,
         CUBLAS_OP_T,
         M,
@@ -758,22 +812,28 @@ void kernel_gaussian_full_matvec_cu(
         d_G_full,
         M
     ));
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 
     /* G_full[:,a] -= combined[a] * X_q[:,a] */
     {
         dim3 blk(16, 16);
         dim3 grd((M + 15) / 16, (N_q + 15) / 16);
-        subtract_scaled_cols_kernel<<<grd, blk>>>(d_G_full, d_X_q, d_combined, M, N_q);
+        subtract_scaled_cols_kernel<<<grd, blk, 0, kf::cuda::current_stream()>>>(
+            d_G_full,
+            d_X_q,
+            d_combined,
+            M,
+            N_q
+        );
     }
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 
     /* Phase 10: F_pred[a] = -dX_q[a] @ G_full[a]  (batched SGEMV)
      * dXT_q is (M, N_q*D) col-major → batch a at offset a*D*M, each (M,D) col-major, lda=M
      * G_full is (M, N_q) col-major → column a at a*M, stride M between batches
      * F_pred is (N_q*D) = (N_q, D) row-major → batch a at a*D, stride D */
     KF_CUBLAS_CHECK(cublasSgemvStridedBatched(
-        s_cublas,
+        kf::cuda::blas_handle(),
         CUBLAS_OP_T,
         M,
         D,
@@ -790,21 +850,9 @@ void kernel_gaussian_full_matvec_cu(
         (long long)D,
         N_q
     ));
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 
     /* Cleanup */
-    cudaFree(d_norms_q);
-    cudaFree(d_norms_t);
-    cudaFree(d_C);
-    cudaFree(d_cross_F);
-    cudaFree(d_self_cross_F);
-    cudaFree(d_weight_F);
-    cudaFree(d_w_E);
-    cudaFree(d_sum_F);
-    cudaFree(d_combined);
-    cudaFree(d_W_combined);
-    cudaFree(d_G_full);
-    cudaFree(d_ones_t);
 }
 
 // ---------------------------------------------------------------------------
@@ -831,14 +879,21 @@ void kernel_gaussian_symm_rfp_cu(const float *d_X, float *d_K_rfp, float sigma, 
 
     /* Allocate squared norms and a ones vector (freed after Phase 4 sync) */
     float *d_norms, *d_ones;
-    KF_CUDA_CHECK(cudaMalloc(&d_norms, (size_t)N * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_ones, (size_t)N * sizeof(float)));
+    kf::cuda::DeviceAlloc d_norms_mem((size_t)N * sizeof(float));
+    d_norms = d_norms_mem.as<std::remove_pointer_t<decltype(d_norms)>>();
+    kf::cuda::DeviceAlloc d_ones_mem((size_t)N * sizeof(float));
+    d_ones = d_ones_mem.as<std::remove_pointer_t<decltype(d_ones)>>();
 
     /* Phase 1: d_norms[i] = ||X[:,i]||² */
-    compute_sqnorms_kernel<<<(N + 255) / 256, 256>>>(d_X, d_norms, M, N);
+    compute_sqnorms_kernel<<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
+        d_X,
+        d_norms,
+        M,
+        N
+    );
 
     /* Phase 1b: fill d_ones with 1.0f (can overlap with sqnorms) */
-    fill_ones_kernel<<<(N + 255) / 256, 256>>>(d_ones, N);
+    fill_ones_kernel<<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_ones, N);
 
     /* Phase 2: d_K_rfp = -2 * X^T * X  (in RFP, TRANSR=N, UPLO=L, trans=T) */
     KF_CURFP_CHECK(curfpSsfrk(
@@ -875,11 +930,12 @@ void kernel_gaussian_symm_rfp_cu(const float *d_X, float *d_K_rfp, float sigma, 
     }
 
     /* Phase 4: d_K_rfp[i] = exp(-0.5 * inv_s2 * d_K_rfp[i]) */
-    apply_gaussian_rfp_kernel<<<(nt + 255) / 256, 256>>>(d_K_rfp, inv_s2, nt);
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
-
-    cudaFree(d_norms);
-    cudaFree(d_ones);
+    apply_gaussian_rfp_kernel<<<(nt + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
+        d_K_rfp,
+        inv_s2,
+        nt
+    );
+    kf::cuda::stream_sync();
 }
 
 // ---------------------------------------------------------------------------
@@ -898,12 +954,14 @@ void rfp_potrf_cu(float *d_K_rfp, int N, float l2, int *info, bool uplo_upper) {
     /* Add l2 to diagonal */
     if (l2 != 0.0f) {
         if (uplo_upper)
-            add_l2_diag_rfp_upper_kernel<float><<<(N + 255) / 256, 256>>>(d_K_rfp, l2, N);
+            add_l2_diag_rfp_upper_kernel<float>
+                <<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_K_rfp, l2, N);
         else
-            add_l2_diag_rfp_kernel<float><<<(N + 255) / 256, 256>>>(d_K_rfp, l2, N);
+            add_l2_diag_rfp_kernel<float>
+                <<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_K_rfp, l2, N);
     }
 
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 
     const curfpFillMode_t uplo = uplo_upper ? CURFP_FILL_MODE_UPPER : CURFP_FILL_MODE_LOWER;
 
@@ -923,12 +981,14 @@ void rfp_potrf_cu(double *d_K_rfp, int N, double l2, int *info, bool uplo_upper)
 
     if (l2 != 0.0) {
         if (uplo_upper)
-            add_l2_diag_rfp_upper_kernel<double><<<(N + 255) / 256, 256>>>(d_K_rfp, l2, N);
+            add_l2_diag_rfp_upper_kernel<double>
+                <<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_K_rfp, l2, N);
         else
-            add_l2_diag_rfp_kernel<double><<<(N + 255) / 256, 256>>>(d_K_rfp, l2, N);
+            add_l2_diag_rfp_kernel<double>
+                <<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_K_rfp, l2, N);
     }
 
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 
     const curfpFillMode_t uplo = uplo_upper ? CURFP_FILL_MODE_UPPER : CURFP_FILL_MODE_LOWER;
 
@@ -965,7 +1025,7 @@ void rfp_potrs_cu(const float *d_L_rfp, float *d_B, int N, int nrhs, bool uplo_u
         d_B,
         N
     ));
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 }
 
 void rfp_potrs_cu(const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo_upper) {
@@ -981,7 +1041,7 @@ void rfp_potrs_cu(const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo
         d_B,
         N
     ));
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 }
 
 // ---------------------------------------------------------------------------
@@ -1003,8 +1063,6 @@ void rfp_potrs_cu(const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo
 void kernel_gaussian_full_symm_rfp_cu(
     const float *d_X, const float *d_dXT, float *d_K_rfp, float sigma, int N, int M, int D
 ) {
-    ensure_cublas();
-
     long long ND = (long long)N * D;
     int BIG = N * (1 + D);
 
@@ -1013,22 +1071,34 @@ void kernel_gaussian_full_symm_rfp_cu(
 
     float *d_norms, *d_C, *d_C4, *d_V1X2, *d_U1, *d_G_batch;
 
-    KF_CUDA_CHECK(cudaMalloc(&d_norms, (size_t)N * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_C, (size_t)N * N * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_C4, (size_t)N * N * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_V1X2, ND * N * sizeof(float)));
-    KF_CUDA_CHECK(cudaMalloc(&d_U1, ND * sizeof(float)));
+    kf::cuda::DeviceAlloc d_norms_mem((size_t)N * sizeof(float));
+    d_norms = d_norms_mem.as<std::remove_pointer_t<decltype(d_norms)>>();
+    kf::cuda::DeviceAlloc d_C_mem((size_t)N * N * sizeof(float));
+    d_C = d_C_mem.as<std::remove_pointer_t<decltype(d_C)>>();
+    kf::cuda::DeviceAlloc d_C4_mem((size_t)N * N * sizeof(float));
+    d_C4 = d_C4_mem.as<std::remove_pointer_t<decltype(d_C4)>>();
+    kf::cuda::DeviceAlloc d_V1X2_mem(ND * N * sizeof(float));
+    d_V1X2 = d_V1X2_mem.as<std::remove_pointer_t<decltype(d_V1X2)>>();
+    kf::cuda::DeviceAlloc d_U1_mem(ND * sizeof(float));
+    d_U1 = d_U1_mem.as<std::remove_pointer_t<decltype(d_U1)>>();
     {
         int brows = (N < BUILD_BATCH) ? N : BUILD_BATCH;
-        KF_CUDA_CHECK(cudaMalloc(&d_G_batch, (long long)brows * D * ND * sizeof(float)));
+        d_G_batch = static_cast<decltype(d_G_batch)>(
+            kf::cuda::device_malloc((long long)brows * D * ND * sizeof(float))
+        );
     }
 
     const float one = 1.0f, neg2 = -2.0f, zero = 0.0f;
 
     /* Phase 1: squared distances → C, C4 */
-    compute_sqnorms_kernel<<<(N + 255) / 256, 256>>>(d_X, d_norms, M, N);
+    compute_sqnorms_kernel<<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
+        d_X,
+        d_norms,
+        M,
+        N
+    );
     KF_CUBLAS_CHECK(cublasSgemm(
-        s_cublas,
+        kf::cuda::blas_handle(),
         CUBLAS_OP_T,
         CUBLAS_OP_N,
         N,
@@ -1046,14 +1116,14 @@ void kernel_gaussian_full_symm_rfp_cu(
     {
         dim3 blk(16, 16);
         dim3 grd((N + 15) / 16, (N + 15) / 16);
-        add_sym_norms_kernel<<<grd, blk>>>(d_C, d_norms, N);
-        build_C_C4_kernel<<<grd, blk>>>(d_C, d_C4, inv_s2, N, N);
+        add_sym_norms_kernel<<<grd, blk, 0, kf::cuda::current_stream()>>>(d_C, d_norms, N);
+        build_C_C4_kernel<<<grd, blk, 0, kf::cuda::current_stream()>>>(d_C, d_C4, inv_s2, N, N);
     }
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 
     /* Phase 2: V1X2 = dXT^T @ X, then U1 from diagonal */
     KF_CUBLAS_CHECK(cublasSgemm(
-        s_cublas,
+        kf::cuda::blas_handle(),
         CUBLAS_OP_T,
         CUBLAS_OP_N,
         (int)ND,
@@ -1068,8 +1138,13 @@ void kernel_gaussian_full_symm_rfp_cu(
         d_V1X2,
         (int)ND
     ));
-    extract_U_kernel<<<((int)ND + 255) / 256, 256>>>(d_V1X2, d_U1, N, D);
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    extract_U_kernel<<<((int)ND + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
+        d_V1X2,
+        d_U1,
+        N,
+        D
+    );
+    kf::cuda::stream_sync();
 
     /* Phase 3: row-batched SGEMM + scatter into RFP buffer */
     {
@@ -1083,7 +1158,7 @@ void kernel_gaussian_full_symm_rfp_cu(
             int n_cols = a_end * D;
 
             KF_CUBLAS_CHECK(cublasSgemm(
-                s_cublas,
+                kf::cuda::blas_handle(),
                 CUBLAS_OP_T,
                 CUBLAS_OP_N,
                 n_rows * D,
@@ -1100,7 +1175,11 @@ void kernel_gaussian_full_symm_rfp_cu(
             ));
 
             for (int a = a_start; a < a_end; a++) {
-                assemble_rfp_row_kernel<<<a + 1, (DD < 1024 ? DD : 1024)>>>(
+                assemble_rfp_row_kernel<<<
+                    a + 1,
+                    (DD < 1024 ? DD : 1024),
+                    0,
+                    kf::cuda::current_stream()>>>(
                     d_K_rfp,
                     d_G_batch + (long long)(a - a_start) * D,
                     n_rows * D,
@@ -1118,14 +1197,9 @@ void kernel_gaussian_full_symm_rfp_cu(
             }
         }
     }
-    KF_CUDA_CHECK(cudaDeviceSynchronize());
+    kf::cuda::stream_sync();
 
-    cudaFree(d_norms);
-    cudaFree(d_C);
-    cudaFree(d_C4);
-    cudaFree(d_V1X2);
-    cudaFree(d_U1);
-    cudaFree(d_G_batch);
+    kf::cuda::device_free(d_G_batch);
 }
 
 }  // namespace kf::cuda::global

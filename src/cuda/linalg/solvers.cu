@@ -58,6 +58,7 @@
 #include <string>
 
 #include "cuda/common/cuda_check.cuh"
+#include "cuda/common/device.cuh"
 #include <cublas_v2.h>
 #include <torch/extension.h>
 
@@ -69,18 +70,6 @@ namespace kf::cuda {
 namespace linalg {
 
 namespace {
-
-cusolverDnHandle_t s_cusolver = nullptr;
-cublasHandle_t s_cublas = nullptr;
-
-void ensure_handles() {
-    if (s_cusolver == nullptr) {
-        KF_CUSOLVER_CHECK(cusolverDnCreate(&s_cusolver));
-    }
-    if (s_cublas == nullptr) {
-        KF_CUBLAS_CHECK(cublasCreate(&s_cublas));
-    }
-}
 
 // Kernel: inv_S[i] = (S[i] >= threshold) ? 1/S[i] : 0
 __global__ void apply_rcond_kernel(
@@ -109,8 +98,6 @@ at::Tensor cuda_solve_svd(at::Tensor Z, at::Tensor y, double rcond, bool z_col_m
     TORCH_CHECK(Z.scalar_type() == at::kFloat, "Z must be float32");
     TORCH_CHECK(y.scalar_type() == at::kFloat, "y must be float32");
 
-    ensure_handles();
-
     at::Tensor Z_gpu = Z.to(at::kCUDA).contiguous();
     at::Tensor y_gpu = y.to(at::kCUDA).contiguous();
 
@@ -129,7 +116,7 @@ at::Tensor cuda_solve_svd(at::Tensor Z, at::Tensor y, double rcond, bool z_col_m
         Zt = at::empty({m, n}, at::TensorOptions().dtype(at::kFloat).device(at::kCUDA));
         const float one = 1.0f, zero = 0.0f;
         KF_CUBLAS_CHECK(cublasSgeam(
-            s_cublas,
+            kf::cuda::blas_handle(),
             CUBLAS_OP_T,
             CUBLAS_OP_N,
             m,
@@ -160,7 +147,7 @@ at::Tensor cuda_solve_svd(at::Tensor Z, at::Tensor y, double rcond, bool z_col_m
 
     size_t dev_bytes = 0, host_bytes = 0;
     KF_CUSOLVER_CHECK(cusolverDnXgesvd_bufferSize(
-        s_cusolver,
+        kf::cuda::solver_handle(),
         params,
         'S',
         'S',
@@ -189,7 +176,7 @@ at::Tensor cuda_solve_svd(at::Tensor Z, at::Tensor y, double rcond, bool z_col_m
     std::vector<char> h_ws(host_bytes + 1);
 
     KF_CUSOLVER_CHECK(cusolverDnXgesvd(
-        s_cusolver,
+        kf::cuda::solver_handle(),
         params,
         'S',
         'S',
@@ -217,14 +204,13 @@ at::Tensor cuda_solve_svd(at::Tensor Z, at::Tensor y, double rcond, bool z_col_m
 
     {
         int h = 0;
-        KF_CUDA_CHECK(cudaMemcpy(&h, d_info_t.data_ptr<int>(), sizeof(int), cudaMemcpyDeviceToHost)
-        );
+        kf::cuda::memcpy_sync(&h, d_info_t.data_ptr<int>(), sizeof(int), cudaMemcpyDeviceToHost);
         TORCH_CHECK(h == 0, "cusolverDnXgesvd failed, info=", h);
     }
 
     // Apply rcond threshold → inv_S
     float s0 = 0.0f;
-    KF_CUDA_CHECK(cudaMemcpy(&s0, S_t.data_ptr<float>(), sizeof(float), cudaMemcpyDeviceToHost));
+    kf::cuda::memcpy_sync(&s0, S_t.data_ptr<float>(), sizeof(float), cudaMemcpyDeviceToHost);
     float threshold;
     if (rcond <= 0.0) {
         threshold = std::numeric_limits<float>::epsilon() * static_cast<float>(std::max(m, n)) * s0;
@@ -235,7 +221,7 @@ at::Tensor cuda_solve_svd(at::Tensor Z, at::Tensor y, double rcond, bool z_col_m
     {
         int threads = 256;
         int blocks = (k + threads - 1) / threads;
-        apply_rcond_kernel<<<blocks, threads>>>(
+        apply_rcond_kernel<<<blocks, threads, 0, kf::cuda::current_stream()>>>(
             S_t.data_ptr<float>(),
             inv_S_t.data_ptr<float>(),
             k,
@@ -250,7 +236,7 @@ at::Tensor cuda_solve_svd(at::Tensor Z, at::Tensor y, double rcond, bool z_col_m
     {
         const float one = 1.0f, zero = 0.0f;
         KF_CUBLAS_CHECK(cublasSgemv(
-            s_cublas,
+            kf::cuda::blas_handle(),
             CUBLAS_OP_T,
             m,
             k,  // rows, cols of U
@@ -267,7 +253,7 @@ at::Tensor cuda_solve_svd(at::Tensor Z, at::Tensor y, double rcond, bool z_col_m
 
     // tmp *= inv_S  (element-wise, in-place via dgmm)
     KF_CUBLAS_CHECK(cublasSdgmm(
-        s_cublas,
+        kf::cuda::blas_handle(),
         CUBLAS_SIDE_LEFT,
         k,
         1,
@@ -284,7 +270,7 @@ at::Tensor cuda_solve_svd(at::Tensor Z, at::Tensor y, double rcond, bool z_col_m
     {
         const float one = 1.0f, zero = 0.0f;
         KF_CUBLAS_CHECK(cublasSgemv(
-            s_cublas,
+            kf::cuda::blas_handle(),
             CUBLAS_OP_T,
             k,
             n,  // rows, cols of Vt
@@ -335,8 +321,6 @@ at::Tensor cuda_solve_svdr(
     );
     TORCH_CHECK(niters >= 0, "niters must be >= 0, got niters=", niters);
 
-    ensure_handles();
-
     at::Tensor Z_gpu = Z.to(at::kCUDA).contiguous();
     at::Tensor y_gpu = y.to(at::kCUDA).contiguous();
 
@@ -351,7 +335,7 @@ at::Tensor cuda_solve_svdr(
         A = at::empty({m, n}, at::TensorOptions().dtype(at::kFloat).device(at::kCUDA));
         const float one = 1.0f, zero = 0.0f;
         KF_CUBLAS_CHECK(cublasSgeam(
-            s_cublas,
+            kf::cuda::blas_handle(),
             CUBLAS_OP_T,
             CUBLAS_OP_N,
             m,
@@ -388,7 +372,7 @@ at::Tensor cuda_solve_svdr(
 
     size_t dev_bytes = 0, host_bytes = 0;
     KF_CUSOLVER_CHECK(cusolverDnXgesvdr_bufferSize(
-        s_cusolver,
+        kf::cuda::solver_handle(),
         params,
         'S',
         'S',
@@ -420,7 +404,7 @@ at::Tensor cuda_solve_svdr(
     std::vector<char> h_ws(host_bytes + 1);
 
     KF_CUSOLVER_CHECK(cusolverDnXgesvdr(
-        s_cusolver,
+        kf::cuda::solver_handle(),
         params,
         'S',
         'S',
@@ -451,14 +435,13 @@ at::Tensor cuda_solve_svdr(
 
     {
         int h = 0;
-        KF_CUDA_CHECK(cudaMemcpy(&h, d_info_t.data_ptr<int>(), sizeof(int), cudaMemcpyDeviceToHost)
-        );
+        kf::cuda::memcpy_sync(&h, d_info_t.data_ptr<int>(), sizeof(int), cudaMemcpyDeviceToHost);
         TORCH_CHECK(h == 0, "cusolverDnXgesvdr failed, info=", h);
     }
 
     // Apply rcond threshold → inv_S
     float s0 = 0.0f;
-    KF_CUDA_CHECK(cudaMemcpy(&s0, S_t.data_ptr<float>(), sizeof(float), cudaMemcpyDeviceToHost));
+    kf::cuda::memcpy_sync(&s0, S_t.data_ptr<float>(), sizeof(float), cudaMemcpyDeviceToHost);
     float threshold;
     if (rcond <= 0.0) {
         threshold = std::numeric_limits<float>::epsilon() * static_cast<float>(std::max(m, n)) * s0;
@@ -470,7 +453,7 @@ at::Tensor cuda_solve_svdr(
     {
         int threads = 256;
         int blocks = (static_cast<int>(k) + threads - 1) / threads;
-        apply_rcond_kernel<<<blocks, threads>>>(
+        apply_rcond_kernel<<<blocks, threads, 0, kf::cuda::current_stream()>>>(
             S_t.data_ptr<float>(),
             inv_S_t.data_ptr<float>(),
             static_cast<int>(k),
@@ -486,7 +469,7 @@ at::Tensor cuda_solve_svdr(
     {
         const float one = 1.0f, zero = 0.0f;
         KF_CUBLAS_CHECK(cublasSgemv(
-            s_cublas,
+            kf::cuda::blas_handle(),
             CUBLAS_OP_T,
             m,
             static_cast<int>(k),  // rows, cols of U
@@ -503,7 +486,7 @@ at::Tensor cuda_solve_svdr(
 
     // tmp *= inv_S  (element-wise, in-place via dgmm)
     KF_CUBLAS_CHECK(cublasSdgmm(
-        s_cublas,
+        kf::cuda::blas_handle(),
         CUBLAS_SIDE_LEFT,
         static_cast<int>(k),
         1,
@@ -520,7 +503,7 @@ at::Tensor cuda_solve_svdr(
     {
         const float one = 1.0f, zero = 0.0f;
         KF_CUBLAS_CHECK(cublasSgemv(
-            s_cublas,
+            kf::cuda::blas_handle(),
             CUBLAS_OP_N,
             n,
             static_cast<int>(k),  // rows, cols of V
@@ -551,8 +534,6 @@ at::Tensor cuda_solve_qr(at::Tensor Z, at::Tensor y, bool z_col_major) {
     TORCH_CHECK(Z.scalar_type() == at::kFloat, "Z must be float32");
     TORCH_CHECK(y.scalar_type() == at::kFloat, "y must be float32");
 
-    ensure_handles();
-
     at::Tensor Z_gpu = Z.to(at::kCUDA).contiguous();
     at::Tensor y_gpu = y.to(at::kCUDA).contiguous();
 
@@ -564,7 +545,7 @@ at::Tensor cuda_solve_qr(at::Tensor Z, at::Tensor y, bool z_col_major) {
         QR = at::empty({m, n}, at::TensorOptions().dtype(at::kFloat).device(at::kCUDA));
         const float one = 1.0f, zero = 0.0f;
         KF_CUBLAS_CHECK(cublasSgeam(
-            s_cublas,
+            kf::cuda::blas_handle(),
             CUBLAS_OP_T,
             CUBLAS_OP_N,
             m,
@@ -588,12 +569,17 @@ at::Tensor cuda_solve_qr(at::Tensor Z, at::Tensor y, bool z_col_major) {
     // Step 1: QR factorisation  QR ← QR factored form, tau ← Householder scalars
     {
         int lwork = 0;
-        KF_CUSOLVER_CHECK(
-            cusolverDnSgeqrf_bufferSize(s_cusolver, m, n, QR.data_ptr<float>(), m, &lwork)
-        );
+        KF_CUSOLVER_CHECK(cusolverDnSgeqrf_bufferSize(
+            kf::cuda::solver_handle(),
+            m,
+            n,
+            QR.data_ptr<float>(),
+            m,
+            &lwork
+        ));
         at::Tensor ws = at::empty({lwork}, at::TensorOptions().dtype(at::kFloat).device(at::kCUDA));
         KF_CUSOLVER_CHECK(cusolverDnSgeqrf(
-            s_cusolver,
+            kf::cuda::solver_handle(),
             m,
             n,
             QR.data_ptr<float>(),
@@ -604,8 +590,7 @@ at::Tensor cuda_solve_qr(at::Tensor Z, at::Tensor y, bool z_col_major) {
             d_info_t.data_ptr<int>()
         ));
         int h = 0;
-        KF_CUDA_CHECK(cudaMemcpy(&h, d_info_t.data_ptr<int>(), sizeof(int), cudaMemcpyDeviceToHost)
-        );
+        kf::cuda::memcpy_sync(&h, d_info_t.data_ptr<int>(), sizeof(int), cudaMemcpyDeviceToHost);
         TORCH_CHECK(h == 0, "cusolverDnSgeqrf failed, info=", h);
     }
 
@@ -614,7 +599,7 @@ at::Tensor cuda_solve_qr(at::Tensor Z, at::Tensor y, bool z_col_major) {
     {
         int lwork = 0;
         KF_CUSOLVER_CHECK(cusolverDnSormqr_bufferSize(
-            s_cusolver,
+            kf::cuda::solver_handle(),
             CUBLAS_SIDE_LEFT,
             CUBLAS_OP_T,
             m,
@@ -629,7 +614,7 @@ at::Tensor cuda_solve_qr(at::Tensor Z, at::Tensor y, bool z_col_major) {
         ));
         at::Tensor ws = at::empty({lwork}, at::TensorOptions().dtype(at::kFloat).device(at::kCUDA));
         KF_CUSOLVER_CHECK(cusolverDnSormqr(
-            s_cusolver,
+            kf::cuda::solver_handle(),
             CUBLAS_SIDE_LEFT,
             CUBLAS_OP_T,
             m,
@@ -645,8 +630,7 @@ at::Tensor cuda_solve_qr(at::Tensor Z, at::Tensor y, bool z_col_major) {
             d_info_t.data_ptr<int>()
         ));
         int h = 0;
-        KF_CUDA_CHECK(cudaMemcpy(&h, d_info_t.data_ptr<int>(), sizeof(int), cudaMemcpyDeviceToHost)
-        );
+        kf::cuda::memcpy_sync(&h, d_info_t.data_ptr<int>(), sizeof(int), cudaMemcpyDeviceToHost);
         TORCH_CHECK(h == 0, "cusolverDnSormqr failed, info=", h);
     }
 
@@ -655,7 +639,7 @@ at::Tensor cuda_solve_qr(at::Tensor Z, at::Tensor y, bool z_col_major) {
     {
         const float one = 1.0f;
         KF_CUBLAS_CHECK(cublasStrsv(
-            s_cublas,
+            kf::cuda::blas_handle(),
             CUBLAS_FILL_MODE_UPPER,
             CUBLAS_OP_N,
             CUBLAS_DIAG_NON_UNIT,
@@ -686,8 +670,6 @@ at::Tensor cuda_solve_gels(
     TORCH_CHECK(Z.scalar_type() == at::kFloat, "Z must be float32");
     TORCH_CHECK(y.scalar_type() == at::kFloat, "y must be float32");
 
-    ensure_handles();
-
     at::Tensor Z_gpu = Z.to(at::kCUDA).contiguous();
     at::Tensor y_gpu = y.to(at::kCUDA).contiguous();
 
@@ -699,7 +681,7 @@ at::Tensor cuda_solve_gels(
         A = at::empty({m, n}, at::TensorOptions().dtype(at::kFloat).device(at::kCUDA));
         const float one = 1.0f, zero = 0.0f;
         KF_CUBLAS_CHECK(cublasSgeam(
-            s_cublas,
+            kf::cuda::blas_handle(),
             CUBLAS_OP_T,
             CUBLAS_OP_N,
             m,
@@ -732,7 +714,7 @@ at::Tensor cuda_solve_gels(
     size_t lwork_bytes = 0;
     if (variant == "SS") {
         KF_CUSOLVER_CHECK(cusolverDnSSgels_bufferSize(
-            s_cusolver,
+            kf::cuda::solver_handle(),
             static_cast<cusolver_int_t>(m),
             static_cast<cusolver_int_t>(n),
             static_cast<cusolver_int_t>(1),
@@ -747,7 +729,7 @@ at::Tensor cuda_solve_gels(
         ));
     } else if (variant == "SH") {
         KF_CUSOLVER_CHECK(cusolverDnSHgels_bufferSize(
-            s_cusolver,
+            kf::cuda::solver_handle(),
             static_cast<cusolver_int_t>(m),
             static_cast<cusolver_int_t>(n),
             static_cast<cusolver_int_t>(1),
@@ -762,7 +744,7 @@ at::Tensor cuda_solve_gels(
         ));
     } else if (variant == "SB") {
         KF_CUSOLVER_CHECK(cusolverDnSBgels_bufferSize(
-            s_cusolver,
+            kf::cuda::solver_handle(),
             static_cast<cusolver_int_t>(m),
             static_cast<cusolver_int_t>(n),
             static_cast<cusolver_int_t>(1),
@@ -777,7 +759,7 @@ at::Tensor cuda_solve_gels(
         ));
     } else {  // SX
         KF_CUSOLVER_CHECK(cusolverDnSXgels_bufferSize(
-            s_cusolver,
+            kf::cuda::solver_handle(),
             static_cast<cusolver_int_t>(m),
             static_cast<cusolver_int_t>(n),
             static_cast<cusolver_int_t>(1),
@@ -803,7 +785,7 @@ at::Tensor cuda_solve_gels(
 
     if (variant == "SS") {
         KF_CUSOLVER_CHECK(cusolverDnSSgels(
-            s_cusolver,
+            kf::cuda::solver_handle(),
             static_cast<cusolver_int_t>(m),
             static_cast<cusolver_int_t>(n),
             static_cast<cusolver_int_t>(1),
@@ -820,7 +802,7 @@ at::Tensor cuda_solve_gels(
         ));
     } else if (variant == "SH") {
         KF_CUSOLVER_CHECK(cusolverDnSHgels(
-            s_cusolver,
+            kf::cuda::solver_handle(),
             static_cast<cusolver_int_t>(m),
             static_cast<cusolver_int_t>(n),
             static_cast<cusolver_int_t>(1),
@@ -837,7 +819,7 @@ at::Tensor cuda_solve_gels(
         ));
     } else if (variant == "SB") {
         KF_CUSOLVER_CHECK(cusolverDnSBgels(
-            s_cusolver,
+            kf::cuda::solver_handle(),
             static_cast<cusolver_int_t>(m),
             static_cast<cusolver_int_t>(n),
             static_cast<cusolver_int_t>(1),
@@ -854,7 +836,7 @@ at::Tensor cuda_solve_gels(
         ));
     } else {  // SX
         KF_CUSOLVER_CHECK(cusolverDnSXgels(
-            s_cusolver,
+            kf::cuda::solver_handle(),
             static_cast<cusolver_int_t>(m),
             static_cast<cusolver_int_t>(n),
             static_cast<cusolver_int_t>(1),
@@ -872,7 +854,7 @@ at::Tensor cuda_solve_gels(
     }
 
     int h_info = 0;
-    KF_CUDA_CHECK(cudaMemcpy(&h_info, d_info.data_ptr<int>(), sizeof(int), cudaMemcpyDeviceToHost));
+    kf::cuda::memcpy_sync(&h_info, d_info.data_ptr<int>(), sizeof(int), cudaMemcpyDeviceToHost);
     TORCH_CHECK(h_info == 0, "cusolverDn", variant, "gels failed, info=", h_info);
     if (h_iter < 0) {
         // iter < 0: IRS fell back to direct factorisation; result is still valid.

@@ -17,6 +17,7 @@
 #include <cuda_runtime.h>
 
 #include "cuda/common/cuda_check.cuh"
+#include "cuda/common/device.cuh"
 
 namespace kf::cuda {
 namespace invdist {
@@ -158,7 +159,7 @@ torch::Tensor inverse_distance_upper_cuda(const torch::Tensor &coords, int n_ato
     auto opts = coords.options();
     torch::Tensor X = torch::zeros({nm, M}, opts);
 
-    invdist_kernel<<<nm, BLOCK_SZ>>>(
+    invdist_kernel<<<nm, BLOCK_SZ, 0, kf::cuda::current_stream()>>>(
         coords.data_ptr<float>(),
         nm,
         n_atoms,
@@ -190,7 +191,7 @@ std::tuple<torch::Tensor, torch::Tensor> inverse_distance_upper_and_jacobian_cud
     torch::Tensor X = torch::zeros({nm, M}, opts);
     torch::Tensor dX = torch::zeros({nm, D, M}, opts);
 
-    invdist_jacobian_kernel<<<nm, BLOCK_SZ>>>(
+    invdist_jacobian_kernel<<<nm, BLOCK_SZ, 0, kf::cuda::current_stream()>>>(
         coords.data_ptr<float>(),
         nm,
         n_atoms,

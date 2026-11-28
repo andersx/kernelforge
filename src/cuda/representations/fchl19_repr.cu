@@ -39,6 +39,7 @@
 #include <vector>
 
 #include "cuda/common/cuda_check.cuh"
+#include "cuda/common/device.cuh"
 #include <torch/extension.h>
 
 // ---------------------------------------------------------------------------
@@ -1251,7 +1252,7 @@ torch::Tensor generate_fchl_acsf_cuda(
     const int grid = nm * max_atoms;
     const dim3 block = deterministic ? dim3(1, 1) : dim3(BLOCK_X, BLOCK_Y);
 
-    fchl19_forward_kernel<<<grid, block, smem_bytes>>>(
+    fchl19_forward_kernel<<<grid, block, smem_bytes, kf::cuda::current_stream()>>>(
         coords.data_ptr<float>(),
         Q.data_ptr<int>(),
         N.data_ptr<int>(),
@@ -1360,7 +1361,7 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_cuda(
 
     const int grid = nm * max_atoms;
     const dim3 block = deterministic ? dim3(1, 1) : dim3(BLOCK_X, BLOCK_Y);
-    fchl19_grad_kernel<<<grid, block, smem_bytes>>>(
+    fchl19_grad_kernel<<<grid, block, smem_bytes, kf::cuda::current_stream()>>>(
         coords.data_ptr<float>(),
         Q.data_ptr<int>(),
         N.data_ptr<int>(),
@@ -1451,7 +1452,11 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_md_sin
 
     if (natoms > 1) {
         dim3 grid_two((unsigned int)natoms, (unsigned int)natoms, 1U);
-        fchl19_md_single_two_body_grad_kernel<<<grid_two, MD_TWO_BODY_BLOCK, smem_bytes>>>(
+        fchl19_md_single_two_body_grad_kernel<<<
+            grid_two,
+            MD_TWO_BODY_BLOCK,
+            smem_bytes,
+            kf::cuda::current_stream()>>>(
             coords.data_ptr<float>(),
             Q.data_ptr<int>(),
             N.data_ptr<int>(),
@@ -1469,7 +1474,11 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_md_sin
         KF_CUDA_LAUNCH_CHECK();
 
         dim3 grid_three((unsigned int)natoms, (unsigned int)natoms, (unsigned int)natoms);
-        fchl19_md_single_three_body_grad_kernel<<<grid_three, MD_THREE_BODY_BLOCK, smem_bytes>>>(
+        fchl19_md_single_three_body_grad_kernel<<<
+            grid_three,
+            MD_THREE_BODY_BLOCK,
+            smem_bytes,
+            kf::cuda::current_stream()>>>(
             coords.data_ptr<float>(),
             Q.data_ptr<int>(),
             N.data_ptr<int>(),

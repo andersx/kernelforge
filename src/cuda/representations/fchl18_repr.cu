@@ -12,6 +12,7 @@
 #include <stdexcept>
 
 #include "cuda/common/cuda_check.cuh"
+#include "cuda/common/device.cuh"
 #include "cuda/kernels/fchl18_common.cuh"
 
 namespace kf::cuda {
@@ -134,7 +135,7 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda_impl(
     auto nn = torch::zeros({nm, max_size}, z.options().dtype(torch::kInt32));
 
     const int block = max_size < 128 ? 128 : max_size;
-    generate_fchl18_kernel<T><<<nm, block>>>(
+    generate_fchl18_kernel<T><<<nm, block, 0, kf::cuda::current_stream()>>>(
         coords.data_ptr<T>(),
         z.data_ptr<int>(),
         n.data_ptr<int>(),

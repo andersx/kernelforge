@@ -11,6 +11,7 @@
 #include <type_traits>
 
 #include "cuda/common/cuda_check.cuh"
+#include "cuda/common/device.cuh"
 #include "cuda/kernels/fchl18_common.cuh"
 
 namespace kf::cuda {
@@ -69,22 +70,34 @@ void fill_coord_offsets_device(
     if (nm == 1 && expected_dim >= 0) {
         int h_offset[2] = {0, expected_dim};
         ensure_capacity(d_offset, offset_cap, 2);
-        KF_CUDA_CHECK(cudaMemcpy(*d_offset, h_offset, 2 * sizeof(int), cudaMemcpyHostToDevice));
+        kf::cuda::memcpy_sync(*d_offset, h_offset, 2 * sizeof(int), cudaMemcpyHostToDevice);
         return;
     }
     ensure_capacity(d_offset, offset_cap, static_cast<size_t>(nm) + 1);
     if (expected_dim < 0) {
-        fill_coord_offsets_kernel<<<1, 1>>>(d_n, *d_offset, nm, -1, nullptr);
+        fill_coord_offsets_kernel<<<1, 1, 0, kf::cuda::current_stream()>>>(
+            d_n,
+            *d_offset,
+            nm,
+            -1,
+            nullptr
+        );
         KF_CUDA_LAUNCH_CHECK();
         return;
     }
     int *d_ok = nullptr;
-    KF_CUDA_CHECK(cudaMalloc(&d_ok, sizeof(int)));
-    fill_coord_offsets_kernel<<<1, 1>>>(d_n, *d_offset, nm, expected_dim, d_ok);
+    kf::cuda::DeviceAlloc d_ok_mem(sizeof(int));
+    d_ok = d_ok_mem.as<std::remove_pointer_t<decltype(d_ok)>>();
+    fill_coord_offsets_kernel<<<1, 1, 0, kf::cuda::current_stream()>>>(
+        d_n,
+        *d_offset,
+        nm,
+        expected_dim,
+        d_ok
+    );
     KF_CUDA_LAUNCH_CHECK();
     int h_ok = 0;
-    KF_CUDA_CHECK(cudaMemcpy(&h_ok, d_ok, sizeof(int), cudaMemcpyDeviceToHost));
-    KF_CUDA_CHECK(cudaFree(d_ok));
+    kf::cuda::memcpy_sync(&h_ok, d_ok, sizeof(int), cudaMemcpyDeviceToHost);
     if (!h_ok) {
         throw std::invalid_argument(what);
     }
@@ -1277,7 +1290,7 @@ void kernel_gaussian_rect_cu_impl(
     if (ws.z_present == nullptr) {
         KF_CUDA_CHECK(cudaMalloc(&ws.z_present, 256 * sizeof(int)));
     }
-    KF_CUDA_CHECK(cudaMemset(ws.z_present, 0, 256 * sizeof(int)));
+    kf::cuda::memset_async(ws.z_present, 0, 256 * sizeof(int));
 
     // Dense path mutates shared side-2 buffers — drop durable train cache.
     if (mode == RectOutMode::Dense) {
@@ -1321,7 +1334,7 @@ void kernel_gaussian_rect_cu_impl(
     const T *x2_use = d_x2;
     if (!use_alchemy) {
         ensure_capacity(&ws.x1_sorted, &ws.x1_sorted_cap, x1_need);
-        sort_neighbors_by_z_kernel<<<grid_ss1, block_ss>>>(
+        sort_neighbors_by_z_kernel<<<grid_ss1, block_ss, 0, kf::cuda::current_stream()>>>(
             d_x1,
             d_n1,
             d_nn1,
@@ -1337,7 +1350,7 @@ void kernel_gaussian_rect_cu_impl(
                 x2_use = ws.train_x_sorted;
             } else if (want_train_cache) {
                 ensure_capacity(&ws.train_x_sorted, &ws.train_x_sorted_cap, x2_need);
-                sort_neighbors_by_z_kernel<<<grid_ss2, block_ss>>>(
+                sort_neighbors_by_z_kernel<<<grid_ss2, block_ss, 0, kf::cuda::current_stream()>>>(
                     d_x2,
                     d_n2,
                     d_nn2,
@@ -1349,7 +1362,7 @@ void kernel_gaussian_rect_cu_impl(
                 x2_use = ws.train_x_sorted;
             } else {
                 ensure_capacity(&ws.x2_sorted, &ws.x2_sorted_cap, x2_need);
-                sort_neighbors_by_z_kernel<<<grid_ss2, block_ss>>>(
+                sort_neighbors_by_z_kernel<<<grid_ss2, block_ss, 0, kf::cuda::current_stream()>>>(
                     d_x2,
                     d_n2,
                     d_nn2,
@@ -1365,10 +1378,17 @@ void kernel_gaussian_rect_cu_impl(
         x2_use = x1_use;
     }
 
-    mark_elements_kernel<<<grid_ss1, block_ss>>>(x1_use, d_n1, d_nn1, nm1, max_size1, ws.z_present);
+    mark_elements_kernel<<<grid_ss1, block_ss, 0, kf::cuda::current_stream()>>>(
+        x1_use,
+        d_n1,
+        d_nn1,
+        nm1,
+        max_size1,
+        ws.z_present
+    );
     KF_CUDA_LAUNCH_CHECK();
     if (!same_side) {
-        mark_elements_kernel<<<grid_ss2, block_ss>>>(
+        mark_elements_kernel<<<grid_ss2, block_ss, 0, kf::cuda::current_stream()>>>(
             x2_use,
             d_n2,
             d_nn2,
@@ -1380,7 +1400,7 @@ void kernel_gaussian_rect_cu_impl(
     }
 
     int h_z_present[256];
-    KF_CUDA_CHECK(cudaMemcpy(h_z_present, ws.z_present, 256 * sizeof(int), cudaMemcpyDeviceToHost));
+    kf::cuda::memcpy_sync(h_z_present, ws.z_present, 256 * sizeof(int), cudaMemcpyDeviceToHost);
 
     KernelParams<T> params{};
     params.sigma = sigma;
@@ -1409,9 +1429,9 @@ void kernel_gaussian_rect_cu_impl(
 
     if (params.pmax == 0) {
         if (mode == RectOutMode::Dense) {
-            KF_CUDA_CHECK(cudaMemset(d_out, 0, static_cast<size_t>(nm1) * nm2 * sizeof(T)));
+            kf::cuda::memset_async(d_out, 0, static_cast<size_t>(nm1) * nm2 * sizeof(T));
         } else {
-            KF_CUDA_CHECK(cudaMemset(d_out, 0, static_cast<size_t>(nm1) * sizeof(T)));
+            kf::cuda::memset_async(d_out, 0, static_cast<size_t>(nm1) * sizeof(T));
         }
         return;
     }
@@ -1463,7 +1483,7 @@ void kernel_gaussian_rect_cu_impl(
         }
     }
 
-    precompute_atom_data_kernel<<<grid_ss1, block_ss>>>(
+    precompute_atom_data_kernel<<<grid_ss1, block_ss, 0, kf::cuda::current_stream()>>>(
         x1_use,
         d_n1,
         d_nn1,
@@ -1476,7 +1496,7 @@ void kernel_gaussian_rect_cu_impl(
     );
     KF_CUDA_LAUNCH_CHECK();
     if (!same_side && !train_hit) {
-        precompute_atom_data_kernel<<<grid_ss2, block_ss>>>(
+        precompute_atom_data_kernel<<<grid_ss2, block_ss, 0, kf::cuda::current_stream()>>>(
             x2_use,
             d_n2,
             d_nn2,
@@ -1548,57 +1568,59 @@ void kernel_gaussian_rect_cu_impl(
     }
 
     ensure_capacity(&ws.s_prefactor, &ws.s_prefactor_cap, static_cast<size_t>(kMaxFourierOrder));
-    KF_CUDA_CHECK(cudaMemcpy(
+    kf::cuda::memcpy_sync(
         ws.s_prefactor,
         scalar_params.s_prefactor,
         static_cast<size_t>(kMaxFourierOrder) * sizeof(T),
         cudaMemcpyHostToDevice
-    ));
+    );
 
     const long long n_pairs = static_cast<long long>(nm1) * nm2;
     if (mode == RectOutMode::Matvec) {
-        KF_CUDA_CHECK(cudaMemset(d_out, 0, static_cast<size_t>(nm1) * sizeof(T)));
+        kf::cuda::memset_async(d_out, 0, static_cast<size_t>(nm1) * sizeof(T));
     }
     auto run = [&](auto alch_tag) {
         constexpr bool Alch = decltype(alch_tag)::value;
-        compute_self_scalars_precomputed_kernel<T, Alch><<<grid_ss1, block_ss>>>(
-            x1_use,
-            d_n1,
-            d_nn1,
-            ws.ksi1,
-            ws.cosp1,
-            ws.sinp1,
-            cosp1e,
-            sinp1e,
-            ws.ss1,
-            nm1,
-            max_size1,
-            hot_params,
-            ws.s_prefactor
-        );
-        KF_CUDA_LAUNCH_CHECK();
-        if (!same_side && !train_hit) {
-            compute_self_scalars_precomputed_kernel<T, Alch><<<grid_ss2, block_ss>>>(
-                x2_use,
-                d_n2,
-                d_nn2,
-                ksi2,
-                cosp2,
-                sinp2,
-                cosp2e,
-                sinp2e,
-                ss2,
-                nm2,
-                max_size2,
+        compute_self_scalars_precomputed_kernel<T, Alch>
+            <<<grid_ss1, block_ss, 0, kf::cuda::current_stream()>>>(
+                x1_use,
+                d_n1,
+                d_nn1,
+                ws.ksi1,
+                ws.cosp1,
+                ws.sinp1,
+                cosp1e,
+                sinp1e,
+                ws.ss1,
+                nm1,
+                max_size1,
                 hot_params,
                 ws.s_prefactor
             );
+        KF_CUDA_LAUNCH_CHECK();
+        if (!same_side && !train_hit) {
+            compute_self_scalars_precomputed_kernel<T, Alch>
+                <<<grid_ss2, block_ss, 0, kf::cuda::current_stream()>>>(
+                    x2_use,
+                    d_n2,
+                    d_nn2,
+                    ksi2,
+                    cosp2,
+                    sinp2,
+                    cosp2e,
+                    sinp2e,
+                    ss2,
+                    nm2,
+                    max_size2,
+                    hot_params,
+                    ws.s_prefactor
+                );
             KF_CUDA_LAUNCH_CHECK();
         }
 
         if (mode == RectOutMode::Matvec) {
             kernel_gaussian_rect_matvec_precomputed_kernel<T, Alch>
-                <<<static_cast<int>(n_pairs), kPairBlockSize>>>(
+                <<<static_cast<int>(n_pairs), kPairBlockSize, 0, kf::cuda::current_stream()>>>(
                     x1_use,
                     x2_use,
                     d_n1,
@@ -1626,7 +1648,7 @@ void kernel_gaussian_rect_cu_impl(
                 );
         } else {
             kernel_gaussian_rect_precomputed_kernel<T, Alch>
-                <<<static_cast<int>(n_pairs), kPairBlockSize>>>(
+                <<<static_cast<int>(n_pairs), kPairBlockSize, 0, kf::cuda::current_stream()>>>(
                     x1_use,
                     x2_use,
                     d_n1,
@@ -1711,7 +1733,7 @@ void kernel_gaussian_symm_cu_impl(
     if (ws.z_present == nullptr) {
         KF_CUDA_CHECK(cudaMalloc(&ws.z_present, 256 * sizeof(int)));
     }
-    KF_CUDA_CHECK(cudaMemset(ws.z_present, 0, 256 * sizeof(int)));
+    kf::cuda::memset_async(ws.z_present, 0, 256 * sizeof(int));
 
     const int block_ss = 256;
     const size_t ss_need = static_cast<size_t>(nm) * max_size;
@@ -1721,7 +1743,7 @@ void kernel_gaussian_symm_cu_impl(
     const T *x_use = d_x;
     if (!use_alchemy) {
         ensure_capacity(&ws.x1_sorted, &ws.x1_sorted_cap, x_need);
-        sort_neighbors_by_z_kernel<<<grid_ss, block_ss>>>(
+        sort_neighbors_by_z_kernel<<<grid_ss, block_ss, 0, kf::cuda::current_stream()>>>(
             d_x,
             d_n,
             d_nn,
@@ -1733,11 +1755,18 @@ void kernel_gaussian_symm_cu_impl(
         x_use = ws.x1_sorted;
     }
 
-    mark_elements_kernel<<<grid_ss, block_ss>>>(x_use, d_n, d_nn, nm, max_size, ws.z_present);
+    mark_elements_kernel<<<grid_ss, block_ss, 0, kf::cuda::current_stream()>>>(
+        x_use,
+        d_n,
+        d_nn,
+        nm,
+        max_size,
+        ws.z_present
+    );
     KF_CUDA_LAUNCH_CHECK();
 
     int h_z_present[256];
-    KF_CUDA_CHECK(cudaMemcpy(h_z_present, ws.z_present, 256 * sizeof(int), cudaMemcpyDeviceToHost));
+    kf::cuda::memcpy_sync(h_z_present, ws.z_present, 256 * sizeof(int), cudaMemcpyDeviceToHost);
 
     KernelParams<T> params{};
     params.sigma = sigma;
@@ -1761,7 +1790,7 @@ void kernel_gaussian_symm_cu_impl(
         const size_t n_out = (out_mode == SymmOutMode::Rfp)
                                  ? static_cast<size_t>(n_upper)
                                  : static_cast<size_t>(nm) * static_cast<size_t>(nm);
-        KF_CUDA_CHECK(cudaMemset(d_kernel_out, 0, n_out * sizeof(T)));
+        kf::cuda::memset_async(d_kernel_out, 0, n_out * sizeof(T));
         return;
     }
     if (params.pmax > kMaxElements) {
@@ -1784,7 +1813,7 @@ void kernel_gaussian_symm_cu_impl(
     ensure_capacity(&ws.cosp1, &ws.cosp1_cap, f_need);
     ensure_capacity(&ws.sinp1, &ws.sinp1_cap, f_need);
 
-    precompute_atom_data_kernel<<<grid_ss, block_ss>>>(
+    precompute_atom_data_kernel<<<grid_ss, block_ss, 0, kf::cuda::current_stream()>>>(
         x_use,
         d_n,
         d_nn,
@@ -1824,35 +1853,36 @@ void kernel_gaussian_symm_cu_impl(
     }
 
     ensure_capacity(&ws.s_prefactor, &ws.s_prefactor_cap, static_cast<size_t>(kMaxFourierOrder));
-    KF_CUDA_CHECK(cudaMemcpy(
+    kf::cuda::memcpy_sync(
         ws.s_prefactor,
         scalar_params.s_prefactor,
         static_cast<size_t>(kMaxFourierOrder) * sizeof(T),
         cudaMemcpyHostToDevice
-    ));
+    );
 
     auto run = [&](auto alch_tag) {
         constexpr bool Alch = decltype(alch_tag)::value;
-        compute_self_scalars_precomputed_kernel<T, Alch><<<grid_ss, block_ss>>>(
-            x_use,
-            d_n,
-            d_nn,
-            ws.ksi1,
-            ws.cosp1,
-            ws.sinp1,
-            cospe,
-            sinpe,
-            ws.ss1,
-            nm,
-            max_size,
-            hot_params,
-            ws.s_prefactor
-        );
+        compute_self_scalars_precomputed_kernel<T, Alch>
+            <<<grid_ss, block_ss, 0, kf::cuda::current_stream()>>>(
+                x_use,
+                d_n,
+                d_nn,
+                ws.ksi1,
+                ws.cosp1,
+                ws.sinp1,
+                cospe,
+                sinpe,
+                ws.ss1,
+                nm,
+                max_size,
+                hot_params,
+                ws.s_prefactor
+            );
         KF_CUDA_LAUNCH_CHECK();
 
         if (out_mode == SymmOutMode::Rfp) {
             kernel_gaussian_symm_rfp_precomputed_kernel<T, Alch>
-                <<<static_cast<int>(n_upper), kPairBlockSize>>>(
+                <<<static_cast<int>(n_upper), kPairBlockSize, 0, kf::cuda::current_stream()>>>(
                     x_use,
                     d_n,
                     d_nn,
@@ -1870,7 +1900,7 @@ void kernel_gaussian_symm_cu_impl(
                 );
         } else {
             kernel_gaussian_symm_precomputed_kernel<T, Alch>
-                <<<static_cast<int>(n_upper), kPairBlockSize>>>(
+                <<<static_cast<int>(n_upper), kPairBlockSize, 0, kf::cuda::current_stream()>>>(
                     x_use,
                     d_n,
                     d_nn,

@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "cuda/common/cuda_check.cuh"
+#include "cuda/common/device.cuh"
 
 namespace kf::cuda {
 namespace fchl18 {
@@ -315,15 +316,16 @@ inline unsigned long long buffer_fingerprint(const T *d_ptr, size_t n_elem) {
             cudaMalloc(&d_partials, static_cast<size_t>(kMaxBlocks) * sizeof(unsigned long long))
         );
     }
-    buffer_fingerprint_partial_kernel<T><<<blocks, kThreads>>>(d_ptr, n_elem, d_partials);
+    buffer_fingerprint_partial_kernel<T>
+        <<<blocks, kThreads, 0, kf::cuda::current_stream()>>>(d_ptr, n_elem, d_partials);
     KF_CUDA_LAUNCH_CHECK();
     unsigned long long host[kMaxBlocks];
-    KF_CUDA_CHECK(cudaMemcpy(
+    kf::cuda::memcpy_sync(
         host,
         d_partials,
         static_cast<size_t>(blocks) * sizeof(unsigned long long),
         cudaMemcpyDeviceToHost
-    ));
+    );
     unsigned long long fp = static_cast<unsigned long long>(n_elem);
     for (int b = 0; b < blocks; ++b) {
         fp ^= host[b];
@@ -384,8 +386,7 @@ inline const T *alchemy_upload_pd(double period_w, double group_w) {
             tmp[k] = static_cast<T>(t.h_pd[k]);
         }
         ensure_capacity(&t.d_pd, &t.pd_cap, tmp.size());
-        KF_CUDA_CHECK(cudaMemcpy(t.d_pd, tmp.data(), tmp.size() * sizeof(T), cudaMemcpyHostToDevice)
-        );
+        kf::cuda::memcpy_sync(t.d_pd, tmp.data(), tmp.size() * sizeof(T), cudaMemcpyHostToDevice);
         t.period_w = period_w;
         t.group_w = group_w;
     }
@@ -417,7 +418,7 @@ inline const T *alchemy_upload_pdc(const int *z_to_idx, int pmax) {
         }
     }
     ensure_capacity(&t.d_pdc, &t.pdc_cap, pdc.size());
-    KF_CUDA_CHECK(cudaMemcpy(t.d_pdc, pdc.data(), pdc.size() * sizeof(T), cudaMemcpyHostToDevice));
+    kf::cuda::memcpy_sync(t.d_pdc, pdc.data(), pdc.size() * sizeof(T), cudaMemcpyHostToDevice);
     return t.d_pdc;
 }
 
@@ -486,7 +487,11 @@ inline void alchemy_mix_fourier(
     if (grid > 65535LL * 16) {
         grid = 65535LL * 16;
     }
-    alchemy_mix_fourier_kernel<<<static_cast<unsigned>(grid), block>>>(
+    alchemy_mix_fourier_kernel<<<
+        static_cast<unsigned>(grid),
+        block,
+        0,
+        kf::cuda::current_stream()>>>(
         in,
         out,
         pdc,
