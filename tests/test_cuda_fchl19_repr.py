@@ -330,9 +330,10 @@ def test_translation_invariance(gpu_device: Any) -> None:
 
 def test_correctness_small_mols_mini(gpu_device: Any) -> None:
     """GPU vs CPU: bundled small_mols_mini subset with variable atom counts."""
-    from kernelforge.kernelcli import load_small_mols_mini
+    from kernelforge.datasets import load_small_mols_mini
 
-    coords_list, z_list, *_ = load_small_mols_mini(n_train=20, n_test=0)
+    train, _ = load_small_mols_mini(n_train=20, n_test=0)
+    coords_list, z_list = train.coords, train.z
     elements = [1, 6, 7, 8]
     coords_gpu, Q_gpu, N_gpu = _build_gpu_batch(coords_list, z_list, elements, gpu_device)
 
@@ -372,9 +373,9 @@ def test_qm7b_correctness_and_timing(gpu_device: Any) -> None:
 
     Requires QM7b dataset cached at ~/.kernelforge/datasets/qm7b_complete.npz.
     """
-    from kernelforge.cli import load_qm7b_raw_data
+    from kernelforge.datasets import load_qm7b_raw
 
-    data = load_qm7b_raw_data()
+    data = load_qm7b_raw()
     R_all = data["R"]
     z_all = data["z"]
     elements = _ELEMENTS_QM7B

@@ -36,11 +36,10 @@ import time
 
 import numpy as np
 from qmllib.representations.fchl import fchl_force_kernels as ffk
-from qmllib.representations.fchl import fchl_scalar_kernels as fsk
 from qmllib.representations.fchl import generate_fchl18
 from qmllib.representations.fchl.fchl_representations import generate_fchl18_displaced
 
-from kernelforge.cli import load_ethanol_raw_data
+from kernelforge.datasets import load_md17_ethanol_raw
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -83,7 +82,7 @@ def load_data(n_train: int, n_test: int, seed: int = 42):
       Xd  shape (N, MAX_SIZE, 2, n_atoms, MAX_SIZE, 5, MAX_SIZE) — for Hessian/gradient
     """
     n_total = n_train + n_test
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
 
     rng = np.random.default_rng(seed)
     idx = rng.choice(len(data["R"]), size=n_total, replace=False)
@@ -212,12 +211,12 @@ def main():
     # ------------------------------------------------------------------
     # 7. Summary
     # ------------------------------------------------------------------
-    print(f"\n[7] Summary")
+    print("\n[7] Summary")
     print(f"    Training MAE (force, regularised): {train_mae_F:.6f} kcal/(mol·Å)")
     print(f"    Test force MAE                   : {test_mae_F:.4f} kcal/(mol·Å)")
     print(f"    Test energy MAE (centred)         : {test_mae_E:.4f} kcal/mol")
     print(f"\n    Note: with only {N_TRAIN} training points the test errors will be")
-    print(f"    large. qmllib's FD Hessian is slow; increase N_TRAIN with care.")
+    print("    large. qmllib's FD Hessian is slow; increase N_TRAIN with care.")
 
     print("\n" + "=" * 65 + "\nDone.\n" + "=" * 65)
 

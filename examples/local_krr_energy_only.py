@@ -37,9 +37,9 @@ def linfit(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
     return float(slope), float(intercept)
 
 
-from kernelforge.cli import load_ethanol_raw_data
-from kernelforge.representations.fchl19 import generate_with_gradients
+from kernelforge.datasets import load_md17_ethanol_raw
 from kernelforge.kernels.local import kernel, kernel_jacobian, kernel_symm, kernel_symm_rfp
+from kernelforge.representations.fchl19 import generate_with_gradients
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -56,7 +56,7 @@ ELEMENTS = [1, 6, 8]  # H, C, O
 # ---------------------------------------------------------------------------
 def load_data(n_train: int, n_test: int):
     """Return FCHL19 representations, energies, and forces for n_train + n_test structures."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     z = data["z"].astype(np.int32)  # (9,) atomic numbers — same for all ethanol structures
     n_atoms = len(z)
     n_total = n_train + n_test
@@ -194,7 +194,7 @@ def main():
     slope_E_te, intercept_E_te = linfit(E_te_c, E_te_pred_c)
     slope_F_te, intercept_F_te = linfit(F_te, F_te_pred)
 
-    print(f"\n[7] Test results")
+    print("\n[7] Test results")
     print(
         f"    Energy MAE (centred): {test_mae_E:.4f} kcal/mol"
         f"  slope={slope_E_te:.4f}  intercept={intercept_E_te:.4f}"
@@ -203,7 +203,7 @@ def main():
         f"    Force  MAE          : {test_mae_F:.4f} kcal/(mol·Å)"
         f"  slope={slope_F_te:.4f}  intercept={intercept_F_te:.4f}"
     )
-    print(f"    (Forces are predicted as gradients of the energy KRR model.)")
+    print("    (Forces are predicted as gradients of the energy KRR model.)")
 
     print("\n" + "=" * 65 + "\nDone.\n" + "=" * 65)
 

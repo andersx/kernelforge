@@ -25,6 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
+from kernelforge import datasets
 from kernelforge.models import FCHL18KRRModel
 
 # ---------------------------------------------------------------------------
@@ -36,7 +37,7 @@ SIGMA = 2.5
 L2 = 1e-6  # FCHL18 Hessian kernel is approx. PSD — needs higher l2
 MAX_SIZE = 23  # must cover max atom count in dataset
 
-DATA_DIR = Path(__file__).parent
+DATA_DIR = Path(datasets.__file__).parent / "_data"
 TRAIN_NPZ = DATA_DIR / "small_mols_mini_train.npz"
 TEST_NPZ = DATA_DIR / "small_mols_mini_test.npz"
 

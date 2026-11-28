@@ -28,9 +28,9 @@ import time
 
 import numpy as np
 
+from kernelforge.datasets import load_md17_ethanol_raw
 from kernelforge.kernels import fchl18 as fchl18_kernel
 from kernelforge.representations import fchl18 as fchl18_repr
-from kernelforge.cli import load_ethanol_raw_data
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -65,7 +65,7 @@ def load_data(n_train: int, n_test: int, seed: int = 42):
     training and test sets are not consecutive MD frames.
     """
     n_total = n_train + n_test
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
 
     rng = np.random.default_rng(seed)
     idx = rng.choice(len(data["R"]), size=n_total, replace=False)
@@ -118,7 +118,7 @@ def main():
     print("=" * 65)
     print("FCHL18 KRR: energy-only training  →  predict energies + forces")
     print("=" * 65)
-    print(f"  Dataset : MD17 ethanol")
+    print("  Dataset : MD17 ethanol")
     print(f"  N_train={N_TRAIN}  N_test={N_TEST}  sigma={SIGMA}  l2={L2}")
     print(f"  fourier_order={KERNEL_ARGS['fourier_order']}  use_atm={KERNEL_ARGS['use_atm']}")
 
@@ -203,10 +203,10 @@ def main():
     # ------------------------------------------------------------------
     # 7. Summary
     # ------------------------------------------------------------------
-    print(f"\n[7] Test results")
+    print("\n[7] Test results")
     print(f"    Energy MAE : {test_mae_E:.4f} kcal/mol")
     print(f"    Force  MAE : {test_mae_F:.4f} kcal/(mol·Å)")
-    print(f"    (Forces predicted as -grad of the energy KRR model.)")
+    print("    (Forces predicted as -grad of the energy KRR model.)")
 
     print("\n" + "=" * 65 + "\nDone.\n" + "=" * 65)
 

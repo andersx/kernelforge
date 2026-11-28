@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from kernelforge import linalg
-from kernelforge.cli import load_ethanol_raw_data
+from kernelforge.datasets import load_md17_ethanol_raw
 from kernelforge.kernels.global_ import (
     kernel,
     kernel_full,
@@ -36,7 +36,7 @@ from kernelforge.representations import invdist as invdist_repr
 
 def _load_ethanol(n: int):
     """Load n ethanol structures and return X (n, M), dX (n, D, M)."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     R = data["R"][:n]
 
     X_list, dX_list = [], []
@@ -593,7 +593,7 @@ def _build_energy_force_labels(n: int):
     rows 0..n-1 correspond to energy observations,
     rows n..n+n*D-1 correspond to force observations (n_struct * D per-coord).
     """
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     R_list = data["R"][:n]
     E = data["E"][:n].ravel()  # energies, shape (n,)  — data["E"] has shape (total, 1)
     F = data["F"][:n]  # forces,   shape (n, n_atoms, 3)

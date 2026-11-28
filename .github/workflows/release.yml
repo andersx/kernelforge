@@ -45,9 +45,7 @@ jobs:
         env:
           CIBW_BUILD: "cp311-* cp312-* cp313-* cp314-* cp315-*"
           CIBW_SKIP: "pp* *-musllinux_* cp*-manylinux_i686 cp31?t-*"
-          # examples/ is not shipped in the wheel; point tests at the checkout.
           CIBW_TEST_COMMAND: >-
-            env KERNELFORGE_EXAMPLES_DIR={project}/examples
             pytest -q {project}/tests -m 'not slow and not integration' -x
           CIBW_TEST_EXTRAS: "test"
           CIBW_ENVIRONMENT: >

@@ -28,11 +28,10 @@ import time
 
 import numpy as np
 
-from kernelforge.representations import invdist as invdist_repr
-
 from kernelforge import linalg
-from kernelforge.cli import load_ethanol_raw_data
+from kernelforge.datasets import load_md17_ethanol_raw
 from kernelforge.kernels.global_ import kernel_full, kernel_full_symm_rfp
+from kernelforge.representations import invdist as invdist_repr
 
 
 def linfit(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
@@ -55,7 +54,7 @@ L2 = 1e-8
 # ---------------------------------------------------------------------------
 def load_data(n_train: int, n_test: int):
     """Return representations, combined labels for n_train + n_test structures."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n_total = n_train + n_test
 
     R = data["R"][:n_total]
@@ -139,7 +138,7 @@ def main():
     train_mae_F = np.mean(np.abs(F_tr_pred - F_tr))
     slope_E_tr, intercept_E_tr = linfit(E_tr, E_tr_pred)
     slope_F_tr, intercept_F_tr = linfit(F_tr, F_tr_pred)
-    print(f"\n[4] Training MAE")
+    print("\n[4] Training MAE")
     print(
         f"    Energy : {train_mae_E:.6f} kcal/mol   slope={slope_E_tr:.4f}  intercept={intercept_E_tr:.4f}"
     )
@@ -170,7 +169,7 @@ def main():
     slope_E_te, intercept_E_te = linfit(E_te_c, E_te_pred_c)
     slope_F_te, intercept_F_te = linfit(F_te, F_te_pred)
 
-    print(f"\n[6] Test results")
+    print("\n[6] Test results")
     print(
         f"    Energy MAE (centred): {test_mae_E:.4f} kcal/mol"
         f"  slope={slope_E_te:.4f}  intercept={intercept_E_te:.4f}"

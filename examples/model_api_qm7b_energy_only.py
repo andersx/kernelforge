@@ -20,7 +20,7 @@ import time
 
 import numpy as np
 
-from kernelforge.cli import load_qm7b_raw_data
+from kernelforge.datasets import load_qm7b_raw
 from kernelforge.models import LocalKRRModel
 
 # ---------------------------------------------------------------------------
@@ -42,7 +42,7 @@ print("LocalKRRModel — energy-only training on QM7b")
 print("=" * 60)
 
 t0 = time.perf_counter()
-data = load_qm7b_raw_data()
+data = load_qm7b_raw()
 
 # Random train/test split — single fancy-index call per array to avoid
 # per-index pickle deserialization overhead on the object arrays.
@@ -79,7 +79,7 @@ print(f"\n[2] Model fitted in {time.perf_counter() - t0:.2f}s")
 print(f"    training_mode    : {model.training_mode_}")
 print(f"    baseline elements: {list(model.baseline_elements_)}")
 print(
-    f"    element energies : "
+    "    element energies : "
     + "  ".join(
         f"Z{z}={e:.4f} kcal/mol"
         for z, e in zip(model.baseline_elements_, model.element_energies_, strict=True)

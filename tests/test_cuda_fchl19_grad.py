@@ -237,9 +237,10 @@ def test_grad_padded_slots_zeroed(gpu_device: Any) -> None:
 
 def test_grad_correctness_small_mols_mini(gpu_device: Any) -> None:
     """GPU vs CPU gradients: bundled small_mols_mini subset with variable atom counts."""
-    from kernelforge.kernelcli import load_small_mols_mini
+    from kernelforge.datasets import load_small_mols_mini
 
-    coords_list, z_list, *_ = load_small_mols_mini(n_train=10, n_test=0)
+    train, _ = load_small_mols_mini(n_train=10, n_test=0)
+    coords_list, z_list = train.coords, train.z
     elements = [1, 6, 7, 8]
     coords_gpu, Q_gpu, N_gpu = _build_gpu_batch(coords_list, z_list, elements, gpu_device)
 

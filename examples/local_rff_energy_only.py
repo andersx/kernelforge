@@ -33,9 +33,9 @@ import time
 import numpy as np
 
 from kernelforge import linalg
-from kernelforge.cli import load_ethanol_raw_data
-from kernelforge.representations.fchl19 import generate_with_gradients
 from kernelforge._ext.rff import features_elemental, gradient_elemental, gramian_elemental_rfp
+from kernelforge.datasets import load_md17_ethanol_raw
+from kernelforge.representations.fchl19 import generate_with_gradients
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -55,7 +55,7 @@ ELEM_TO_IDX = {e: i for i, e in enumerate(ELEMENTS)}
 # ---------------------------------------------------------------------------
 def load_data(n_train: int, n_test: int):
     """Return FCHL19 representations, energies, and forces for n_train + n_test structures."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     z = data["z"].astype(np.int32)  # (9,) atomic numbers — same for all ethanol structures
     n_atoms = len(z)
     n_total = n_train + n_test
@@ -191,10 +191,10 @@ def main():
     test_mae_E = np.mean(np.abs(E_te_pred_c - E_te_c))
     test_mae_F = np.mean(np.abs(F_te_pred - F_te))
 
-    print(f"\n[6] Test results")
+    print("\n[6] Test results")
     print(f"    Energy MAE (centred): {test_mae_E:.4f} kcal/mol")
     print(f"    Force  MAE          : {test_mae_F:.4f} kcal/(mol·Å)")
-    print(f"    (Forces are predicted as gradients of the RFF energy model.)")
+    print("    (Forces are predicted as gradients of the RFF energy model.)")
 
     print("\n" + "=" * 65 + "\nDone.\n" + "=" * 65)
 

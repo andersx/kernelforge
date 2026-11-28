@@ -8,10 +8,11 @@ from typing import ClassVar
 import numpy as np
 import pytest
 
+from kernelforge import datasets
 from kernelforge.models import LocalKRRModel
 
 # Path to real dataset used by fast-path tests
-_MINI_DATA = Path(__file__).parent.parent / "examples" / "small_mols_mini_train.npz"
+_MINI_DATA = Path(datasets.__file__).parent / "_data" / "small_mols_mini_train.npz"
 
 # ---------------------------------------------------------------------------
 # Shared tiny dataset (ethanol-like: 9 atoms H2C-OH)

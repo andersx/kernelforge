@@ -21,6 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
+from kernelforge import datasets
 from kernelforge.models import LocalRFFModel
 
 # ---------------------------------------------------------------------------
@@ -34,7 +35,7 @@ D_RFF = 512  # 16384 * 2
 SEED = 42
 ELEMENTS = [1, 6, 7, 8]  # H, C, N, O
 
-DATA_DIR = Path(__file__).parent
+DATA_DIR = Path(datasets.__file__).parent / "_data"
 TRAIN_NPZ = DATA_DIR / "small_mols_mini_train.npz"
 TEST_NPZ = DATA_DIR / "small_mols_mini_test.npz"
 

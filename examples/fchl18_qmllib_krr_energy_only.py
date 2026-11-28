@@ -38,7 +38,7 @@ from qmllib.representations.fchl import fchl_scalar_kernels as fsk
 from qmllib.representations.fchl import generate_fchl18
 from qmllib.representations.fchl.fchl_representations import generate_fchl18_displaced
 
-from kernelforge.cli import load_ethanol_raw_data
+from kernelforge.datasets import load_md17_ethanol_raw
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -79,7 +79,7 @@ def load_data(n_train: int, n_test: int, seed: int = 42):
     at a time) and stacked into arrays of shape (N, MAX_SIZE, 5, MAX_SIZE).
     """
     n_total = n_train + n_test
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
 
     rng = np.random.default_rng(seed)
     idx = rng.choice(len(data["R"]), size=n_total, replace=False)
@@ -113,7 +113,7 @@ def main():
     print("=" * 65)
     print("FCHL18 KRR (qmllib): energy-only training  →  energies + forces")
     print("=" * 65)
-    print(f"  Dataset : MD17 ethanol")
+    print("  Dataset : MD17 ethanol")
     print(f"  N_train={N_TRAIN}  N_test={N_TEST}  sigma={SIGMA}  l2={L2}")
     print(f"  cut_distance={CUT_DISTANCE}  fourier_order={KARGS['fourier_order']}")
     print(f"  alchemy={KARGS['alchemy']}")
@@ -200,10 +200,10 @@ def main():
     # ------------------------------------------------------------------
     # 7. Summary
     # ------------------------------------------------------------------
-    print(f"\n[7] Test results")
+    print("\n[7] Test results")
     print(f"    Energy MAE : {test_mae_E:.4f} kcal/mol")
     print(f"    Force  MAE : {test_mae_F:.4f} kcal/(mol·Å)")
-    print(f"    (Forces predicted as -grad of the energy KRR model.)")
+    print("    (Forces predicted as -grad of the energy KRR model.)")
 
     print("\n" + "=" * 65 + "\nDone.\n" + "=" * 65)
 

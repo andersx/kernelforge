@@ -18,11 +18,10 @@ import time
 
 import numpy as np
 
-from kernelforge.representations import invdist as invdist_repr
-
 from kernelforge import linalg
-from kernelforge.cli import load_ethanol_raw_data
 from kernelforge._ext.rff import features, gramian_rfp
+from kernelforge.datasets import load_md17_ethanol_raw
+from kernelforge.representations import invdist as invdist_repr
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -39,7 +38,7 @@ SEED = 42
 # Data loading
 # ---------------------------------------------------------------------------
 def load_data(n_train: int, n_test: int):
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n_total = n_train + n_test
 
     R = data["R"][:n_total]
@@ -129,7 +128,7 @@ def main():
     mae_svd = centred_mae(E_te_svd, E_te)
     mae_cho = centred_mae(E_te_cho, E_te)
 
-    print(f"\n[6] Test MAE (centred energies)")
+    print("\n[6] Test MAE (centred energies)")
     print(f"    solve_svd  (direct):         {mae_svd:.4f} kcal/mol")
     print(f"    cho_solve_rfp (normal eqs):  {mae_cho:.4f} kcal/mol")
     print("\n" + "=" * 65 + "\nDone.\n" + "=" * 65)

@@ -30,9 +30,9 @@ import time
 import numpy as np
 
 from kernelforge import linalg
-from kernelforge.cli import load_ethanol_raw_data
-from kernelforge.representations.fchl19 import generate_with_gradients
+from kernelforge.datasets import load_md17_ethanol_raw
 from kernelforge.kernels.local import kernel_full, kernel_full_symm_rfp
+from kernelforge.representations.fchl19 import generate_with_gradients
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -49,7 +49,7 @@ ELEMENTS = [1, 6, 8]  # H, C, O
 # ---------------------------------------------------------------------------
 def load_data(n_train: int, n_test: int):
     """Return FCHL19 representations and combined labels for n_train + n_test structures."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     z = data["z"].astype(np.int32)  # (9,) atomic numbers -- same for all ethanol structures
     n_atoms = len(z)
     n_total = n_train + n_test
@@ -169,7 +169,7 @@ def main():
     train_mae_F = np.mean(np.abs(F_tr_pred - F_tr))
     slope_E_tr, intercept_E_tr = linfit(E_tr, E_tr_pred)
     slope_F_tr, intercept_F_tr = linfit(F_tr, F_tr_pred)
-    print(f"\n[4] Training MAE")
+    print("\n[4] Training MAE")
     print(
         f"    Energy : {train_mae_E:.6f} kcal/mol   slope={slope_E_tr:.4f}  intercept={intercept_E_tr:.4f}"
     )
@@ -209,7 +209,7 @@ def main():
     slope_E_te, intercept_E_te = linfit(E_te, E_te_pred)
     slope_F_te, intercept_F_te = linfit(F_te, F_te_pred)
 
-    print(f"\n[6] Test results")
+    print("\n[6] Test results")
     print(
         f"    Energy MAE : {test_mae_E:.4f} kcal/mol   slope={slope_E_te:.4f}  intercept={intercept_E_te:.4f}"
     )

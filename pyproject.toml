@@ -132,6 +132,9 @@ ignore = [
     "RUF002", # generated from pybind11 docstrings (Greek letters, x signs)
     "E501",
 ]
+"python/kernelforge/datasets/_download.py" = [
+    "E501", # SHA-256 table
+]
 "python/kernelforge/cli.py" = [
     "T201",   # Print statements (CLI tool)
 ]

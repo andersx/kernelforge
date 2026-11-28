@@ -41,17 +41,14 @@ Entry point registered as ``kernelcli`` in pyproject.toml.
 from __future__ import annotations
 
 import argparse
-import os
-import sys
 import time
-import urllib.request
 from pathlib import Path
 from typing import Any, Literal, cast
 
 import numpy as np
 from numpy.typing import NDArray
 
-from kernelforge.cli import load_qm7b_raw_data, load_qm9_raw_data
+from kernelforge import datasets
 from kernelforge.models import (
     CudaFCHL18KRRModel,
     CudaGlobalKRRModel,
@@ -70,55 +67,9 @@ from kernelforge.models.base import _coerce_forces, _compute_score
 # Constants
 # ---------------------------------------------------------------------------
 
-RMD17_MOLECULES = [
-    "aspirin",
-    "azobenzene",
-    "benzene",
-    "ethanol",
-    "malonaldehyde",
-    "naphthalene",
-    "paracetamol",
-    "salicylic",
-    "toluene",
-    "uracil",
+VALID_DATASETS = ["qm7b", "qm9", "small_mols_mini"] + [
+    f"rmd17_{m}" for m in datasets.RMD17_MOLECULES
 ]
-
-RMD17_BASE_URL = "https://raw.githubusercontent.com/andersx/rmd17-npz/master/rmd17-npz/"
-
-CACHE_DIR = Path.home() / ".kernelforge" / "datasets"
-
-
-def _resolve_examples_dir() -> Path:
-    """Locate ``examples/`` containing the bundled small_mols_mini NPZ files.
-
-    Order: ``KERNELFORGE_EXAMPLES_DIR`` (cibuildwheel sets this to
-    ``{project}/examples``), then the source-tree layout
-    (``python/kernelforge`` → repo root), then any ``examples/`` found by
-    walking parents / ``cwd``.
-    """
-    env = os.environ.get("KERNELFORGE_EXAMPLES_DIR")
-    if env:
-        return Path(env)
-
-    here = Path(__file__).resolve().parent
-    candidates = [
-        here.parent.parent / "examples",  # source: python/kernelforge → repo
-        Path.cwd() / "examples",
-    ]
-    candidates.extend(parent / "examples" for parent in here.parents)
-
-    marker = "small_mols_mini_train.npz"
-    for cand in candidates:
-        if (cand / marker).exists():
-            return cand
-    return candidates[0]
-
-
-_EXAMPLES_DIR = _resolve_examples_dir()
-SMALL_MOLS_TRAIN_NPZ = _EXAMPLES_DIR / "small_mols_mini_train.npz"
-SMALL_MOLS_TEST_NPZ = _EXAMPLES_DIR / "small_mols_mini_test.npz"
-
-VALID_DATASETS = ["qm7b", "qm9", "small_mols_mini"] + [f"rmd17_{m}" for m in RMD17_MOLECULES]
 _DEFAULT_CUDA_LOCAL_SOLVER = "eigh"
 _DEFAULT_CUDA_LOCAL_PREPROCESSING = "diagonal_scale"
 _DEFAULT_SPECTRAL_RTOL = 0.0
@@ -168,245 +119,6 @@ def _parse_repr_params(raw: list[str] | None) -> dict[str, Any]:
                     parsed = val_str
         result[key] = parsed
     return result
-
-
-# ---------------------------------------------------------------------------
-# Data loaders
-# ---------------------------------------------------------------------------
-
-
-def _download_if_needed(url: str, dest: Path) -> None:
-    """Download *url* to *dest* if it does not already exist."""
-    if dest.exists():
-        return
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    print(f"  [Downloading {dest.name} ...]")
-    req = urllib.request.Request(url)
-    try:
-        with urllib.request.urlopen(req) as resp:
-            if resp.status != 200:
-                msg = f"HTTP {resp.status}: failed to download {url}"
-                raise RuntimeError(msg)
-            dest.write_bytes(resp.read())
-    except Exception as exc:
-        print(f"  [Error downloading {url}: {exc}]", file=sys.stderr)
-        raise
-
-
-def _load_rmd17_split(molecule: str, split: int) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Return (train_data, test_data) dicts for one rMD17 molecule/split."""
-    for tag in ("train", "test"):
-        fname = f"rmd17_{molecule}_{tag}_{split:02d}.npz"
-        url = RMD17_BASE_URL + fname
-        dest = CACHE_DIR / fname
-        _download_if_needed(url, dest)
-
-    train_path = CACHE_DIR / f"rmd17_{molecule}_train_{split:02d}.npz"
-    test_path = CACHE_DIR / f"rmd17_{molecule}_test_{split:02d}.npz"
-
-    train_data = dict(np.load(train_path, allow_pickle=True))
-    test_data = dict(np.load(test_path, allow_pickle=True))
-    return train_data, test_data
-
-
-def load_rmd17(
-    molecule: str,
-    split: int,
-    n_train: int | None,
-    n_test: int | None,
-) -> tuple[
-    list[NDArray[np.float64]],
-    list[NDArray[np.int32]],
-    NDArray[np.float64],
-    list[NDArray[np.float64]],
-    list[NDArray[np.float64]],
-    list[NDArray[np.int32]],
-    NDArray[np.float64],
-    list[NDArray[np.float64]],
-]:
-    """Load rMD17 data for *molecule* / *split*, slicing to *n_train* / *n_test*."""
-    train_raw, test_raw = _load_rmd17_split(molecule, split)
-
-    # rMD17 keys: nuclear_charges (N_atoms,), coords (N,Na,3), energies (N,), forces (N,Na,3)
-    z_fixed = train_raw["nuclear_charges"].astype(np.int32)
-
-    def _unpack(
-        raw: dict[str, Any], n: int | None
-    ) -> tuple[
-        list[NDArray[np.float64]],
-        list[NDArray[np.int32]],
-        NDArray[np.float64],
-        list[NDArray[np.float64]],
-    ]:
-        n_avail = len(raw["energies"])
-        if n is not None and n > n_avail:
-            msg = (
-                f"Requested {n} samples but rMD17 split only has {n_avail}. "
-                f"Use --n-train / --n-test <= {n_avail}."
-            )
-            raise ValueError(msg)
-        n = n if n is not None else n_avail
-        coords = [raw["coords"][i].astype(np.float64) for i in range(n)]
-        z_list = [z_fixed for _ in range(n)]
-        energies = raw["energies"][:n].astype(np.float64)
-        forces = [raw["forces"][i].astype(np.float64) for i in range(n)]
-        return coords, z_list, energies, forces
-
-    coords_tr, z_tr, E_tr, F_tr = _unpack(train_raw, n_train)
-    coords_te, z_te, E_te, F_te = _unpack(test_raw, n_test)
-    return coords_tr, z_tr, E_tr, F_tr, coords_te, z_te, E_te, F_te
-
-
-def load_qm7b(
-    n_train: int | None,
-    n_test: int | None,
-    seed: int,
-) -> tuple[
-    list[NDArray[np.float64]],
-    list[NDArray[np.int32]],
-    NDArray[np.float64],
-    list[NDArray[np.float64]],
-    list[NDArray[np.int32]],
-    NDArray[np.float64],
-]:
-    """Load QM7b with a random train/test split. Forces are not available."""
-    data = load_qm7b_raw_data()
-    n_total = len(data["E"])
-
-    rng = np.random.default_rng(seed)
-    idx = rng.permutation(n_total)
-
-    n_tr = n_train if n_train is not None else 5000
-    n_te = n_test if n_test is not None else 2000
-
-    if n_tr + n_te > n_total:
-        msg = f"n_train ({n_tr}) + n_test ({n_te}) = {n_tr + n_te} exceeds QM7b size ({n_total})."
-        raise ValueError(msg)
-
-    tr_idx = idx[:n_tr]
-    te_idx = idx[n_tr : n_tr + n_te]
-
-    R_tr_raw = data["R"][tr_idx]
-    R_te_raw = data["R"][te_idx]
-    z_tr_raw = data["z"][tr_idx]
-    z_te_raw = data["z"][te_idx]
-
-    coords_tr = [R_tr_raw[i].astype(np.float64) for i in range(n_tr)]
-    z_tr = [z_tr_raw[i].astype(np.int32) for i in range(n_tr)]
-    coords_te = [R_te_raw[i].astype(np.float64) for i in range(n_te)]
-    z_te = [z_te_raw[i].astype(np.int32) for i in range(n_te)]
-
-    E_tr = data["E"][tr_idx].astype(np.float64)
-    E_te = data["E"][te_idx].astype(np.float64)
-
-    return coords_tr, z_tr, E_tr, coords_te, z_te, E_te
-
-
-def load_qm9(
-    n_train: int | None,
-    n_test: int | None,
-    split: int,
-) -> tuple[
-    list[NDArray[np.float64]],
-    list[NDArray[np.int32]],
-    NDArray[np.float64],
-    list[NDArray[np.float64]],
-    list[NDArray[np.int32]],
-    NDArray[np.float64],
-]:
-    """Load characterized QM9 using an embedded 5-fold CV split. Forces are not available.
-
-    Parameters
-    ----------
-    n_train, n_test
-        Optional caps on the fold sizes (first *n* indices of each fold). Defaults
-        are 1000 / 500 when omitted.
-    split
-        Fold index in ``1..5`` (maps to ``train_idx[split-1]`` / ``test_idx[split-1]``).
-    """
-    data = load_qm9_raw_data()
-    fold = split - 1
-    n_folds = int(np.asarray(data["n_folds"]).reshape(-1)[0])
-    if fold < 0 or fold >= n_folds:
-        msg = f"split must be in 1..{n_folds}, got {split}."
-        raise ValueError(msg)
-
-    tr_idx = np.asarray(data["train_idx"][fold], dtype=np.int64)
-    te_idx = np.asarray(data["test_idx"][fold], dtype=np.int64)
-
-    n_tr = n_train if n_train is not None else 1000
-    n_te = n_test if n_test is not None else 500
-
-    if n_tr > len(tr_idx):
-        msg = f"n_train ({n_tr}) exceeds QM9 fold {split} train size ({len(tr_idx)})."
-        raise ValueError(msg)
-    if n_te > len(te_idx):
-        msg = f"n_test ({n_te}) exceeds QM9 fold {split} test size ({len(te_idx)})."
-        raise ValueError(msg)
-
-    tr_idx = tr_idx[:n_tr]
-    te_idx = te_idx[:n_te]
-
-    R_tr_raw = data["R"][tr_idx]
-    R_te_raw = data["R"][te_idx]
-    z_tr_raw = data["z"][tr_idx]
-    z_te_raw = data["z"][te_idx]
-
-    coords_tr = [R_tr_raw[i].astype(np.float64) for i in range(n_tr)]
-    z_tr = [z_tr_raw[i].astype(np.int32) for i in range(n_tr)]
-    coords_te = [R_te_raw[i].astype(np.float64) for i in range(n_te)]
-    z_te = [z_te_raw[i].astype(np.int32) for i in range(n_te)]
-
-    E_tr = data["E"][tr_idx].astype(np.float64)
-    E_te = data["E"][te_idx].astype(np.float64)
-
-    return coords_tr, z_tr, E_tr, coords_te, z_te, E_te
-
-
-def load_small_mols_mini(
-    n_train: int | None,
-    n_test: int | None,
-) -> tuple[
-    list[NDArray[np.float64]],
-    list[NDArray[np.int32]],
-    NDArray[np.float64],
-    list[NDArray[np.float64]],
-    list[NDArray[np.float64]],
-    list[NDArray[np.int32]],
-    NDArray[np.float64],
-    list[NDArray[np.float64]],
-]:
-    """Load the bundled small_mols_mini train/test splits."""
-    if not SMALL_MOLS_TRAIN_NPZ.exists() or not SMALL_MOLS_TEST_NPZ.exists():
-        msg = (
-            f"small_mols_mini data not found.\n"
-            f"Expected:\n  {SMALL_MOLS_TRAIN_NPZ}\n  {SMALL_MOLS_TEST_NPZ}"
-        )
-        raise FileNotFoundError(msg)
-
-    def _load(
-        path: Path, n: int | None
-    ) -> tuple[
-        list[NDArray[np.float64]],
-        list[NDArray[np.int32]],
-        NDArray[np.float64],
-        list[NDArray[np.float64]],
-    ]:
-        d = np.load(path, allow_pickle=True)
-        n_avail = len(d["atomization_energy"])
-        n = n if n is not None else n_avail
-        if n > n_avail:
-            msg = f"Requested {n} but {path.name} only has {n_avail} samples."
-            raise ValueError(msg)
-        coords = [d["coords"][i].astype(np.float64) for i in range(n)]
-        z_list = [d["nuclear_charges"][i].astype(np.int32) for i in range(n)]
-        energies = d["atomization_energy"][:n].astype(np.float64)
-        forces = [d["forces"][i].astype(np.float64) for i in range(n)]
-        return coords, z_list, energies, forces
-
-    coords_tr, z_tr, E_tr, F_tr = _load(SMALL_MOLS_TRAIN_NPZ, n_train)
-    coords_te, z_te, E_te, F_te = _load(SMALL_MOLS_TEST_NPZ, n_test)
-    return coords_tr, z_tr, E_tr, F_tr, coords_te, z_te, E_te, F_te
 
 
 # ---------------------------------------------------------------------------
@@ -1057,30 +769,25 @@ def run(args: argparse.Namespace) -> None:
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
 
-    F_tr: list[NDArray[np.float64]] | None
-    F_te: list[NDArray[np.float64]] | None
-
     if args.dataset.startswith("rmd17_"):
-        molecule = args.dataset[len("rmd17_") :]
-        coords_tr, z_tr, E_tr, F_tr, coords_te, z_te, E_te, F_te = load_rmd17(
-            molecule, args.split, args.n_train, args.n_test
+        train, test = datasets.load_rmd17(
+            args.dataset[len("rmd17_") :], args.split, n_train=args.n_train, n_test=args.n_test
         )
     elif args.dataset == "qm7b":
-        coords_tr, z_tr, E_tr, coords_te, z_te, E_te = load_qm7b(
-            args.n_train, args.n_test, args.seed
+        train, test = datasets.load_qm7b(
+            n_train=args.n_train or 5000, n_test=args.n_test or 2000, seed=args.seed
         )
-        F_tr = None
-        F_te = None
     elif args.dataset == "qm9":
-        coords_tr, z_tr, E_tr, coords_te, z_te, E_te = load_qm9(
-            args.n_train, args.n_test, args.split
+        train, test = datasets.load_qm9(
+            n_train=args.n_train or 1000, n_test=args.n_test or 500, split=args.split
         )
-        F_tr = None
-        F_te = None
     else:  # small_mols_mini
-        coords_tr, z_tr, E_tr, F_tr, coords_te, z_te, E_te, F_te = load_small_mols_mini(
-            args.n_train, args.n_test
-        )
+        train, test = datasets.load_small_mols_mini(n_train=args.n_train, n_test=args.n_test)
+    coords_tr, z_tr, E_tr, F_tr = train.coords, train.z, train.energies, train.forces
+    coords_te, z_te, E_te, F_te = test.coords, test.z, test.energies, test.forces
+    if E_tr is None or E_te is None:  # every supported dataset has energies
+        msg = f"dataset {args.dataset!r} has no energies"
+        raise ValueError(msg)
 
     load_time = time.perf_counter() - t0
     _print_data_summary(args.dataset, len(E_tr), len(E_te), z_tr, E_tr)

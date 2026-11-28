@@ -47,7 +47,7 @@ from qmllib.representations.fchl import fchl_scalar_kernels as fsk
 from qmllib.representations.fchl import generate_fchl18
 from qmllib.representations.fchl.fchl_representations import generate_fchl18_displaced
 
-from kernelforge.cli import load_ethanol_raw_data
+from kernelforge.datasets import load_md17_ethanol_raw
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -87,7 +87,7 @@ def load_data(n_train: int, n_test: int, seed: int = 42):
       Xd  shape (N, MAX_SIZE, 2, n_atoms, MAX_SIZE, 5, MAX_SIZE)
     """
     n_total = n_train + n_test
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
 
     rng = np.random.default_rng(seed)
     idx = rng.choice(len(data["R"]), size=n_total, replace=False)
@@ -189,7 +189,7 @@ def main():
     y_tr_pred = y_tr - L2 * alpha
     train_mae_E = np.mean(np.abs(y_tr_pred[:N_TRAIN] - E_tr))
     train_mae_F = np.mean(np.abs(y_tr_pred[N_TRAIN:] - F_tr_flat))
-    print(f"\n[4] Training MAE (regularised)")
+    print("\n[4] Training MAE (regularised)")
     print(f"    Energy : {train_mae_E:.6f} kcal/mol")
     print(f"    Force  : {train_mae_F:.6f} kcal/(mol·Å)")
 
@@ -227,22 +227,22 @@ def main():
     test_mae_E = np.mean(np.abs(E_te_pred - E_te))
     test_mae_F = np.mean(np.abs(F_te_pred - F_te))
 
-    print(f"\n[6] Test results")
+    print("\n[6] Test results")
     print(f"    Energy MAE : {test_mae_E:.4f} kcal/mol")
     print(f"    Force  MAE : {test_mae_F:.4f} kcal/(mol·Å)")
 
     # ------------------------------------------------------------------
     # 7. Summary
     # ------------------------------------------------------------------
-    print(f"\n[7] Summary")
-    print(f"    Training MAE (regularised)")
+    print("\n[7] Summary")
+    print("    Training MAE (regularised)")
     print(f"      Energy : {train_mae_E:.6f} kcal/mol")
     print(f"      Force  : {train_mae_F:.6f} kcal/(mol·Å)")
-    print(f"    Test MAE")
+    print("    Test MAE")
     print(f"      Energy : {test_mae_E:.4f} kcal/mol")
     print(f"      Force  : {test_mae_F:.4f} kcal/(mol·Å)")
     print(f"\n    Note: with only {N_TRAIN} training points the test errors will be")
-    print(f"    large. qmllib's FD Hessian is slow; increase N_TRAIN with care.")
+    print("    large. qmllib's FD Hessian is slow; increase N_TRAIN with care.")
 
     print("\n" + "=" * 65 + "\nDone.\n" + "=" * 65)
 

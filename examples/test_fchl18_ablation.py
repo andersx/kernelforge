@@ -24,9 +24,9 @@ import time
 import numpy as np
 import pytest
 
+from kernelforge.datasets import load_qm7b_raw
 from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
-from kernelforge.cli import load_qm7b_raw_data
 
 # Default hyperparameters (same as integration test and old_code reference)
 BASE_ARGS = dict(
@@ -95,7 +95,7 @@ def _run_krr(
     mae : float
         Mean absolute error (kcal/mol) on the test set.
     """
-    data = load_qm7b_raw_data()
+    data = load_qm7b_raw()
     E_all = data["E"][:N_POINTS]
     properties = np.array(E_all, dtype=np.float64)
 
@@ -142,7 +142,7 @@ def _run_krr(
 
 def _load_repr() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Load QM7b and generate representations (shared across all variants)."""
-    data = load_qm7b_raw_data()
+    data = load_qm7b_raw()
     coords_list = list(data["R"][:N_POINTS])
     z_list = [zi.astype(np.int32) for zi in data["z"][:N_POINTS]]
 
@@ -382,7 +382,7 @@ def test_fchl18_round1_scan():
     print("\n  --- baseline (ROUND1_ARGS combined) ---")
     _, baseline_mae = _run_krr(x, n, nn, dict(ROUND1_ARGS), sigma=ROUND1_SIGMA)
     print(f"  ROUND1_ARGS + sigma={ROUND1_SIGMA}  ->  MAE={baseline_mae:.3f} kcal/mol")
-    print(f"  (previous fo1_no_atm baseline was 0.680 kcal/mol)")
+    print("  (previous fo1_no_atm baseline was 0.680 kcal/mol)")
 
     # ------------------------------------------------------------------
     # Scans: (scan_name, param_key, values)
@@ -438,7 +438,7 @@ def test_fchl18_round1_scan():
     print(f"  {'-' * 50}")
     print(f"  {'baseline (ROUND1_ARGS)':<22} {'':>12} {baseline_mae:>15.3f}")
     for scan_name, best_val, best_mae in summary:
-        print(f"  {scan_name:<22} {str(best_val):>12} {best_mae:>15.3f}")
+        print(f"  {scan_name:<22} {best_val!s:>12} {best_mae:>15.3f}")
     print("=" * 70)
 
 
@@ -509,7 +509,7 @@ def test_fchl18_round2_grid():
     print(f"Best MAE = {best_cfg['mae']:.3f} kcal/mol")
     print(f"  two_body_power   = {best_cfg['two_body_power']}")
     print(f"  three_body_power = {best_cfg['three_body_power']}")
-    print(f"  (previous best: fo1_no_atm defaults = 0.680 kcal/mol)")
+    print("  (previous best: fo1_no_atm defaults = 0.680 kcal/mol)")
     print("=" * 70)
 
 
@@ -628,7 +628,7 @@ def test_fchl18_round3_scan():
     print(f"  {'Parameter':<22} {'Best value':>22} {'MAE (kcal/mol)':>15}")
     print(f"  {'-' * 60}")
     for scan_name, best_val, best_mae in summary:
-        print(f"  {scan_name:<22} {str(best_val):>22} {best_mae:>15.3f}")
+        print(f"  {scan_name:<22} {best_val!s:>22} {best_mae:>15.3f}")
     print(f"\nBest overall: MAE={best_overall_mae:.3f} kcal/mol")
     print(f"  scan={best_overall_cfg['scan']}, value={best_overall_cfg['value']}")
     print(f"  sigma={best_overall_cfg['sigma']}, llambda={best_overall_cfg['llambda']}")
@@ -705,7 +705,7 @@ def test_fchl18_round4_grid():
     print(f"Best MAE = {best_cfg['mae']:.3f} kcal/mol")
     print(f"  two_body_power   = {best_cfg['two_body_power']}")
     print(f"  three_body_power = {best_cfg['three_body_power']}")
-    print(f"  (previous best: Round 3 = 0.638 kcal/mol)")
+    print("  (previous best: Round 3 = 0.638 kcal/mol)")
     print("=" * 70)
 
 
@@ -747,7 +747,7 @@ def test_fchl18_multi_split():
     print("=" * 70)
 
     print("\nGenerating representations...")
-    data = load_qm7b_raw_data()
+    data = load_qm7b_raw()
     coords_list = list(data["R"][:N_POINTS])
     z_list = [zi.astype(np.int32) for zi in data["z"][:N_POINTS]]
     x, n, nn = repr_mod.generate(
@@ -818,7 +818,7 @@ def test_fchl18_multi_split():
         )
 
     # Improvement per split
-    print(f"\n  Per-split improvement (default - tuned):")
+    print("\n  Per-split improvement (default - tuned):")
     diffs = [d - t for d, t in zip(all_maes["default"], all_maes["tuned"])]
     for seed, diff in zip(SEEDS, diffs):
         sign = "+" if diff >= 0 else ""
@@ -878,7 +878,7 @@ def test_fchl18_learning_curve():
     # Load data and generate representations once for all 5000 molecules
     # ------------------------------------------------------------------
     print("\nGenerating representations for N=5000 ...")
-    data = load_qm7b_raw_data()
+    data = load_qm7b_raw()
     coords_list = list(data["R"][:N_TOTAL])
     z_list = [zi.astype(np.int32) for zi in data["z"][:N_TOTAL]]
     x, n, nn = repr_mod.generate(

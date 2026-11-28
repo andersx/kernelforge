@@ -8,12 +8,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from kernelforge.datasets import load_small_mols_mini
 from kernelforge.kernelcli import (
     _build_model,
     _build_parser,
     _parse_repr_params,
     _validate,
-    load_small_mols_mini,
     run,
 )
 
@@ -21,16 +21,13 @@ from kernelforge.kernelcli import (
 # Fixtures
 # ---------------------------------------------------------------------------
 
-EXAMPLES_DIR = Path(__file__).parent.parent / "examples"
 
 
 @pytest.fixture
 def small_mols_data():
     """Load a tiny slice of small_mols_mini for fast tests."""
-    coords_tr, z_tr, E_tr, F_tr, coords_te, z_te, E_te, F_te = load_small_mols_mini(
-        n_train=10, n_test=10
-    )
-    return coords_tr, z_tr, E_tr, F_tr, coords_te, z_te, E_te, F_te
+    tr, te = load_small_mols_mini(n_train=10, n_test=10)
+    return tr.coords, tr.z, tr.energies, tr.forces, te.coords, te.z, te.energies, te.forces
 
 
 # ---------------------------------------------------------------------------
@@ -555,41 +552,6 @@ class TestBuildModel:
         )
         assert isinstance(model, FCHL18KRRModel)
         assert model.max_size == 15
-
-
-# ---------------------------------------------------------------------------
-# Data loaders
-# ---------------------------------------------------------------------------
-
-
-class TestLoadSmallMolsMini:
-    @pytest.mark.slow
-    def test_load_default(self):
-        _coords_tr, _z_tr, E_tr, _F_tr, _coords_te, _z_te, E_te, _F_te = load_small_mols_mini(
-            n_train=None, n_test=None
-        )
-        assert len(E_tr) == 1000
-        assert len(E_te) == 595
-
-    def test_load_sliced(self):
-        coords_tr, _z_tr, E_tr, F_tr, _coords_te, _z_te, E_te, _F_te = load_small_mols_mini(
-            n_train=5, n_test=3
-        )
-        assert len(E_tr) == 5
-        assert len(E_te) == 3
-        assert len(coords_tr) == 5
-        assert len(F_tr) == 5
-
-    def test_load_too_many_raises(self):
-        with pytest.raises(ValueError, match="only has"):
-            load_small_mols_mini(n_train=99999, n_test=1)
-
-    def test_coords_dtype(self):
-        coords_tr, z_tr, E_tr, F_tr, *_ = load_small_mols_mini(n_train=3, n_test=1)
-        assert coords_tr[0].dtype == np.float64
-        assert z_tr[0].dtype == np.int32
-        assert E_tr.dtype == np.float64
-        assert F_tr[0].dtype == np.float64
 
 
 # ---------------------------------------------------------------------------

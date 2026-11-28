@@ -137,9 +137,10 @@ def test_single_geometry_predict_is_repeatable() -> None:
 
 def test_compute_fchl19_cuda_matches_cpu_small_mols_mini() -> None:
     """The CUDA local model representation helper must use GPU FCHL19 semantics."""
-    from kernelforge.kernelcli import load_small_mols_mini
+    from kernelforge.datasets import load_small_mols_mini
 
-    coords, z, *_ = load_small_mols_mini(n_train=5, n_test=0)
+    train, _ = load_small_mols_mini(n_train=5, n_test=0)
+    coords, z = train.coords, train.z
     elements = [1, 6, 7, 8]
 
     X_cuda, dX_cuda, Q_cuda, Q_np, N_np = _compute_fchl19_cuda(
@@ -202,9 +203,11 @@ def test_fit_predict_solver_variants(solver: str, preprocessing: str) -> None:
 
 def test_energy_only_cg_diagonal_scale_smoke() -> None:
     """Energy-only CUDA local CG must converge on a QM7b split."""
-    from kernelforge.kernelcli import load_qm7b
+    from kernelforge.datasets import load_qm7b
 
-    coords_tr, z_tr, E_tr, coords_te, z_te, _E_te = load_qm7b(200, 50, 42)
+    train, test = load_qm7b(n_train=200, n_test=50, seed=42)
+    coords_tr, z_tr, E_tr = train.coords, train.z, train.energies
+    coords_te, z_te = test.coords, test.z
     model = CudaLocalKRRModel(
         sigma=20.0,
         l2=1e-2,

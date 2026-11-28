@@ -30,10 +30,10 @@ import time
 
 import numpy as np
 
+from kernelforge import linalg
+from kernelforge.datasets import load_md17_ethanol_raw
 from kernelforge.kernels import fchl18 as fchl18_kernel
 from kernelforge.representations import fchl18 as fchl18_repr
-from kernelforge import linalg
-from kernelforge.cli import load_ethanol_raw_data
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -73,7 +73,7 @@ KERNEL_ARGS: dict = dict(
 # ---------------------------------------------------------------------------
 def load_data(n_train: int, n_test: int, seed: int = 42):
     """Return coordinate lists, charges, energies, and forces."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n_total = n_train + n_test
 
     rng = np.random.default_rng(seed)
@@ -218,12 +218,12 @@ def main():
     E_te_c = E_te - E_te.mean()
     test_mae_E = np.mean(np.abs(E_te_pred_c - E_te_c))
 
-    print(f"\n[7] Summary")
+    print("\n[7] Summary")
     print(f"    Training MAE (force, regularised): {train_mae_F:.6f} kcal/(mol*A)")
     print(f"    Test force MAE                   : {test_mae_F:.4f} kcal/(mol*A)")
     print(f"    Test energy MAE (centred)         : {test_mae_E:.4f} kcal/mol")
     print(f"\n    Note: with only {N_TRAIN} training points the test errors will be")
-    print(f"    large. Increase N_TRAIN to improve accuracy (slow: O(N^2 * D^2)).")
+    print("    large. Increase N_TRAIN to improve accuracy (slow: O(N^2 * D^2)).")
 
     print("\n" + "=" * 65 + "\nDone.\n" + "=" * 65)
 

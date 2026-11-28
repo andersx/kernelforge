@@ -29,8 +29,8 @@ from qmllib.kernels.gradient_kernels import (
 from qmllib.representations import generate_fchl19
 
 from kernelforge.kernels import local as kf_lk
-from kernelforge.representations.fchl19 import generate, generate_with_gradients
 from kernelforge.linalg import rfp_to_full
+from kernelforge.representations.fchl19 import generate, generate_with_gradients
 
 # ---------------------------------------------------------------------------
 # Constants / defaults matching qmllib's generate_fchl19 defaults
@@ -61,9 +61,9 @@ N_KERN_GRAD = 4
 
 
 def _load_qm7b_molecules(n):
-    from kernelforge.cli import load_qm7b_raw_data
+    from kernelforge.datasets import load_qm7b_raw
 
-    data = load_qm7b_raw_data()
+    data = load_qm7b_raw()
     coords_list = [data["R"][i] for i in range(n)]
     charges_list = [data["z"][i] for i in range(n)]
     return coords_list, charges_list

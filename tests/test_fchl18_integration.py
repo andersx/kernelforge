@@ -2,7 +2,7 @@
 
 Mirrors the structure of old_code/test_fchl_scalar.py but uses the kernelforge
 FCHL18 C++ implementation.  Requires the QM7b dataset cached at
-~/.kernelforge/datasets/qm7b_complete.npz (auto-downloaded by load_qm7b_raw_data).
+~/.kernelforge/datasets/qm7b_complete.npz (auto-downloaded by load_qm7b_raw).
 
 Run with:
     pytest -m integration tests/test_fchl18_integration.py
@@ -22,7 +22,7 @@ from typing import TypedDict
 import numpy as np
 import pytest
 
-from kernelforge.cli import load_qm7b_raw_data
+from kernelforge.datasets import load_qm7b_raw
 from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
 
@@ -67,7 +67,7 @@ def test_krr_fchl18_qm7b():
     # ------------------------------------------------------------------
     # Load data
     # ------------------------------------------------------------------
-    data = load_qm7b_raw_data()
+    data = load_qm7b_raw()
     R_all = data["R"][:n_points]  # array of (n_atoms, 3) arrays
     z_all = data["z"][:n_points]  # array of int32 arrays
     E_all = data["E"][:n_points]  # (n_points,) energies in kcal/mol

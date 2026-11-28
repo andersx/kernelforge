@@ -1,10 +1,8 @@
 import argparse
 import sys
 import time
-import urllib.request
 from functools import cache
 from importlib.metadata import version
-from pathlib import Path
 from typing import Any, TypedDict
 
 import numpy as np
@@ -30,6 +28,7 @@ from kernelforge._ext.rff import (
     gramian_elemental_rfp,
     gramian_rfp,
 )
+from kernelforge.datasets import load_md17_ethanol_raw, load_qm7b_raw
 from kernelforge.kernels import fchl18 as fchl18_kernel
 from kernelforge.kernels import global_ as global_kernels
 from kernelforge.kernels.local import (
@@ -56,100 +55,10 @@ from kernelforge.representations.fchl19 import generate, generate_with_gradients
 
 PROGRAM_NAME = "Kernelforge Benchmarks"
 
-# Data cache directory for downloaded datasets
-CACHE_DIR = Path.home() / ".kernelforge" / "datasets"
-CACHE_DIR.mkdir(parents=True, exist_ok=True)
-
-
-@cache
-def load_ethanol_raw_data() -> dict[str, Any]:
-    """Load raw ethanol MD17 data from sgdml.org (555K structures). Auto-downloads if needed.
-
-    Returns a dict with keys: R (coordinates), z (atomic numbers), E (energies), F (forces).
-    Data is eagerly loaded and cached in memory on first call to avoid slow disk I/O on
-    subsequent calls.
-    """
-    npz_path = CACHE_DIR / "md17_ethanol.npz"
-
-    if not npz_path.exists():
-        url = "https://sgdml.org/secure_proxy.php?file=data/npz/md17_ethanol.npz"
-        print("  [Downloading MD17 ethanol dataset...]")
-
-        try:
-            req = urllib.request.Request(url)
-            with urllib.request.urlopen(req) as response:
-                if response.status != 200:
-                    raise RuntimeError(f"HTTP {response.status}: Failed to download from {url}")
-                npz_path.write_bytes(response.read())
-        except Exception as e:
-            print(f"  [Error downloading ethanol: {e}]", file=sys.stderr)
-            raise
-
-    # Eagerly load R and z into memory (not lazy — makes slicing fast)
-    npz = np.load(npz_path, allow_pickle=True)
-    return {
-        "R": npz["R"],
-        "z": npz["z"],
-        "E": npz["E"],
-        "F": npz["F"],
-    }
-
-
-@cache
-def load_qm7b_raw_data() -> NDArray[Any]:
-    """Load raw QM7b data from GitHub release. Auto-downloads if needed."""
-    npz_path = CACHE_DIR / "qm7b_complete.npz"
-
-    if not npz_path.exists():
-        url = "https://github.com/andersx/kernelforge/releases/download/dataset-qm7b-v1.0/qm7b_complete.npz"
-        print("  [Downloading QM7b dataset...]")
-
-        try:
-            req = urllib.request.Request(url)
-            with urllib.request.urlopen(req) as response:
-                if response.status != 200:
-                    raise RuntimeError(f"HTTP {response.status}: Failed to download from {url}")
-                npz_path.write_bytes(response.read())
-        except Exception as e:
-            print(f"  [Error downloading QM7b: {e}]", file=sys.stderr)
-            raise
-
-    return np.load(npz_path, allow_pickle=True)
-
-
-@cache
-def load_qm9_raw_data() -> NDArray[Any]:
-    """Load characterized QM9 data from GitHub release. Auto-downloads if needed.
-
-    Returns the NPZ with 130,831 molecules (uncharacterized excluded). Keys include
-    ``R``, ``z``, ``E`` (atomization energy, kcal/mol), ``U0``, ``features``,
-    ``train_idx`` / ``test_idx`` (5-fold CV), and metadata.
-    """
-    npz_path = CACHE_DIR / "qm9_characterized.npz"
-
-    if not npz_path.exists():
-        url = (
-            "https://github.com/andersx/kernelforge/releases/download/"
-            "dataset-qm9-v1.0/qm9_characterized.npz"
-        )
-        print("  [Downloading QM9 characterized dataset...]")
-
-        try:
-            req = urllib.request.Request(url)
-            with urllib.request.urlopen(req) as response:
-                if response.status != 200:
-                    raise RuntimeError(f"HTTP {response.status}: Failed to download from {url}")
-                npz_path.write_bytes(response.read())
-        except Exception as e:
-            print(f"  [Error downloading QM9: {e}]", file=sys.stderr)
-            raise
-
-    return np.load(npz_path, allow_pickle=True)
-
 
 def prepare_ethanol_fchl19(n_structures: int = 100) -> dict[str, Any]:
     """Prepare FCHL19 representations and gradients for ethanol."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     R = data["R"][:n_structures]
     z = data["z"]
     elements = [1, 6, 8]
@@ -171,7 +80,7 @@ def prepare_ethanol_fchl19(n_structures: int = 100) -> dict[str, Any]:
 
 def prepare_qm7b_fchl19(n_structures: int = 100) -> dict[str, Any]:
     """Prepare FCHL19 representations for QM7b."""
-    data = load_qm7b_raw_data()
+    data = load_qm7b_raw()
     R = data["R"][:n_structures]
     z_list = data["z"][:n_structures]
     elements = [1, 6, 7, 8, 16, 17]
@@ -203,7 +112,7 @@ def prepare_qm7b_fchl19(n_structures: int = 100) -> dict[str, Any]:
 
 def benchmark_ethanol_fchl19_representations() -> tuple[float, str]:
     """Benchmark FCHL19 representation generation on ethanol (N=1000)."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 10000
     R = data["R"][:n]
     z = data["z"]
@@ -219,7 +128,7 @@ def benchmark_ethanol_fchl19_representations() -> tuple[float, str]:
 
 def benchmark_ethanol_fchl19_gradients() -> tuple[float, str]:
     """Benchmark FCHL19 gradient computation on ethanol (N=1000)."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 10000
     R = data["R"][:n]
     z = data["z"]
@@ -235,7 +144,7 @@ def benchmark_ethanol_fchl19_gradients() -> tuple[float, str]:
 
 def benchmark_qm7b_fchl19_representations() -> tuple[float, str]:
     """Benchmark FCHL19 representation generation on QM7b (N=7211)."""
-    data = load_qm7b_raw_data()
+    data = load_qm7b_raw()
     R = data["R"]
     z_list = data["z"]
     elements = [1, 6, 7, 8, 16, 17]
@@ -250,7 +159,7 @@ def benchmark_qm7b_fchl19_representations() -> tuple[float, str]:
 
 def benchmark_qm7b_fchl19_gradients() -> tuple[float, str]:
     """Benchmark FCHL19 gradient computation on QM7b (N=7211)."""
-    data = load_qm7b_raw_data()
+    data = load_qm7b_raw()
     R = data["R"]
     z_list = data["z"]
     elements = [1, 6, 7, 8, 16, 17]
@@ -265,7 +174,7 @@ def benchmark_qm7b_fchl19_gradients() -> tuple[float, str]:
 
 def benchmark_global_kernel_gaussian_symm() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_symm using ethanol inverse distance (N=1000, ~2s)."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 10000
     R = data["R"][:n]
 
@@ -286,7 +195,7 @@ def benchmark_global_kernel_gaussian_symm() -> tuple[float, str]:
 def benchmark_global_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_symm_rfp (tiled DGEMM, no NxN buffer) using ethanol
     inverse distance."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 10000
     R = data["R"][:n]
 
@@ -306,7 +215,7 @@ def benchmark_global_kernel_gaussian_symm_rfp() -> tuple[float, str]:
 
 def benchmark_global_kernel_gaussian() -> tuple[float, str]:
     """Benchmark global kernel_gaussian using ethanol inverse distance (N1=500, N2=500, ~2s)."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 10000
     R = data["R"][:n]
 
@@ -330,7 +239,7 @@ def benchmark_global_kernel_gaussian() -> tuple[float, str]:
 
 def benchmark_global_kernel_gaussian_jacobian() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_jacobian using ethanol inverse distance (N=1000, ~2s)."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 5000
     R = data["R"][:n]
     z = data["z"]
@@ -368,7 +277,7 @@ def benchmark_global_kernel_gaussian_jacobian() -> tuple[float, str]:
 
 def benchmark_global_kernel_gaussian_jacobian_t() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_jacobian_t using ethanol inverse distance (N=1000, ~2s)."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 5000
     R = data["R"][:n]
     z = data["z"]
@@ -407,7 +316,7 @@ def benchmark_global_kernel_gaussian_jacobian_t() -> tuple[float, str]:
 def benchmark_global_kernel_gaussian_hessian_symm_rfp() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_hessian_symm_rfp using ethanol inverse distance
     (N=200, ~2s)."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 1000
     R = data["R"][:n]
     z = data["z"]
@@ -440,7 +349,7 @@ def benchmark_global_kernel_gaussian_hessian_symm_rfp() -> tuple[float, str]:
 
 def benchmark_global_kernel_gaussian_hessian_symm() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_hessian_symm using ethanol inverse distance (N=200, ~2s)."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 1000
     R = data["R"][:n]
     z = data["z"]
@@ -473,7 +382,7 @@ def benchmark_global_kernel_gaussian_hessian_symm() -> tuple[float, str]:
 
 def benchmark_global_kernel_gaussian_hessian() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_hessian using ethanol inverse distance (N=300, ~2s)."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 1000
     R = data["R"][:n]
     z = data["z"]
@@ -511,7 +420,7 @@ def benchmark_global_kernel_gaussian_hessian() -> tuple[float, str]:
 
 def benchmark_global_kernel_gaussian_full() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_full (asymmetric, N=1000) using ethanol inverse distance."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 1000
     R = data["R"][:n]
     z = data["z"]
@@ -541,7 +450,7 @@ def benchmark_global_kernel_gaussian_full() -> tuple[float, str]:
 def benchmark_global_kernel_gaussian_full_symm() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_full_symm (symmetric, N=1000) using ethanol
     inverse distance."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 1000
     R = data["R"][:n]
     z = data["z"]
@@ -571,7 +480,7 @@ def benchmark_global_kernel_gaussian_full_symm() -> tuple[float, str]:
 
 def benchmark_global_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_full_symm_rfp (symmetric RFP, N=1000) using ethanol."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 1000
     R = data["R"][:n]
     z = data["z"]
@@ -601,7 +510,7 @@ def benchmark_global_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
 
 def benchmark_global_kernel_gaussian_compute_alpha_desc() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_compute_alpha_desc (Ethanol invdist, N=5000)."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 5000
     R = data["R"][:n]
 
@@ -626,7 +535,7 @@ def benchmark_global_kernel_gaussian_compute_alpha_desc() -> tuple[float, str]:
 
 def benchmark_global_kernel_gaussian_hessian_matvec() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_hessian_matvec (Ethanol invdist, N=1000)."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 1000
     R = data["R"][:n]
 
@@ -656,7 +565,7 @@ def benchmark_global_kernel_gaussian_hessian_matvec() -> tuple[float, str]:
 
 def benchmark_global_kernel_gaussian_jacobian_t_matvec() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_jacobian_t_matvec (Ethanol invdist, N=1000)."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 1000
     R = data["R"][:n]
 
@@ -686,7 +595,7 @@ def benchmark_global_kernel_gaussian_jacobian_t_matvec() -> tuple[float, str]:
 
 def benchmark_global_kernel_gaussian_full_matvec() -> tuple[float, str]:
     """Benchmark global kernel_gaussian_full_matvec (Ethanol invdist, N=1000)."""
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 1000
     R = data["R"][:n]
 
@@ -890,7 +799,7 @@ def benchmark_cuda_global_kernel_gaussian_symm_rfp() -> tuple[float, str]:
 
     from kernelforge._ext import cuda_global_kernels as _cg
 
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 5000
     R = data["R"][:n]
     X = np.array([invdist_repr.generate(r) for r in R]).astype(np.float32)
@@ -916,7 +825,7 @@ def benchmark_cuda_global_kernel_gaussian_full_symm() -> tuple[float, str]:
 
     from kernelforge._ext import cuda_global_kernels as _cg
 
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 1000
     R = data["R"][:n]
     n_atoms = len(data["z"])
@@ -955,7 +864,7 @@ def benchmark_cuda_global_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
 
     from kernelforge._ext import cuda_global_kernels as _cg
 
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 1000
     R = data["R"][:n]
     n_atoms = len(data["z"])
@@ -995,7 +904,7 @@ def benchmark_cuda_global_kernel_gaussian_full_matvec() -> tuple[float, str]:
 
     from kernelforge._ext import cuda_global_kernels as _cg
 
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     n = 1000
     R = data["R"][:n]
 
@@ -1582,7 +1491,7 @@ def _make_ethanol_inputs(
 
     Pass include_dX=True to also compute and cache the Jacobian dX array.
     """
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     R = data["R"][:n]
     z = data["z"]
     n_atoms = len(z)
@@ -1993,7 +1902,7 @@ _FCHL18_KERNEL_ARGS: _Fchl18KernelArgs = {
 @cache
 def _prepare_fchl18_qm7b(n: int) -> dict[str, Any]:
     """Generate FCHL18 representations for the first n QM7b molecules (cached)."""
-    data = load_qm7b_raw_data()
+    data = load_qm7b_raw()
     coords_list = [np.asarray(r, dtype=np.float64) for r in data["R"][:n]]
     z_list = [zi.astype(np.int32) for zi in data["z"][:n]]
     max_size = max(len(z) for z in z_list)
@@ -2926,7 +2835,7 @@ def benchmark_cuda_fchl19_repr_qm7b() -> tuple[float, str]:
 
     from kernelforge._ext import cuda_fchl19_repr as _cuda_repr
 
-    data = load_qm7b_raw_data()
+    data = load_qm7b_raw()
     R = data["R"]
     z_list = [z.astype(np.int32) for z in data["z"]]
     nm = len(R)
@@ -2966,7 +2875,7 @@ def benchmark_cuda_fchl19_repr_qm7b_n200() -> tuple[float, str]:
     from kernelforge._ext import cuda_fchl19_repr as _cuda_repr
 
     n = 200
-    data = load_qm7b_raw_data()
+    data = load_qm7b_raw()
     R = data["R"][:n]
     z_list = [z.astype(np.int32) for z in data["z"][:n]]
     elements = _QM7B_ELEMENTS
@@ -3033,7 +2942,7 @@ def benchmark_cuda_fchl19_grad_ethanol_n1000() -> tuple[float, str]:
     from kernelforge._ext import cuda_fchl19_repr as _cuda_repr
 
     n = 1000
-    data = load_ethanol_raw_data()
+    data = load_md17_ethanol_raw()
     coords_list = [np.asarray(r, dtype=np.float64) for r in data["R"][:n]]
     z = np.asarray(data["z"], dtype=np.int32)
     z_list = [z for _ in range(n)]
