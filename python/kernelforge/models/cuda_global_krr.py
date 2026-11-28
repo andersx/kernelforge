@@ -35,6 +35,9 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from kernelforge.cuda import ext
+
+from ._cuda_utils import require
 from ._utils import StageTimer, logger
 from .base import BaseModel
 from .representations import compute_invdist
@@ -42,22 +45,14 @@ from .representations import compute_invdist
 # --------------------------------------------------------------------------
 # Optional PyTorch import (needed for CUDA tensor operations)
 # --------------------------------------------------------------------------
-try:
-    import torch as _torch  # noqa: F401
-
-    _TORCH_AVAILABLE = True
-except ImportError:
-    _TORCH_AVAILABLE = False
 
 # --------------------------------------------------------------------------
 # CUDA extension import
 # --------------------------------------------------------------------------
-_CUDA_EXT_AVAILABLE = False
 try:
     from kernelforge import linalg
-    from kernelforge._ext import cuda_global_kernels as _ext
 
-    _CUDA_EXT_AVAILABLE = True
+    _ext = ext("cuda_global_kernels")
 except ImportError:
     pass
 
@@ -66,7 +61,7 @@ except ImportError:
 # --------------------------------------------------------------------------
 _CUDA_INVDIST_AVAILABLE = False
 try:
-    from kernelforge._ext import cuda_invdist_repr as _cuda_invdist
+    _cuda_invdist = ext("cuda_invdist_repr")
 
     _CUDA_INVDIST_AVAILABLE = True
 except ImportError:
@@ -74,17 +69,11 @@ except ImportError:
 
 
 def _require_cuda_ext() -> None:
-    if not _CUDA_EXT_AVAILABLE:
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
-
-        msg = f"cuda_global_kernels is not available.\n{CUDA_EXT_HINT}"
-        raise ImportError(msg)
+    require("cuda_global_kernels")
 
 
 def _require_torch() -> None:
-    if not _TORCH_AVAILABLE:
-        msg = "PyTorch is required for CudaGlobalKRRModel.  pip install torch"
-        raise ImportError(msg)
+    require()
 
 
 def _to_cuda(arr: NDArray[np.float32]) -> Any:  # noqa: ANN401

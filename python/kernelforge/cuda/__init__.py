@@ -65,6 +65,10 @@ def ext(name: str) -> ModuleType:
     """Import a compiled CUDA module ``kernelforge._ext.<name>`` with a helpful error."""
     if name not in _cache:
         try:
+            # torch must be imported first: it loads libtorch*.so, which the
+            # extensions link against but do not locate on their own.
+            import torch  # noqa: F401
+
             mod = importlib.import_module(f"kernelforge._ext.{name}")
         except ImportError as e:
             msg = f"{name} is not available.\n{CUDA_EXT_HINT}"

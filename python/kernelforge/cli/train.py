@@ -582,7 +582,7 @@ def _validate(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None
     if args.cuda:
         import importlib.util
 
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
+        from kernelforge.cuda import CUDA_EXT_HINT
 
         def _need(mod: str, why: str) -> None:
             if importlib.util.find_spec(f"kernelforge._ext.{mod}") is None:

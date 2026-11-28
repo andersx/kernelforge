@@ -2,39 +2,28 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 from typing import Any, Literal
 
 import numpy as np
 from numpy.typing import NDArray
 
+from kernelforge.cuda import ext
+
+from ._cuda_utils import require
 from .base import BaseModel, pack_ragged, unpack_ragged
 
 # --------------------------------------------------------------------------
 # Optional imports
 # --------------------------------------------------------------------------
-try:
-    import torch as _torch  # noqa: F401
 
-    _TORCH_AVAILABLE = True
-except ImportError:
-    _TORCH_AVAILABLE = False
+# The facade takes three_body_weight_mode per call (no thread-global state).
+with contextlib.suppress(ImportError):
+    from kernelforge.cuda.kernels import fchl18 as _cuda_kernel
 
-_CUDA_KERNEL_AVAILABLE = False
-try:
-    from kernelforge._ext import cuda_fchl18_kernel as _cuda_kernel
-
-    _CUDA_KERNEL_AVAILABLE = True
-except ImportError:
-    pass
-
-_CUDA_REPR_AVAILABLE = False
-try:
-    from kernelforge._ext import cuda_fchl18_repr as _cuda_repr
-
-    _CUDA_REPR_AVAILABLE = True
-except ImportError:
-    pass
+with contextlib.suppress(ImportError):
+    _cuda_repr = ext("cuda_fchl18_repr")
 
 _DEFAULT_KERNEL_PARAMS: dict[str, Any] = {
     "two_body_scaling": np.sqrt(8),
@@ -80,11 +69,12 @@ def _normalize_three_body_weight_mode(value: str | int) -> int:
 
 
 def _cuda_kernel_kwargs(kernel_params: dict[str, Any]) -> dict[str, Any]:
-    """Apply host-side weight mode and strip it from kwargs for pybind calls."""
+    """Keyword arguments for kernelforge.cuda.kernels.fchl18 calls (weight mode normalised)."""
     _require_cuda_kernel()
     kp = dict(kernel_params)
-    mode = _normalize_three_body_weight_mode(kp.pop("three_body_weight_mode", 0))
-    _cuda_kernel._set_three_body_weight_mode(mode)
+    kp["three_body_weight_mode"] = _normalize_three_body_weight_mode(
+        kp.get("three_body_weight_mode", 0)
+    )
     return kp
 
 
@@ -99,25 +89,15 @@ def _check_dtype(name: str, value: str) -> DtypeName:
 
 
 def _require_torch() -> None:
-    if not _TORCH_AVAILABLE:
-        msg = "PyTorch is required for CudaFCHL18KRRModel. pip install torch"
-        raise ImportError(msg)
+    require()
 
 
 def _require_cuda_kernel() -> None:
-    if not _CUDA_KERNEL_AVAILABLE:
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
-
-        msg = f"cuda_fchl18_kernel is not available.\n{CUDA_EXT_HINT}"
-        raise ImportError(msg)
+    require("cuda_fchl18_kernel")
 
 
 def _require_cuda_repr() -> None:
-    if not _CUDA_REPR_AVAILABLE:
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
-
-        msg = f"cuda_fchl18_repr is not available.\n{CUDA_EXT_HINT}"
-        raise ImportError(msg)
+    require("cuda_fchl18_repr")
 
 
 def _pad_coords_z(

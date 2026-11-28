@@ -2,42 +2,32 @@
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
+from kernelforge.cuda import ext
+
+from ._cuda_utils import require
 from ._utils import StageTimer, logger
 from .base import BaseModel
 from .representations import compute_invdist
 
 try:
-    import torch as _torch  # noqa: F401
-
-    _TORCH_AVAILABLE = True
-except ImportError:
-    _TORCH_AVAILABLE = False
-
-_CUDA_RFF_AVAILABLE = False
-try:
     from kernelforge import linalg
-    from kernelforge._ext import cuda_rff as _rff_ext
 
-    _CUDA_RFF_AVAILABLE = True
+    _rff_ext = ext("cuda_rff")
 except ImportError:
     pass
 
-_CUDA_KERNELS_AVAILABLE = False
-try:
-    from kernelforge._ext import cuda_global_kernels as _kern_ext
-
-    _CUDA_KERNELS_AVAILABLE = True
-except ImportError:
-    pass
+with contextlib.suppress(ImportError):
+    _kern_ext = ext("cuda_global_kernels")
 
 _CUDA_INVDIST_AVAILABLE = False
 try:
-    from kernelforge._ext import cuda_invdist_repr as _cuda_invdist
+    _cuda_invdist = ext("cuda_invdist_repr")
 
     _CUDA_INVDIST_AVAILABLE = True
 except ImportError:
@@ -45,17 +35,7 @@ except ImportError:
 
 
 def _require_cuda() -> None:
-    if not _TORCH_AVAILABLE:
-        msg = "PyTorch is required for CudaGlobalRFFModel."
-        raise ImportError(msg)
-    if not (_CUDA_RFF_AVAILABLE and _CUDA_KERNELS_AVAILABLE):
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
-
-        msg = (
-            "cuda_rff_features and cuda_global_kernels are required for "
-            f"CudaGlobalRFFModel.\n{CUDA_EXT_HINT}"
-        )
-        raise ImportError(msg)
+    require("cuda_rff", "cuda_global_kernels")
 
 
 def _to_cuda(arr: NDArray[np.float32]) -> Any:  # noqa: ANN401

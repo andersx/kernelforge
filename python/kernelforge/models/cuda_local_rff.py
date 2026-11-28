@@ -2,70 +2,37 @@
 
 from __future__ import annotations
 
+import contextlib
 from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
 from numpy.typing import NDArray
 
+from kernelforge.cuda import ext
+
+from ._cuda_utils import require
 from ._utils import StageTimer, logger
 from .base import BaseModel
 from .cuda_local_krr import _require_cuda_fchl19, _to_cuda_i32
 from .representations import DEFAULT_ELEMENTS
 
-try:
-    import torch as _torch  # noqa: F401
+with contextlib.suppress(ImportError):
+    _rff_ext = ext("cuda_rff")
 
-    _TORCH_AVAILABLE = True
-except ImportError:
-    _TORCH_AVAILABLE = False
+with contextlib.suppress(ImportError):
+    _kern_ext = ext("cuda_global_kernels")
 
-_CUDA_RFF_AVAILABLE = False
-try:
-    from kernelforge._ext import cuda_rff as _rff_ext
-
-    _CUDA_RFF_AVAILABLE = True
-except ImportError:
-    pass
-
-_CUDA_KERNELS_AVAILABLE = False
-try:
-    from kernelforge._ext import cuda_global_kernels as _kern_ext
-
-    _CUDA_KERNELS_AVAILABLE = True
-except ImportError:
-    pass
-
-_CUDA_SOLVERS_AVAILABLE = False
-try:
-    from kernelforge._ext import cuda_linalg as _solvers_ext
-
-    _CUDA_SOLVERS_AVAILABLE = True
-except ImportError:
-    pass
+with contextlib.suppress(ImportError):
+    _solvers_ext = ext("cuda_linalg")
 
 
 def _require_cuda() -> None:
-    if not _TORCH_AVAILABLE:
-        msg = "PyTorch is required for CudaLocalRFFModel."
-        raise ImportError(msg)
-    if not (_CUDA_RFF_AVAILABLE and _CUDA_KERNELS_AVAILABLE):
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
-
-        msg = (
-            "cuda_rff_features and cuda_global_kernels are required for "
-            f"CudaLocalRFFModel.\n{CUDA_EXT_HINT}"
-        )
-        raise ImportError(msg)
+    require("cuda_rff", "cuda_global_kernels")
 
 
 def _require_cuda_solvers() -> None:
-    _require_cuda()
-    if not _CUDA_SOLVERS_AVAILABLE:
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
-
-        msg = f"cuda_solvers is required for solver='svd'/'qr'/'gels'.\n{CUDA_EXT_HINT}"
-        raise ImportError(msg)
+    require("cuda_linalg")
 
 
 def _to_cuda_f32(arr: NDArray[np.float32] | NDArray[np.float64]) -> Any:  # noqa: ANN401

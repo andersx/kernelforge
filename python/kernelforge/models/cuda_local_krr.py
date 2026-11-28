@@ -32,11 +32,15 @@ Inference:
 
 from __future__ import annotations
 
+import contextlib
 from typing import Any, Literal
 
 import numpy as np
 from numpy.typing import NDArray
 
+from kernelforge.cuda import ext
+
+from ._cuda_utils import require
 from ._utils import StageTimer, logger
 from .base import BaseModel
 from .representations import DEFAULT_ELEMENTS
@@ -44,53 +48,27 @@ from .representations import DEFAULT_ELEMENTS
 # --------------------------------------------------------------------------
 # Optional PyTorch import
 # --------------------------------------------------------------------------
-try:
-    import torch as _torch  # noqa: F401
-
-    _TORCH_AVAILABLE = True
-except ImportError:
-    _TORCH_AVAILABLE = False
 
 # --------------------------------------------------------------------------
 # CUDA extension import
 # --------------------------------------------------------------------------
-_CUDA_EXT_AVAILABLE = False
-try:
-    from kernelforge._ext import cuda_local_kernels as _ext
+with contextlib.suppress(ImportError):
+    _ext = ext("cuda_local_kernels")
 
-    _CUDA_EXT_AVAILABLE = True
-except ImportError:
-    pass
-
-_CUDA_FCHL19_AVAILABLE = False
-try:
-    from kernelforge._ext import cuda_fchl19_repr as _cuda_fchl19
-
-    _CUDA_FCHL19_AVAILABLE = True
-except ImportError:
-    pass
+with contextlib.suppress(ImportError):
+    _cuda_fchl19 = ext("cuda_fchl19_repr")
 
 
 def _require_cuda_ext() -> None:
-    if not _CUDA_EXT_AVAILABLE:
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
-
-        msg = f"cuda_local_kernels is not available.\n{CUDA_EXT_HINT}"
-        raise ImportError(msg)
+    require("cuda_local_kernels")
 
 
 def _require_cuda_fchl19() -> None:
-    if not _CUDA_FCHL19_AVAILABLE:
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
-
-        msg = f"cuda_fchl19_repr is not available.\n{CUDA_EXT_HINT}"
-        raise ImportError(msg)
+    require("cuda_fchl19_repr")
 
 
 def _require_torch() -> None:
-    if not _TORCH_AVAILABLE:
-        msg = "PyTorch is required for CudaLocalKRRModel.  pip install torch"
-        raise ImportError(msg)
+    require()
 
 
 def _to_cuda_f32(arr: NDArray[np.float64] | NDArray[np.float32]) -> Any:  # noqa: ANN401
