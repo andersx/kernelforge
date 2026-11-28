@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import json
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -11,7 +10,7 @@ from numpy.typing import NDArray
 from kernelforge import linalg
 from kernelforge.kernels import local as local_kernels
 
-from .base import BaseModel, TrainingMode
+from .base import BaseModel
 from .representations import compute_fchl19
 
 # Default FCHL19 representation hyperparameters (same as the examples)
@@ -384,14 +383,6 @@ class LocalKRRModel(BaseModel):
 
     def _arrays_to_save(self) -> dict[str, object]:
         d: dict[str, object] = {
-            "model_class": "LocalKRRModel",
-            "training_mode": self.training_mode_,
-            "sigma": self.sigma,
-            "l2": self.l2,
-            "elements": np.array(self.elements, dtype=np.int32),
-            "repr_params": json.dumps(self.repr_params),
-            "baseline_elements": self.baseline_elements_,
-            "element_energies": self.element_energies_,
             "alpha": self._alpha,
             "y_train": self._y_train,
             "X_tr": self._X_tr,
@@ -405,15 +396,8 @@ class LocalKRRModel(BaseModel):
         return d
 
     def _load_from_arrays(self, data: np.lib.npyio.NpzFile) -> None:
-        self.sigma = float(data["sigma"])
-        self.l2 = float(data["l2"])
-        self.elements = data["elements"].tolist()
-        self.repr_params = json.loads(str(data["repr_params"]))
-        self.baseline_elements_ = data["baseline_elements"].astype(np.int32)
-        self.element_energies_ = data["element_energies"].astype(np.float64)
-        self.training_mode_: TrainingMode = cast(TrainingMode, str(data["training_mode"]))
         self._alpha = data["alpha"]
-        self._y_train = data["y_train"] if "y_train" in data else np.array([], dtype=np.float64)
+        self._y_train = data["y_train"]
         self._X_tr = data["X_tr"]
         self._Q_tr = data["Q_tr"]
         self._N_tr = data["N_tr"]

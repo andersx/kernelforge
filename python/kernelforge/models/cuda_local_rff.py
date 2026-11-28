@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any, cast
 
 import numpy as np
 from numpy.typing import NDArray
 
-from .base import BaseModel, TrainingMode
+from .base import BaseModel
 from .cuda_local_krr import _require_cuda_fchl19, _to_cuda_i32
 from .rff import _DEFAULT_ELEMENTS
 
@@ -75,7 +74,16 @@ def _to_cuda_f32(arr: NDArray[np.float32] | NDArray[np.float64]) -> Any:  # noqa
 
 
 def _compact_forces(forces: NDArray[np.float64], N: NDArray[np.int32]) -> NDArray[np.float64]:
-    F2 = np.asarray(forces, dtype=np.float64).reshape(len(N), -1)
+    """Flatten forces to (3 * sum(N),), dropping padding rows if present.
+
+    Accepts the compact layout produced by ``base._coerce_forces`` (1D concatenation
+    for variable-size molecules, (n_mol, 3 n_atoms) for fixed-size ones) as well as a
+    zero-padded (n_mol, 3 max_atoms) array.
+    """
+    F = np.asarray(forces, dtype=np.float64)
+    if F.size == 3 * int(np.sum(N)):
+        return F.reshape(-1)
+    F2 = F.reshape(len(N), -1)
     return np.concatenate([F2[i, : 3 * int(N[i])] for i in range(len(N))])
 
 
@@ -884,23 +892,6 @@ class CudaLocalRFFModel(BaseModel):
 
     def _arrays_to_save(self) -> dict[str, object]:
         result: dict[str, object] = {
-            "model_class": "CudaLocalRFFModel",
-            "training_mode": self.training_mode_,
-            "sigma": self.sigma,
-            "l2": self.l2,
-            "d_rff": self.d_rff,
-            "seed": self.seed,
-            "elements": np.array(self.elements, dtype=np.int32),
-            "repr_params": json.dumps(self.repr_params),
-            "chunk_size": self.chunk_size,
-            "solver": self.solver,
-            "rcond": self.rcond,
-            "gels_variant": self.gels_variant,
-            "n_pca": self.n_pca if self.n_pca is not None else -1,
-            "pca_center": self.pca_center,
-            "pca_whiten": self.pca_whiten,
-            "baseline_elements": self.baseline_elements_,
-            "element_energies": self.element_energies_,
             "weights": self._weights_cuda.cpu().numpy(),
             "W": self._W_cuda.cpu().numpy(),
             "b": self._b_cuda.cpu().numpy(),
@@ -922,23 +913,6 @@ class CudaLocalRFFModel(BaseModel):
 
     def _load_from_arrays(self, data: np.lib.npyio.NpzFile) -> None:
         _require_cuda()
-        self.sigma = float(data["sigma"])
-        self.l2 = float(data["l2"])
-        self.d_rff = int(data["d_rff"])
-        self.seed = int(data["seed"])
-        self.elements = data["elements"].astype(np.int32).tolist()
-        self.repr_params = json.loads(str(data["repr_params"]))
-        self.chunk_size = int(data["chunk_size"]) if "chunk_size" in data else 256
-        self.solver = str(data["solver"]) if "solver" in data else "cholesky"
-        self.rcond = float(data["rcond"]) if "rcond" in data else -1.0
-        self.gels_variant = str(data["gels_variant"]) if "gels_variant" in data else "SS"
-        n_pca_val = int(data["n_pca"]) if "n_pca" in data else -1
-        self.n_pca = n_pca_val if n_pca_val > 0 else None
-        self.pca_center = bool(data["pca_center"]) if "pca_center" in data else False
-        self.pca_whiten = bool(data["pca_whiten"]) if "pca_whiten" in data else False
-        self.baseline_elements_ = data["baseline_elements"].astype(np.int32)
-        self.element_energies_ = data["element_energies"].astype(np.float64)
-        self.training_mode_: TrainingMode = cast(TrainingMode, str(data["training_mode"]))
         self._n_train = int(data["n_train"])
         self._max_atoms = int(data["max_atoms"])
         self._rep_size = int(data["rep_size"])
@@ -946,10 +920,8 @@ class CudaLocalRFFModel(BaseModel):
         self._N_train_np = data["N_train"].astype(np.int32)
         self._y_train = data["y_train"].astype(np.float64)
         self._y_pred_train = data["y_pred_train"].astype(np.float64)
-        self._f_train = data["f_train"].astype(np.float64) if "f_train" in data else np.array([])
-        self._f_pred_train = (
-            data["f_pred_train"].astype(np.float64) if "f_pred_train" in data else np.array([])
-        )
+        self._f_train = data["f_train"].astype(np.float64)
+        self._f_pred_train = data["f_pred_train"].astype(np.float64)
         self._W_np = data["W"].astype(np.float32)
         self._b_np = data["b"].astype(np.float32)
         self._weights_np = data["weights"].astype(np.float32)

@@ -148,8 +148,8 @@ def test_calculator_unfitted_raises():
         KernelForgeCalculator(model)
 
 
-def test_calculator_energy_only_raises(tiny_model):
-    """A model trained in energy_only mode must raise RuntimeError."""
+def test_calculator_energy_only_model_predicts_forces(tiny_model):
+    """Energy-only models predict forces (gradient of the energy model) and can drive MD."""
     import numpy as np
 
     from kernelforge.ase_calculator import KernelForgeCalculator
@@ -167,9 +167,21 @@ def test_calculator_energy_only_raises(tiny_model):
 
     model = CudaLocalKRRModel(sigma=2.0, l2=1e-3, elements=[1, 6, 8])
     model.fit(coords, z_list, energies=energies)  # energy_only
+    assert model.supports_forces
+    KernelForgeCalculator(model)
 
-    with pytest.raises(RuntimeError, match="energy_only"):
-        KernelForgeCalculator(model)
+
+def test_calculator_rejects_model_without_forces():
+    """The calculator checks ``supports_forces`` (e.g. CudaGlobalRFFModel energy-only)."""
+    pytest.importorskip("ase")
+    from kernelforge.ase_calculator import KernelForgeCalculator
+
+    class _NoForces:
+        is_fitted_ = True
+        supports_forces = False
+
+    with pytest.raises(RuntimeError, match="does not predict forces"):
+        KernelForgeCalculator(_NoForces())  # type: ignore[ty:invalid-argument-type]
 
 
 # ---------------------------------------------------------------------------

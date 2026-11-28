@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
-from .base import BaseModel, TrainingMode
+from .base import BaseModel
 from .global_krr import _build_repr
 
 try:
@@ -345,6 +345,11 @@ class CudaGlobalRFFModel(BaseModel):
             }
         return {"energy": (self._y_train, self._y_pred_train)}
 
+    @property
+    def supports_forces(self) -> bool:
+        """Energy-only training does not build the gradient features needed for forces."""
+        return super().supports_forces and self.training_mode_ != "energy_only"
+
     def _predict(
         self,
         coords_list: list[NDArray[np.float64]],
@@ -412,16 +417,6 @@ class CudaGlobalRFFModel(BaseModel):
 
     def _arrays_to_save(self) -> dict[str, object]:
         return {
-            "model_class": "CudaGlobalRFFModel",
-            "training_mode": self.training_mode_,
-            "sigma": self.sigma,
-            "l2": self.l2,
-            "d_rff": self.d_rff,
-            "seed": self.seed,
-            "eps": self.eps,
-            "chunk_size": self.chunk_size,
-            "baseline_elements": self.baseline_elements_,
-            "element_energies": self.element_energies_,
             "weights": self._weights_cuda.cpu().numpy(),
             "W": self._W_cuda.cpu().numpy(),
             "b": self._b_cuda.cpu().numpy(),
@@ -435,29 +430,12 @@ class CudaGlobalRFFModel(BaseModel):
 
     def _load_from_arrays(self, data: np.lib.npyio.NpzFile) -> None:
         _require_cuda()
-        self.sigma = float(data["sigma"])
-        self.l2 = float(data["l2"])
-        self.d_rff = int(data["d_rff"])
-        self.seed = int(data["seed"])
-        self.eps = float(data["eps"]) if "eps" in data else 1e-12
-        self.chunk_size = int(data["chunk_size"]) if "chunk_size" in data else 256
-        self.baseline_elements_ = data["baseline_elements"].astype(np.int32)
-        self.element_energies_ = data["element_energies"].astype(np.float64)
-        self.training_mode_: TrainingMode = cast(TrainingMode, str(data["training_mode"]))
-        self._n_train = int(data["n_train"]) if "n_train" in data else 0
-        self._M = int(data["M"]) if "M" in data else int(data["W"].shape[0])
+        self._n_train = int(data["n_train"])
+        self._M = int(data["M"])
         self._y_train = data["y_train"].astype(np.float64)
         self._y_pred_train = data["y_pred_train"].astype(np.float64)
-        self._f_train = (
-            data["f_train"].astype(np.float64)
-            if "f_train" in data
-            else np.array([], dtype=np.float64)
-        )
-        self._f_pred_train = (
-            data["f_pred_train"].astype(np.float64)
-            if "f_pred_train" in data
-            else np.array([], dtype=np.float64)
-        )
+        self._f_train = data["f_train"].astype(np.float64)
+        self._f_pred_train = data["f_pred_train"].astype(np.float64)
 
         self._W_np = data["W"].astype(np.float32)
         self._b_np = data["b"].astype(np.float32)

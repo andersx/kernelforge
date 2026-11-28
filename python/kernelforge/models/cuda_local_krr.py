@@ -32,13 +32,12 @@ Inference:
 
 from __future__ import annotations
 
-import json
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 import numpy as np
 from numpy.typing import NDArray
 
-from .base import BaseModel, TrainingMode
+from .base import BaseModel
 
 # --------------------------------------------------------------------------
 # Optional PyTorch import
@@ -1180,26 +1179,10 @@ class CudaLocalKRRModel(BaseModel):
 
     def _arrays_to_save(self) -> dict[str, object]:
         result: dict[str, object] = {
-            "model_class": "CudaLocalKRRModel",
-            "training_mode": self.training_mode_,
-            "sigma": self.sigma,
-            "l2": self.l2,
-            "solver": self.solver,
-            "preprocessing": self.preprocessing,
-            "spectral_rtol": self.spectral_rtol,
-            "spectral_atol": self.spectral_atol,
-            "spectral_max_rank": -1 if self.spectral_max_rank is None else self.spectral_max_rank,
-            "cg_rtol": self.cg_rtol,
-            "cg_atol": self.cg_atol,
-            "cg_max_iter": -1 if self.cg_max_iter is None else self.cg_max_iter,
-            "elements": np.array(self.elements, dtype=np.int32),
-            "repr_params": json.dumps(self.repr_params),
             "n_train": self._n_train,
             "max_atoms": self._max_atoms,
             "rep_size": self._rep_size,
             "naq_train": self._naq_train,
-            "baseline_elements": self.baseline_elements_,
-            "element_energies": self.element_energies_,
             "alpha": self._alpha,
             "y_train": self._y_train,
             "y_pred_train": self._y_pred_train,
@@ -1221,47 +1204,13 @@ class CudaLocalKRRModel(BaseModel):
         _require_cuda_ext()
         _require_torch()
 
-        self.sigma = float(data["sigma"])
-        self.l2 = float(data["l2"])
-        self.solver = str(data["solver"]) if "solver" in data else "eigh"
-        self.preprocessing = (
-            str(data["preprocessing"]) if "preprocessing" in data else "diagonal_scale"
-        )
-        self.spectral_rtol = float(data["spectral_rtol"]) if "spectral_rtol" in data else 3e-6
-        self.spectral_atol = float(data["spectral_atol"]) if "spectral_atol" in data else 0.0
-        self.spectral_max_rank = (
-            None
-            if "spectral_max_rank" not in data or int(data["spectral_max_rank"]) < 0
-            else int(data["spectral_max_rank"])
-        )
-        self.cg_rtol = float(data["cg_rtol"]) if "cg_rtol" in data else 2e-2
-        self.cg_atol = float(data["cg_atol"]) if "cg_atol" in data else 0.0
-        self.cg_max_iter = (
-            None
-            if "cg_max_iter" not in data or int(data["cg_max_iter"]) < 0
-            else int(data["cg_max_iter"])
-        )
-        self.elements = data["elements"].tolist()
-        self.repr_params = json.loads(str(data["repr_params"]))
-        self.training_mode_: TrainingMode = cast(TrainingMode, str(data["training_mode"]))
-        self.baseline_elements_ = data["baseline_elements"].astype(np.int32)
-        self.element_energies_ = data["element_energies"].astype(np.float64)
-
         self._n_train = int(data["n_train"])
         self._max_atoms = int(data["max_atoms"])
         self._rep_size = int(data["rep_size"])
         self._naq_train = int(data["naq_train"])
         self._alpha = data["alpha"].astype(np.float64)
-        self._y_train = (
-            data["y_train"].astype(np.float64)
-            if "y_train" in data
-            else np.array([], dtype=np.float64)
-        )
-        self._y_pred_train = (
-            data["y_pred_train"].astype(np.float64)
-            if "y_pred_train" in data
-            else self._y_train - self.l2 * self._alpha
-        )
+        self._y_train = data["y_train"].astype(np.float64)
+        self._y_pred_train = data["y_pred_train"].astype(np.float64)
 
         # Reconstruct numpy training state (always needed for re-save / inspect).
         self._X_train_np = data["X_train"].astype(np.float32)

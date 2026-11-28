@@ -18,74 +18,46 @@ from pathlib import Path
 from typing import Any
 
 # ---------------------------------------------------------------------------
-# Model-class registry
+# Model loading
 # ---------------------------------------------------------------------------
 
-_MODEL_CLASS_MAP: dict[str, str] = {
-    "CudaLocalKRRModel": "kernelforge.models.cuda_local_krr.CudaLocalKRRModel",
-    "CudaLocalRFFModel": "kernelforge.models.cuda_local_rff.CudaLocalRFFModel",
-    "CudaGlobalKRRModel": "kernelforge.models.cuda_global_krr.CudaGlobalKRRModel",
-    "CudaGlobalRFFModel": "kernelforge.models.cuda_global_rff.CudaGlobalRFFModel",
-    "CudaFCHL18KRRModel": "kernelforge.models.cuda_fchl18_krr.CudaFCHL18KRRModel",
-}
 
+#: --model-class choices -> model class names (see kernelforge.models.registry).
 _CLI_CLASS_MAP: dict[str, str] = {
+    "local-krr": "LocalKRRModel",
+    "local-rff": "LocalRFFModel",
+    "fchl18-krr": "FCHL18KRRModel",
+    "global-krr": "GlobalKRRModel",
+    "global-rff": "GlobalRFFModel",
     "cuda-local-krr": "CudaLocalKRRModel",
     "cuda-local-rff": "CudaLocalRFFModel",
+    "cuda-fchl18-krr": "CudaFCHL18KRRModel",
     "cuda-global-krr": "CudaGlobalKRRModel",
     "cuda-global-rff": "CudaGlobalRFFModel",
-    "cuda-fchl18-krr": "CudaFCHL18KRRModel",
 }
 
 
 def _load_model(model_path: Path, model_class_arg: str) -> Any:  # noqa: ANN401
     """Load a saved KernelForge model from *model_path*.
 
-    Parameters
-    ----------
-    model_path:
-        Path to the ``.npz`` file produced by ``model.save()``.
-    model_class_arg:
-        Either ``'auto'`` (detect from the ``model_class`` field in the npz)
-        or one of the explicit CLI keys (``'cuda-local-krr'``, …).
+    *model_class_arg* is ``'auto'`` (use the class recorded in the file) or a CLI
+    name such as ``'cuda-local-krr'``, in which case the file must hold that class.
     """
-    import numpy as np
+    from kernelforge.models.registry import get_model_class, load_model
 
     if not model_path.exists():
         print(f"[kernelmd] ERROR: model file not found: {model_path}", file=sys.stderr)
         sys.exit(1)
-
-    # Resolve model_class name
-    if model_class_arg == "auto":
-        data = np.load(model_path, allow_pickle=True)
-        if "model_class" not in data:
-            print(
-                "[kernelmd] ERROR: 'model_class' key not found in npz. "
-                "Use --model-class to specify explicitly.",
-                file=sys.stderr,
-            )
-            sys.exit(1)
-        class_name = str(data["model_class"])
-    else:
-        class_name = _CLI_CLASS_MAP.get(model_class_arg, model_class_arg)
-
-    if class_name not in _MODEL_CLASS_MAP:
-        print(
-            f"[kernelmd] ERROR: unknown model class '{class_name}'. "
-            f"Known: {list(_MODEL_CLASS_MAP)}",
-            file=sys.stderr,
-        )
+    try:
+        if model_class_arg == "auto":
+            model = load_model(model_path)
+        else:
+            model = get_model_class(_CLI_CLASS_MAP[model_class_arg]).load(model_path)
+    except ValueError as e:
+        print(f"[kernelmd] ERROR: {e}", file=sys.stderr)
         sys.exit(1)
-
-    # Import and load
-    module_path, cls_name = _MODEL_CLASS_MAP[class_name].rsplit(".", 1)
-    import importlib
-
-    module = importlib.import_module(module_path)
-    cls = getattr(module, cls_name)
-
-    print(f"[kernelmd] Loading {class_name} from {model_path}")
-    return cls.load(model_path)
+    print(f"[kernelmd] Loaded {type(model).__name__} from {model_path}")
+    return model
 
 
 def _load_structure(structure_path: Path) -> object:
@@ -168,11 +140,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--model-class",
         default="auto",
-        help=(
-            "Model class to load.  'auto' reads the 'model_class' field from the npz. "
-            "Explicit options: cuda-local-krr, cuda-local-rff, "
-            "cuda-global-krr, cuda-global-rff, cuda-fchl18-krr."
-        ),
+        choices=["auto", *_CLI_CLASS_MAP],
+        help="Model class to load ('auto' reads it from the model file).",
     )
     p.add_argument("--seed", type=int, default=42, help="Random seed for velocity initialisation.")
     p.add_argument(

@@ -99,8 +99,7 @@ class KernelForgeCalculator(_AseCalculator):  # type: ignore[misc]
         Any fitted KernelForge model exposing ``predict(coords_list, z_list,
         compute_energy=...)`` (for example ``CudaLocalKRRModel``,
         ``CudaLocalRFFModel``, or other CUDA/CPU models with force support).
-        The model must have been trained so that force predictions are available
-        (not ``energy_only``).
+        The model must predict forces (``model.supports_forces``).
     units:
         Energy (and force) units used when training the model.
         ``'kcal/mol'`` (default) covers rMD17 and small_mols_mini datasets.
@@ -132,12 +131,8 @@ class KernelForgeCalculator(_AseCalculator):  # type: ignore[misc]
             msg = "The model must be fitted before it can be wrapped in KernelForgeCalculator."
             raise RuntimeError(msg)
 
-        training_mode = getattr(model, "training_mode_", None)
-        if training_mode == "energy_only":
-            msg = (
-                "Model was trained in 'energy_only' mode and cannot predict forces. "
-                "Re-train with energies and forces to use MD."
-            )
+        if not getattr(model, "supports_forces", True):
+            msg = f"This {type(model).__name__} does not predict forces, so it cannot drive MD."
             raise RuntimeError(msg)
 
         _AseCalculator.__init__(self, **kwargs)

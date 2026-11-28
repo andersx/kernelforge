@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -12,7 +12,7 @@ from kernelforge import linalg
 from kernelforge.kernels import fchl18 as fchl18_kernel
 from kernelforge.representations import fchl18 as fchl18_repr
 
-from .base import BaseModel, TrainingMode
+from .base import BaseModel, pack_ragged, unpack_ragged
 from .representations import compute_fchl18
 
 # Default FCHL18 kernel hyperparameters matching the examples
@@ -351,48 +351,24 @@ class FCHL18KRRModel(BaseModel):
     # ------------------------------------------------------------------
 
     def _arrays_to_save(self) -> dict[str, object]:
-        # Serialize raw coord/charge lists as object arrays
-        R_arr = np.empty(len(self._R_tr), dtype=object)
-        Z_arr = np.empty(len(self._Z_tr), dtype=object)
-        for i, (r, z) in enumerate(zip(self._R_tr, self._Z_tr, strict=True)):
-            R_arr[i] = r
-            Z_arr[i] = z
-
         return {
-            "model_class": "FCHL18KRRModel",
-            "training_mode": self.training_mode_,
-            "sigma": self.sigma,
-            "l2": self.l2,
-            "max_size": self.max_size,
-            "kernel_params": json.dumps(self.kernel_params),
             "kp_fit": json.dumps(self._kp_fit),
-            "baseline_elements": self.baseline_elements_,
-            "element_energies": self.element_energies_,
             "alpha": self._alpha,
             "y_train": self._y_train,
             "x_tr": self._x_tr,
             "n_tr": self._n_tr,
             "nn_tr": self._nn_tr,
-            "R_tr": R_arr,
-            "Z_tr": Z_arr,
+            **pack_ragged(self._R_tr, "R_tr"),
+            **pack_ragged(self._Z_tr, "Z_tr"),
         }
 
     def _load_from_arrays(self, data: np.lib.npyio.NpzFile) -> None:
-        self.sigma = float(data["sigma"])
-        self.l2 = float(data["l2"])
-        self.max_size = int(data["max_size"])
-        self.kernel_params = json.loads(str(data["kernel_params"]))
         self._kp_fit = json.loads(str(data["kp_fit"]))
-        self.baseline_elements_ = data["baseline_elements"].astype(np.int32)
-        self.element_energies_ = data["element_energies"].astype(np.float64)
-        self.training_mode_: TrainingMode = cast(TrainingMode, str(data["training_mode"]))
         self._alpha = data["alpha"]
-        self._y_train = data["y_train"] if "y_train" in data else np.array([], dtype=np.float64)
+        self._y_train = data["y_train"]
         self._x_tr = data["x_tr"]
         self._n_tr = data["n_tr"]
         self._nn_tr = data["nn_tr"]
-        R_arr = data["R_tr"]
-        Z_arr = data["Z_tr"]
-        self._R_tr = [R_arr[i] for i in range(len(R_arr))]
-        self._Z_tr = [Z_arr[i] for i in range(len(Z_arr))]
+        self._R_tr = unpack_ragged(data, "R_tr")
+        self._Z_tr = unpack_ragged(data, "Z_tr")
         self._n_train = len(self._R_tr)

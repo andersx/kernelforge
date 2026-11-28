@@ -30,12 +30,12 @@ Inference:
 
 from __future__ import annotations
 
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
-from .base import BaseModel, TrainingMode
+from .base import BaseModel
 from .global_krr import _build_repr  # CPU fallback for energy_only inference
 
 # --------------------------------------------------------------------------
@@ -662,15 +662,8 @@ class CudaGlobalKRRModel(BaseModel):
 
     def _arrays_to_save(self) -> dict[str, object]:
         base: dict[str, object] = {
-            "model_class": "CudaGlobalKRRModel",
-            "training_mode": self.training_mode_,
-            "sigma": self.sigma,
-            "l2": self.l2,
-            "eps": self.eps,
             "n_train": self._n_train,
             "M": self._M,
-            "baseline_elements": self.baseline_elements_,
-            "element_energies": self.element_energies_,
             "alpha": self._alpha,
             "y_train": self._y_train,
         }
@@ -693,30 +686,18 @@ class CudaGlobalKRRModel(BaseModel):
         _require_cuda_ext()
         _require_torch()
 
-        self.sigma = float(data["sigma"])
-        self.l2 = float(data["l2"])
-        self.eps = float(data["eps"]) if "eps" in data else 1e-12
-        self.training_mode_: TrainingMode = cast(TrainingMode, str(data["training_mode"]))
-        self.baseline_elements_ = data["baseline_elements"].astype(np.int32)
-        self.element_energies_ = data["element_energies"].astype(np.float64)
         self._n_train = int(data["n_train"])
         self._M = int(data["M"])
         self._alpha = data["alpha"].astype(np.float64)
-        self._y_train = (
-            data["y_train"].astype(np.float64)
-            if "y_train" in data
-            else np.array([], dtype=np.float64)
-        )
+        self._y_train = data["y_train"].astype(np.float64)
 
         if self.training_mode_ == "energy_only":
             self._X_tr = data["X_tr"].astype(np.float64)
         elif self.training_mode_ == "force_only":
             self._D = int(data["D"])
             self._X_tr = data["X_tr"].astype(np.float64)
-            self._dX_tr = data["dX_tr"].astype(np.float64) if "dX_tr" in data else None
-            self._alpha_desc = (
-                data["alpha_desc"].astype(np.float64) if "alpha_desc" in data else None
-            )
+            self._dX_tr = data["dX_tr"].astype(np.float64)
+            self._alpha_desc = data["alpha_desc"].astype(np.float64)
         else:
             # energy_and_force: reconstruct persistent CUDA tensors
             self._D = int(data["D"])

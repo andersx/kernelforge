@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Literal, cast
+from typing import Any, Literal
 
 import numpy as np
 from numpy.typing import NDArray
 
-from .base import BaseModel, TrainingMode
+from .base import BaseModel, pack_ragged, unpack_ragged
 
 # --------------------------------------------------------------------------
 # Optional imports
@@ -593,25 +593,8 @@ class CudaFCHL18KRRModel(BaseModel):
         return E_pred, F_pred
 
     def _arrays_to_save(self) -> dict[str, object]:
-        R_arr = np.empty(len(self._R_tr), dtype=object)
-        Z_arr = np.empty(len(self._Z_tr), dtype=object)
-        for i, (r, z) in enumerate(zip(self._R_tr, self._Z_tr, strict=True)):
-            R_arr[i] = r
-            Z_arr[i] = z
-
         return {
-            "model_class": "CudaFCHL18KRRModel",
-            "training_mode": self.training_mode_,
-            "sigma": self.sigma,
-            "l2": self.l2,
-            "max_size": self.max_size,
-            "use_rfp": self.use_rfp,
-            "dtype": self.dtype,
-            "infer_dtype": self.infer_dtype,
-            "kernel_params": json.dumps(self.kernel_params),
             "kp_fit": json.dumps(self._kp_fit),
-            "baseline_elements": self.baseline_elements_,
-            "element_energies": self.element_energies_,
             "alpha": self._alpha,
             "y_train": self._y_train,
             "x_tr": self._x_tr.detach().cpu().numpy(),
@@ -619,8 +602,8 @@ class CudaFCHL18KRRModel(BaseModel):
             "nn_tr": self._nn_tr.detach().cpu().numpy(),
             "coords_tr": self._coords_tr.detach().cpu().numpy(),
             "z_tr": self._z_tr.detach().cpu().numpy(),
-            "R_tr": R_arr,
-            "Z_tr": Z_arr,
+            **pack_ragged(self._R_tr, "R_tr"),
+            **pack_ragged(self._Z_tr, "Z_tr"),
         }
 
     def _load_from_arrays(self, data: np.lib.npyio.NpzFile) -> None:
@@ -629,33 +612,15 @@ class CudaFCHL18KRRModel(BaseModel):
         _require_torch()
         _require_cuda_kernel()
         _require_cuda_repr()
-        self.sigma = float(data["sigma"])
-        self.l2 = float(data["l2"])
-        self.max_size = int(data["max_size"])
-        self.use_rfp = bool(data["use_rfp"]) if "use_rfp" in data else True
-        raw_dtype = str(data["dtype"]) if "dtype" in data else "float64"
-        self.dtype = _check_dtype("dtype", raw_dtype)
-        raw_infer = str(data["infer_dtype"]) if "infer_dtype" in data else "float64"
-        self.infer_dtype = _check_dtype("infer_dtype", raw_infer)
-        self.kernel_params = json.loads(str(data["kernel_params"]))
         self._kp_fit = json.loads(str(data["kp_fit"]))
-        self.baseline_elements_ = data["baseline_elements"].astype(np.int32)
-        self.element_energies_ = data["element_energies"].astype(np.float64)
-        self.training_mode_: TrainingMode = cast(TrainingMode, str(data["training_mode"]))
         self._alpha = data["alpha"].astype(np.float64)
-        self._y_train = (
-            data["y_train"].astype(np.float64)
-            if "y_train" in data
-            else np.array([], dtype=np.float64)
-        )
+        self._y_train = data["y_train"].astype(np.float64)
         self._x_tr = torch.from_numpy(np.ascontiguousarray(data["x_tr"])).cuda()
         self._n_tr = torch.from_numpy(np.ascontiguousarray(data["n_tr"].astype(np.int32))).cuda()
         self._nn_tr = torch.from_numpy(np.ascontiguousarray(data["nn_tr"].astype(np.int32))).cuda()
         self._coords_tr = torch.from_numpy(np.ascontiguousarray(data["coords_tr"])).cuda()
         self._z_tr = torch.from_numpy(np.ascontiguousarray(data["z_tr"].astype(np.int32))).cuda()
-        R_arr = data["R_tr"]
-        Z_arr = data["Z_tr"]
-        self._R_tr = [R_arr[i] for i in range(len(R_arr))]
-        self._Z_tr = [Z_arr[i] for i in range(len(Z_arr))]
+        self._R_tr = unpack_ragged(data, "R_tr")
+        self._Z_tr = unpack_ragged(data, "Z_tr")
         self._n_train = len(self._R_tr)
         self._cache_infer_tensors()

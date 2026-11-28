@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import json
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -18,7 +17,7 @@ from kernelforge._ext.rff import (
     gramian_elemental_rfp,
 )
 
-from .base import BaseModel, TrainingMode
+from .base import BaseModel
 from .representations import compute_fchl19
 
 _DEFAULT_ELEMENTS: list[int] = [1, 6, 7, 8, 16]
@@ -260,16 +259,6 @@ class LocalRFFModel(BaseModel):
 
     def _arrays_to_save(self) -> dict[str, object]:
         return {
-            "model_class": "LocalRFFModel",
-            "training_mode": self.training_mode_,
-            "sigma": self.sigma,
-            "l2": self.l2,
-            "d_rff": self.d_rff,
-            "seed": self.seed,
-            "elements": np.array(self.elements, dtype=np.int32),
-            "repr_params": json.dumps(self.repr_params),
-            "baseline_elements": self.baseline_elements_,
-            "element_energies": self.element_energies_,
             "weights": self._weights,
             "W": self._W,
             "b": self._b,
@@ -279,22 +268,9 @@ class LocalRFFModel(BaseModel):
         }
 
     def _load_from_arrays(self, data: np.lib.npyio.NpzFile) -> None:
-        self.sigma = float(data["sigma"])
-        self.l2 = float(data["l2"])
-        self.d_rff = int(data["d_rff"])
-        self.seed = int(data["seed"])
-        self.elements = data["elements"].tolist()
-        self.repr_params = json.loads(str(data["repr_params"]))
-        self.baseline_elements_ = data["baseline_elements"].astype(np.int32)
-        self.element_energies_ = data["element_energies"].astype(np.float64)
-        self.training_mode_: TrainingMode = cast(TrainingMode, str(data["training_mode"]))
         self._weights = data["weights"]
         self._W = data["W"]
         self._b = data["b"]
-        # d_rff is already set above, but sync from W shape to be safe
-        self.d_rff = self._W.shape[2]
-        self._n_train = int(data["n_train"]) if "n_train" in data else 0
-        self._y_train = data["y_train"] if "y_train" in data else np.array([], dtype=np.float64)
-        self._y_pred_train = (
-            data["y_pred_train"] if "y_pred_train" in data else np.array([], dtype=np.float64)
-        )
+        self._n_train = int(data["n_train"])
+        self._y_train = data["y_train"]
+        self._y_pred_train = data["y_pred_train"]
