@@ -18,9 +18,7 @@ from kernelforge._ext.rff import (
 )
 
 from .base import BaseModel
-from .representations import compute_fchl19
-
-_DEFAULT_ELEMENTS: list[int] = [1, 6, 7, 8, 16]
+from .representations import DEFAULT_ELEMENTS, compute_fchl19
 
 
 class LocalRFFModel(BaseModel):
@@ -74,7 +72,9 @@ class LocalRFFModel(BaseModel):
         self.l2 = l2
         self.d_rff = d_rff
         self.seed = seed
-        self.elements: list[int] = sorted(elements) if elements is not None else _DEFAULT_ELEMENTS
+        self.elements: list[int] = (
+            sorted(elements) if elements is not None else list(DEFAULT_ELEMENTS)
+        )
         self.repr_params: dict[str, Any] = repr_params if repr_params is not None else {}
         self.is_fitted_ = False
 

@@ -16,7 +16,7 @@ from kernelforge._ext.rff import (
 )
 
 from .base import BaseModel
-from .global_krr import _build_repr
+from .representations import compute_invdist
 
 
 class GlobalRFFModel(BaseModel):
@@ -85,7 +85,7 @@ class GlobalRFFModel(BaseModel):
         mode = self.training_mode_
         needs_grad = mode in ("force_only", "energy_and_force")
 
-        X, dX = _build_repr(coords_list, self.eps, with_gradients=needs_grad)
+        X, dX = compute_invdist(coords_list, self.eps, with_gradients=needs_grad)
         self._n_train = len(coords_list)
 
         # Random Fourier Feature weights: W(M, d_rff), b(d_rff,)
@@ -175,7 +175,7 @@ class GlobalRFFModel(BaseModel):
         mode = self.training_mode_
         n_test = len(coords_list)
         need_gradients = compute_forces or mode in ("force_only", "energy_and_force")
-        X_te, dX_te = _build_repr(coords_list, self.eps, with_gradients=need_gradients)
+        X_te, dX_te = compute_invdist(coords_list, self.eps, with_gradients=need_gradients)
 
         W = self._W
         b = self._b

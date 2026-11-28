@@ -38,6 +38,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .base import BaseModel
+from .representations import DEFAULT_ELEMENTS
 
 # --------------------------------------------------------------------------
 # Optional PyTorch import
@@ -428,7 +429,6 @@ def _solve_linear_system_gpu(
 
 # Default FCHL19 representation hyperparameters
 _DEFAULT_REPR_PARAMS: dict[str, Any] = {}
-_DEFAULT_ELEMENTS: list[int] = [1, 6, 7, 8, 16]
 
 
 class CudaLocalKRRModel(BaseModel):
@@ -486,7 +486,7 @@ class CudaLocalKRRModel(BaseModel):
         self.sigma = sigma
         self.l2 = l2
         self.elements: list[int] = (
-            sorted(elements) if elements is not None else list(_DEFAULT_ELEMENTS)
+            sorted(elements) if elements is not None else list(DEFAULT_ELEMENTS)
         )
         self.repr_params: dict[str, Any] = repr_params if repr_params is not None else {}
         self.solver = solver

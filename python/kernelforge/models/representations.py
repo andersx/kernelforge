@@ -1,7 +1,7 @@
 """Representation generation helpers for the high-level model API.
 
-Wraps the low-level C++ fchl19_repr and fchl18_repr calls into a unified
-interface used by LocalKRRModel, LocalRFFModel, and FCHL18KRRModel.
+Wraps the FCHL19, FCHL18 and inverse-distance generators into the per-model
+interface used by the local, FCHL18 and global models.
 """
 
 from __future__ import annotations
@@ -17,6 +17,10 @@ from numpy.typing import NDArray
 
 from kernelforge.representations import fchl18 as fchl18_repr
 from kernelforge.representations import fchl19 as fchl19_repr
+from kernelforge.representations import invdist as invdist_repr
+
+#: Elements (atomic numbers) the local models cover when ``elements`` is not given.
+DEFAULT_ELEMENTS: tuple[int, ...] = (1, 6, 7, 8, 16)
 
 # ---------------------------------------------------------------------------
 # OpenMP thread-count context manager
@@ -203,3 +207,54 @@ def compute_fchl18(
     )
 
     return x, n_atoms, n_neighbors, coords_list_f64, z_list_i32
+
+
+def compute_invdist(
+    coords_list: list[NDArray[np.float64]],
+    eps: float,
+    with_gradients: bool,
+) -> tuple[NDArray[np.float64], NDArray[np.float64] | None]:
+    """Compute inverse-distance representations for a list of molecules.
+
+    All molecules must have the same atom count (required for a fixed descriptor
+    dimension M = N*(N-1)/2).
+
+    Parameters
+    ----------
+    coords_list:
+        List of (n_atoms, 3) float64 coordinate arrays.
+    eps:
+        Distance floor for numerical stability (passed to invdist_repr).
+    with_gradients:
+        If True, also return Jacobians dX of shape (n_mols, D, M)
+        where D = 3*n_atoms.
+
+    Returns
+    -------
+    X : ndarray, shape (n_mols, M)
+    dX : ndarray, shape (n_mols, D, M), or None when with_gradients=False
+    """
+    n_atoms_list = [len(coords) for coords in coords_list]
+    if len(set(n_atoms_list)) > 1:
+        msg = (
+            "Global (inverse-distance) models require all molecules to have the same atom count. "
+            f"Got atom counts: {sorted(set(n_atoms_list))}. "
+            "Use a single-molecule dataset (e.g. rMD17) or pre-filter to fixed size."
+        )
+        raise ValueError(msg)
+
+    X_list: list[NDArray[np.float64]] = []
+    dX_list: list[NDArray[np.float64]] = []
+
+    for coords in coords_list:
+        coords_f64 = np.asarray(coords, dtype=np.float64)
+        if with_gradients:
+            x, dx = invdist_repr.generate_with_gradients(coords_f64, eps=eps)
+            dX_list.append(dx)  # (D, M)
+        else:
+            x = invdist_repr.generate(coords_f64, eps=eps)
+        X_list.append(x)  # (M,)
+
+    X = np.array(X_list, dtype=np.float64)  # (n_mols, M)
+    dX: NDArray[np.float64] | None = np.array(dX_list, dtype=np.float64) if with_gradients else None
+    return X, dX

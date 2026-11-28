@@ -11,13 +11,12 @@ from kernelforge import linalg
 from kernelforge.kernels import local as local_kernels
 
 from .base import BaseModel
-from .representations import compute_fchl19
+from .representations import DEFAULT_ELEMENTS, compute_fchl19
 
 # Default FCHL19 representation hyperparameters (same as the examples)
 _DEFAULT_REPR_PARAMS: dict[str, Any] = {}
 
 # Default elements for organic chemistry (H, C, N, O, S)
-_DEFAULT_ELEMENTS: list[int] = [1, 6, 7, 8, 16]
 
 
 class LocalKRRModel(BaseModel):
@@ -63,7 +62,9 @@ class LocalKRRModel(BaseModel):
     ) -> None:
         self.sigma = sigma
         self.l2 = l2
-        self.elements: list[int] = sorted(elements) if elements is not None else _DEFAULT_ELEMENTS
+        self.elements: list[int] = (
+            sorted(elements) if elements is not None else list(DEFAULT_ELEMENTS)
+        )
         self.repr_params: dict[str, Any] = repr_params if repr_params is not None else {}
         self.is_fitted_ = False
 

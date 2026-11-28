@@ -10,7 +10,7 @@ from numpy.typing import NDArray
 
 from .base import BaseModel
 from .cuda_local_krr import _require_cuda_fchl19, _to_cuda_i32
-from .rff import _DEFAULT_ELEMENTS
+from .representations import DEFAULT_ELEMENTS
 
 try:
     import torch as _torch  # noqa: F401
@@ -229,7 +229,9 @@ class CudaLocalRFFModel(BaseModel):
         self.l2 = l2
         self.d_rff = d_rff
         self.seed = seed
-        self.elements: list[int] = sorted(elements) if elements is not None else _DEFAULT_ELEMENTS
+        self.elements: list[int] = (
+            sorted(elements) if elements is not None else list(DEFAULT_ELEMENTS)
+        )
         self.repr_params: dict[str, Any] = repr_params if repr_params is not None else {}
         self.chunk_size = chunk_size
         self.solver = solver

@@ -36,7 +36,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .base import BaseModel
-from .global_krr import _build_repr  # CPU fallback for energy_only inference
+from .representations import compute_invdist
 
 # --------------------------------------------------------------------------
 # Optional PyTorch import (needed for CUDA tensor operations)
@@ -100,7 +100,7 @@ def _compute_invdist_cuda(
 ) -> tuple[Any, Any]:
     """Build invdist X (and optionally dX) as float32 CUDA tensors.
 
-    Falls back to CPU _build_repr + upload when cuda_invdist_repr is not
+    Falls back to CPU compute_invdist + upload when cuda_invdist_repr is not
     available.  All molecules must have the same atom count.
 
     Returns
@@ -143,7 +143,7 @@ def _compute_invdist_cuda(
             return X_cuda, None
     else:
         # CPU fallback: compute float64 then cast + upload
-        X_np, dX_np = _build_repr(coords_list, eps, with_gradients=with_gradients)
+        X_np, dX_np = compute_invdist(coords_list, eps, with_gradients=with_gradients)
         X_cuda = _to_cuda(X_np.astype(np.float32))
         dX_cuda = _to_cuda(dX_np.astype(np.float32)) if dX_np is not None else None
         return X_cuda, dX_cuda
@@ -272,7 +272,7 @@ class CudaGlobalKRRModel(BaseModel):
                 )
                 from kernelforge.kernels import global_ as global_kernels
 
-                X_cpu, _ = _build_repr(coords_list, self.eps, with_gradients=False)
+                X_cpu, _ = compute_invdist(coords_list, self.eps, with_gradients=False)
                 K_rfp_cpu = global_kernels.kernel_symm_rfp(X_cpu, sigma=float(self.sigma))
                 alpha_np: NDArray[np.float64] = linalg.solve_cholesky_rfp(
                     K_rfp_cpu, energies, l2=self.l2
@@ -286,7 +286,7 @@ class CudaGlobalKRRModel(BaseModel):
                 alpha_np = rhs_gpu.squeeze(-1).cpu().numpy().astype(np.float64)
                 del rhs_gpu
                 # Rebuild CPU float64 repr for the energy_only inference path.
-                X_cpu, _ = _build_repr(coords_list, self.eps, with_gradients=False)
+                X_cpu, _ = compute_invdist(coords_list, self.eps, with_gradients=False)
             t0 = _t("Step 3  rfp_potrf + rfp_potrs (GPU)", t0)
 
             # Store state for inference (CPU path) and save/load
@@ -304,7 +304,7 @@ class CudaGlobalKRRModel(BaseModel):
                 raise ValueError(msg)
             from kernelforge.kernels import global_ as global_kernels
 
-            X_cpu, dX_cpu = _build_repr(coords_list, self.eps, with_gradients=True)
+            X_cpu, dX_cpu = compute_invdist(coords_list, self.eps, with_gradients=True)
             if dX_cpu is None:
                 msg = "dX is None in force_only mode — internal error"
                 raise RuntimeError(msg)
@@ -444,7 +444,7 @@ class CudaGlobalKRRModel(BaseModel):
 
         n_test = len(coords_list)
         need_dX = compute_forces
-        X_te, dX_te = _build_repr(coords_list, self.eps, with_gradients=need_dX)
+        X_te, dX_te = compute_invdist(coords_list, self.eps, with_gradients=need_dX)
         E_pred = np.zeros(n_test, dtype=np.float64)
         F_pred = np.empty(0, dtype=np.float64)
         if self._alpha_desc is not None:
@@ -503,7 +503,7 @@ class CudaGlobalKRRModel(BaseModel):
         from kernelforge.kernels import global_ as global_kernels
 
         n_test = len(coords_list)
-        X_te, dX_te = _build_repr(coords_list, self.eps, with_gradients=compute_forces)
+        X_te, dX_te = compute_invdist(coords_list, self.eps, with_gradients=compute_forces)
         E_pred = np.zeros(n_test, dtype=np.float64)
         F_pred = np.empty(0, dtype=np.float64)
         if compute_energy:
@@ -574,7 +574,7 @@ class CudaGlobalKRRModel(BaseModel):
         # Energy without forces: scalar + jac_T (match full_matvec energy block).
         if not compute_energy:
             return np.zeros(n_test, dtype=np.float64), np.empty(0, dtype=np.float64)
-        X_te, _ = _build_repr(coords_list, self.eps, with_gradients=False)
+        X_te, _ = compute_invdist(coords_list, self.eps, with_gradients=False)
         X_tr = self._X_train_cuda.detach().cpu().numpy().astype(np.float64)
         alpha_E = self._alpha_E_cuda.detach().cpu().numpy().astype(np.float64)
         alpha_desc = self._alpha_desc_F_cuda.detach().cpu().numpy().astype(np.float64)

@@ -7,60 +7,9 @@ from numpy.typing import NDArray
 
 from kernelforge import linalg
 from kernelforge.kernels import global_ as global_kernels
-from kernelforge.representations import invdist as invdist_repr
 
 from .base import BaseModel
-
-
-def _build_repr(
-    coords_list: list[NDArray[np.float64]],
-    eps: float,
-    with_gradients: bool,
-) -> tuple[NDArray[np.float64], NDArray[np.float64] | None]:
-    """Compute inverse-distance representations for a list of molecules.
-
-    All molecules must have the same atom count (required for a fixed descriptor
-    dimension M = N*(N-1)/2).
-
-    Parameters
-    ----------
-    coords_list:
-        List of (n_atoms, 3) float64 coordinate arrays.
-    eps:
-        Distance floor for numerical stability (passed to invdist_repr).
-    with_gradients:
-        If True, also return Jacobians dX of shape (n_mols, D, M)
-        where D = 3*n_atoms.
-
-    Returns
-    -------
-    X : ndarray, shape (n_mols, M)
-    dX : ndarray, shape (n_mols, D, M), or None when with_gradients=False
-    """
-    n_atoms_list = [len(coords) for coords in coords_list]
-    if len(set(n_atoms_list)) > 1:
-        msg = (
-            "GlobalKRRModel requires all molecules to have the same atom count. "
-            f"Got atom counts: {sorted(set(n_atoms_list))}. "
-            "Use a single-molecule dataset (e.g. rMD17) or pre-filter to fixed size."
-        )
-        raise ValueError(msg)
-
-    X_list: list[NDArray[np.float64]] = []
-    dX_list: list[NDArray[np.float64]] = []
-
-    for coords in coords_list:
-        coords_f64 = np.asarray(coords, dtype=np.float64)
-        if with_gradients:
-            x, dx = invdist_repr.generate_with_gradients(coords_f64, eps=eps)
-            dX_list.append(dx)  # (D, M)
-        else:
-            x = invdist_repr.generate(coords_f64, eps=eps)
-        X_list.append(x)  # (M,)
-
-    X = np.array(X_list, dtype=np.float64)  # (n_mols, M)
-    dX: NDArray[np.float64] | None = np.array(dX_list, dtype=np.float64) if with_gradients else None
-    return X, dX
+from .representations import compute_invdist
 
 
 class GlobalKRRModel(BaseModel):
@@ -124,7 +73,7 @@ class GlobalKRRModel(BaseModel):
         mode = self.training_mode_
         needs_grad = mode in ("force_only", "energy_and_force")
 
-        X, dX = _build_repr(coords_list, self.eps, with_gradients=needs_grad)
+        X, dX = compute_invdist(coords_list, self.eps, with_gradients=needs_grad)
         self._X_tr = X
         self._dX_tr = dX
         self._n_train = len(coords_list)
@@ -192,7 +141,7 @@ class GlobalKRRModel(BaseModel):
         mode = self.training_mode_
         n_test = len(coords_list)
         need_gradients = compute_forces or mode in ("force_only", "energy_and_force")
-        X_te, dX_te = _build_repr(coords_list, self.eps, with_gradients=need_gradients)
+        X_te, dX_te = compute_invdist(coords_list, self.eps, with_gradients=need_gradients)
 
         X_tr = self._X_tr
         dX_tr = self._dX_tr

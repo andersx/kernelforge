@@ -151,7 +151,7 @@ class TestGlobalKRRModel:
     def test_fast_path_force_only_matches_slow(self) -> None:
         """fast path (matvec) must agree with full K@alpha on real data."""
         from kernelforge.kernels import global_ as global_kernels
-        from kernelforge.models.global_krr import _build_repr
+        from kernelforge.models.representations import compute_invdist
 
         coords, z_list, _, forces = _load_ethanol(25)
         tr, te = coords[:20], coords[20:]
@@ -163,7 +163,7 @@ class TestGlobalKRRModel:
         E_fast, F_fast = model._predict(te, zte)
 
         # Slow path: build full kernel matrices
-        X_te, dX_te = _build_repr(te, model.eps, with_gradients=True)
+        X_te, dX_te = compute_invdist(te, model.eps, with_gradients=True)
         X_tr, dX_tr = model._X_tr, model._dX_tr
         assert dX_te is not None
         assert dX_tr is not None
@@ -178,7 +178,7 @@ class TestGlobalKRRModel:
     def test_fast_path_energy_and_force_matches_slow(self) -> None:
         """energy_and_force fast path must agree with full K@alpha."""
         from kernelforge.kernels import global_ as global_kernels
-        from kernelforge.models.global_krr import _build_repr
+        from kernelforge.models.representations import compute_invdist
 
         coords, z_list, energies, forces = _load_ethanol(25)
         tr, te = coords[:20], coords[20:]
@@ -189,7 +189,7 @@ class TestGlobalKRRModel:
 
         E_fast, F_fast = model._predict(te, zte)
 
-        X_te, dX_te = _build_repr(te, model.eps, with_gradients=True)
+        X_te, dX_te = compute_invdist(te, model.eps, with_gradients=True)
         X_tr, dX_tr = model._X_tr, model._dX_tr
         assert dX_te is not None
         assert dX_tr is not None

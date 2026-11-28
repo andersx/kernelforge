@@ -8,7 +8,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .base import BaseModel
-from .global_krr import _build_repr
+from .representations import compute_invdist
 
 try:
     import torch as _torch  # noqa: F401
@@ -98,7 +98,7 @@ def _compute_invdist_cuda(
             eps=float(eps),
         )
 
-    X_np, dX_np = _build_repr(coords_list, eps, with_gradients=with_gradients)
+    X_np, dX_np = compute_invdist(coords_list, eps, with_gradients=with_gradients)
     X_cuda = _to_cuda(X_np.astype(np.float32))
     if with_gradients:
         if dX_np is None:
