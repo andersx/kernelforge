@@ -4,7 +4,7 @@ KRR with force-only training -- predict both energies and forces.
 Trains on forces alone using the Hessian (force-force) kernel, then predicts:
   - Forces   via the Hessian kernel        (force-force, asymmetric)
   - Energies via the transposed-Jacobian   (energy-force, asymmetric)
-    kernel_gaussian_jacobian_t(X_test, X_train, dX_train, sigma)
+    kernel_jacobian_t(X_test, X_train, dX_train, sigma=sigma)
     maps the force-coefficient vector alpha to energy predictions.
 
 Kernel usage
@@ -30,11 +30,7 @@ from kernelforge.representations import invdist as invdist_repr
 
 from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
-from kernelforge._ext.global_kernels import (
-    kernel_gaussian_hessian,
-    kernel_gaussian_hessian_symm_rfp,
-    kernel_gaussian_jacobian_t,
-)
+from kernelforge.kernels.global_ import kernel_hessian, kernel_hessian_symm_rfp, kernel_jacobian_t
 
 
 def linfit(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
@@ -110,7 +106,7 @@ def main():
     # 2. Build training kernel  --  Hessian, symmetric, RFP packed
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_rfp = kernel_gaussian_hessian_symm_rfp(X_tr, dX_tr, SIGMA)
+    K_rfp = kernel_hessian_symm_rfp(X_tr, dX_tr, sigma=SIGMA)
     ND = N_TRAIN * D  # D = ncoords
     print(f"\n[2] Training kernel (hessian, RFP) built in {time.perf_counter() - t0:.3f}s")
     print(f"    K_rfp length={len(K_rfp)}  ({len(K_rfp) * 8 / 1024**2:.1f} MB)")
@@ -143,7 +139,7 @@ def main():
     #    K_hess shape: (N_test*D, N_train*D)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_te_hess = kernel_gaussian_hessian(X_te, dX_te, X_tr, dX_tr, SIGMA)  # (N_test*D, N_train*D)
+    K_te_hess = kernel_hessian(X_te, dX_te, X_tr, dX_tr, sigma=SIGMA)  # (N_test*D, N_train*D)
     F_te_pred = (K_te_hess @ alpha).reshape(N_TEST, D)
     del K_te_hess
     print(f"\n[5] Force prediction kernel built in {time.perf_counter() - t0:.3f}s")
@@ -154,7 +150,7 @@ def main():
     #    E_pred[i] = sum_{j,d} K_jt[i, j*D+d] * alpha[j*D+d]
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_te_jt = kernel_gaussian_jacobian_t(X_te, X_tr, dX_tr, SIGMA)  # (N_test, N_train*ncoords)
+    K_te_jt = kernel_jacobian_t(X_te, X_tr, dX_tr, sigma=SIGMA)  # (N_test, N_train*ncoords)
     E_te_pred = K_te_jt @ alpha  # (N_test,)
     print(f"    Energy prediction kernel built in {time.perf_counter() - t0:.4f}s")
 

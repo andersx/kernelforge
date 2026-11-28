@@ -11,7 +11,6 @@ import numpy as np
 from numpy.typing import NDArray
 
 import kernelforge._ext.fchl18_kernel as fchl18_kernel
-from kernelforge._ext import global_kernels
 from kernelforge._ext.kitchen_sinks import (
     rff_features,
     rff_features_elemental,
@@ -49,6 +48,7 @@ from kernelforge._ext.local_kernels import (
     kernel_gaussian_symm,
     kernel_gaussian_symm_rfp,
 )
+from kernelforge.kernels import global_ as global_kernels
 from kernelforge.linalg import blas_info
 from kernelforge.representations import fchl18 as fchl18_repr
 from kernelforge.representations import invdist as invdist_repr
@@ -277,7 +277,7 @@ def benchmark_global_kernel_gaussian_symm() -> tuple[float, str]:
     alpha = 0.5 / (rep_size * 2.0)
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian_symm(X, alpha)
+    _ = global_kernels.kernel_symm(X, sigma=alpha)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"global::kernel_gaussian_symm (N={n}, rep_size={rep_size}, Ethanol)"
@@ -298,7 +298,7 @@ def benchmark_global_kernel_gaussian_symm_rfp() -> tuple[float, str]:
     alpha = 0.5 / (rep_size * 2.0)
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian_symm_rfp(X, alpha)
+    _ = global_kernels.kernel_symm_rfp(X, sigma=alpha)
     elapsed = (time.perf_counter() - start) * 1000
 
     return elapsed, f"global::kernel_gaussian_symm_rfp (N={n}, rep_size={rep_size}, Ethanol)"
@@ -319,7 +319,7 @@ def benchmark_global_kernel_gaussian() -> tuple[float, str]:
     alpha = 0.5 / (rep_size * 2.0)
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian(X1, X2, alpha)
+    _ = global_kernels.kernel(X1, X2, sigma=alpha)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -356,7 +356,7 @@ def benchmark_global_kernel_gaussian_jacobian() -> tuple[float, str]:
     sigma = 2.0
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian_jacobian(X1, dX1, X2, sigma)
+    _ = global_kernels.kernel_jacobian(X1, dX1, X2, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -394,7 +394,7 @@ def benchmark_global_kernel_gaussian_jacobian_t() -> tuple[float, str]:
     sigma = 2.0
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian_jacobian_t(X1, X2, dX2, sigma)
+    _ = global_kernels.kernel_jacobian_t(X1, X2, dX2, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -428,7 +428,7 @@ def benchmark_global_kernel_gaussian_hessian_symm_rfp() -> tuple[float, str]:
     sigma = 2.5
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian_hessian_symm_rfp(X, dX, sigma)
+    _ = global_kernels.kernel_hessian_symm_rfp(X, dX, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -461,7 +461,7 @@ def benchmark_global_kernel_gaussian_hessian_symm() -> tuple[float, str]:
     sigma = 2.5
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian_hessian_symm(X, dX, sigma)
+    _ = global_kernels.kernel_hessian_symm(X, dX, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -500,7 +500,7 @@ def benchmark_global_kernel_gaussian_hessian() -> tuple[float, str]:
     sigma = 2.5
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian_hessian(X1, dX1, X2, dX2, sigma)
+    _ = global_kernels.kernel_hessian(X1, dX1, X2, dX2, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -529,7 +529,7 @@ def benchmark_global_kernel_gaussian_full() -> tuple[float, str]:
     sigma = 2.5
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian_full(X, dX, X, dX, sigma)
+    _ = global_kernels.kernel_full(X, dX, X, dX, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -559,7 +559,7 @@ def benchmark_global_kernel_gaussian_full_symm() -> tuple[float, str]:
     sigma = 2.5
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian_full_symm(X, dX, sigma)
+    _ = global_kernels.kernel_full_symm(X, dX, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -589,7 +589,7 @@ def benchmark_global_kernel_gaussian_full_symm_rfp() -> tuple[float, str]:
     sigma = 2.5
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian_full_symm_rfp(X, dX, sigma)
+    _ = global_kernels.kernel_full_symm_rfp(X, dX, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -615,7 +615,7 @@ def benchmark_global_kernel_gaussian_compute_alpha_desc() -> tuple[float, str]:
     alpha = rng.standard_normal((n, ncoords))
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian_compute_alpha_desc(dX, alpha)
+    _ = global_kernels.compute_alpha_desc(dX, alpha)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -641,10 +641,10 @@ def benchmark_global_kernel_gaussian_hessian_matvec() -> tuple[float, str]:
     sigma = 2.5
     rng = np.random.default_rng(42)
     alpha = rng.standard_normal((n, ncoords))
-    alpha_desc = global_kernels.kernel_gaussian_compute_alpha_desc(dX, alpha)
+    alpha_desc = global_kernels.compute_alpha_desc(dX, alpha)
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian_hessian_matvec(X, dX, X, alpha_desc, sigma)
+    _ = global_kernels.kernel_hessian_matvec(X, dX, X, alpha_desc, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -671,10 +671,10 @@ def benchmark_global_kernel_gaussian_jacobian_t_matvec() -> tuple[float, str]:
     sigma = 2.5
     rng = np.random.default_rng(42)
     alpha = rng.standard_normal((n, ncoords))
-    alpha_desc = global_kernels.kernel_gaussian_compute_alpha_desc(dX, alpha)
+    alpha_desc = global_kernels.compute_alpha_desc(dX, alpha)
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian_jacobian_t_matvec(X, X, alpha_desc, sigma)
+    _ = global_kernels.kernel_jacobian_t_matvec(X, X, alpha_desc, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (
@@ -702,10 +702,10 @@ def benchmark_global_kernel_gaussian_full_matvec() -> tuple[float, str]:
     rng = np.random.default_rng(42)
     alpha_E = rng.standard_normal(n)
     alpha_F = rng.standard_normal((n, ncoords))
-    alpha_desc_F = global_kernels.kernel_gaussian_compute_alpha_desc(dX, alpha_F)
+    alpha_desc_F = global_kernels.compute_alpha_desc(dX, alpha_F)
 
     start = time.perf_counter()
-    _ = global_kernels.kernel_gaussian_full_matvec(X, dX, X, alpha_E, alpha_desc_F, sigma)
+    _ = global_kernels.kernel_full_matvec(X, dX, X, alpha_E, alpha_desc_F, sigma=sigma)
     elapsed = (time.perf_counter() - start) * 1000
 
     return (

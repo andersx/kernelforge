@@ -25,7 +25,7 @@ To build with ILP64 on macOS:
 """
 
 import numpy as np
-import kernelforge._ext.global_kernels as gk
+from kernelforge.kernels import global_ as gk
 from kernelforge import linalg
 
 
@@ -40,8 +40,8 @@ def verify_rfp_correctness(n=1000, d=128, sigma=1.0):
     alpha_param = -1.0 / (2.0 * sigma**2)
 
     # Compute kernel in both formats
-    K_full = gk.kernel_gaussian_symm(X, alpha_param)  # (n, n) dense lower triangle
-    K_rfp = gk.kernel_gaussian_symm_rfp(X, alpha_param)  # 1D RFP packed
+    K_full = gk.kernel_symm(X, sigma=alpha_param)  # (n, n) dense lower triangle
+    K_rfp = gk.kernel_symm_rfp(X, sigma=alpha_param)  # 1D RFP packed
 
     # Convert RFP back to full to compare
     # The kernel writes the default RFP layout (LAPACK TRANSR='N', UPLO='U')
@@ -86,7 +86,7 @@ def demo_large_kernel_rfp(n=50_000, d=128, sigma=1.0, regularize=1e-6):
     print(f"Computing symmetric Gaussian kernel in RFP format...")
     # Note: alpha must be negative for valid Gaussian kernel: exp(-||x-y||^2 / (2*sigma^2))
     alpha_param = -1.0 / (2.0 * sigma**2)
-    K_rfp = gk.kernel_gaussian_symm_rfp(X, alpha_param)
+    K_rfp = gk.kernel_symm_rfp(X, sigma=alpha_param)
 
     print(f"  K_rfp shape: {K_rfp.shape}")
     print(f"  K_rfp dtype: {K_rfp.dtype}")

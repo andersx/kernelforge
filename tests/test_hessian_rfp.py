@@ -3,10 +3,7 @@
 import numpy as np
 import pytest
 
-from kernelforge._ext.global_kernels import (
-    kernel_gaussian_hessian_symm,
-    kernel_gaussian_hessian_symm_rfp,
-)
+from kernelforge.kernels.global_ import kernel_hessian_symm, kernel_hessian_symm_rfp
 
 
 def rfp_to_full(H_rfp, n):
@@ -45,8 +42,8 @@ def test_rfp_memory_savings():
     dX = np.random.randn(N, D, M)
     sigma = 1.5
 
-    H_full = kernel_gaussian_hessian_symm(X, dX, sigma)
-    H_rfp = kernel_gaussian_hessian_symm_rfp(X, dX, sigma)
+    H_full = kernel_hessian_symm(X, dX, sigma=sigma)
+    H_rfp = kernel_hessian_symm_rfp(X, dX, sigma=sigma)
 
     BIG = N * D
     expected_rfp_size = BIG * (BIG + 1) // 2
@@ -70,8 +67,8 @@ def test_rfp_values_match_full():
     sigma = 1.0
 
     # Compute both versions
-    H_full = kernel_gaussian_hessian_symm(X, dX, sigma)
-    H_rfp = kernel_gaussian_hessian_symm_rfp(X, dX, sigma)
+    H_full = kernel_hessian_symm(X, dX, sigma=sigma)
+    H_rfp = kernel_hessian_symm_rfp(X, dX, sigma=sigma)
 
     # Convert RFP to full for comparison
     BIG = N * D
@@ -95,7 +92,7 @@ def test_rfp_symmetry():
     dX = np.random.randn(N, D, M)
     sigma = 2.0
 
-    H_rfp = kernel_gaussian_hessian_symm_rfp(X, dX, sigma)
+    H_rfp = kernel_hessian_symm_rfp(X, dX, sigma=sigma)
 
     # Convert to full and check symmetry
     BIG = N * D
@@ -117,7 +114,7 @@ def test_rfp_different_sizes():
         dX = np.random.randn(N, D, M)
         sigma = 1.0
 
-        H_rfp = kernel_gaussian_hessian_symm_rfp(X, dX, sigma)
+        H_rfp = kernel_hessian_symm_rfp(X, dX, sigma=sigma)
 
         BIG = N * D
         expected_size = BIG * (BIG + 1) // 2
@@ -134,11 +131,11 @@ def test_rfp_with_tile_parameter():
     sigma = 1.5
 
     # Default tile
-    H1 = kernel_gaussian_hessian_symm_rfp(X, dX, sigma)
+    H1 = kernel_hessian_symm_rfp(X, dX, sigma=sigma)
 
     # Explicit tile sizes
-    H2 = kernel_gaussian_hessian_symm_rfp(X, dX, sigma, tile_B=4)
-    H3 = kernel_gaussian_hessian_symm_rfp(X, dX, sigma, tile_B=16)
+    H2 = kernel_hessian_symm_rfp(X, dX, sigma=sigma, tile_B=4)
+    H3 = kernel_hessian_symm_rfp(X, dX, sigma=sigma, tile_B=16)
 
     # All should give identical results
     assert np.allclose(H1, H2, rtol=1e-12, atol=1e-14)
@@ -153,14 +150,14 @@ def test_rfp_invalid_inputs():
 
     # Invalid sigma
     with pytest.raises(ValueError):
-        kernel_gaussian_hessian_symm_rfp(X, dX, sigma=0.0)
+        kernel_hessian_symm_rfp(X, dX, sigma=0.0)
 
     with pytest.raises(ValueError):
-        kernel_gaussian_hessian_symm_rfp(X, dX, sigma=-1.0)
+        kernel_hessian_symm_rfp(X, dX, sigma=-1.0)
 
     # Shape mismatches
     with pytest.raises(ValueError):
-        kernel_gaussian_hessian_symm_rfp(X, dX[:-1, :, :], sigma=1.0)
+        kernel_hessian_symm_rfp(X, dX[:-1, :, :], sigma=1.0)
 
 
 if __name__ == "__main__":

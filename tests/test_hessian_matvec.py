@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from kernelforge._ext import global_kernels as _kernels
+from kernelforge.kernels import global_ as _kernels
 
 
 def ref_alpha_desc(dX: NDArray[np.float64], alpha: NDArray[np.float64]) -> NDArray[np.float64]:
@@ -22,7 +22,7 @@ def ref_hessian_matvec(
     sigma: float,
 ) -> NDArray[np.float64]:
     """Reference: build full Hessian, multiply by alpha, reshape."""
-    H = _kernels.kernel_gaussian_hessian(X_q, dX_q, X_t, dX_t, sigma)
+    H = _kernels.kernel_hessian(X_q, dX_q, X_t, dX_t, sigma=sigma)
     result: NDArray[np.float64] = (H @ alpha_flat).reshape(X_q.shape[0], dX_q.shape[1])
     return result
 
@@ -43,7 +43,7 @@ class TestComputeAlphaDesc:
         dX = rng.normal(size=(N, D, M))
         alpha = rng.normal(size=(N, D))
 
-        result = _kernels.kernel_gaussian_compute_alpha_desc(dX, alpha)
+        result = _kernels.compute_alpha_desc(dX, alpha)
         expected = ref_alpha_desc(dX, alpha)
 
         assert result.shape == (N, M)
@@ -53,7 +53,7 @@ class TestComputeAlphaDesc:
         rng = np.random.default_rng(0)
         dX = rng.normal(size=(2, 3, 4))
         alpha = rng.normal(size=(2, 3))
-        result = _kernels.kernel_gaussian_compute_alpha_desc(dX, alpha)
+        result = _kernels.compute_alpha_desc(dX, alpha)
         assert result.dtype == np.float64
 
 
@@ -84,13 +84,13 @@ class TestHessianMatvec:
         alpha_flat = alpha.ravel()
 
         # Pre-compute alpha_desc
-        alpha_desc = _kernels.kernel_gaussian_compute_alpha_desc(dX_t, alpha)
+        alpha_desc = _kernels.compute_alpha_desc(dX_t, alpha)
 
         # Reference via full Hessian matrix
         F_ref = ref_hessian_matvec(X_q, dX_q, X_t, dX_t, alpha_flat, sigma)
 
         # Fast matvec
-        F_fast = _kernels.kernel_gaussian_hessian_matvec(X_q, dX_q, X_t, alpha_desc, sigma)
+        F_fast = _kernels.kernel_hessian_matvec(X_q, dX_q, X_t, alpha_desc, sigma=sigma)
 
         assert F_fast.shape == (N_q, D)
         np.testing.assert_allclose(F_fast, F_ref, rtol=1e-10, atol=1e-12)
@@ -106,10 +106,10 @@ class TestHessianMatvec:
         sigma = 1.2
 
         alpha = rng.normal(size=(N_t, D))
-        alpha_desc = _kernels.kernel_gaussian_compute_alpha_desc(dX_t, alpha)
+        alpha_desc = _kernels.compute_alpha_desc(dX_t, alpha)
 
         F_ref = ref_hessian_matvec(X_q, dX_q, X_t, dX_t, alpha.ravel(), sigma)
-        F_fast = _kernels.kernel_gaussian_hessian_matvec(X_q, dX_q, X_t, alpha_desc, sigma)
+        F_fast = _kernels.kernel_hessian_matvec(X_q, dX_q, X_t, alpha_desc, sigma=sigma)
 
         np.testing.assert_allclose(F_fast, F_ref, rtol=1e-10, atol=1e-12)
 
@@ -124,9 +124,9 @@ class TestHessianMatvec:
         alpha = rng.normal(size=(N_t, D))
 
         for sigma in [0.1, 0.5, 1.0, 5.0, 20.0]:
-            alpha_desc = _kernels.kernel_gaussian_compute_alpha_desc(dX_t, alpha)
+            alpha_desc = _kernels.compute_alpha_desc(dX_t, alpha)
             F_ref = ref_hessian_matvec(X_q, dX_q, X_t, dX_t, alpha.ravel(), sigma)
-            F_fast = _kernels.kernel_gaussian_hessian_matvec(X_q, dX_q, X_t, alpha_desc, sigma)
+            F_fast = _kernels.kernel_hessian_matvec(X_q, dX_q, X_t, alpha_desc, sigma=sigma)
             np.testing.assert_allclose(
                 F_fast,
                 F_ref,
@@ -143,7 +143,7 @@ class TestHessianMatvec:
         X_t = rng.normal(size=(N_t, M))
         alpha_desc = rng.normal(size=(N_t, M))
 
-        F = _kernels.kernel_gaussian_hessian_matvec(X_q, dX_q, X_t, alpha_desc, 1.0)
+        F = _kernels.kernel_hessian_matvec(X_q, dX_q, X_t, alpha_desc, sigma=1.0)
         assert F.shape == (N_q, D)
         assert F.dtype == np.float64
         assert np.isfinite(F).all()

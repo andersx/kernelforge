@@ -150,7 +150,7 @@ class TestGlobalKRRModel:
 
     def test_fast_path_force_only_matches_slow(self) -> None:
         """fast path (matvec) must agree with full K@alpha on real data."""
-        from kernelforge._ext import global_kernels
+        from kernelforge.kernels import global_ as global_kernels
         from kernelforge.models.global_krr import _build_repr
 
         coords, z_list, _, forces = _load_ethanol(25)
@@ -167,9 +167,9 @@ class TestGlobalKRRModel:
         X_tr, dX_tr = model._X_tr, model._dX_tr
         assert dX_te is not None
         assert dX_tr is not None
-        K_hess = global_kernels.kernel_gaussian_hessian(X_te, dX_te, X_tr, dX_tr, model.sigma)
+        K_hess = global_kernels.kernel_hessian(X_te, dX_te, X_tr, dX_tr, sigma=model.sigma)
         F_slow: np.ndarray = (K_hess @ model._alpha).ravel()
-        K_jt = global_kernels.kernel_gaussian_jacobian_t(X_te, X_tr, dX_tr, model.sigma)
+        K_jt = global_kernels.kernel_jacobian_t(X_te, X_tr, dX_tr, sigma=model.sigma)
         E_slow: np.ndarray = -(K_jt @ model._alpha)
 
         np.testing.assert_allclose(F_fast, F_slow, rtol=1e-7, atol=1e-9)
@@ -177,7 +177,7 @@ class TestGlobalKRRModel:
 
     def test_fast_path_energy_and_force_matches_slow(self) -> None:
         """energy_and_force fast path must agree with full K@alpha."""
-        from kernelforge._ext import global_kernels
+        from kernelforge.kernels import global_ as global_kernels
         from kernelforge.models.global_krr import _build_repr
 
         coords, z_list, energies, forces = _load_ethanol(25)
@@ -194,7 +194,7 @@ class TestGlobalKRRModel:
         assert dX_te is not None
         assert dX_tr is not None
         n_test = len(te)
-        K_full = global_kernels.kernel_gaussian_full(X_te, dX_te, X_tr, dX_tr, model.sigma)
+        K_full = global_kernels.kernel_full(X_te, dX_te, X_tr, dX_tr, sigma=model.sigma)
         y = K_full @ model._alpha
         E_slow: np.ndarray = y[:n_test]
         F_slow: np.ndarray = -y[n_test:]

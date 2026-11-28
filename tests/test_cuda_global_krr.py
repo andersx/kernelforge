@@ -521,7 +521,7 @@ def test_kernel_gaussian_full_matvec_shape() -> None:
 def test_kernel_gaussian_symm_rfp_cuda_vs_cpu(n: int, sigma: float, seed: int) -> None:
     """CUDA kernel_gaussian_symm_rfp must agree with the CPU reference within fp32 tolerance.
 
-    The CPU function (global_kernels.kernel_gaussian_symm_rfp) computes
+    The CPU function (global_kernels.kernel_symm_rfp) computes
     K[i,j] = exp(-||X_i - X_j||^2 / (2*sigma^2)) in float64, stored in RFP
     format with uplo='L', transr='N'.
 
@@ -532,14 +532,14 @@ def test_kernel_gaussian_symm_rfp_cuda_vs_cpu(n: int, sigma: float, seed: int) -
     before comparison so that convention differences in the unused triangle do
     not cause false failures.
     """
-    from kernelforge._ext import global_kernels
+    from kernelforge.kernels import global_ as global_kernels
 
     rng = np.random.default_rng(seed)
     d = min(5, n)
     X_f64 = rng.standard_normal((n, d))
 
     # --- CPU reference (float64) ---
-    K_rfp_cpu = global_kernels.kernel_gaussian_symm_rfp(X_f64, sigma)
+    K_rfp_cpu = global_kernels.kernel_symm_rfp(X_f64, sigma=sigma)
     K_cpu_tri = linalg.rfp_to_full(K_rfp_cpu, n)
     K_cpu = np.tril(K_cpu_tri) + np.tril(K_cpu_tri, -1).T  # symmetrise
 

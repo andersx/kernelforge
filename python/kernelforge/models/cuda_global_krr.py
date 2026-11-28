@@ -25,7 +25,7 @@ energy_only training:
 
 Inference:
   energy_and_force: ``cuda_global_kernels.kernel_gaussian_full_matvec`` (GPU).
-  energy_only: ``global_kernels.kernel_gaussian`` + Jacobian kernel (CPU).
+  energy_only: ``global_kernels.kernel`` + Jacobian kernel (CPU).
 """
 
 from __future__ import annotations
@@ -161,7 +161,7 @@ class CudaGlobalKRRModel(BaseModel):
         GPU float32 RFP kernel assembly and in-place Cholesky solve via
         cuSolver (``rfp_potrf`` / ``rfp_potrs``).  Falls back to CPU float64
         if the float32 factorisation fails.  Inference uses the CPU
-        ``global_kernels.kernel_gaussian`` + Jacobian kernel path.
+        ``global_kernels.kernel`` + Jacobian kernel path.
 
     **All molecules must have the same atom count.**
 
@@ -265,10 +265,10 @@ class CudaGlobalKRRModel(BaseModel):
                     f"  [CUDA-global] float32 RFP Cholesky failed (info={info}), "
                     f"falling back to CPU float64"
                 )
-                from kernelforge._ext import global_kernels
+                from kernelforge.kernels import global_ as global_kernels
 
                 X_cpu, _ = _build_repr(coords_list, self.eps, with_gradients=False)
-                K_rfp_cpu = global_kernels.kernel_gaussian_symm_rfp(X_cpu, float(self.sigma))
+                K_rfp_cpu = global_kernels.kernel_symm_rfp(X_cpu, sigma=float(self.sigma))
                 alpha_np: NDArray[np.float64] = linalg.solve_cholesky_rfp(
                     K_rfp_cpu, energies, l2=self.l2
                 )
@@ -297,7 +297,7 @@ class CudaGlobalKRRModel(BaseModel):
             if forces is None:
                 msg = "forces must be provided for force_only mode"
                 raise ValueError(msg)
-            from kernelforge._ext import global_kernels
+            from kernelforge.kernels import global_ as global_kernels
 
             X_cpu, dX_cpu = _build_repr(coords_list, self.eps, with_gradients=True)
             if dX_cpu is None:
@@ -312,10 +312,11 @@ class CudaGlobalKRRModel(BaseModel):
             t0 = _t("Step 1  build invdist repr (CPU f64)", t0)
 
             F_flat = forces.ravel()
-            K_rfp = global_kernels.kernel_gaussian_hessian_symm_rfp(X_cpu, dX_cpu, self.sigma)
+            K_rfp = global_kernels.kernel_hessian_symm_rfp(X_cpu, dX_cpu, sigma=self.sigma)
             alpha_np = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=self.l2)
-            alpha_desc = global_kernels.kernel_gaussian_compute_alpha_desc(
-                dX_cpu, alpha_np.reshape(N, D)
+            alpha_desc = global_kernels.compute_alpha_desc(
+                dX_cpu,
+                alpha_np.reshape(N, D),
             )
             t0 = _t("Step 2  hessian_symm_rfp + cho_solve (CPU)", t0)
 
@@ -432,7 +433,7 @@ class CudaGlobalKRRModel(BaseModel):
         compute_forces: bool = True,
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """CPU inference matching GlobalKRRModel force_only (Hessian / J^T matvecs)."""
-        from kernelforge._ext import global_kernels
+        from kernelforge.kernels import global_ as global_kernels
 
         n_test = len(coords_list)
         need_dX = compute_forces
@@ -444,12 +445,19 @@ class CudaGlobalKRRModel(BaseModel):
                 if dX_te is None:
                     msg = "dX_te is None in force_only predict — internal error"
                     raise RuntimeError(msg)
-                F_pred = global_kernels.kernel_gaussian_hessian_matvec(
-                    X_te, dX_te, self._X_tr, self._alpha_desc, self.sigma
+                F_pred = global_kernels.kernel_hessian_matvec(
+                    X_te,
+                    dX_te,
+                    self._X_tr,
+                    self._alpha_desc,
+                    sigma=self.sigma,
                 ).ravel()
             if compute_energy:
-                E_pred = -global_kernels.kernel_gaussian_jacobian_t_matvec(
-                    X_te, self._X_tr, self._alpha_desc, self.sigma
+                E_pred = -global_kernels.kernel_jacobian_t_matvec(
+                    X_te,
+                    self._X_tr,
+                    self._alpha_desc,
+                    sigma=self.sigma,
                 )
         else:
             if self._dX_tr is None:
@@ -459,13 +467,20 @@ class CudaGlobalKRRModel(BaseModel):
                 if dX_te is None:
                     msg = "dX_te is None in force_only predict — internal error"
                     raise RuntimeError(msg)
-                K_hess = global_kernels.kernel_gaussian_hessian(
-                    X_te, dX_te, self._X_tr, self._dX_tr, self.sigma
+                K_hess = global_kernels.kernel_hessian(
+                    X_te,
+                    dX_te,
+                    self._X_tr,
+                    self._dX_tr,
+                    sigma=self.sigma,
                 )
                 F_pred = (K_hess @ self._alpha).ravel()
             if compute_energy:
-                K_jt = global_kernels.kernel_gaussian_jacobian_t(
-                    X_te, self._X_tr, self._dX_tr, self.sigma
+                K_jt = global_kernels.kernel_jacobian_t(
+                    X_te,
+                    self._X_tr,
+                    self._dX_tr,
+                    sigma=self.sigma,
                 )
                 E_pred = -(K_jt @ self._alpha)
         return E_pred, F_pred
@@ -478,21 +493,24 @@ class CudaGlobalKRRModel(BaseModel):
         compute_forces: bool = True,
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """CPU inference via kernel_gaussian + Jacobian kernel."""
-        from kernelforge._ext import global_kernels
+        from kernelforge.kernels import global_ as global_kernels
 
         n_test = len(coords_list)
         X_te, dX_te = _build_repr(coords_list, self.eps, with_gradients=compute_forces)
         E_pred = np.zeros(n_test, dtype=np.float64)
         F_pred = np.empty(0, dtype=np.float64)
         if compute_energy:
-            K_e = global_kernels.kernel_gaussian(X_te, self._X_tr, float(self.sigma))
+            K_e = global_kernels.kernel(X_te, self._X_tr, sigma=float(self.sigma))
             E_pred = K_e @ self._alpha
         if compute_forces:
             if dX_te is None:
                 msg = "dX_te is None in energy_only predict — internal error"
                 raise RuntimeError(msg)
-            K_jac = global_kernels.kernel_gaussian_jacobian(
-                X_te, dX_te, self._X_tr, float(self.sigma)
+            K_jac = global_kernels.kernel_jacobian(
+                X_te,
+                dX_te,
+                self._X_tr,
+                sigma=float(self.sigma),
             )
             F_pred = (K_jac @ self._alpha).ravel()
         return E_pred, F_pred
@@ -508,7 +526,7 @@ class CudaGlobalKRRModel(BaseModel):
 
         import torch
 
-        from kernelforge._ext import global_kernels
+        from kernelforge.kernels import global_ as global_kernels
 
         def _tp(label: str, t0: float) -> float:
             torch.cuda.synchronize()
@@ -553,9 +571,12 @@ class CudaGlobalKRRModel(BaseModel):
         X_tr = self._X_train_cuda.detach().cpu().numpy().astype(np.float64)
         alpha_E = self._alpha_E_cuda.detach().cpu().numpy().astype(np.float64)
         alpha_desc = self._alpha_desc_F_cuda.detach().cpu().numpy().astype(np.float64)
-        E_pred = global_kernels.kernel_gaussian(X_te, X_tr, float(self.sigma)) @ alpha_E
-        E_pred = E_pred + global_kernels.kernel_gaussian_jacobian_t_matvec(
-            X_te, X_tr, alpha_desc, float(self.sigma)
+        E_pred = global_kernels.kernel(X_te, X_tr, sigma=float(self.sigma)) @ alpha_E
+        E_pred = E_pred + global_kernels.kernel_jacobian_t_matvec(
+            X_te,
+            X_tr,
+            alpha_desc,
+            sigma=float(self.sigma),
         )
         t0 = _tp("EF energy-only (CPU scalar + jac_T)", t0)
         return E_pred, np.empty(0, dtype=np.float64)

@@ -169,6 +169,40 @@ V2_MAP: dict[str, V2] = {
     "fchl19v2_repr.compute_rep_size": V2(
         "kernelforge.representations.fchl19.rep_size", kw=_rep_size_kw
     ),
+    # --- global kernels ---------------------------------------------------
+    "global_kernels.kernel_gaussian_symm": V2("kernelforge.kernels.global_.kernel_symm"),
+    "global_kernels.kernel_gaussian_symm_rfp": V2("kernelforge.kernels.global_.kernel_symm_rfp"),
+    "global_kernels.kernel_gaussian": V2("kernelforge.kernels.global_.kernel"),
+    "global_kernels.kernel_gaussian_jacobian": V2("kernelforge.kernels.global_.kernel_jacobian"),
+    "global_kernels.kernel_gaussian_jacobian_t": V2(
+        "kernelforge.kernels.global_.kernel_jacobian_t"
+    ),
+    "global_kernels.kernel_gaussian_hessian": V2("kernelforge.kernels.global_.kernel_hessian"),
+    "global_kernels.kernel_gaussian_hessian_symm": V2(
+        "kernelforge.kernels.global_.kernel_hessian_symm"
+    ),
+    "global_kernels.kernel_gaussian_hessian_symm_rfp": V2(
+        "kernelforge.kernels.global_.kernel_hessian_symm_rfp"
+    ),
+    "global_kernels.kernel_gaussian_full": V2("kernelforge.kernels.global_.kernel_full"),
+    "global_kernels.kernel_gaussian_full_symm": V2("kernelforge.kernels.global_.kernel_full_symm"),
+    "global_kernels.kernel_gaussian_full_symm_rfp": V2(
+        "kernelforge.kernels.global_.kernel_full_symm_rfp"
+    ),
+    "global_kernels.kernel_gaussian_compute_alpha_desc": V2(
+        "kernelforge.kernels.global_.compute_alpha_desc"
+    ),
+    "global_kernels.kernel_gaussian_hessian_matvec": V2(
+        "kernelforge.kernels.global_.kernel_hessian_matvec",
+        {"X_q": "X1", "dX_q": "dX1", "X_t": "X2"},
+    ),
+    "global_kernels.kernel_gaussian_jacobian_t_matvec": V2(
+        "kernelforge.kernels.global_.kernel_jacobian_t_matvec", {"X_q": "X1", "X_t": "X2"}
+    ),
+    "global_kernels.kernel_gaussian_full_matvec": V2(
+        "kernelforge.kernels.global_.kernel_full_matvec",
+        {"X_q": "X1", "dX_q": "dX1", "X_t": "X2", "alpha_desc_F": "alpha_desc"},
+    ),
 }
 
 

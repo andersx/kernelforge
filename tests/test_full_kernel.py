@@ -15,18 +15,18 @@ import numpy as np
 import pytest
 
 from kernelforge import linalg
-from kernelforge._ext.global_kernels import (
-    kernel_gaussian,
-    kernel_gaussian_full,
-    kernel_gaussian_full_symm,
-    kernel_gaussian_full_symm_rfp,
-    kernel_gaussian_hessian,
-    kernel_gaussian_hessian_symm,
-    kernel_gaussian_hessian_symm_rfp,
-    kernel_gaussian_jacobian,
-    kernel_gaussian_jacobian_t,
-)
 from kernelforge.cli import load_ethanol_raw_data
+from kernelforge.kernels.global_ import (
+    kernel,
+    kernel_full,
+    kernel_full_symm,
+    kernel_full_symm_rfp,
+    kernel_hessian,
+    kernel_hessian_symm,
+    kernel_hessian_symm_rfp,
+    kernel_jacobian,
+    kernel_jacobian_t,
+)
 from kernelforge.representations import invdist as invdist_repr
 
 # ---------------------------------------------------------------------------
@@ -63,8 +63,8 @@ def test_full_asymm_scalar_block(N1, N2):
     X1, dX1 = _load_ethanol(N1)
     X2, dX2 = _load_ethanol(N2)
 
-    K_full = kernel_gaussian_full(X1, dX1, X2, dX2, sigma)
-    K_scalar_ref = kernel_gaussian(X1, X2, sigma)
+    K_full = kernel_full(X1, dX1, X2, dX2, sigma=sigma)
+    K_scalar_ref = kernel(X1, X2, sigma=sigma)
 
     np.testing.assert_allclose(
         K_full[:N1, :N2],
@@ -83,8 +83,8 @@ def test_full_asymm_jacobian_block(N1, N2):
     X2, dX2 = _load_ethanol(N2)
     D1 = dX1.shape[1]
 
-    K_full = kernel_gaussian_full(X1, dX1, X2, dX2, sigma)
-    K_jac_ref = kernel_gaussian_jacobian(X1, dX1, X2, sigma)
+    K_full = kernel_full(X1, dX1, X2, dX2, sigma=sigma)
+    K_jac_ref = kernel_jacobian(X1, dX1, X2, sigma=sigma)
 
     np.testing.assert_allclose(
         K_full[N1:, :N2],
@@ -103,8 +103,8 @@ def test_full_asymm_jacobian_t_block(N1, N2):
     X2, dX2 = _load_ethanol(N2)
     D2 = dX2.shape[1]
 
-    K_full = kernel_gaussian_full(X1, dX1, X2, dX2, sigma)
-    K_jt_ref = kernel_gaussian_jacobian_t(X1, X2, dX2, sigma)
+    K_full = kernel_full(X1, dX1, X2, dX2, sigma=sigma)
+    K_jt_ref = kernel_jacobian_t(X1, X2, dX2, sigma=sigma)
 
     np.testing.assert_allclose(
         K_full[:N1, N2:],
@@ -122,8 +122,8 @@ def test_full_asymm_hessian_block(N1, N2):
     X1, dX1 = _load_ethanol(N1)
     X2, dX2 = _load_ethanol(N2)
 
-    K_full = kernel_gaussian_full(X1, dX1, X2, dX2, sigma)
-    H_ref = kernel_gaussian_hessian(X1, dX1, X2, dX2, sigma)
+    K_full = kernel_full(X1, dX1, X2, dX2, sigma=sigma)
+    H_ref = kernel_hessian(X1, dX1, X2, dX2, sigma=sigma)
 
     np.testing.assert_allclose(
         K_full[N1:, N2:],
@@ -141,8 +141,8 @@ def test_full_asymm_tile_consistency(N1, N2, tile_B):
     X1, dX1 = _load_ethanol(N1)
     X2, dX2 = _load_ethanol(N2)
 
-    K_ref = kernel_gaussian_full(X1, dX1, X2, dX2, sigma, tile_B=None)
-    K_tiled = kernel_gaussian_full(X1, dX1, X2, dX2, sigma, tile_B=tile_B)
+    K_ref = kernel_full(X1, dX1, X2, dX2, sigma=sigma, tile_B=None)
+    K_tiled = kernel_full(X1, dX1, X2, dX2, sigma=sigma, tile_B=tile_B)
 
     np.testing.assert_allclose(
         K_tiled,
@@ -161,7 +161,7 @@ def test_full_asymm_output_shape():
     X2, dX2 = _load_ethanol(N2)
     D1, D2 = dX1.shape[1], dX2.shape[1]
 
-    K_full = kernel_gaussian_full(X1, dX1, X2, dX2, sigma)
+    K_full = kernel_full(X1, dX1, X2, dX2, sigma=sigma)
     assert K_full.shape == (N1 * (1 + D1), N2 * (1 + D2)), (
         f"Expected shape {(N1 * (1 + D1), N2 * (1 + D2))}, got {K_full.shape}"
     )
@@ -173,7 +173,7 @@ def test_full_asymm_jac_jac_t_transpose_relation():
     sigma = 2.0
     X, dX = _load_ethanol(N)
 
-    K_full = kernel_gaussian_full(X, dX, X, dX, sigma)
+    K_full = kernel_full(X, dX, X, dX, sigma=sigma)
     K_jac = K_full[N:, :N]  # (N*D, N)
     K_jac_t = K_full[:N, N:]  # (N, N*D)
 
@@ -190,9 +190,9 @@ def test_full_asymm_error_invalid_sigma():
     """Invalid sigma raises an error."""
     X, dX = _load_ethanol(5)
     with pytest.raises(Exception):
-        kernel_gaussian_full(X, dX, X, dX, -1.0)
+        kernel_full(X, dX, X, dX, sigma=-1.0)
     with pytest.raises(Exception):
-        kernel_gaussian_full(X, dX, X, dX, 0.0)
+        kernel_full(X, dX, X, dX, sigma=0.0)
 
 
 # ---------------------------------------------------------------------------
@@ -206,8 +206,8 @@ def test_full_symm_scalar_block(N):
     sigma = 2.0
     X, dX = _load_ethanol(N)
 
-    K_full = kernel_gaussian_full_symm(X, dX, sigma)
-    K_scalar_ref = kernel_gaussian(X, X, sigma)
+    K_full = kernel_full_symm(X, dX, sigma=sigma)
+    K_scalar_ref = kernel(X, X, sigma=sigma)
 
     # Symm fills both upper and lower of scalar block
     np.testing.assert_allclose(
@@ -224,7 +224,7 @@ def test_full_symm_scalar_diagonal_is_one(N):
     """Scalar diagonal = 1.0 (self-kernel = exp(0))."""
     sigma = 2.0
     X, dX = _load_ethanol(N)
-    K_full = kernel_gaussian_full_symm(X, dX, sigma)
+    K_full = kernel_full_symm(X, dX, sigma=sigma)
     np.testing.assert_allclose(
         np.diag(K_full[:N, :N]),
         np.ones(N),
@@ -241,8 +241,8 @@ def test_full_symm_jacobian_block(N):
     X, dX = _load_ethanol(N)
     D = dX.shape[1]
 
-    K_full = kernel_gaussian_full_symm(X, dX, sigma)
-    K_jac_ref = kernel_gaussian_jacobian(X, dX, X, sigma)
+    K_full = kernel_full_symm(X, dX, sigma=sigma)
+    K_jac_ref = kernel_jacobian(X, dX, X, sigma=sigma)
 
     np.testing.assert_allclose(
         K_full[N:, :N],
@@ -259,8 +259,8 @@ def test_full_symm_jacobian_t_block(N):
     sigma = 2.0
     X, dX = _load_ethanol(N)
 
-    K_full = kernel_gaussian_full_symm(X, dX, sigma)
-    K_jt_ref = kernel_gaussian_jacobian_t(X, X, dX, sigma)
+    K_full = kernel_full_symm(X, dX, sigma=sigma)
+    K_jt_ref = kernel_jacobian_t(X, X, dX, sigma=sigma)
 
     np.testing.assert_allclose(
         K_full[:N, N:],
@@ -278,8 +278,8 @@ def test_full_symm_hessian_block_lower_triangle(N):
     X, dX = _load_ethanol(N)
     D = dX.shape[1]
 
-    K_full = kernel_gaussian_full_symm(X, dX, sigma)
-    H_ref = kernel_gaussian_hessian_symm(X, dX, sigma)
+    K_full = kernel_full_symm(X, dX, sigma=sigma)
+    H_ref = kernel_hessian_symm(X, dX, sigma=sigma)
 
     # hessian_symm fills lower triangle; compare only lower tri
     H_full_block = K_full[N:, N:]
@@ -299,7 +299,7 @@ def test_full_symm_jac_jac_t_are_transposes(N):
     sigma = 1.5
     X, dX = _load_ethanol(N)
 
-    K_full = kernel_gaussian_full_symm(X, dX, sigma)
+    K_full = kernel_full_symm(X, dX, sigma=sigma)
     K_jac = K_full[N:, :N]
     K_jac_t = K_full[:N, N:]
 
@@ -317,7 +317,7 @@ def test_full_symm_output_shape():
     N = 6
     X, dX = _load_ethanol(N)
     D = dX.shape[1]
-    K_full = kernel_gaussian_full_symm(X, dX, 2.0)
+    K_full = kernel_full_symm(X, dX, sigma=2.0)
     BIG = N * (1 + D)
     assert K_full.shape == (BIG, BIG), f"Expected ({BIG},{BIG}), got {K_full.shape}"
 
@@ -336,8 +336,8 @@ def test_full_symm_matches_asymm():
     D = dX.shape[1]
     BIG = N * (1 + D)
 
-    K_asymm = kernel_gaussian_full(X, dX, X, dX, sigma)
-    K_symm = kernel_gaussian_full_symm(X, dX, sigma)
+    K_asymm = kernel_full(X, dX, X, dX, sigma=sigma)
+    K_symm = kernel_full_symm(X, dX, sigma=sigma)
 
     # Scalar block: fully filled by symm
     np.testing.assert_allclose(
@@ -418,8 +418,8 @@ def test_full_symm_rfp_matches_full_symm(N):
     D = dX.shape[1]
     BIG = N * (1 + D)
 
-    K_symm = kernel_gaussian_full_symm(X, dX, sigma)
-    K_rfp = kernel_gaussian_full_symm_rfp(X, dX, sigma)
+    K_symm = kernel_full_symm(X, dX, sigma=sigma)
+    K_rfp = kernel_full_symm_rfp(X, dX, sigma=sigma)
 
     assert len(K_rfp) == BIG * (BIG + 1) // 2, "RFP array has wrong length"
 
@@ -444,7 +444,7 @@ def test_full_symm_rfp_scalar_block(N):
     D = dX.shape[1]
     BIG = N * (1 + D)
 
-    K_rfp = kernel_gaussian_full_symm_rfp(X, dX, sigma)
+    K_rfp = kernel_full_symm_rfp(X, dX, sigma=sigma)
     K_full = _rfp_to_full(K_rfp, BIG)
 
     np.testing.assert_allclose(
@@ -464,11 +464,11 @@ def test_full_symm_rfp_hessian_block(N):
     D = dX.shape[1]
     BIG = N * (1 + D)
 
-    K_rfp = kernel_gaussian_full_symm_rfp(X, dX, sigma)
+    K_rfp = kernel_full_symm_rfp(X, dX, sigma=sigma)
     K_full = _rfp_to_full(K_rfp, BIG)
 
     # Compare with hessian_symm_rfp unpacked
-    H_rfp = kernel_gaussian_hessian_symm_rfp(X, dX, sigma)
+    H_rfp = kernel_hessian_symm_rfp(X, dX, sigma=sigma)
     hess_BIG = N * D
     H_full_ref = np.zeros((hess_BIG, hess_BIG))
     hk = hess_BIG // 2
@@ -502,7 +502,7 @@ def test_full_symm_rfp_output_length():
     D = dX.shape[1]
     BIG = N * (1 + D)
 
-    K_rfp = kernel_gaussian_full_symm_rfp(X, dX, 2.0)
+    K_rfp = kernel_full_symm_rfp(X, dX, sigma=2.0)
     assert len(K_rfp) == BIG * (BIG + 1) // 2
 
 
@@ -512,8 +512,8 @@ def test_full_symm_rfp_tile_consistency(N, tile_B):
     sigma = 1.5
     X, dX = _load_ethanol(N)
 
-    K_ref = kernel_gaussian_full_symm_rfp(X, dX, sigma, tile_B=None)
-    K_tiled = kernel_gaussian_full_symm_rfp(X, dX, sigma, tile_B=tile_B)
+    K_ref = kernel_full_symm_rfp(X, dX, sigma=sigma, tile_B=None)
+    K_tiled = kernel_full_symm_rfp(X, dX, sigma=sigma, tile_B=tile_B)
 
     np.testing.assert_allclose(
         K_tiled,
@@ -540,10 +540,10 @@ def test_cho_solve_rfp_basic():
     sigma = 1.0
 
     # Build a small SPD kernel in RFP format
-    from kernelforge._ext.global_kernels import kernel_gaussian_symm, kernel_gaussian_symm_rfp
+    from kernelforge.kernels.global_ import kernel_symm, kernel_symm_rfp
 
-    K_rfp = kernel_gaussian_symm_rfp(X, sigma)
-    K_full = kernel_gaussian_symm(X, sigma)
+    K_rfp = kernel_symm_rfp(X, sigma=sigma)
+    K_full = kernel_symm(X, sigma=sigma)
 
     y = rng.standard_normal(N)
 
@@ -565,10 +565,10 @@ def test_cho_solve_rfp_zero_l2():
     # Use well-spread random X so the kernel is well-conditioned.
     rng = np.random.default_rng(13)
     X = rng.standard_normal((N, 36)) * 50.0
-    from kernelforge._ext.global_kernels import kernel_gaussian_symm, kernel_gaussian_symm_rfp
+    from kernelforge.kernels.global_ import kernel_symm, kernel_symm_rfp
 
-    K_rfp = kernel_gaussian_symm_rfp(X, 1.0)
-    K_full = kernel_gaussian_symm(X, 1.0)
+    K_rfp = kernel_symm_rfp(X, sigma=1.0)
+    K_full = kernel_symm(X, sigma=1.0)
 
     y = rng.standard_normal(N)
 
@@ -624,7 +624,7 @@ def test_krr_full_rfp_regression(N_train):
     """KRR with kernel_gaussian_full_symm_rfp: solve alpha, verify training residual.
 
     Workflow:
-      1. Build K_train = kernel_gaussian_full_symm_rfp(X, dX, sigma)
+      1. Build K_train = kernel_full_symm_rfp(X, dX, sigma=sigma)
       2. Solve alpha = cho_solve_rfp(K_train, y_train, l2=l2)
       3. Verify (K_train_full + l2*I) @ alpha ≈ y_train  (training residual check)
     """
@@ -637,7 +637,7 @@ def test_krr_full_rfp_regression(N_train):
     assert y_train.shape == (BIG,), f"Label shape mismatch: {y_train.shape} vs ({BIG},)"
 
     # Build training kernel in RFP format
-    K_rfp = kernel_gaussian_full_symm_rfp(X, dX, sigma)
+    K_rfp = kernel_full_symm_rfp(X, dX, sigma=sigma)
     assert len(K_rfp) == BIG * (BIG + 1) // 2
 
     # Solve for alpha coefficients
@@ -645,7 +645,7 @@ def test_krr_full_rfp_regression(N_train):
     assert alpha.shape == (BIG,)
 
     # Unpack to full symmetric matrix to verify
-    K_full = kernel_gaussian_full_symm(X, dX, sigma)
+    K_full = kernel_full_symm(X, dX, sigma=sigma)
     K_reg = K_full + l2 * np.eye(BIG)
 
     residual = np.linalg.norm(K_reg @ alpha - y_train) / np.linalg.norm(y_train)

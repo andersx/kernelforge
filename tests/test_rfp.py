@@ -5,7 +5,7 @@ import pytest
 from numpy.typing import NDArray
 
 from kernelforge import linalg
-from kernelforge._ext import global_kernels
+from kernelforge.kernels import global_ as global_kernels
 
 # `uplo` in these tests names the triangle in NumPy (row-major) indexing; linalg takes
 # LAPACK (column-major) flags, which name the opposite triangle of a C-order array.
@@ -130,14 +130,14 @@ def test_kernel_gaussian_symm_rfp(n: int, seed: int) -> None:
     sigma = 1.5
 
     # Direct RFP computation
-    K_rfp = global_kernels.kernel_gaussian_symm_rfp(X, sigma)
+    K_rfp = global_kernels.kernel_symm_rfp(X, sigma=sigma)
     assert K_rfp.ndim == 1
     assert K_rfp.shape[0] == n * (n + 1) // 2
     assert K_rfp.flags["C_CONTIGUOUS"]
 
     # Reference: compute full kernel, then convert to RFP
     # kernel_gaussian_symm fills lower triangle only
-    K_full_lower = global_kernels.kernel_gaussian_symm(X, sigma)
+    K_full_lower = global_kernels.kernel_symm(X, sigma=sigma)
     # Mirror lower -> upper to get full symmetric matrix
     K_full = np.tril(K_full_lower) + np.tril(K_full_lower, -1).T
 
@@ -172,7 +172,7 @@ def test_kernel_gaussian_symm_rfp_solve(n: int, seed: int) -> None:
     sigma = 1.0
 
     # Compute kernel in RFP format
-    K_rfp = global_kernels.kernel_gaussian_symm_rfp(X, sigma)
+    K_rfp = global_kernels.kernel_symm_rfp(X, sigma=sigma)
 
     # Create a test right-hand side
     y = rng.standard_normal(n)
@@ -182,7 +182,7 @@ def test_kernel_gaussian_symm_rfp_solve(n: int, seed: int) -> None:
     assert alpha_solve.shape == (n,)
 
     # Verify solution by computing residual with full kernel
-    K_full_lower = global_kernels.kernel_gaussian_symm(X, sigma)
+    K_full_lower = global_kernels.kernel_symm(X, sigma=sigma)
     K_full = np.tril(K_full_lower) + np.tril(K_full_lower, -1).T
     residual = K_full @ alpha_solve - y
     residual_norm = np.linalg.norm(residual)
@@ -197,7 +197,7 @@ def test_kernel_gaussian_symm_rfp_small() -> None:
     X = np.array([[0.0], [1.0]])
     # sigma = 1/sqrt(2) gives exp(-dist^2/(2*sigma^2)) = exp(-dist^2)
     sigma = 1.0 / np.sqrt(2.0)
-    K_rfp = global_kernels.kernel_gaussian_symm_rfp(X, sigma)
+    K_rfp = global_kernels.kernel_symm_rfp(X, sigma=sigma)
 
     # Convert to full to inspect values
     K = linalg.rfp_to_full(K_rfp, n=2)

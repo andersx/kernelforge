@@ -32,10 +32,7 @@ from kernelforge.representations import invdist as invdist_repr
 
 from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
-from kernelforge._ext.global_kernels import (
-    kernel_gaussian_full,
-    kernel_gaussian_full_symm_rfp,
-)
+from kernelforge.kernels.global_ import kernel_full, kernel_full_symm_rfp
 
 
 def linfit(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
@@ -117,7 +114,7 @@ def main():
     # 2. Build training kernel  —  full combined, symmetric, RFP packed
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_rfp = kernel_gaussian_full_symm_rfp(X_tr, dX_tr, SIGMA)
+    K_rfp = kernel_full_symm_rfp(X_tr, dX_tr, sigma=SIGMA)
     print(f"\n[2] Training kernel (full, RFP) built in {time.perf_counter() - t0:.3f}s")
     print(f"    K_rfp length={len(K_rfp)}  ({len(K_rfp) * 8 / 1024**2:.1f} MB)")
     assert len(K_rfp) == BIG_tr * (BIG_tr + 1) // 2
@@ -155,7 +152,7 @@ def main():
     #    K_pred shape: (BIG_te, BIG_tr)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    K_pred = kernel_gaussian_full(X_te, dX_te, X_tr, dX_tr, SIGMA)  # (BIG_te, BIG_tr)
+    K_pred = kernel_full(X_te, dX_te, X_tr, dX_tr, sigma=SIGMA)  # (BIG_te, BIG_tr)
     y_te_pred = K_pred @ alpha  # (BIG_te,)
     del K_pred
     print(f"\n[5] Prediction kernel built in {time.perf_counter() - t0:.3f}s")

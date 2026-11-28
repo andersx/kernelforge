@@ -2,14 +2,14 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from kernelforge._ext import global_kernels as _kernels
+from kernelforge.kernels import global_ as _kernels
 
 
 def test_kernel_symm_shape_and_symmetry() -> None:
     rng = np.random.default_rng(0)
     n, d = 4, 2
     X = rng.normal(size=(n, d))
-    K = _kernels.kernel_gaussian_symm(X, sigma=1.0)
+    K = _kernels.kernel_symm(X, sigma=1.0)
 
     assert K.shape == (n, n)
 
@@ -23,7 +23,7 @@ def test_kernel_symm_against_numpy() -> None:
     X = rng.normal(size=(n, d))
     sigma = 1.291
 
-    K = _kernels.kernel_gaussian_symm(X, sigma)
+    K = _kernels.kernel_symm(X, sigma=sigma)
 
     # Reference computation in pure numpy
     sq_norms = np.sum(X**2, axis=1)
@@ -41,7 +41,7 @@ def test_kernel_symm_against_numpy() -> None:
 def test_small_input() -> None:
     X = np.array([[0.0], [1.0]])
     sigma = 1.0 / np.sqrt(2.0)  # gives exp(-dist^2)
-    K = _kernels.kernel_gaussian_symm(X, sigma)
+    K = _kernels.kernel_symm(X, sigma=sigma)
     # Distance^2 = 1, so K[0,1] = K[1,0] = exp(-1)
     assert np.allclose(K[1, 0], np.exp(-1.0))
     assert K[0, 0] == pytest.approx(1.0)
@@ -72,7 +72,7 @@ def test_kernel_asymm_shape_and_values() -> None:
     X2 = rng.normal(size=(n2, d))
     sigma = 1.0
 
-    K = _kernels.kernel_gaussian(X1, X2, sigma)
+    K = _kernels.kernel(X1, X2, sigma=sigma)
     assert K.shape == (n1, n2)
 
     Kref = _ref_kernel_asymm(X1, X2, sigma)
@@ -85,7 +85,7 @@ def test_kernel_asymm_small_case() -> None:
     X2 = np.array([[0.0], [2.0]])  # n2=2, d=1
     sigma = 1.0 / np.sqrt(2.0)  # gives exp(-dist^2)
 
-    K = _kernels.kernel_gaussian(X1, X2, sigma)
+    K = _kernels.kernel(X1, X2, sigma=sigma)
     # distances^2:
     # X1[0]=0 vs X2[0]=0 -> 0, exp(0)=1
     # X1[0]=0 vs X2[1]=2 -> 4, exp(-4)

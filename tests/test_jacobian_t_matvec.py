@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from kernelforge._ext import global_kernels as _kernels
+from kernelforge.kernels import global_ as _kernels
 
 
 def ref_jacobian_t_matvec(
@@ -16,7 +16,7 @@ def ref_jacobian_t_matvec(
 ) -> NDArray[np.float64]:
     """Reference: build full K_jt matrix, multiply by alpha_F."""
     # K_jt shape: (N_q, N_t*D)
-    K_jt = _kernels.kernel_gaussian_jacobian_t(X_q, X_t, dX_t, sigma)
+    K_jt = _kernels.kernel_jacobian_t(X_q, X_t, dX_t, sigma=sigma)
     result: NDArray[np.float64] = K_jt @ alpha_F.ravel()
     return result
 
@@ -31,7 +31,7 @@ def ref_full_matvec(
     sigma: float,
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """Reference: build full K_full block matrix, multiply by [alpha_E; alpha_F]."""
-    K_full = _kernels.kernel_gaussian_full(X_q, dX_q, X_t, dX_t, sigma)
+    K_full = _kernels.kernel_full(X_q, dX_q, X_t, dX_t, sigma=sigma)
     alpha = np.concatenate([alpha_E.ravel(), alpha_F.ravel()])
     pred = K_full @ alpha
     N_q = X_q.shape[0]
@@ -63,10 +63,10 @@ class TestJacobianTMatvec:
         alpha_F = rng.normal(size=(N_t, D))
         sigma = 0.7
 
-        alpha_desc = _kernels.kernel_gaussian_compute_alpha_desc(dX_t, alpha_F)
+        alpha_desc = _kernels.compute_alpha_desc(dX_t, alpha_F)
 
         E_ref = ref_jacobian_t_matvec(X_q, X_t, dX_t, alpha_F, sigma)
-        E_fast = _kernels.kernel_gaussian_jacobian_t_matvec(X_q, X_t, alpha_desc, sigma)
+        E_fast = _kernels.kernel_jacobian_t_matvec(X_q, X_t, alpha_desc, sigma=sigma)
 
         assert E_fast.shape == (N_q,)
         np.testing.assert_allclose(E_fast, E_ref, rtol=1e-10, atol=1e-12)
@@ -81,9 +81,9 @@ class TestJacobianTMatvec:
         alpha_F = rng.normal(size=(N_t, D))
         sigma = 1.2
 
-        alpha_desc = _kernels.kernel_gaussian_compute_alpha_desc(dX_t, alpha_F)
+        alpha_desc = _kernels.compute_alpha_desc(dX_t, alpha_F)
         E_ref = ref_jacobian_t_matvec(X_q, X_t, dX_t, alpha_F, sigma)
-        E_fast = _kernels.kernel_gaussian_jacobian_t_matvec(X_q, X_t, alpha_desc, sigma)
+        E_fast = _kernels.kernel_jacobian_t_matvec(X_q, X_t, alpha_desc, sigma=sigma)
 
         np.testing.assert_allclose(E_fast, E_ref, rtol=1e-10, atol=1e-12)
 
@@ -97,9 +97,9 @@ class TestJacobianTMatvec:
         alpha_F = rng.normal(size=(N_t, D))
 
         for sigma in [0.1, 0.5, 1.0, 5.0, 20.0]:
-            alpha_desc = _kernels.kernel_gaussian_compute_alpha_desc(dX_t, alpha_F)
+            alpha_desc = _kernels.compute_alpha_desc(dX_t, alpha_F)
             E_ref = ref_jacobian_t_matvec(X_q, X_t, dX_t, alpha_F, sigma)
-            E_fast = _kernels.kernel_gaussian_jacobian_t_matvec(X_q, X_t, alpha_desc, sigma)
+            E_fast = _kernels.kernel_jacobian_t_matvec(X_q, X_t, alpha_desc, sigma=sigma)
             np.testing.assert_allclose(
                 E_fast,
                 E_ref,
@@ -115,7 +115,7 @@ class TestJacobianTMatvec:
         X_t = rng.normal(size=(N_t, M))
         alpha_desc = rng.normal(size=(N_t, M))
 
-        E = _kernels.kernel_gaussian_jacobian_t_matvec(X_q, X_t, alpha_desc, 1.0)
+        E = _kernels.kernel_jacobian_t_matvec(X_q, X_t, alpha_desc, sigma=1.0)
         assert E.shape == (N_q,)
         assert E.dtype == np.float64
         assert np.isfinite(E).all()
@@ -128,7 +128,7 @@ class TestJacobianTMatvec:
         X_t = rng.normal(size=(N_t, M))
         alpha_desc = np.zeros((N_t, M))
 
-        E = _kernels.kernel_gaussian_jacobian_t_matvec(X_q, X_t, alpha_desc, 1.0)
+        E = _kernels.kernel_jacobian_t_matvec(X_q, X_t, alpha_desc, sigma=1.0)
         np.testing.assert_allclose(E, 0.0, atol=1e-15)
 
 
@@ -156,11 +156,16 @@ class TestFullMatvec:
         alpha_F = rng.normal(size=(N_t, D))
         sigma = 0.7
 
-        alpha_desc_F = _kernels.kernel_gaussian_compute_alpha_desc(dX_t, alpha_F)
+        alpha_desc_F = _kernels.compute_alpha_desc(dX_t, alpha_F)
 
         E_ref, F_ref = ref_full_matvec(X_q, dX_q, X_t, dX_t, alpha_E, alpha_F, sigma)
-        E_fast, F_fast = _kernels.kernel_gaussian_full_matvec(
-            X_q, dX_q, X_t, alpha_E, alpha_desc_F, sigma
+        E_fast, F_fast = _kernels.kernel_full_matvec(
+            X_q,
+            dX_q,
+            X_t,
+            alpha_E,
+            alpha_desc_F,
+            sigma=sigma,
         )
 
         assert E_fast.shape == (N_q,)
@@ -180,10 +185,15 @@ class TestFullMatvec:
         alpha_F = rng.normal(size=(N_t, D))
         sigma = 1.2
 
-        alpha_desc_F = _kernels.kernel_gaussian_compute_alpha_desc(dX_t, alpha_F)
+        alpha_desc_F = _kernels.compute_alpha_desc(dX_t, alpha_F)
         E_ref, F_ref = ref_full_matvec(X_q, dX_q, X_t, dX_t, alpha_E, alpha_F, sigma)
-        E_fast, F_fast = _kernels.kernel_gaussian_full_matvec(
-            X_q, dX_q, X_t, alpha_E, alpha_desc_F, sigma
+        E_fast, F_fast = _kernels.kernel_full_matvec(
+            X_q,
+            dX_q,
+            X_t,
+            alpha_E,
+            alpha_desc_F,
+            sigma=sigma,
         )
 
         np.testing.assert_allclose(E_fast, E_ref, rtol=1e-9, atol=1e-11)
@@ -201,12 +211,17 @@ class TestFullMatvec:
         alpha_F = rng.normal(size=(N_t, D))
         sigma = 1.0
 
-        alpha_desc_F = _kernels.kernel_gaussian_compute_alpha_desc(dX_t, alpha_F)
-        E_full, F_full = _kernels.kernel_gaussian_full_matvec(
-            X_q, dX_q, X_t, alpha_E, alpha_desc_F, sigma
+        alpha_desc_F = _kernels.compute_alpha_desc(dX_t, alpha_F)
+        E_full, F_full = _kernels.kernel_full_matvec(
+            X_q,
+            dX_q,
+            X_t,
+            alpha_E,
+            alpha_desc_F,
+            sigma=sigma,
         )
-        E_jt = _kernels.kernel_gaussian_jacobian_t_matvec(X_q, X_t, alpha_desc_F, sigma)
-        F_hess = _kernels.kernel_gaussian_hessian_matvec(X_q, dX_q, X_t, alpha_desc_F, sigma)
+        E_jt = _kernels.kernel_jacobian_t_matvec(X_q, X_t, alpha_desc_F, sigma=sigma)
+        F_hess = _kernels.kernel_hessian_matvec(X_q, dX_q, X_t, alpha_desc_F, sigma=sigma)
 
         np.testing.assert_allclose(E_full, E_jt, rtol=1e-10, atol=1e-12)
         np.testing.assert_allclose(F_full, F_hess, rtol=1e-10, atol=1e-12)
@@ -223,15 +238,20 @@ class TestFullMatvec:
         alpha_F = np.zeros((N_t, D))
         sigma = 1.0
 
-        alpha_desc_F = _kernels.kernel_gaussian_compute_alpha_desc(dX_t, alpha_F)
-        E_full, F_full = _kernels.kernel_gaussian_full_matvec(
-            X_q, dX_q, X_t, alpha_E, alpha_desc_F, sigma
+        alpha_desc_F = _kernels.compute_alpha_desc(dX_t, alpha_F)
+        E_full, F_full = _kernels.kernel_full_matvec(
+            X_q,
+            dX_q,
+            X_t,
+            alpha_E,
+            alpha_desc_F,
+            sigma=sigma,
         )
 
         # Reference: scalar kernel for energy, jacobian for forces
-        K_scalar = _kernels.kernel_gaussian(X_q, X_t, sigma)
+        K_scalar = _kernels.kernel(X_q, X_t, sigma=sigma)
         E_ref = K_scalar @ alpha_E
-        K_jac = _kernels.kernel_gaussian_jacobian(X_q, dX_q, X_t, sigma)
+        K_jac = _kernels.kernel_jacobian(X_q, dX_q, X_t, sigma=sigma)
         F_ref = (K_jac @ alpha_E).reshape(N_q, D)
 
         np.testing.assert_allclose(E_full, E_ref, rtol=1e-9, atol=1e-11)
@@ -248,10 +268,15 @@ class TestFullMatvec:
         alpha_F = rng.normal(size=(N_t, D))
 
         for sigma in [0.1, 0.5, 1.0, 5.0, 20.0]:
-            alpha_desc_F = _kernels.kernel_gaussian_compute_alpha_desc(dX_t, alpha_F)
+            alpha_desc_F = _kernels.compute_alpha_desc(dX_t, alpha_F)
             E_ref, F_ref = ref_full_matvec(X_q, dX_q, X_t, dX_t, alpha_E, alpha_F, sigma)
-            E_fast, F_fast = _kernels.kernel_gaussian_full_matvec(
-                X_q, dX_q, X_t, alpha_E, alpha_desc_F, sigma
+            E_fast, F_fast = _kernels.kernel_full_matvec(
+                X_q,
+                dX_q,
+                X_t,
+                alpha_E,
+                alpha_desc_F,
+                sigma=sigma,
             )
             np.testing.assert_allclose(
                 E_fast, E_ref, rtol=1e-9, atol=1e-11, err_msg=f"Energy failed sigma={sigma}"
@@ -269,7 +294,7 @@ class TestFullMatvec:
         alpha_E = rng.normal(size=(N_t,))
         alpha_desc_F = rng.normal(size=(N_t, M))
 
-        E, F = _kernels.kernel_gaussian_full_matvec(X_q, dX_q, X_t, alpha_E, alpha_desc_F, 1.0)
+        E, F = _kernels.kernel_full_matvec(X_q, dX_q, X_t, alpha_E, alpha_desc_F, sigma=1.0)
         assert E.shape == (N_q,)
         assert F.shape == (N_q, D)
         assert E.dtype == np.float64

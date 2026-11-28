@@ -14,14 +14,14 @@ namespace py = pybind11;
 
 static void check_2d(const py::array &X) {
     if (X.ndim() != 2) {
-        throw std::runtime_error("X must be 2D (n, rep_size) in row-major (C) order.");
+        throw std::invalid_argument("X must be 2D (n, rep_size) in row-major (C) order.");
     }
 }
 
 py::array_t<double> kernel_symm_py(
     py::array_t<double, py::array::c_style | py::array::forcecast> X, double sigma
 ) {
-    if (!(sigma > 0.0)) throw std::runtime_error("sigma must be positive.");
+    if (!(sigma > 0.0)) throw std::invalid_argument("sigma must be positive.");
     check_2d(X);
     auto bufX = X.request();
 
@@ -47,7 +47,10 @@ py::array_t<double> kernel_symm_py(
     );
 
     // Compute
-    kf::global::kernel_gaussian_symm(Xptr, n, rep_size, alpha, Kptr);
+    {
+        py::gil_scoped_release nogil;
+        kf::global::kernel_gaussian_symm(Xptr, n, rep_size, alpha, Kptr);
+    }
 
     return K;
 }
@@ -55,7 +58,7 @@ py::array_t<double> kernel_symm_py(
 py::array_t<double> kernel_symm_rfp_py(
     py::array_t<double, py::array::c_style | py::array::forcecast> X, double sigma
 ) {
-    if (!(sigma > 0.0)) throw std::runtime_error("sigma must be positive.");
+    if (!(sigma > 0.0)) throw std::invalid_argument("sigma must be positive.");
     check_2d(X);
     auto bufX = X.request();
 
@@ -80,7 +83,10 @@ py::array_t<double> kernel_symm_rfp_py(
     );
 
     // Compute
-    kf::global::kernel_gaussian_symm_rfp(Xptr, n, rep_size, alpha, arf);
+    {
+        py::gil_scoped_release nogil;
+        kf::global::kernel_gaussian_symm_rfp(Xptr, n, rep_size, alpha, arf);
+    }
 
     return K_rfp;
 }
@@ -90,7 +96,7 @@ py::array_t<double> kernel_asymm_py(
     py::array_t<double, py::array::c_style | py::array::forcecast> X2,  // (n2,d)
     double sigma
 ) {
-    if (!(sigma > 0.0)) throw std::runtime_error("sigma must be positive.");
+    if (!(sigma > 0.0)) throw std::invalid_argument("sigma must be positive.");
     check_2d(X1);
     check_2d(X2);
 
@@ -99,10 +105,10 @@ py::array_t<double> kernel_asymm_py(
     const std::size_t n2 = static_cast<std::size_t>(X2.shape(0));
     const std::size_t d2 = static_cast<std::size_t>(X2.shape(1));
     if (d1 != d2)
-        throw std::runtime_error("X1.shape[1] must equal X2.shape[1] (feature dimension d).");
+        throw std::invalid_argument("X1.shape[1] must equal X2.shape[1] (feature dimension d).");
     const double alpha = -1.0 / (2.0 * sigma * sigma);
 
-    // Make aligned (n2 x n1) output
+    // Aligned (n1 x n2) output
     const std::size_t nelems = n2 * n1;
     double *Kptr = aligned_alloc_64(nelems);
     auto capsule = py::capsule(Kptr, [](void *p) { aligned_free_64(p); });
@@ -117,7 +123,10 @@ py::array_t<double> kernel_asymm_py(
     auto X1v = X1.unchecked<2>();
     auto X2v = X2.unchecked<2>();
 
-    kf::global::kernel_gaussian(X1v.data(0, 0), X2v.data(0, 0), n1, n2, d1, alpha, Kptr);
+    {
+        py::gil_scoped_release nogil;
+        kf::global::kernel_gaussian(X1v.data(0, 0), X2v.data(0, 0), n1, n2, d1, alpha, Kptr);
+    }
 
     return K;
 }
@@ -161,7 +170,10 @@ static py::array_t<double> gaussian_jacobian_batch_py(
     auto Kv = K.mutable_unchecked<2>();
     double *Kp = Kv.mutable_data(0, 0);
 
-    kf::global::kernel_gaussian_jacobian(X1p, dX1p, X2p, N1, N2, M, D, sigma, Kp);
+    {
+        py::gil_scoped_release nogil;
+        kf::global::kernel_gaussian_jacobian(X1p, dX1p, X2p, N1, N2, M, D, sigma, Kp);
+    }
     return K;
 }
 
@@ -207,7 +219,10 @@ static py::array_t<double> gaussian_jacobian_t_batch_py(
     auto Kv = K.mutable_unchecked<2>();
     double *Kp = Kv.mutable_data(0, 0);
 
-    kf::global::kernel_gaussian_jacobian_t(X1p, X2p, dX2p, N1, N2, M, D, sigma, Kp);
+    {
+        py::gil_scoped_release nogil;
+        kf::global::kernel_gaussian_jacobian_t(X1p, X2p, dX2p, N1, N2, M, D, sigma, Kp);
+    }
     return K;
 }
 
@@ -283,8 +298,11 @@ static py::array_t<double> rbf_hessian_full_tiled_gemm_py(
         capsule
     );
 
-    kf::global::
-        kernel_gaussian_hessian(X1p, dX1p, X2p, dX2p, N1, N2, M, D1, D2, sigma, tile_B, Hptr);
+    {
+        py::gil_scoped_release nogil;
+        kf::global::
+            kernel_gaussian_hessian(X1p, dX1p, X2p, dX2p, N1, N2, M, D1, D2, sigma, tile_B, Hptr);
+    }
     return H;
 }
 
@@ -338,7 +356,10 @@ static py::array_t<double> rbf_hessian_full_tiled_gemm_sym_py(
     const double *dXp = dX.unchecked<3>().data(0, 0, 0);
 
     // Call the C++ core
-    kf::global::kernel_gaussian_hessian_symm(Xp, dXp, N, M, D, sigma, tile_B, Hptr);
+    {
+        py::gil_scoped_release nogil;
+        kf::global::kernel_gaussian_hessian_symm(Xp, dXp, N, M, D, sigma, tile_B, Hptr);
+    }
 
     return H;
 }
@@ -393,7 +414,10 @@ static py::array_t<double> rbf_hessian_full_tiled_gemm_sym_rfp_py(
     const double *dXp = dX.unchecked<3>().data(0, 0, 0);
 
     // Call the C++ core
-    kf::global::kernel_gaussian_hessian_symm_rfp(Xp, dXp, N, M, D, sigma, tile_B, Hrfp_ptr);
+    {
+        py::gil_scoped_release nogil;
+        kf::global::kernel_gaussian_hessian_symm_rfp(Xp, dXp, N, M, D, sigma, tile_B, Hrfp_ptr);
+    }
 
     return H_rfp;
 }
@@ -455,7 +479,11 @@ static py::array_t<double> kernel_gaussian_full_py(
     const double *X2p = X2.unchecked<2>().data(0, 0);
     const double *dX2p = dX2.unchecked<3>().data(0, 0, 0);
 
-    kf::global::kernel_gaussian_full(X1p, dX1p, X2p, dX2p, N1, N2, M, D1, D2, sigma, tile_B, Kptr);
+    {
+        py::gil_scoped_release nogil;
+        kf::global::
+            kernel_gaussian_full(X1p, dX1p, X2p, dX2p, N1, N2, M, D1, D2, sigma, tile_B, Kptr);
+    }
     return K;
 }
 
@@ -499,7 +527,10 @@ static py::array_t<double> kernel_gaussian_full_symm_py(
     const double *Xp = X.unchecked<2>().data(0, 0);
     const double *dXp = dX.unchecked<3>().data(0, 0, 0);
 
-    kf::global::kernel_gaussian_full_symm(Xp, dXp, N, M, D, sigma, tile_B, Kptr);
+    {
+        py::gil_scoped_release nogil;
+        kf::global::kernel_gaussian_full_symm(Xp, dXp, N, M, D, sigma, tile_B, Kptr);
+    }
     return K;
 }
 
@@ -544,7 +575,10 @@ static py::array_t<double> kernel_gaussian_full_symm_rfp_py(
     const double *Xp = X.unchecked<2>().data(0, 0);
     const double *dXp = dX.unchecked<3>().data(0, 0, 0);
 
-    kf::global::kernel_gaussian_full_symm_rfp(Xp, dXp, N, M, D, sigma, tile_B, Kptr);
+    {
+        py::gil_scoped_release nogil;
+        kf::global::kernel_gaussian_full_symm_rfp(Xp, dXp, N, M, D, sigma, tile_B, Kptr);
+    }
     return K_rfp;
 }
 
@@ -572,7 +606,10 @@ static py::array_t<double> compute_alpha_desc_py(
     py::array_t<double> alpha_desc({static_cast<py::ssize_t>(N), static_cast<py::ssize_t>(M)});
     auto ad = alpha_desc.mutable_unchecked<2>();
 
-    kf::global::kernel_gaussian_compute_alpha_desc(dXp, alphap, N, D, M, ad.mutable_data(0, 0));
+    {
+        py::gil_scoped_release nogil;
+        kf::global::kernel_gaussian_compute_alpha_desc(dXp, alphap, N, D, M, ad.mutable_data(0, 0));
+    }
     return alpha_desc;
 }
 
@@ -615,18 +652,21 @@ static py::array_t<double> hessian_matvec_py(
     py::array_t<double> F({static_cast<py::ssize_t>(N_q), static_cast<py::ssize_t>(D)});
     auto Fv = F.mutable_unchecked<2>();
 
-    kf::global::kernel_gaussian_hessian_matvec(
-        X_qp,
-        dX_qp,
-        X_tp,
-        adp,
-        N_q,
-        N_t,
-        M,
-        D,
-        sigma,
-        Fv.mutable_data(0, 0)
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::global::kernel_gaussian_hessian_matvec(
+            X_qp,
+            dX_qp,
+            X_tp,
+            adp,
+            N_q,
+            N_t,
+            M,
+            D,
+            sigma,
+            Fv.mutable_data(0, 0)
+        );
+    }
     return F;
 }
 
@@ -661,16 +701,19 @@ static py::array_t<double> jacobian_t_matvec_py(
     py::array_t<double> E({static_cast<py::ssize_t>(N_q)});
     auto Ev = E.mutable_unchecked<1>();
 
-    kf::global::kernel_gaussian_jacobian_t_matvec(
-        X_qp,
-        X_tp,
-        adp,
-        N_q,
-        N_t,
-        M,
-        sigma,
-        Ev.mutable_data(0)
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::global::kernel_gaussian_jacobian_t_matvec(
+            X_qp,
+            X_tp,
+            adp,
+            N_q,
+            N_t,
+            M,
+            sigma,
+            Ev.mutable_data(0)
+        );
+    }
     return E;
 }
 
@@ -720,20 +763,23 @@ static std::tuple<py::array_t<double>, py::array_t<double>> full_matvec_py(
     auto Ev = E.mutable_unchecked<1>();
     auto Fv = F.mutable_unchecked<2>();
 
-    kf::global::kernel_gaussian_full_matvec(
-        X_qp,
-        dX_qp,
-        X_tp,
-        aEp,
-        adFp,
-        N_q,
-        N_t,
-        M,
-        D,
-        sigma,
-        Ev.mutable_data(0),
-        Fv.mutable_data(0, 0)
-    );
+    {
+        py::gil_scoped_release nogil;
+        kf::global::kernel_gaussian_full_matvec(
+            X_qp,
+            dX_qp,
+            X_tp,
+            aEp,
+            adFp,
+            N_q,
+            N_t,
+            M,
+            D,
+            sigma,
+            Ev.mutable_data(0),
+            Fv.mutable_data(0, 0)
+        );
+    }
     return {E, F};
 }
 
@@ -741,166 +787,388 @@ PYBIND11_MODULE(global_kernels, m) {
     m.doc() = "Global (structure-wise) Gaussian kernels via BLAS (row-major), with 64-byte aligned "
               "output buffer.";
     m.def(
-        "kernel_gaussian_symm",
+        "kernel_symm",
         &kernel_symm_py,
         py::arg("X"),
+        py::kw_only(),
         py::arg("sigma"),
-        "Compute K[i,j] = exp(-||x_i-x_j||^2 / (2*sigma^2)) over the full symmetric matrix.\n"
-        "X is (n, rep_size) in row-major; returns K as an (n,n) NumPy array."
+        R"pbdoc(
+Symmetric Gaussian kernel matrix K[i, j] = k(X[i], X[j]).
+
+Parameters
+----------
+X : ndarray, shape (n, M)
+sigma : float
+
+Returns
+-------
+K : ndarray, shape (n, n)
+    Only the lower triangle (row-major) is filled.
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_symm_rfp",
+        "kernel_symm_rfp",
         &kernel_symm_rfp_py,
         py::arg("X"),
+        py::kw_only(),
         py::arg("sigma"),
-        "Compute symmetric Gaussian kernel directly into RFP format (tiled DGEMM/DSYRK).\n"
-        "Tile size: 8192. Temp buffer: min(n,8192)² doubles. No full N×N allocation.\n"
-        "Output: 1D array of length n*(n+1)/2 in RFP packed layout (TRANSR='N', UPLO='U')."
+        R"pbdoc(
+Symmetric Gaussian kernel in RFP packed storage (no n x n allocation).
+
+Parameters
+----------
+X : ndarray, shape (n, M)
+sigma : float
+
+Returns
+-------
+K_rfp : ndarray, shape (n (n + 1) / 2,)
+    TRANSR='N', UPLO='U' (see kernelforge.linalg).
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian",
+        "kernel",
         &kernel_asymm_py,
         py::arg("X1"),
         py::arg("X2"),
+        py::kw_only(),
         py::arg("sigma"),
-        "Return K (n1, n2) where K[i,j] = exp(-||x1_i-x2_j||^2 / (2*sigma^2))."
+        R"pbdoc(
+Gaussian kernel matrix K[i, j] = k(X1[i], X2[j]).
+
+Parameters
+----------
+X1 : ndarray, shape (n1, M)
+X2 : ndarray, shape (n2, M)
+sigma : float
+
+Returns
+-------
+K : ndarray, shape (n1, n2)
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_jacobian",
+        "kernel_jacobian",
         &gaussian_jacobian_batch_py,
         py::arg("X1"),
         py::arg("dX1"),
         py::arg("X2"),
+        py::kw_only(),
         py::arg("sigma"),
-        "Compute Jacobian kernel with Jacobians on query side (X1).\n"
-        "Shapes: X1(N1,M), dX1(N1,D,M), X2(N2,M) -> K(N1*D, N2)."
+        R"pbdoc(
+Kernel derivative with respect to the coordinates of set 1.
+
+Shapes: ``X`` (n, M) descriptors, ``dX`` (n, D, M) descriptor Jacobians (D = 3 n_atoms).
+The kernel is ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))``.
+
+Parameters
+----------
+X1 : ndarray, shape (n1, M)
+dX1 : ndarray, shape (n1, D, M)
+X2 : ndarray, shape (n2, M)
+sigma : float
+
+Returns
+-------
+K : ndarray, shape (n1 D, n2)
+    ``K[a D + c, b] = d k(X1[a], X2[b]) / d R1[a, c]``.
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_jacobian_t",
+        "kernel_jacobian_t",
         &gaussian_jacobian_t_batch_py,
         py::arg("X1"),
         py::arg("X2"),
         py::arg("dX2"),
+        py::kw_only(),
         py::arg("sigma"),
-        "Compute transposed Jacobian kernel with Jacobians on reference side (X2).\n"
-        "Shapes: X1(N1,M), X2(N2,M), dX2(N2,D,M) -> K(N1, N2*D).\n"
-        "Property: kernel_gaussian_jacobian_t(X2, X1, dX1, σ) == kernel_gaussian_jacobian(X1, dX1, "
-        "X2, σ).T"
+        R"pbdoc(
+Kernel derivative with respect to the coordinates of set 2.
+
+Shapes: ``X`` (n, M) descriptors, ``dX`` (n, D, M) descriptor Jacobians (D = 3 n_atoms).
+The kernel is ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))``.
+
+Parameters
+----------
+X1 : ndarray, shape (n1, M)
+X2 : ndarray, shape (n2, M)
+dX2 : ndarray, shape (n2, D, M)
+sigma : float
+
+Returns
+-------
+K : ndarray, shape (n1, n2 D)
+    ``kernel_jacobian_t(X1, X2, dX2) == kernel_jacobian(X2, dX2, X1).T``.
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_hessian",
+        "kernel_hessian",
         &rbf_hessian_full_tiled_gemm_py,
         py::arg("X1"),
         py::arg("dX1"),
         py::arg("X2"),
         py::arg("dX2"),
+        py::kw_only(),
         py::arg("sigma"),
         py::arg("tile_B") = py::none(),
-        "Compute the full Gaussian Hessian/GDML kernel with DGEMM tiling.\n"
-        "Shapes: X1(N1,M), dX1(N1,D1,M), X2(N2,M), dX2(N2,D2,M) -> H((N1*D1),(N2*D2)).\n"
-        "tile_B: refs per tile (0 = auto)."
+        R"pbdoc(
+Second derivative of the kernel with respect to both coordinate sets (force-force block).
+
+Shapes: ``X`` (n, M) descriptors, ``dX`` (n, D, M) descriptor Jacobians (D = 3 n_atoms).
+The kernel is ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))``.
+
+Parameters
+----------
+X1 : ndarray, shape (n1, M)
+dX1 : ndarray, shape (n1, D1, M)
+X2 : ndarray, shape (n2, M)
+dX2 : ndarray, shape (n2, D2, M)
+sigma : float
+tile_B : int, optional
+    Training molecules per DGEMM tile (default: automatic).
+
+Returns
+-------
+H : ndarray, shape (n1 D1, n2 D2)
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_hessian_symm",
+        "kernel_hessian_symm",
         &rbf_hessian_full_tiled_gemm_sym_py,
         py::arg("X"),
         py::arg("dX"),
+        py::kw_only(),
         py::arg("sigma"),
         py::arg("tile_B") = py::none(),
-        "Compute symmetric Gaussian Hessian/GDML kernel (training version)."
+        R"pbdoc(
+Symmetric Hessian kernel of one set (training matrix for force-only models).
+
+Shapes: ``X`` (n, M) descriptors, ``dX`` (n, D, M) descriptor Jacobians (D = 3 n_atoms).
+The kernel is ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))``.
+
+Parameters
+----------
+X : ndarray, shape (n, M)
+dX : ndarray, shape (n, D, M)
+sigma : float
+tile_B : int, optional
+    Training molecules per DGEMM tile (default: automatic).
+
+Returns
+-------
+H : ndarray, shape (n D, n D)
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_hessian_symm_rfp",
+        "kernel_hessian_symm_rfp",
         &rbf_hessian_full_tiled_gemm_sym_rfp_py,
         py::arg("X"),
         py::arg("dX"),
+        py::kw_only(),
         py::arg("sigma"),
         py::arg("tile_B") = py::none(),
-        "Compute symmetric Gaussian Hessian/GDML kernel in RFP (Row-First Packed) format.\n"
-        "Saves ~50% memory by storing only lower triangle.\n"
-        "Returns: 1D array of length N*D*(N*D+1)/2 in RFP format."
+        R"pbdoc(
+Symmetric Hessian kernel in RFP packed storage.
+
+Shapes: ``X`` (n, M) descriptors, ``dX`` (n, D, M) descriptor Jacobians (D = 3 n_atoms).
+The kernel is ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))``.
+
+Parameters
+----------
+X : ndarray, shape (n, M)
+dX : ndarray, shape (n, D, M)
+sigma : float
+tile_B : int, optional
+    Training molecules per DGEMM tile (default: automatic).
+
+Returns
+-------
+H_rfp : ndarray, shape (n D (n D + 1) / 2,)
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_full",
+        "kernel_full",
         &kernel_gaussian_full_py,
         py::arg("X1"),
         py::arg("dX1"),
         py::arg("X2"),
         py::arg("dX2"),
+        py::kw_only(),
         py::arg("sigma"),
         py::arg("tile_B") = py::none(),
-        "Compute full combined energy+force kernel (asymmetric).\n"
-        "Shapes: X1(N1,M), dX1(N1,D1,M), X2(N2,M), dX2(N2,D2,M) -> K((N1*(1+D1)),(N2*(1+D2))).\n"
-        "Layout: [0:N1, 0:N2]=scalar, [0:N1, N2:]=jac_t, [N1:, 0:N2]=jac, [N1:, N2:]=hessian."
+        R"pbdoc(
+Combined energy + force kernel ``[[K, J_t], [J, H]]``.
+
+Shapes: ``X`` (n, M) descriptors, ``dX`` (n, D, M) descriptor Jacobians (D = 3 n_atoms).
+The kernel is ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))``.
+
+Parameters
+----------
+X1 : ndarray, shape (n1, M)
+dX1 : ndarray, shape (n1, D1, M)
+X2 : ndarray, shape (n2, M)
+dX2 : ndarray, shape (n2, D2, M)
+sigma : float
+tile_B : int, optional
+    Training molecules per DGEMM tile (default: automatic).
+
+Returns
+-------
+K : ndarray, shape (n1 (1 + D1), n2 (1 + D2))
+    Blocks: [:n1, :n2] kernel, [:n1, n2:] jacobian_t, [n1:, :n2] jacobian, [n1:, n2:] hessian.
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_full_symm",
+        "kernel_full_symm",
         &kernel_gaussian_full_symm_py,
         py::arg("X"),
         py::arg("dX"),
+        py::kw_only(),
         py::arg("sigma"),
         py::arg("tile_B") = py::none(),
-        "Compute full combined energy+force kernel (symmetric, X1==X2).\n"
-        "Shapes: X(N,M), dX(N,D,M) -> K((N*(1+D)),(N*(1+D))), lower triangle filled.\n"
-        "Block layout: [0:N,0:N]=scalar, [N:,0:N]=jac, [0:N,N:]=jac_t, [N:,N:]=hessian."
+        R"pbdoc(
+Symmetric combined energy + force kernel of one set.
+
+Shapes: ``X`` (n, M) descriptors, ``dX`` (n, D, M) descriptor Jacobians (D = 3 n_atoms).
+The kernel is ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))``.
+
+Parameters
+----------
+X : ndarray, shape (n, M)
+dX : ndarray, shape (n, D, M)
+sigma : float
+tile_B : int, optional
+    Training molecules per DGEMM tile (default: automatic).
+
+Returns
+-------
+K : ndarray, shape (n (1 + D), n (1 + D))
+    Lower triangle filled.
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_full_symm_rfp",
+        "kernel_full_symm_rfp",
         &kernel_gaussian_full_symm_rfp_py,
         py::arg("X"),
         py::arg("dX"),
+        py::kw_only(),
         py::arg("sigma"),
         py::arg("tile_B") = py::none(),
-        "Compute full combined energy+force kernel (symmetric RFP format).\n"
-        "Shapes: X(N,M), dX(N,D,M) -> 1D RFP array of length N*(1+D)*(N*(1+D)+1)/2.\n"
-        "Saves ~50% memory vs full symmetric matrix."
+        R"pbdoc(
+Symmetric combined energy + force kernel in RFP packed storage.
+
+Shapes: ``X`` (n, M) descriptors, ``dX`` (n, D, M) descriptor Jacobians (D = 3 n_atoms).
+The kernel is ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))``.
+
+Parameters
+----------
+X : ndarray, shape (n, M)
+dX : ndarray, shape (n, D, M)
+sigma : float
+tile_B : int, optional
+    Training molecules per DGEMM tile (default: automatic).
+
+Returns
+-------
+K_rfp : ndarray, shape (n (1 + D) (n (1 + D) + 1) / 2,)
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_compute_alpha_desc",
+        "compute_alpha_desc",
         &compute_alpha_desc_py,
         py::arg("dX"),
         py::arg("alpha"),
-        "Pre-compute descriptor-space force coefficients for J^T*alpha trick.\n"
-        "Shapes: dX(N,D,M) Jacobians, alpha(N,D) force coefficients -> alpha_desc(N,M).\n"
-        "Use with kernel_gaussian_hessian_matvec for O(M) inference cost."
+        R"pbdoc(
+Project force weights into descriptor space for the ``*_matvec`` predictors.
+
+Parameters
+----------
+dX : ndarray, shape (n, D, M)
+alpha : ndarray, shape (n, D)
+    Force weights.
+
+Returns
+-------
+alpha_desc : ndarray, shape (n, M)
+    ``alpha_desc[b] = dX[b].T @ alpha[b]``.
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_hessian_matvec",
+        "kernel_hessian_matvec",
         &hessian_matvec_py,
-        py::arg("X_q"),
-        py::arg("dX_q"),
-        py::arg("X_t"),
+        py::arg("X1"),
+        py::arg("dX1"),
+        py::arg("X2"),
         py::arg("alpha_desc"),
+        py::kw_only(),
         py::arg("sigma"),
-        "Predict forces via Hessian kernel matvec using J^T*alpha trick.\n"
-        "Cost: O(N_q*N_t*M + N_q*D*M) vs O(N_q*N_t*D*M) for full matrix.\n"
-        "Shapes: X_q(N_q,M), dX_q(N_q,D,M), X_t(N_t,M), alpha_desc(N_t,M) -> F(N_q,D)."
+        R"pbdoc(
+Forces ``H(X1, X2) @ alpha_F`` without forming the Hessian kernel.
+
+Parameters
+----------
+X1 : ndarray, shape (n1, M)
+dX1 : ndarray, shape (n1, D, M)
+X2 : ndarray, shape (n2, M)
+alpha_desc : ndarray, shape (n2, M)
+    From ``compute_alpha_desc(dX2, alpha_F)``.
+sigma : float
+
+Returns
+-------
+F : ndarray, shape (n1, D)
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_jacobian_t_matvec",
+        "kernel_jacobian_t_matvec",
         &jacobian_t_matvec_py,
-        py::arg("X_q"),
-        py::arg("X_t"),
+        py::arg("X1"),
+        py::arg("X2"),
         py::arg("alpha_desc"),
+        py::kw_only(),
         py::arg("sigma"),
-        "Predict energies via Jacobian-T kernel matvec using J^T*alpha trick.\n"
-        "Cost: O(N_q*N_t*M) vs O(N_q*N_t*D*M) for full matrix.\n"
-        "Shapes: X_q(N_q,M), X_t(N_t,M), alpha_desc(N_t,M) -> E(N_q,).\n"
-        "Use kernel_gaussian_compute_alpha_desc(dX_t, alpha_F) to get alpha_desc."
+        R"pbdoc(
+Energies ``J_t(X1, X2) @ alpha_F`` without forming the Jacobian kernel.
+
+Parameters
+----------
+X1 : ndarray, shape (n1, M)
+X2 : ndarray, shape (n2, M)
+alpha_desc : ndarray, shape (n2, M)
+sigma : float
+
+Returns
+-------
+E : ndarray, shape (n1,)
+)pbdoc"
     );
     m.def(
-        "kernel_gaussian_full_matvec",
+        "kernel_full_matvec",
         &full_matvec_py,
-        py::arg("X_q"),
-        py::arg("dX_q"),
-        py::arg("X_t"),
+        py::arg("X1"),
+        py::arg("dX1"),
+        py::arg("X2"),
         py::arg("alpha_E"),
-        py::arg("alpha_desc_F"),
+        py::arg("alpha_desc"),
+        py::kw_only(),
         py::arg("sigma"),
-        "Predict energies+forces via full kernel matvec using J^T*alpha trick.\n"
-        "Cost: O(N_q*N_t*M + N_q*D*M) vs O(N_q*N_t*(1+D)^2*M) for full matrix.\n"
-        "Shapes: X_q(N_q,M), dX_q(N_q,D,M), X_t(N_t,M),\n"
-        "        alpha_E(N_t,), alpha_desc_F(N_t,M) -> (E(N_q,), F(N_q,D)).\n"
-        "Use kernel_gaussian_compute_alpha_desc(dX_t, alpha_F) to get alpha_desc_F."
+        R"pbdoc(
+Energies and forces from the combined kernel without forming it.
+
+Parameters
+----------
+X1 : ndarray, shape (n1, M)
+dX1 : ndarray, shape (n1, D, M)
+X2 : ndarray, shape (n2, M)
+alpha_E : ndarray, shape (n2,)
+alpha_desc : ndarray, shape (n2, M)
+    From ``compute_alpha_desc(dX2, alpha_F)``.
+sigma : float
+
+Returns
+-------
+E : ndarray, shape (n1,)
+F : ndarray, shape (n1, D)
+)pbdoc"
     );
 }
