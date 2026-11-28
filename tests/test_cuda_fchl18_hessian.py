@@ -415,7 +415,7 @@ def test_hessian_symm_matches_cpu_and_rect() -> None:
 
 
 def test_hessian_symm_rfp_unpacks() -> None:
-    import kernelforge._ext.kernelmath as kernelmath
+    from kernelforge import linalg
 
     coords = [WATER_COORDS, HF_COORDS]
     z = [WATER_Z, HF_Z]
@@ -450,7 +450,7 @@ def test_hessian_symm_rfp_unpacks() -> None:
         .cpu()
         .numpy()
     )
-    H_unpacked = kernelmath.rfp_to_full(H_rfp, D, uplo="L", transr="N")
+    H_unpacked = linalg.rfp_to_full(H_rfp, D)
     np.testing.assert_allclose(H_unpacked, H_dense, rtol=1e-14, atol=1e-14)
 
     H_cpu_rfp = cpu_kernel.kernel_gaussian_hessian_symm_rfp(coords, z, sigma=SIGMA, **KERNEL_ARGS)

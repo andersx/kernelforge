@@ -23,7 +23,9 @@ import time
 
 import numpy as np
 
-from kernelforge._ext import invdist_repr, kernelmath
+from kernelforge._ext import invdist_repr
+
+from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
 from kernelforge._ext.kitchen_sinks import (
     rff_features,
@@ -128,7 +130,7 @@ def main():
     # 4. Solve  w = (G G^T + l2*I)^{-1} G F_train_flat
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    w = kernelmath.cho_solve_rfp(GtG_rfp, GtF, l2=L2)
+    w = linalg.solve_cholesky_rfp(GtG_rfp, GtF, l2=L2)
     del GtG_rfp
     print(f"\n[3] Cholesky solve in {time.perf_counter() - t0:.3f}s")
     print(f"    w: shape={w.shape}  ||w||={np.linalg.norm(w):.4f}")

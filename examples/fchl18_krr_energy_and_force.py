@@ -38,7 +38,7 @@ import time
 import numpy as np
 
 import kernelforge._ext.fchl18_kernel as fchl18_kernel
-from kernelforge._ext import kernelmath
+from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
 
 # ---------------------------------------------------------------------------
@@ -153,8 +153,8 @@ def main():
     # 3. Solve  alpha = (K + l2*I)^{-1} y_train  via Cholesky/RFP
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    # alpha = kernelmath.cho_solve(K_rfp, y_tr, l2=L2)
-    alpha = kernelmath.solve_cholesky(K_rfp, y_tr, regularize=L2)  # same result, no extra allocation
+    # alpha = linalg.cho_solve(K_rfp, y_tr, l2=L2)
+    alpha = linalg.solve_cholesky(K_rfp, y_tr, l2=L2)  # same result, no extra allocation
     del K_rfp  # free RFP buffer
     print(f"\n[3] Cholesky solve in {time.perf_counter() - t0:.3f}s")
     print(f"    alpha: shape={alpha.shape}  ||alpha||={np.linalg.norm(alpha):.4f}")

@@ -30,7 +30,8 @@ except (OSError, subprocess.TimeoutExpired):
 
 pytestmark = pytest.mark.skipif(not _gpu_ok, reason="No NVIDIA GPU detected")
 
-from kernelforge._ext import kernelmath  # noqa: E402
+
+from kernelforge import linalg  # noqa: E402
 from kernelforge._ext.kitchen_sinks import (  # noqa: E402
     rff_features,
     rff_features_elemental,
@@ -84,9 +85,7 @@ def test_rff_gramian_symm_rfp_vs_cpu(chunk_size: int) -> None:
     gram_rfp, proj = cuda_rff_features.rff_gramian_symm_rfp(
         _to_cuda(X), _to_cuda(W), _to_cuda(b), _to_cuda(Y), chunk_size
     )
-    gram = kernelmath.rfp_to_full(
-        gram_rfp.cpu().numpy().astype(np.float64), W.shape[1], uplo="U", transr="N"
-    )
+    gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), W.shape[1], uplo="L")
 
     np.testing.assert_allclose(gram, gram_ref, rtol=5e-5, atol=5e-5)
     np.testing.assert_allclose(
@@ -133,9 +132,7 @@ def test_rff_full_gramian_symm_rfp_vs_cpu(energy_chunk: int, force_chunk: int) -
         energy_chunk,
         force_chunk,
     )
-    gram = kernelmath.rfp_to_full(
-        gram_rfp.cpu().numpy().astype(np.float64), D, uplo="U", transr="N"
-    )
+    gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), D, uplo="L")
 
     np.testing.assert_allclose(gram, gram_ref, rtol=2e-4, atol=2e-4)
     np.testing.assert_allclose(
@@ -207,9 +204,7 @@ def test_rff_gramian_elemental_rfp_vs_cpu(chunk_size: int) -> None:
         _to_cuda(Y),
         chunk_size,
     )
-    gram = kernelmath.rfp_to_full(
-        gram_rfp.cpu().numpy().astype(np.float64), D, uplo="U", transr="N"
-    )
+    gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), D, uplo="L")
     np.testing.assert_allclose(gram, gram_ref, rtol=2e-4, atol=2e-4)
     np.testing.assert_allclose(
         proj.cpu().numpy().astype(np.float64), proj_ref, rtol=2e-4, atol=2e-4
@@ -278,9 +273,7 @@ def test_rff_full_gramian_elemental_rfp_vs_cpu(energy_chunk: int, force_chunk: i
         energy_chunk,
         force_chunk,
     )
-    gram = kernelmath.rfp_to_full(
-        gram_rfp.cpu().numpy().astype(np.float64), D, uplo="U", transr="N"
-    )
+    gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), D, uplo="L")
     np.testing.assert_allclose(gram, gram_ref, rtol=5e-4, atol=5e-4)
     np.testing.assert_allclose(
         proj.cpu().numpy().astype(np.float64), proj_ref, rtol=5e-4, atol=5e-4

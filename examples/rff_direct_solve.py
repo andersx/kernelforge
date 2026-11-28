@@ -5,7 +5,7 @@ Instead of forming the D_rff×D_rff normal equations
   (Z^T Z + l2*I) @ w = Z^T E_train
 this script solves the N_train×D_rff least-squares system
   min||Z_train @ w - E_train||_2
-directly with DGELSD (divide-and-conquer SVD via kernelmath.solve_svd).
+directly with DGELSD (divide-and-conquer SVD via linalg.solve_svd).
 
 For N_train < D_rff (underdetermined), DGELSD returns the minimum-norm solution,
 which implicitly regularises without an explicit l2 term.  The condition number
@@ -18,7 +18,9 @@ import time
 
 import numpy as np
 
-from kernelforge._ext import invdist_repr, kernelmath
+from kernelforge._ext import invdist_repr
+
+from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
 from kernelforge._ext.kitchen_sinks import rff_features, rff_gramian_symm_rfp
 
@@ -89,7 +91,7 @@ def main():
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     ZtZ = Z_tr.T @ Z_tr
-    cond = kernelmath.condition_number_ge(ZtZ)
+    cond = linalg.condition_number(ZtZ)
     del ZtZ
     print(f"\n[3] cond(Z^T Z) = {cond:.3e}  (computed in {time.perf_counter() - t0:.3f}s)")
 
@@ -98,7 +100,7 @@ def main():
     #    For N_train < D_rff this is underdetermined → minimum-norm solution
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    w_svd = kernelmath.solve_svd(Z_tr, E_tr, rcond=1e-8)
+    w_svd = linalg.solve_svd(Z_tr, E_tr, rcond=1e-8)
     print(f"\n[4] solve_svd in {time.perf_counter() - t0:.3f}s  ||w||={np.linalg.norm(w_svd):.4f}")
 
     # ------------------------------------------------------------------
@@ -106,7 +108,7 @@ def main():
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     ZtZ_rfp, ZtY = rff_gramian_symm_rfp(X_tr, W, b, E_tr)
-    w_cho = kernelmath.cho_solve_rfp(ZtZ_rfp, ZtY, l2=L2)
+    w_cho = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=L2)
     del ZtZ_rfp
     print(f"[5] cho_solve_rfp in {time.perf_counter() - t0:.3f}s  ||w||={np.linalg.norm(w_cho):.4f}")
 

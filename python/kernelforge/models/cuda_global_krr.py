@@ -53,6 +53,7 @@ except ImportError:
 # --------------------------------------------------------------------------
 _CUDA_EXT_AVAILABLE = False
 try:
+    from kernelforge import linalg
     from kernelforge._ext import cuda_global_kernels as _ext
 
     _CUDA_EXT_AVAILABLE = True
@@ -264,11 +265,11 @@ class CudaGlobalKRRModel(BaseModel):
                     f"  [CUDA-global] float32 RFP Cholesky failed (info={info}), "
                     f"falling back to CPU float64"
                 )
-                from kernelforge._ext import global_kernels, kernelmath
+                from kernelforge._ext import global_kernels
 
                 X_cpu, _ = _build_repr(coords_list, self.eps, with_gradients=False)
                 K_rfp_cpu = global_kernels.kernel_gaussian_symm_rfp(X_cpu, float(self.sigma))
-                alpha_np: NDArray[np.float64] = kernelmath.cho_solve_rfp(
+                alpha_np: NDArray[np.float64] = linalg.solve_cholesky_rfp(
                     K_rfp_cpu, energies, l2=self.l2
                 )
             else:
@@ -296,7 +297,7 @@ class CudaGlobalKRRModel(BaseModel):
             if forces is None:
                 msg = "forces must be provided for force_only mode"
                 raise ValueError(msg)
-            from kernelforge._ext import global_kernels, kernelmath
+            from kernelforge._ext import global_kernels
 
             X_cpu, dX_cpu = _build_repr(coords_list, self.eps, with_gradients=True)
             if dX_cpu is None:
@@ -312,7 +313,7 @@ class CudaGlobalKRRModel(BaseModel):
 
             F_flat = forces.ravel()
             K_rfp = global_kernels.kernel_gaussian_hessian_symm_rfp(X_cpu, dX_cpu, self.sigma)
-            alpha_np = kernelmath.cho_solve_rfp(K_rfp, F_flat, l2=self.l2)
+            alpha_np = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=self.l2)
             alpha_desc = global_kernels.kernel_gaussian_compute_alpha_desc(
                 dX_cpu, alpha_np.reshape(N, D)
             )

@@ -633,7 +633,7 @@ def test_kernel_gaussian_symm_rfp_vs_dense(nm: int, max_atoms: int, rep: int, si
     packs the lower triangle; we unpack it and compare to the dense output.
     Diagonal elements must equal 1.0 (self-distance = 0).
     """
-    from kernelforge._ext import kernelmath
+    from kernelforge import linalg
 
     rng = np.random.default_rng(42)
 
@@ -658,7 +658,7 @@ def test_kernel_gaussian_symm_rfp_vs_dense(nm: int, max_atoms: int, rep: int, si
     assert K_rfp.device.type == "cuda"
 
     K_rfp_np = K_rfp.cpu().numpy().astype(np.float64)
-    K_tri = kernelmath.rfp_to_full(K_rfp_np, nm, uplo="U", transr="N")
+    K_tri = linalg.rfp_to_full(K_rfp_np, nm, uplo="L")
     K_unpacked = np.tril(K_tri) + np.tril(K_tri, -1).T  # symmetrise
 
     # Full matrix must match dense
@@ -684,12 +684,12 @@ def test_kernel_gaussian_full_symm_rfp_vs_cpu() -> None:
 
     Convention reminder:
       - CPU local_kernels.kernel_gaussian_full_symm_rfp uses TRANSR='N', UPLO='L'
-        (unpack with kernelmath.rfp_to_full(..., uplo='L', transr='N')).
+        (unpack with linalg.rfp_to_full(...)).
       - GPU cuda_local_kernels.kernel_gaussian_full_symm_rfp uses TRANSR='N',
         UPLO='L' on the device but is unpacked with uplo='U', transr='N'
         (matches the convention used elsewhere in the test suite).
     """
-    from kernelforge._ext import kernelmath
+    from kernelforge import linalg
 
     coords, z, _, _ = _load_ethanol(n=12)
     from kernelforge.models.representations import compute_fchl19
@@ -710,7 +710,7 @@ def test_kernel_gaussian_full_symm_rfp_vs_cpu() -> None:
         np.asarray(N_np, dtype=np.int32),
         sigma,
     )
-    K_dense_cpu = kernelmath.rfp_to_full(K_rfp_cpu, BIG, uplo="L", transr="N")
+    K_dense_cpu = linalg.rfp_to_full(K_rfp_cpu, BIG)
 
     # GPU (f32)
     assert dX_np is not None
@@ -727,7 +727,7 @@ def test_kernel_gaussian_full_symm_rfp_vs_cpu() -> None:
     assert K_rfp_gpu.device.type == "cuda"
 
     K_rfp_gpu_np = K_rfp_gpu.cpu().numpy().astype(np.float64)
-    K_dense_gpu = kernelmath.rfp_to_full(K_rfp_gpu_np, BIG, uplo="U", transr="N")
+    K_dense_gpu = linalg.rfp_to_full(K_rfp_gpu_np, BIG, uplo="L")
 
     np.testing.assert_allclose(
         K_dense_gpu,

@@ -7,7 +7,7 @@ from typing import cast
 import numpy as np
 from numpy.typing import NDArray
 
-from kernelforge._ext import kernelmath
+from kernelforge import linalg
 from kernelforge._ext.kitchen_sinks import (
     rff_features,
     rff_full,
@@ -104,7 +104,7 @@ class GlobalRFFModel(BaseModel):
                 raise ValueError(msg)
             ZtZ_rfp, ZtY = rff_gramian_symm_rfp(X, W, b, energies)
             self._y_train = energies
-            self._weights = kernelmath.cho_solve_rfp(ZtZ_rfp, ZtY, l2=self.l2)
+            self._weights = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=self.l2)
             Z_tr = rff_features(X, W, b)
             self._y_pred_train = Z_tr @ self._weights
 
@@ -118,7 +118,7 @@ class GlobalRFFModel(BaseModel):
             F_flat = forces.ravel()
             GtG_rfp, GtF = rff_gradient_gramian_symm_rfp(X, dX, W, b, F_flat)
             self._y_train = F_flat
-            self._weights = kernelmath.cho_solve_rfp(GtG_rfp, GtF, l2=self.l2)
+            self._weights = linalg.solve_cholesky_rfp(GtG_rfp, GtF, l2=self.l2)
             G_tr = rff_gradient(X, dX, W, b)  # (d_rff, N*D)
             self._y_pred_train = G_tr.T @ self._weights
 
@@ -139,7 +139,7 @@ class GlobalRFFModel(BaseModel):
             y_tr = np.concatenate([-energies, F_flat])
             ZtZ_rfp, ZtY = rff_full_gramian_symm_rfp(X, dX, W, b, energies, F_flat)
             self._y_train = y_tr
-            self._weights = kernelmath.cho_solve_rfp(ZtZ_rfp, ZtY, l2=self.l2)
+            self._weights = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=self.l2)
             Z_full_tr = rff_full(X, dX, W, b)  # (N*(1+D), d_rff)
             self._y_pred_train = Z_full_tr @ self._weights
 

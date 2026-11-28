@@ -4,7 +4,12 @@ import numpy as np
 import pytest
 from numpy.typing import NDArray
 
-from kernelforge._ext import global_kernels, kernelmath
+from kernelforge import linalg
+from kernelforge._ext import global_kernels
+
+# `uplo` in these tests names the triangle in NumPy (row-major) indexing; linalg takes
+# LAPACK (column-major) flags, which name the opposite triangle of a C-order array.
+_LAPACK_UPLO = {"U": "L", "L": "U"}
 
 
 def _sym_from_triangle(A: NDArray[np.float64], uplo: Literal["U", "L"]) -> NDArray[np.float64]:
@@ -33,13 +38,13 @@ def test_roundtrip_symmetric(
     assert A.flags["C_CONTIGUOUS"]
 
     # full -> rfp
-    arf = kernelmath.full_to_rfp(A, uplo=uplo, transr=transr)
+    arf = linalg.full_to_rfp(A, uplo=_LAPACK_UPLO[uplo], transr=transr)
     assert arf.ndim == 1
     assert arf.shape[0] == n * (n + 1) // 2
     assert arf.flags["C_CONTIGUOUS"]  # 1D contiguous
 
     # rfp -> full (C-order, no copy)
-    B = kernelmath.rfp_to_full(arf, n=n, uplo=uplo, transr=transr)
+    B = linalg.rfp_to_full(arf, n=n, uplo=_LAPACK_UPLO[uplo], transr=transr)
     assert B.shape == (n, n)
     assert B.flags["C_CONTIGUOUS"]
 
@@ -69,8 +74,8 @@ def test_nonsymmetric_triangle_semantics(
     A = np.ascontiguousarray(A)
     assert A.flags["C_CONTIGUOUS"]
 
-    arf = kernelmath.full_to_rfp(A, uplo=uplo, transr=transr)
-    B = kernelmath.rfp_to_full(arf, n=n, uplo=uplo, transr=transr)
+    arf = linalg.full_to_rfp(A, uplo=_LAPACK_UPLO[uplo], transr=transr)
+    B = linalg.rfp_to_full(arf, n=n, uplo=_LAPACK_UPLO[uplo], transr=transr)
 
     if uplo == "U":
         np.testing.assert_allclose(np.triu(B), np.triu(A), rtol=1e-13, atol=1e-13)
@@ -89,21 +94,21 @@ def test_bad_length_raises() -> None:
     bad = np.zeros(good.size + 1, dtype=np.float64)
 
     # Good length works
-    _ = kernelmath.rfp_to_full(good, n, uplo="U", transr="N")
+    _ = linalg.rfp_to_full(good, n, uplo="L")
 
     # Bad length should raise
     with pytest.raises((RuntimeError, ValueError, AssertionError)):
-        _ = kernelmath.rfp_to_full(bad, n, uplo="U", transr="N")
+        _ = linalg.rfp_to_full(bad, n, uplo="L")
 
 
 def test_c_contiguity_and_dtype() -> None:
     n = 6
     A = np.arange(n * n, dtype=np.float64).reshape(n, n)  # C-order by default
-    arf = kernelmath.full_to_rfp(A, uplo="U", transr="N")
+    arf = linalg.full_to_rfp(A, uplo="L")
     assert arf.dtype == np.float64
     assert arf.flags["C_CONTIGUOUS"]
 
-    B = kernelmath.rfp_to_full(arf, n, uplo="U", transr="N")
+    B = linalg.rfp_to_full(arf, n, uplo="L")
     assert B.dtype == np.float64
     assert B.flags["C_CONTIGUOUS"]
 
@@ -116,9 +121,8 @@ def test_c_contiguity_and_dtype() -> None:
 def test_kernel_gaussian_symm_rfp(n: int, seed: int) -> None:
     """Test kernel_gaussian_symm_rfp against full kernel + full_to_rfp roundtrip.
 
-    The C++ kernel_gaussian_symm_rfp writes directly into RFP format using
-    Fortran UPLO='U' (upper triangle stored). Due to swap_uplo() in math_bindings.cpp,
-    Python callers must use uplo='L' when calling rfp_to_full().
+    The kernel writes RFP with LAPACK TRANSR='N', UPLO='U', which is the default of
+    linalg.full_to_rfp / linalg.rfp_to_full.
     """
     rng = np.random.default_rng(seed)
     d = min(5, n)  # dimension
@@ -137,15 +141,14 @@ def test_kernel_gaussian_symm_rfp(n: int, seed: int) -> None:
     # Mirror lower -> upper to get full symmetric matrix
     K_full = np.tril(K_full_lower) + np.tril(K_full_lower, -1).T
 
-    # Convert full kernel to RFP using uplo='L'
-    # (Note: uplo='L' in Python API maps to Fortran UPLO='U' via swap_uplo)
-    K_rfp_ref = kernelmath.full_to_rfp(K_full, uplo="L", transr="N")
+    # Convert the full kernel to RFP with the default (kernel) layout
+    K_rfp_ref = linalg.full_to_rfp(K_full)
 
     # Compare RFP outputs
     np.testing.assert_allclose(K_rfp, K_rfp_ref, rtol=1e-12, atol=1e-12)
 
     # Also verify we can convert back to full and get a valid kernel
-    K_reconstructed = kernelmath.rfp_to_full(K_rfp, n, uplo="L", transr="N")
+    K_reconstructed = linalg.rfp_to_full(K_rfp, n)
     # rfp_to_full only fills one triangle; mirror it to compare full matrix
     K_reconstructed_symm = np.tril(K_reconstructed) + np.tril(K_reconstructed, -1).T
     np.testing.assert_allclose(K_reconstructed_symm, K_full, rtol=1e-12, atol=1e-12)
@@ -175,7 +178,7 @@ def test_kernel_gaussian_symm_rfp_solve(n: int, seed: int) -> None:
     y = rng.standard_normal(n)
 
     # Solve K @ alpha_solve = y using RFP Cholesky (overwrites K_rfp, so pass a copy)
-    alpha_solve = kernelmath.cho_solve_rfp(K_rfp.copy(), y)
+    alpha_solve = linalg.solve_cholesky_rfp(K_rfp.copy(), y)
     assert alpha_solve.shape == (n,)
 
     # Verify solution by computing residual with full kernel
@@ -197,7 +200,7 @@ def test_kernel_gaussian_symm_rfp_small() -> None:
     K_rfp = global_kernels.kernel_gaussian_symm_rfp(X, sigma)
 
     # Convert to full to inspect values
-    K = kernelmath.rfp_to_full(K_rfp, n=2, uplo="L", transr="N")
+    K = linalg.rfp_to_full(K_rfp, n=2)
     K_symm = np.tril(K) + np.tril(K, -1).T
 
     # Diagonal should be 1.0

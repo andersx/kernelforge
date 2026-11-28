@@ -1,236 +1,133 @@
-// C++ standard library
-#include <stdexcept>
-#include <string>
+// kernelforge._ext.linalg — dense and RFP linear algebra on top of LAPACK.
 
-// Third-party libraries
-#include <pybind11/numpy.h>
-#include <pybind11/pybind11.h>
-
-// Project headers
-#include "common/aligned_alloc64.hpp"
-#include "common/blas_config.hpp"
-#include "common/blas_int.hpp"
 #include "core/linalg/linalg.hpp"
 
+#include "bindings/cpu/binding_utils.hpp"
+#include "common/blas_config.hpp"
+#include "common/blas_int.hpp"
+
+#include <cmath>
+#include <cstring>
+#include <string>
+
 namespace py = pybind11;
+using kf::bindings::DArray;
 
-py::array_t<double> solve_cholesky_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> K_in,
-    py::array_t<double, py::array::c_style | py::array::forcecast> y_in, double regularize = 0.0
-) {
-    py::buffer_info Kbuf = K_in.request(true);
-    py::buffer_info ybuf = y_in.request();
+namespace {
 
-    if (Kbuf.ndim != 2 || Kbuf.shape[0] != Kbuf.shape[1])
-        throw std::runtime_error("K must be n x n.");
-    if (ybuf.ndim != 1 || ybuf.shape[0] != Kbuf.shape[0])
-        throw std::runtime_error("y must have length n.");
-
-    const blas_int n = static_cast<blas_int>(Kbuf.shape[0]);
-    auto *K = static_cast<double *>(Kbuf.ptr);
-    const auto *y = static_cast<const double *>(ybuf.ptr);
-
-    // 64-byte aligned buffer that NumPy will own
-    const std::size_t n_size = static_cast<std::size_t>(n);
-    double *alpha_ptr = aligned_alloc_64(n_size);
-
-    // Compute directly into the aligned buffer
-    kf::linalg::solve_cholesky(K, y, n, alpha_ptr, regularize);
-
-    auto free_capsule =
-        py::capsule(alpha_ptr, [](void *p) { aligned_free_64(static_cast<double *>(p)); });
-
-    return py::array_t<double>({n}, {sizeof(double)}, alpha_ptr, free_capsule);
-}
-
-// Solve (K + l2*I) @ alpha = y where K is in RFP packed format (TRANSR='N', UPLO='U').
-// Overwrites K_rfp with the Cholesky factor — caller must copy if preservation is needed.
-// Always uses the convention produced by all kernelforge RFP kernels (TRANSR='N', UPLO='U').
-static py::array_t<double> cho_solve_rfp_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> K_rfp_in,  // 1-D RFP
-    py::array_t<double, py::array::c_style | py::array::forcecast> y_in,      // 1-D
-    double l2 = 0.0
-) {
-    auto Kbuf = K_rfp_in.request();  // factorization overwrites K_rfp in-place
-    auto ybuf = y_in.request();
-
-    if (Kbuf.ndim != 1 || ybuf.ndim != 1)
-        throw std::runtime_error("K_rfp must be 1D RFP and y must be 1D");
-    const blas_int n = static_cast<blas_int>(ybuf.shape[0]);
-    const std::size_t n_size = static_cast<std::size_t>(n);
-    const std::size_t need = n_size * (n_size + 1) / 2;
-    if (static_cast<std::size_t>(Kbuf.shape[0]) != need)
-        throw std::runtime_error("K_rfp length must be n*(n+1)/2");
-
-    // Cast away const: the caller accepts that K_rfp is overwritten (documented).
-    auto *K_rfp = static_cast<double *>(Kbuf.ptr);
-    const auto *y = static_cast<const double *>(ybuf.ptr);
-
-    double *alpha_ptr = aligned_alloc_64(n_size);
-    if (!alpha_ptr) throw std::bad_alloc();
-
-    kf::linalg::solve_cholesky_rfp(K_rfp, y, n, alpha_ptr, l2, 'U', 'N');
-
-    auto cap = py::capsule(alpha_ptr, [](void *p) { aligned_free_64(p); });
-    return py::array_t<double>({(py::ssize_t)n}, {(py::ssize_t)sizeof(double)}, alpha_ptr, cap);
-}
-
-// Helper to normalize flags (inline to avoid extra helpers)
-static inline char norm_uplo(char u) {
-    return (u == 'l' || u == 'L') ? 'L' : 'U';
-}
-static inline char norm_tr(char t) {
-    return (t == 't' || t == 'T') ? 'T' : 'N';
-}
-static inline char swap_uplo(char u) {
-    return (u == 'U') ? 'L' : 'U';
-}
-
-// Full (n×n, **C-order**) -> RFP (length n*(n+1)/2), no copy of A.
-// We pass the raw C-order pointer straight to Fortran, but **swap UPLO**.
-py::array_t<double> full_to_rfp_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> A_in, char uplo = 'L',
-    char transr = 'N'
-) {
-    py::buffer_info Abuf = A_in.request();  // C-order; no copy
-    if (Abuf.ndim != 2 || Abuf.shape[0] != Abuf.shape[1])
-        throw std::runtime_error("A must be square (n x n).");
-
-    uplo = norm_uplo(uplo);
-    transr = norm_tr(transr);
-
-    const blas_int n = static_cast<blas_int>(Abuf.shape[0]);
-    const double *Arow = static_cast<const double *>(Abuf.ptr);
-
-    // Output RFP buffer
-    const std::size_t n_size = static_cast<std::size_t>(n);
-    const std::size_t nt = n_size * (n_size + 1) / 2;
-    double *ARF = aligned_alloc_64(nt);
-    if (!ARF) throw std::bad_alloc();
-
-    // Treat Arow as column-major A^T; swap UPLO so the intended triangle is used
-    const blas_int lda = n;
-    const blas_int info = kf::linalg::full_to_rfp(transr, swap_uplo(uplo), n, Arow, lda, ARF);
-    if (info != 0) {
-        aligned_free_64(ARF);
-        throw std::runtime_error("dtrttf_ failed, info=" + std::to_string(info));
-    }
-
-    auto cap = py::capsule(ARF, [](void *p) { aligned_free_64(static_cast<double *>(p)); });
-    return py::array_t<double>({(py::ssize_t)nt}, {(py::ssize_t)sizeof(double)}, ARF, cap);
-}
-
-// RFP (length n*(n+1)/2) -> Full (n×n, **C-order**), no extra copies.
-// We let Fortran write into our buffer (interpreted as column-major),
-// then **expose the same buffer as C-order**. Because the matrix is symmetric,
-// the transpose view is identical, and swapping UPLO ensures the expected triangle is filled.
-py::array_t<double> rfp_to_full_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> ARF_in, blas_int n,
-    char uplo = 'L', char transr = 'N'
-) {
-    if (n <= 0) throw std::runtime_error("n must be > 0");
-    py::buffer_info Rbuf = ARF_in.request();
-    if (Rbuf.ndim != 1) throw std::runtime_error("ARF must be a 1-D array.");
-    const std::size_t n_size = static_cast<std::size_t>(n);
-    const std::size_t need = n_size * (n_size + 1) / 2;
-    if (static_cast<std::size_t>(Rbuf.shape[0]) != need)
-        throw std::runtime_error("ARF length must be n*(n+1)/2.");
-
-    uplo = norm_uplo(uplo);
-    transr = norm_tr(transr);
-
-    const double *ARF = static_cast<const double *>(Rbuf.ptr);
-
-    // Allocate full matrix buffer once; we will *return it as C-order*
-    const std::size_t nn = n_size * n_size;
-    double *A = aligned_alloc_64(nn);
-    if (!A) throw std::bad_alloc();
-
-    // Fortran writes treating A as column-major; swap UPLO to compensate
-    const blas_int lda = n;
-    const blas_int info = kf::linalg::rfp_to_full(transr, swap_uplo(uplo), n, ARF, A, lda);
-    if (info != 0) {
-        aligned_free_64(A);
-        throw std::runtime_error("dtfttr_ failed, info=" + std::to_string(info));
-    }
-
-    // Expose as C-order (row-major) without copying
-    auto cap = py::capsule(A, [](void *p) { aligned_free_64(static_cast<double *>(p)); });
-    return py::array_t<double>(
-        /* shape   */ {(py::ssize_t)n, (py::ssize_t)n},
-        /* strides */ {(py::ssize_t)(sizeof(double) * n), (py::ssize_t)sizeof(double)},
-        /* ptr     */ A,
-        /* base    */ cap
+char parse_flag(const std::string &s, const char *name, const char *allowed) {
+    kf::bindings::require(s.size() == 1, std::string(name) + " must be one of '" + allowed + "'");
+    const char c = static_cast<char>(std::toupper(static_cast<unsigned char>(s[0])));
+    kf::bindings::require(
+        std::strchr(allowed, c) != nullptr,
+        std::string(name) + " must be one of '" + allowed + "'"
     );
+    return c;
 }
 
-static py::array_t<double> solve_qr_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> A_in,
-    py::array_t<double, py::array::c_style | py::array::forcecast> y_in
+// Writable float64 C-contiguous view of `a`: the array itself when overwrite is allowed
+// and no conversion is needed, otherwise a private copy.
+DArray writable(const DArray &a, bool overwrite) {
+    if (overwrite && a.writeable()) return a;
+    DArray copy(a.request().shape);
+    std::memcpy(copy.mutable_data(), a.data(), static_cast<std::size_t>(a.nbytes()));
+    return copy;
+}
+
+py::array_t<double> solve_cholesky(
+    const DArray &K_in, const DArray &y, double l2, bool overwrite_K
 ) {
-    py::buffer_info Abuf = A_in.request();
-    py::buffer_info ybuf = y_in.request();
-
-    if (Abuf.ndim != 2) throw std::runtime_error("A must be 2D (m x n).");
-    if (ybuf.ndim != 1 || ybuf.shape[0] != Abuf.shape[0])
-        throw std::runtime_error("y must be 1D with length m (rows of A).");
-
-    const blas_int m = static_cast<blas_int>(Abuf.shape[0]);
-    const blas_int n = static_cast<blas_int>(Abuf.shape[1]);
-    const auto *A = static_cast<const double *>(Abuf.ptr);
-    const auto *y = static_cast<const double *>(ybuf.ptr);
-
-    const std::size_t n_sz = static_cast<std::size_t>(n);
-    double *x_ptr = aligned_alloc_64(n_sz);
-    if (!x_ptr) throw std::bad_alloc();
-
-    kf::linalg::solve_qr(A, y, m, n, x_ptr);
-
-    auto cap = py::capsule(x_ptr, [](void *p) { aligned_free_64(static_cast<double *>(p)); });
-    return py::array_t<double>({(py::ssize_t)n}, {(py::ssize_t)sizeof(double)}, x_ptr, cap);
+    kf::bindings::check_shape(K_in, "K", {-1, -1}, "(n, n)");
+    const auto n = K_in.shape(0);
+    kf::bindings::require(K_in.shape(1) == n, "K must be square (n, n)");
+    kf::bindings::check_shape(y, "y", {n}, "(n,)");
+    DArray K = writable(K_in, overwrite_K);
+    auto alpha = kf::bindings::aligned_array({n});
+    double *Kp = K.mutable_data();
+    double *ap = alpha.mutable_data();
+    {
+        py::gil_scoped_release nogil;
+        kf::linalg::solve_cholesky(Kp, y.data(), static_cast<blas_int>(n), ap, l2);
+    }
+    return alpha;
 }
 
-static py::array_t<double> solve_svd_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> A_in,
-    py::array_t<double, py::array::c_style | py::array::forcecast> y_in, double rcond = 0.0
+py::array_t<double> solve_cholesky_rfp(
+    const DArray &K_rfp_in, const DArray &y, double l2, bool overwrite_K
 ) {
-    py::buffer_info Abuf = A_in.request();
-    py::buffer_info ybuf = y_in.request();
-
-    if (Abuf.ndim != 2) throw std::runtime_error("A must be 2D (m x n).");
-    if (ybuf.ndim != 1 || ybuf.shape[0] != Abuf.shape[0])
-        throw std::runtime_error("y must be 1D with length m (rows of A).");
-
-    const blas_int m = static_cast<blas_int>(Abuf.shape[0]);
-    const blas_int n = static_cast<blas_int>(Abuf.shape[1]);
-    const auto *A = static_cast<const double *>(Abuf.ptr);
-    const auto *y = static_cast<const double *>(ybuf.ptr);
-
-    const std::size_t n_sz = static_cast<std::size_t>(n);
-    double *x_ptr = aligned_alloc_64(n_sz);
-    if (!x_ptr) throw std::bad_alloc();
-
-    kf::linalg::solve_svd(A, y, m, n, x_ptr, rcond);
-
-    auto cap = py::capsule(x_ptr, [](void *p) { aligned_free_64(static_cast<double *>(p)); });
-    return py::array_t<double>({(py::ssize_t)n}, {(py::ssize_t)sizeof(double)}, x_ptr, cap);
+    kf::bindings::check_shape(y, "y", {-1}, "(n,)");
+    const auto n = y.shape(0);
+    kf::bindings::check_shape(K_rfp_in, "K_rfp", {n * (n + 1) / 2}, "(n*(n+1)/2,)");
+    DArray K = writable(K_rfp_in, overwrite_K);
+    auto alpha = kf::bindings::aligned_array({n});
+    double *Kp = K.mutable_data();
+    double *ap = alpha.mutable_data();
+    {
+        py::gil_scoped_release nogil;
+        kf::linalg::solve_cholesky_rfp(Kp, y.data(), static_cast<blas_int>(n), ap, l2, 'U', 'N');
+    }
+    return alpha;
 }
 
-static double condition_number_ge_py(
-    py::array_t<double, py::array::c_style | py::array::forcecast> A_in
+// A row-major symmetric matrix viewed as column-major is the same matrix, so the raw
+// buffer goes straight to LAPACK and `uplo` keeps its LAPACK meaning.
+py::array_t<double> full_to_rfp(
+    const DArray &A, const std::string &uplo, const std::string &transr
 ) {
-    py::buffer_info Abuf = A_in.request();
-
-    if (Abuf.ndim != 2 || Abuf.shape[0] != Abuf.shape[1])
-        throw std::runtime_error("A must be square (n x n).");
-
-    const blas_int n = static_cast<blas_int>(Abuf.shape[0]);
-    const auto *A = static_cast<const double *>(Abuf.ptr);
-
-    return kf::linalg::condition_number_ge(A, n);
+    kf::bindings::check_shape(A, "A", {-1, -1}, "(n, n)");
+    const auto n = A.shape(0);
+    kf::bindings::require(A.shape(1) == n, "A must be square (n, n)");
+    const char u = parse_flag(uplo, "uplo", "UL");
+    const char t = parse_flag(transr, "transr", "NT");
+    auto out = kf::bindings::aligned_array({n * (n + 1) / 2});
+    double *op = out.mutable_data();
+    {
+        py::gil_scoped_release nogil;
+        const auto nb = static_cast<blas_int>(n);
+        kf::linalg::full_to_rfp(t, u, nb, A.data(), nb, op);
+    }
+    return out;
 }
 
-std::string get_blas_info() {
+py::array_t<double> rfp_to_full(
+    const DArray &A_rfp, py::ssize_t n, const std::string &uplo, const std::string &transr
+) {
+    kf::bindings::require(n > 0, "n must be > 0");
+    kf::bindings::check_shape(A_rfp, "A_rfp", {n * (n + 1) / 2}, "(n*(n+1)/2,)");
+    const char u = parse_flag(uplo, "uplo", "UL");
+    const char t = parse_flag(transr, "transr", "NT");
+    auto out = kf::bindings::aligned_array({n, n});
+    double *op = out.mutable_data();
+    {
+        py::gil_scoped_release nogil;
+        const auto nb = static_cast<blas_int>(n);
+        kf::linalg::rfp_to_full(t, u, nb, A_rfp.data(), op, nb);
+    }
+    return out;
+}
+
+template <class Solver>
+py::array_t<double> least_squares(const DArray &A, const DArray &y, Solver &&solve) {
+    kf::bindings::check_shape(A, "A", {-1, -1}, "(m, n)");
+    kf::bindings::check_shape(y, "y", {A.shape(0)}, "(m,) with m = A.shape[0]");
+    const auto m = A.shape(0), n = A.shape(1);
+    auto x = kf::bindings::aligned_array({n});
+    double *xp = x.mutable_data();
+    {
+        py::gil_scoped_release nogil;
+        solve(A.data(), y.data(), static_cast<blas_int>(m), static_cast<blas_int>(n), xp);
+    }
+    return x;
+}
+
+double condition_number(const DArray &A) {
+    kf::bindings::check_shape(A, "A", {-1, -1}, "(n, n)");
+    kf::bindings::require(A.shape(1) == A.shape(0), "A must be square (n, n)");
+    py::gil_scoped_release nogil;
+    return kf::linalg::condition_number_ge(A.data(), static_cast<blas_int>(A.shape(0)));
+}
+
+std::string blas_info() {
 #if defined(__APPLE__)
     const std::string backend = "Apple Accelerate";
 #elif defined(KF_USE_MKL)
@@ -245,78 +142,163 @@ std::string get_blas_info() {
 #endif
 }
 
-PYBIND11_MODULE(kernelmath, m) {
-    m.doc() = "Mathematical utilities (Cholesky solvers, etc.)";
+}  // namespace
+
+PYBIND11_MODULE(linalg, m) {
+    m.doc() = "Dense and RFP (Rectangular Full Packed) linear algebra on LAPACK.";
+    kf::bindings::register_linalg_error();
+
     m.def(
         "solve_cholesky",
-        &solve_cholesky_py,
+        &solve_cholesky,
         py::arg("K"),
         py::arg("y"),
-        py::arg("regularize") = 0.0,
-        "Solve Kx=y using Cholesky factorization.\n"
-        "- K is overwritten with factorization\n"
-        "- y is preserved\n"
-        "- regularize is added to diagonal of K\n"
-        "- alpha is returned"
+        py::kw_only(),
+        py::arg("l2") = 0.0,
+        py::arg("overwrite_K") = false,
+        R"pbdoc(
+Solve ``(K + l2 I) alpha = y`` for symmetric positive-definite ``K`` (Cholesky).
+
+Parameters
+----------
+K : ndarray, shape (n, n)
+    Symmetric positive-definite matrix.
+y : ndarray, shape (n,)
+l2 : float, default 0.0
+    Added to the diagonal before factorisation.
+overwrite_K : bool, default False
+    Allow ``K`` to be overwritten by its factor (saves a copy of an n x n array).
+
+Returns
+-------
+alpha : ndarray, shape (n,)
+
+Raises
+------
+LinAlgError
+    If ``K + l2 I`` is not positive definite.
+)pbdoc"
     );
+
     m.def(
-        "cho_solve_rfp",
-        &cho_solve_rfp_py,
+        "solve_cholesky_rfp",
+        &solve_cholesky_rfp,
         py::arg("K_rfp"),
         py::arg("y"),
+        py::kw_only(),
         py::arg("l2") = 0.0,
-        "Solve (K + l2*I) @ alpha = y where K is in RFP packed format.\n"
-        "K_rfp is overwritten with the Cholesky factor — pass K_rfp.copy() to preserve it.\n"
-        "Uses TRANSR='N', UPLO='U' (the convention all kernelforge RFP kernels produce).\n"
-        "l2: L2 regularization added to the diagonal before factorization (default 0.0).\n"
-        "Returns alpha as a 1D numpy array of length n."
+        py::arg("overwrite_K") = false,
+        R"pbdoc(
+Solve ``(K + l2 I) alpha = y`` with ``K`` in RFP packed storage (TRANSR='N', UPLO='U').
+
+This is the layout produced by every ``*_symm_rfp`` kernel.
+
+Parameters
+----------
+K_rfp : ndarray, shape (n*(n+1)/2,)
+y : ndarray, shape (n,)
+l2 : float, default 0.0
+overwrite_K : bool, default False
+    Allow ``K_rfp`` to be overwritten by its Cholesky factor.
+
+Returns
+-------
+alpha : ndarray, shape (n,)
+
+Raises
+------
+LinAlgError
+    If ``K + l2 I`` is not positive definite.
+)pbdoc"
     );
+
     m.def(
         "full_to_rfp",
-        &full_to_rfp_py,
+        &full_to_rfp,
         py::arg("A"),
-        py::arg("uplo") = 'U',
-        py::arg("transr") = 'N',
-        "Full (n×n, Fortran-order) -> RFP (1-D). No copies; A must be F-contiguous."
+        py::kw_only(),
+        py::arg("uplo") = "U",
+        py::arg("transr") = "N",
+        R"pbdoc(
+Pack a symmetric matrix into RFP storage.
+
+``uplo`` / ``transr`` are LAPACK flags (column-major meaning); the defaults give the
+layout produced by the ``*_symm_rfp`` kernels, so ``full_to_rfp(K)`` matches them.
+
+Parameters
+----------
+A : ndarray, shape (n, n)
+    Symmetric matrix. Only one triangle is read (for ``uplo='U'`` that is the lower
+    triangle in NumPy row-major indexing).
+
+Returns
+-------
+A_rfp : ndarray, shape (n*(n+1)/2,)
+)pbdoc"
     );
+
     m.def(
         "rfp_to_full",
-        &rfp_to_full_py,
-        py::arg("ARF"),
+        &rfp_to_full,
+        py::arg("A_rfp"),
         py::arg("n"),
-        py::arg("uplo") = 'U',
-        py::arg("transr") = 'N',
-        "RFP (1-D) -> Full (n×n, Fortran-order). No extra copies; returns F-contiguous."
+        py::kw_only(),
+        py::arg("uplo") = "U",
+        py::arg("transr") = "N",
+        R"pbdoc(
+Unpack RFP storage into a full symmetric (n, n) matrix (inverse of ``full_to_rfp``).
+)pbdoc"
     );
+
     m.def(
         "solve_qr",
-        &solve_qr_py,
+        [](const DArray &A, const DArray &y) {
+            return least_squares(
+                A,
+                y,
+                [](const double *a, const double *b, blas_int mm, blas_int nn, double *x) {
+                    kf::linalg::solve_qr(a, b, mm, nn, x);
+                }
+            );
+        },
         py::arg("A"),
         py::arg("y"),
-        "Solve min||A@x - y||_2 (overdetermined) or min||x||_2 s.t. A@x=y (underdetermined).\n"
-        "A is m×n, y is length m; returns x of length n.\n"
-        "Uses DGELS (QR/LQ decomposition). A must have full rank."
+        R"pbdoc(
+Least squares ``min ||A x - y||`` (or minimum-norm solution if underdetermined) via QR/LQ.
+
+``A`` (m, n) must have full rank; raises LinAlgError otherwise (use ``solve_svd``).
+)pbdoc"
     );
+
     m.def(
         "solve_svd",
-        &solve_svd_py,
+        [](const DArray &A, const DArray &y, double rcond) {
+            return least_squares(
+                A,
+                y,
+                [rcond](const double *a, const double *b, blas_int mm, blas_int nn, double *x) {
+                    kf::linalg::solve_svd(a, b, mm, nn, x, rcond);
+                }
+            );
+        },
         py::arg("A"),
         py::arg("y"),
+        py::kw_only(),
         py::arg("rcond") = 0.0,
-        "Same as solve_qr but uses DGELSD (divide-and-conquer SVD).\n"
-        "Handles rank-deficient A: singular values < rcond*sigma_max are treated as zero.\n"
-        "rcond=0.0 uses machine epsilon as threshold."
+        R"pbdoc(
+Least squares via divide-and-conquer SVD (handles rank-deficient ``A``).
+
+Singular values below ``rcond * sigma_max`` are treated as zero (``rcond=0`` uses
+machine epsilon).
+)pbdoc"
     );
+
     m.def(
-        "condition_number_ge",
-        &condition_number_ge_py,
+        "condition_number",
+        &condition_number,
         py::arg("A"),
-        "1-norm condition number of a square matrix A via LU factorization (DGETRF+DGECON).\n"
-        "Works for any square matrix (not just symmetric/positive-definite)."
+        "1-norm condition number of a square matrix (LU based); inf if singular."
     );
-    m.def(
-        "get_blas_info",
-        &get_blas_info,
-        "Return a string identifying the BLAS backend and integer width, e.g. 'OpenBLAS ILP64'."
-    );
+
+    m.def("blas_info", &blas_info, "BLAS backend and integer width, e.g. 'Intel MKL ILP64'.");
 }

@@ -15,13 +15,13 @@ void solve_cholesky_rfp(
 
 // Fortran LAPACK interface (column-major).
 // A is full, column-major with lda >= n; only triangle 'uplo' is referenced.
-// transr: 'N' or 'T' (RFP storage option). Returns LAPACK info.
-blas_int full_to_rfp(
+// transr: 'N' or 'T' (RFP storage option). Throws on failure.
+void full_to_rfp(
     char transr, char uplo, blas_int n, const double *A_colmaj, blas_int lda, double *ARF
 );
 
-// RFP (length n*(n+1)/2) -> Full (column-major A with lda >= n). Returns LAPACK info.
-blas_int rfp_to_full(
+// RFP (length n*(n+1)/2) -> Full (column-major A with lda >= n), symmetrised. Throws on failure.
+void rfp_to_full(
     char transr, char uplo, blas_int n, const double *ARF, double *A_colmaj, blas_int lda
 );
 

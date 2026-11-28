@@ -223,7 +223,7 @@ def test_jacobian_t_alchemy_is_transpose_of_jacobian() -> None:
 
 def test_rfp_alchemy_unpacks_to_dense() -> None:
     """CUDA alchemy: scalar / Hessian / full symm RFP unpack to dense symm."""
-    from kernelforge._ext import kernelmath
+    from kernelforge import linalg
 
     coords, zs = [WATER, HF], [WATER_Z, HF_Z]
     a = _side(coords, zs)
@@ -232,7 +232,7 @@ def test_rfp_alchemy_unpacks_to_dense() -> None:
     k = cuda_kernel.kernel_gaussian_symm(a["x"], a["n"], a["nn"], sigma=SIGMA, **KP, **ALCH)
     rfp = cuda_kernel.kernel_gaussian_symm_rfp(a["x"], a["n"], a["nn"], sigma=SIGMA, **KP, **ALCH)
     np.testing.assert_allclose(
-        kernelmath.rfp_to_full(rfp.cpu().numpy(), nm, uplo="L", transr="N"),
+        linalg.rfp_to_full(rfp.cpu().numpy(), nm),
         k.cpu().numpy(),
         rtol=1e-12,
         atol=1e-14,
@@ -246,7 +246,7 @@ def test_rfp_alchemy_unpacks_to_dense() -> None:
     )
     d = int(h.shape[0])
     np.testing.assert_allclose(
-        kernelmath.rfp_to_full(h_rfp.cpu().numpy(), d, uplo="L", transr="N"),
+        linalg.rfp_to_full(h_rfp.cpu().numpy(), d),
         h.cpu().numpy(),
         rtol=1e-12,
         atol=1e-14,
@@ -260,7 +260,7 @@ def test_rfp_alchemy_unpacks_to_dense() -> None:
     )
     big = int(kf.shape[0])
     np.testing.assert_allclose(
-        kernelmath.rfp_to_full(kf_rfp.cpu().numpy(), big, uplo="L", transr="N"),
+        linalg.rfp_to_full(kf_rfp.cpu().numpy(), big),
         kf.cpu().numpy(),
         rtol=1e-12,
         atol=1e-14,

@@ -14,7 +14,8 @@ Full kernel layout (N1*(1+D1)) x (N2*(1+D2)):
 import numpy as np
 import pytest
 
-from kernelforge._ext import invdist_repr, kernelmath
+from kernelforge import linalg
+from kernelforge._ext import invdist_repr
 from kernelforge._ext.global_kernels import (
     kernel_gaussian,
     kernel_gaussian_full,
@@ -547,7 +548,7 @@ def test_cho_solve_rfp_basic():
     y = rng.standard_normal(N)
 
     # Solve via cho_solve_rfp — overwrites K_rfp with Cholesky factor
-    alpha = kernelmath.cho_solve_rfp(K_rfp, y, l2=l2)
+    alpha = linalg.solve_cholesky_rfp(K_rfp, y, l2=l2)
     assert alpha.shape == (N,)
 
     # Verify: (K + l2*I) @ alpha ≈ y
@@ -571,7 +572,7 @@ def test_cho_solve_rfp_zero_l2():
 
     y = rng.standard_normal(N)
 
-    alpha = kernelmath.cho_solve_rfp(K_rfp, y, l2=0.0)
+    alpha = linalg.solve_cholesky_rfp(K_rfp, y, l2=0.0)
     residual = np.linalg.norm(K_full @ alpha - y)
     assert residual < 1e-5, f"Residual {residual:.2e} too large with l2=0"
 
@@ -640,7 +641,7 @@ def test_krr_full_rfp_regression(N_train):
     assert len(K_rfp) == BIG * (BIG + 1) // 2
 
     # Solve for alpha coefficients
-    alpha = kernelmath.cho_solve_rfp(K_rfp, y_train, l2=l2)
+    alpha = linalg.solve_cholesky_rfp(K_rfp, y_train, l2=l2)
     assert alpha.shape == (BIG,)
 
     # Unpack to full symmetric matrix to verify

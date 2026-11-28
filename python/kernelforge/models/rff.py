@@ -8,7 +8,7 @@ from typing import Any, cast
 import numpy as np
 from numpy.typing import NDArray
 
-from kernelforge._ext import kernelmath
+from kernelforge import linalg
 from kernelforge._ext.kitchen_sinks import (
     rff_features_elemental,
     rff_full_elemental,
@@ -120,7 +120,7 @@ class LocalRFFModel(BaseModel):
                 raise ValueError(msg)
             ZtZ_rfp, ZtY = rff_gramian_elemental_rfp(X, Q_rff, W, b, energies)
             self._y_train = energies
-            self._weights = kernelmath.cho_solve_rfp(ZtZ_rfp, ZtY, l2=self.l2)
+            self._weights = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=self.l2)
             # Training predictions: Z_tr @ weights  (O(n·d), cheap vs O(n²) kernel)
             Z_tr = rff_features_elemental(X, Q_rff, W, b)
             self._y_pred_train = Z_tr @ self._weights
@@ -138,7 +138,7 @@ class LocalRFFModel(BaseModel):
             F_flat = forces.ravel()
             GtG_rfp, GtF = rff_gradient_gramian_elemental_rfp(X, dX_5d, Q_rff, W, b, F_flat)
             self._y_train = F_flat
-            self._weights = kernelmath.cho_solve_rfp(GtG_rfp, GtF, l2=self.l2)
+            self._weights = linalg.solve_cholesky_rfp(GtG_rfp, GtF, l2=self.l2)
             G_tr = rff_gradient_elemental(X, dX_5d, Q_rff, W, b)
             self._y_pred_train = G_tr.T @ self._weights
 
@@ -161,7 +161,7 @@ class LocalRFFModel(BaseModel):
             y_tr = np.concatenate([energies, F_flat])
             ZtZ_rfp, ZtY = rff_full_gramian_elemental_rfp(X, dX_5d, Q_rff, W, b, energies, F_flat)
             self._y_train = y_tr
-            self._weights = kernelmath.cho_solve_rfp(ZtZ_rfp, ZtY, l2=self.l2)
+            self._weights = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=self.l2)
             Z_full_tr = rff_full_elemental(X, dX_5d, Q_rff, W, b)
             self._y_pred_train = Z_full_tr @ self._weights
 

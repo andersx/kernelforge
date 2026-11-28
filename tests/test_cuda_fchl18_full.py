@@ -21,7 +21,7 @@ torch = pytest.importorskip("torch", reason="PyTorch not installed")
 
 import kernelforge._ext.fchl18_kernel as cpu_kernel  # noqa: E402
 import kernelforge._ext.fchl18_repr as repr_mod  # noqa: E402
-import kernelforge._ext.kernelmath as kernelmath  # noqa: E402
+from kernelforge import linalg  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
 try:
@@ -291,7 +291,7 @@ def test_full_symm_rfp_unpacks() -> None:
     )
 
     assert rfp.shape == (BIG * (BIG + 1) // 2,)
-    K_unpacked = kernelmath.rfp_to_full(rfp.astype(np.float64), BIG, uplo="L", transr="N")
+    K_unpacked = linalg.rfp_to_full(rfp.astype(np.float64), BIG)
     np.testing.assert_allclose(K_unpacked, K_symm, rtol=1e-9, atol=1e-11)
 
 

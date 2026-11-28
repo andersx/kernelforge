@@ -26,7 +26,7 @@ To build with ILP64 on macOS:
 
 import numpy as np
 import kernelforge._ext.global_kernels as gk
-import kernelforge._ext.kernelmath as km
+from kernelforge import linalg
 
 
 def verify_rfp_correctness(n=1000, d=128, sigma=1.0):
@@ -44,9 +44,8 @@ def verify_rfp_correctness(n=1000, d=128, sigma=1.0):
     K_rfp = gk.kernel_gaussian_symm_rfp(X, alpha_param)  # 1D RFP packed
 
     # Convert RFP back to full to compare
-    # Note: kernel writes in Fortran UPLO='U' (upper triangle), so Python API uses uplo='L'
-    # due to the swap_uplo trick in math_bindings.cpp
-    K_from_rfp = km.rfp_to_full(K_rfp, n, uplo="L", transr="N")
+    # The kernel writes the default RFP layout (LAPACK TRANSR='N', UPLO='U')
+    K_from_rfp = linalg.rfp_to_full(K_rfp, n)
 
     # Build reference: mirror lower triangle to upper for full symmetric matrix
     K_ref = np.tril(K_full) + np.tril(K_full, -1).T
@@ -97,7 +96,7 @@ def demo_large_kernel_rfp(n=50_000, d=128, sigma=1.0, regularize=1e-6):
     # Solve kernel ridge regression using RFP Cholesky
     # cho_solve_rfp overwrites K_rfp, so pass a copy to preserve the original
     print(f"\nSolving Kα = y using RFP Cholesky (l2={regularize})...")
-    alpha_coeffs = km.cho_solve_rfp(K_rfp.copy(), y, l2=regularize)
+    alpha_coeffs = linalg.solve_cholesky_rfp(K_rfp.copy(), y, l2=regularize)
 
     print(f"  Solution α shape: {alpha_coeffs.shape}")
     print(f"  α min/max: [{alpha_coeffs.min():.6f}, {alpha_coeffs.max():.6f}]")

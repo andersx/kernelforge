@@ -8,7 +8,8 @@ from typing import Any, cast
 import numpy as np
 from numpy.typing import NDArray
 
-from kernelforge._ext import kernelmath, local_kernels
+from kernelforge import linalg
+from kernelforge._ext import local_kernels
 
 from .base import BaseModel, TrainingMode
 from .representations import compute_fchl19
@@ -29,7 +30,7 @@ class LocalKRRModel(BaseModel):
       - ``energy_and_force`` — train on E + F jointly via the full combined kernel
 
     All kernels use the symmetric RFP-packed format for training and the
-    Cholesky solver from :mod:`kernelforge._ext.kernelmath`.
+    Cholesky solver from :mod:`kernelforge.linalg`.
 
     Parameters
     ----------
@@ -113,7 +114,7 @@ class LocalKRRModel(BaseModel):
                 raise ValueError(msg)
             K_rfp = local_kernels.kernel_gaussian_symm_rfp(X, Q_krr, N, self.sigma)
             self._y_train = energies
-            self._alpha = kernelmath.cho_solve_rfp(K_rfp, energies, l2=self.l2)
+            self._alpha = linalg.solve_cholesky_rfp(K_rfp, energies, l2=self.l2)
             # J^T alpha trick not applicable: alpha has shape (n_train,), not (naq,)
             self._alpha_desc: NDArray[np.float64] | None = None
 
@@ -127,7 +128,7 @@ class LocalKRRModel(BaseModel):
             F_flat = forces.ravel()
             K_rfp = local_kernels.kernel_gaussian_hessian_symm_rfp(X, dX, Q_krr, N, self.sigma)
             self._y_train = F_flat
-            self._alpha = kernelmath.cho_solve_rfp(K_rfp, F_flat, l2=self.l2)
+            self._alpha = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=self.l2)
             # Precompute descriptor-space force coefficients for fast inference.
             # alpha has shape (naq_tr,) — Cartesian force coefficients.
             self._alpha_desc = local_kernels.kernel_gaussian_local_compute_alpha_desc(
@@ -158,7 +159,7 @@ class LocalKRRModel(BaseModel):
             K_rfp = local_kernels.kernel_gaussian_full_symm_rfp(X, dX, Q_krr, N, self.sigma)
             t0 = _t("Step 2  kernel_gaussian_full_symm_rfp (CPU)", t0)
             self._y_train = y_tr
-            self._alpha = kernelmath.cho_solve_rfp(K_rfp, y_tr, l2=self.l2)
+            self._alpha = linalg.solve_cholesky_rfp(K_rfp, y_tr, l2=self.l2)
             t0 = _t("Step 3  cho_solve_rfp (CPU, f64)", t0)
             # Precompute descriptor-space force coefficients for fast inference.
             # alpha[n_train:] are the Cartesian force coefficients.

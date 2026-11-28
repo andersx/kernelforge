@@ -12,7 +12,7 @@ Architecture notes
 ------------------
 CudaGlobalKRRModel trains using:
   - GPU float32 kernel assembly  (cuda_global_kernels.kernel_gaussian_full_symm)
-  - CPU float64 Cholesky solve   (kernelmath.solve_cholesky)
+  - CPU float64 Cholesky solve   (linalg.solve_cholesky)
   - GPU float32 contracted matvec for inference
 
 The float64 Cholesky solve avoids conditioning failures that afflict pure
@@ -61,6 +61,7 @@ pytestmark = pytest.mark.skipif(
     reason="No NVIDIA GPU detected by nvidia-smi",
 )
 
+from kernelforge import linalg  # noqa: E402
 from kernelforge.models import CudaGlobalKRRModel, GlobalKRRModel  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -280,7 +281,7 @@ def test_cuda_vs_cpu_agreement() -> None:
     """CudaGlobalKRRModel predictions must agree with GlobalKRRModel to ~1e-2.
 
     Both models use the same kernel formula.  CudaGlobalKRRModel now uses a
-    float64 CPU Cholesky (via kernelmath.solve_cholesky), so agreement with
+    float64 CPU Cholesky (via linalg.solve_cholesky), so agreement with
     GlobalKRRModel should be close despite GPU float32 kernel assembly.
     """
     coords, z, E, F = _load_ethanol()
@@ -527,11 +528,11 @@ def test_kernel_gaussian_symm_rfp_cuda_vs_cpu(n: int, sigma: float, seed: int) -
     The CUDA function (cuda_global_kernels.kernel_gaussian_symm_rfp) must
     produce the same values in float32, stored in the same RFP convention.
 
-    Both packed buffers are unpacked via kernelmath.rfp_to_full and symmetrised
+    Both packed buffers are unpacked via linalg.rfp_to_full and symmetrised
     before comparison so that convention differences in the unused triangle do
     not cause false failures.
     """
-    from kernelforge._ext import global_kernels, kernelmath
+    from kernelforge._ext import global_kernels
 
     rng = np.random.default_rng(seed)
     d = min(5, n)
@@ -539,7 +540,7 @@ def test_kernel_gaussian_symm_rfp_cuda_vs_cpu(n: int, sigma: float, seed: int) -
 
     # --- CPU reference (float64) ---
     K_rfp_cpu = global_kernels.kernel_gaussian_symm_rfp(X_f64, sigma)
-    K_cpu_tri = kernelmath.rfp_to_full(K_rfp_cpu, n, uplo="L", transr="N")
+    K_cpu_tri = linalg.rfp_to_full(K_rfp_cpu, n)
     K_cpu = np.tril(K_cpu_tri) + np.tril(K_cpu_tri, -1).T  # symmetrise
 
     # --- CUDA (float32) ---
@@ -549,7 +550,7 @@ def test_kernel_gaussian_symm_rfp_cuda_vs_cpu(n: int, sigma: float, seed: int) -
     assert K_rfp_cuda.dtype == torch.float32
 
     K_rfp_cuda_np = K_rfp_cuda.cpu().numpy().astype(np.float64)
-    K_cuda_tri = kernelmath.rfp_to_full(K_rfp_cuda_np, n, uplo="U", transr="N")
+    K_cuda_tri = linalg.rfp_to_full(K_rfp_cuda_np, n, uplo="L")
     K_cuda = np.tril(K_cuda_tri) + np.tril(K_cuda_tri, -1).T  # symmetrise
 
     # --- Compare ---
@@ -591,7 +592,7 @@ def test_kernel_gaussian_symm_rfp_norms_step(n: int) -> None:
     """
     import torch
 
-    from kernelforge._ext import cuda_global_kernels, kernelmath
+    from kernelforge._ext import cuda_global_kernels
 
     sigma = 1.0
 
@@ -600,7 +601,7 @@ def test_kernel_gaussian_symm_rfp_norms_step(n: int) -> None:
 
     K_rfp_cuda = cuda_global_kernels.kernel_gaussian_symm_rfp(X_f32, sigma)
     K_rfp_np = K_rfp_cuda.cpu().numpy().astype(np.float64)
-    K_tri = kernelmath.rfp_to_full(K_rfp_np, n, uplo="U", transr="N")
+    K_tri = linalg.rfp_to_full(K_rfp_np, n, uplo="L")
     K = np.tril(K_tri) + np.tril(K_tri, -1).T
 
     # Diagonal must be 1.0
@@ -661,10 +662,10 @@ def test_kernel_gaussian_full_symm_rfp_cuda_vs_dense(
     (dense) within float32 tolerance.
 
     The dense function fills both triangles.  The RFP function stores only the
-    lower triangle (TRANSR=N, UPLO=L); it is unpacked via kernelmath.rfp_to_full
+    lower triangle (TRANSR=N, UPLO=L); it is unpacked via linalg.rfp_to_full
     with uplo='U', transr='N' and then symmetrised for comparison.
     """
-    from kernelforge._ext import kernelmath
+    from kernelforge import linalg
 
     rng = np.random.default_rng(seed)
     X_np = rng.standard_normal((n, m)).astype(np.float32)
@@ -683,7 +684,7 @@ def test_kernel_gaussian_full_symm_rfp_cuda_vs_dense(
 
     BIG = n * (1 + d)
     # Unpack RFP (TRANSR=N, UPLO=L stored) — rfp_to_full with uplo='U', transr='N'
-    K_rfp_tri = kernelmath.rfp_to_full(K_rfp_np, BIG, uplo="U", transr="N")
+    K_rfp_tri = linalg.rfp_to_full(K_rfp_np, BIG, uplo="L")
     K_rfp_full = np.tril(K_rfp_tri) + np.tril(K_rfp_tri, -1).T  # symmetrise
 
     np.testing.assert_allclose(

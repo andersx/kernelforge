@@ -26,9 +26,7 @@ import time
 
 import numpy as np
 
-from kernelforge._ext import kernelmath
-
-
+from kernelforge import linalg
 def linfit(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
     """Return (slope, intercept) from least-squares fit of y_pred vs y_true."""
     slope, intercept = np.polyfit(y_true.ravel(), y_pred.ravel(), 1)
@@ -144,7 +142,7 @@ def main():
     # 3. Solve  alpha = (K + l2*I)^{-1} F_train_flat
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    alpha = kernelmath.cho_solve_rfp(K_rfp, F_tr_flat, l2=L2)
+    alpha = linalg.solve_cholesky_rfp(K_rfp, F_tr_flat, l2=L2)
     del K_rfp
     print(f"\n[3] Cholesky solve in {time.perf_counter() - t0:.3f}s")
     print(f"    alpha: shape={alpha.shape}  ||alpha||={np.linalg.norm(alpha):.4f}")

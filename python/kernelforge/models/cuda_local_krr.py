@@ -540,7 +540,7 @@ class CudaLocalKRRModel(BaseModel):
         # force_only: CPU float64 FCHL19 + Hessian (no CUDA hessian_symm yet).
         # Matches LocalKRRModel / CudaGlobalKRRModel force_only numerically.
         if mode == "force_only":
-            from kernelforge._ext import kernelmath
+            from kernelforge import linalg
             from kernelforge._ext import local_kernels as _cpu_lk
 
             from .representations import compute_fchl19
@@ -575,7 +575,7 @@ class CudaLocalKRRModel(BaseModel):
             K_rfp = _cpu_lk.kernel_gaussian_hessian_symm_rfp(
                 X_cpu, dX_cpu, Q_krr, N, float(self.sigma)
             )
-            alpha_np = kernelmath.cho_solve_rfp(K_rfp, F_flat, l2=float(self.l2))
+            alpha_np = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=float(self.l2))
             alpha_desc = _cpu_lk.kernel_gaussian_local_compute_alpha_desc(
                 dX_cpu, Q_krr, N, alpha_np
             )
@@ -662,13 +662,13 @@ class CudaLocalKRRModel(BaseModel):
                     f"  [CUDA-local] float32 RFP Cholesky failed (info={info}), "
                     "falling back to CPU float64"
                 )
-                from kernelforge._ext import kernelmath
+                from kernelforge import linalg
                 from kernelforge._ext import local_kernels as _cpu_lk
 
                 X_cpu = X_cuda.cpu().numpy().astype(np.float64)
                 K_rfp_cpu = _cpu_lk.kernel_gaussian_symm_rfp(X_cpu, Q_krr, N, float(self.sigma))
                 del X_cpu
-                alpha_np = kernelmath.cho_solve_rfp(K_rfp_cpu, energies, l2=float(self.l2))
+                alpha_np = linalg.solve_cholesky_rfp(K_rfp_cpu, energies, l2=float(self.l2))
                 del K_rfp_cpu
                 y_pred_np = energies - float(self.l2) * alpha_np
                 alpha_f32_gpu = torch.from_numpy(alpha_np.astype(np.float32)).cuda()

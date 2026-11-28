@@ -194,7 +194,7 @@ def test_jacobian_t_alchemy_is_transpose_of_jacobian() -> None:
 
 def test_rfp_alchemy_unpacks_to_dense() -> None:
     """Scalar / Hessian / full symm RFP with alchemy unpack to the dense symm kernels."""
-    from kernelforge._ext import kernelmath
+    from kernelforge import linalg
 
     coords = [WATER, HF]
     zs = [WATER_Z, HF_Z]
@@ -204,22 +204,16 @@ def test_rfp_alchemy_unpacks_to_dense() -> None:
     K = fchl18_kernel.kernel_gaussian_symm(x, n, nn, **KP, **ALCH)
     rfp = fchl18_kernel.kernel_gaussian_symm_rfp(coords, zs, **KP, **ALCH)
     nm = len(coords)
-    np.testing.assert_allclose(
-        kernelmath.rfp_to_full(rfp, nm, uplo="L", transr="N"), K, rtol=1e-12, atol=1e-14
-    )
+    np.testing.assert_allclose(linalg.rfp_to_full(rfp, nm), K, rtol=1e-12, atol=1e-14)
 
     # Hessian RFP
     H = fchl18_kernel.kernel_gaussian_hessian_symm(coords, zs, **KP, **ALCH)
     H_rfp = fchl18_kernel.kernel_gaussian_hessian_symm_rfp(coords, zs, **KP, **ALCH)
     D = H.shape[0]
-    np.testing.assert_allclose(
-        kernelmath.rfp_to_full(H_rfp, D, uplo="L", transr="N"), H, rtol=1e-12, atol=1e-14
-    )
+    np.testing.assert_allclose(linalg.rfp_to_full(H_rfp, D), H, rtol=1e-12, atol=1e-14)
 
     # Full EF RFP
     Kf = fchl18_kernel.kernel_gaussian_full_symm(coords, zs, **KP, **ALCH)
     Kf_rfp = fchl18_kernel.kernel_gaussian_full_symm_rfp(coords, zs, **KP, **ALCH)
     big = Kf.shape[0]
-    np.testing.assert_allclose(
-        kernelmath.rfp_to_full(Kf_rfp, big, uplo="L", transr="N"), Kf, rtol=1e-12, atol=1e-14
-    )
+    np.testing.assert_allclose(linalg.rfp_to_full(Kf_rfp, big), Kf, rtol=1e-12, atol=1e-14)

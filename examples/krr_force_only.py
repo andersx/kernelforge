@@ -26,7 +26,9 @@ import time
 
 import numpy as np
 
-from kernelforge._ext import invdist_repr, kernelmath
+from kernelforge._ext import invdist_repr
+
+from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
 from kernelforge._ext.global_kernels import (
     kernel_gaussian_hessian,
@@ -118,7 +120,7 @@ def main():
     # 3. Solve  alpha = (K + l2*I)^{-1} F_train_flat
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    alpha = kernelmath.cho_solve_rfp(K_rfp, F_tr_flat, l2=L2)
+    alpha = linalg.solve_cholesky_rfp(K_rfp, F_tr_flat, l2=L2)
     del K_rfp  # free ~2.7 GB RFP buffer
     print(f"\n[3] Cholesky solve in {time.perf_counter() - t0:.3f}s")
     print(f"    alpha: shape={alpha.shape}  ||alpha||={np.linalg.norm(alpha):.4f}")

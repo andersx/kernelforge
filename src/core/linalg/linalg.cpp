@@ -6,6 +6,7 @@
 
 // Project headers
 #include "common/blas_int.hpp"
+#include "common/errors.hpp"
 #include "common/rfp_index.hpp"
 
 namespace kf {
@@ -68,8 +69,8 @@ void dtfttr_(
 // Solve K * alpha = y using Cholesky factorization.
 // K is symmetric positive-definite (will be overwritten).
 void solve_cholesky(double *K, const double *y, blas_int n, double *alpha, double regularize) {
-    if (n <= 0) throw std::runtime_error("n must be > 0");
-    if (!K || !y) throw std::runtime_error("K and y must be non-null");
+    if (n <= 0) throw std::invalid_argument("n must be > 0");
+    if (!K || !y) throw std::invalid_argument("K and y must be non-null");
 
     const std::size_t n_size = static_cast<std::size_t>(n);
 
@@ -92,14 +93,14 @@ void solve_cholesky(double *K, const double *y, blas_int n, double *alpha, doubl
     // Cholesky factorization: K = U^T * U (upper)
     dpotrf_(&uplo, &n, K, &n, &info);
     if (info != 0) {
-        throw std::runtime_error("Cholesky decomposition failed, info=" + std::to_string(info));
+        kf::check_lapack(info, "DPOTRF", "matrix is not positive definite; try a larger l2");
     }
 
     // Solve U^T * U * alpha = y
     const blas_int nrhs = 1;
     dpotrs_(&uplo, &n, &nrhs, K, &n, alpha, &n, &info);
     if (info != 0) {
-        throw std::runtime_error("Cholesky solve failed, info=" + std::to_string(info));
+        kf::check_lapack(info, "DPOTRS", "Cholesky solve failed");
     }
 
     // reset diagonal
@@ -125,12 +126,12 @@ void solve_cholesky_rfp(
     double *K_arf, const double *y, blas_int n, double *alpha, double regularize, char uplo,
     char transr
 ) {
-    if (n <= 0) throw std::runtime_error("n must be > 0");
-    if (!K_arf || !y || !alpha) throw std::runtime_error("null pointer");
+    if (n <= 0) throw std::invalid_argument("n must be > 0");
+    if (!K_arf || !y || !alpha) throw std::invalid_argument("null pointer");
     if (!(uplo == 'U' || uplo == 'u' || uplo == 'L' || uplo == 'l'))
-        throw std::runtime_error("uplo must be 'U' or 'L'");
+        throw std::invalid_argument("uplo must be 'U' or 'L'");
     if (!(transr == 'N' || transr == 'n'))
-        throw std::runtime_error("Only TRANSR='N' supported here");
+        throw std::invalid_argument("Only TRANSR='N' supported here");
 
     uplo = (uplo == 'l' || uplo == 'L') ? 'L' : 'U';
     transr = 'N';
@@ -154,27 +155,27 @@ void solve_cholesky_rfp(
 
     blas_int info = 0;
     dpftrf_(&transr, &uplo, &n, K_arf, &info);
-    if (info != 0) throw std::runtime_error("DPFTRF failed, info=" + std::to_string(info));
+    kf::check_lapack(info, "DPFTRF", "matrix is not positive definite; try a larger l2");
 
     const blas_int nrhs = 1, ldb = n;
     dpftrs_(&transr, &uplo, &n, &nrhs, K_arf, alpha, &ldb, &info);
-    if (info != 0) throw std::runtime_error("DPFTRS failed, info=" + std::to_string(info));
+    kf::check_lapack(info, "DPFTRS", "RFP Cholesky solve failed");
 }
 
-blas_int full_to_rfp(
+void full_to_rfp(
     char transr, char uplo, blas_int n, const double *A_colmaj, blas_int lda, double *ARF
 ) {
     blas_int info = 0;
     dtrttf_(&transr, &uplo, &n, A_colmaj, &lda, ARF, &info);
-    return info;
+    kf::check_lapack(info, "DTRTTF", "full -> RFP conversion failed");
 }
 
-blas_int rfp_to_full(
+void rfp_to_full(
     char transr, char uplo, blas_int n, const double *ARF, double *A_colmaj, blas_int lda
 ) {
     blas_int info = 0;
     dtfttr_(&transr, &uplo, &n, ARF, A_colmaj, &lda, &info);
-    if (info != 0) return info;
+    kf::check_lapack(info, "DTFTTR", "RFP -> full conversion failed");
 
     // Normalize UPLO
     const bool upper = (uplo == 'U' || uplo == 'u');
@@ -198,14 +199,13 @@ blas_int rfp_to_full(
             }
         }
     }
-    return 0;
 }
 
 // Solve min||A x - y||_2 using QR/LQ decomposition (DGELS, 'N' transpose).
 // A is C-order (row-major) m×n; a temporary column-major copy is made internally.
 void solve_qr(const double *A, const double *y, blas_int m, blas_int n, double *x) {
-    if (m <= 0 || n <= 0) throw std::runtime_error("m and n must be > 0");
-    if (!A || !y || !x) throw std::runtime_error("null pointer");
+    if (m <= 0 || n <= 0) throw std::invalid_argument("m and n must be > 0");
+    if (!A || !y || !x) throw std::invalid_argument("null pointer");
 
     const std::size_t m_sz = static_cast<std::size_t>(m);
     const std::size_t n_sz = static_cast<std::size_t>(n);
@@ -235,7 +235,7 @@ void solve_qr(const double *A, const double *y, blas_int m, blas_int n, double *
     std::vector<double> work(static_cast<std::size_t>(lwork));
     dgels_(&trans, &m, &n, &nrhs, A_f.data(), &m, B.data(), &ldb, work.data(), &lwork, &info);
 
-    if (info != 0) throw std::runtime_error("DGELS failed, info=" + std::to_string(info));
+    kf::check_lapack(info, "DGELS", "A does not have full rank; use solve_svd");
 
     // Solution is in B[0:n]
     std::memcpy(x, B.data(), n_sz * sizeof(double));
@@ -244,8 +244,8 @@ void solve_qr(const double *A, const double *y, blas_int m, blas_int n, double *
 // Solve min||A x - y||_2 using divide-and-conquer SVD (DGELSD).
 // A is C-order (row-major) m×n; a temporary column-major copy is made internally.
 void solve_svd(const double *A, const double *y, blas_int m, blas_int n, double *x, double rcond) {
-    if (m <= 0 || n <= 0) throw std::runtime_error("m and n must be > 0");
-    if (!A || !y || !x) throw std::runtime_error("null pointer");
+    if (m <= 0 || n <= 0) throw std::invalid_argument("m and n must be > 0");
+    if (!A || !y || !x) throw std::invalid_argument("null pointer");
 
     const std::size_t m_sz = static_cast<std::size_t>(m);
     const std::size_t n_sz = static_cast<std::size_t>(n);
@@ -312,7 +312,7 @@ void solve_svd(const double *A, const double *y, blas_int m, blas_int n, double 
         &info
     );
 
-    if (info != 0) throw std::runtime_error("DGELSD failed, info=" + std::to_string(info));
+    kf::check_lapack(info, "DGELSD", "SVD did not converge");
 
     // Solution is in B[0:n]
     std::memcpy(x, B.data(), n_sz * sizeof(double));
@@ -321,8 +321,8 @@ void solve_svd(const double *A, const double *y, blas_int m, blas_int n, double 
 // 1-norm condition number of square n×n matrix via LU factorization.
 // A is C-order; no transposition needed since cond(A) = cond(A^T).
 double condition_number_ge(const double *A, blas_int n) {
-    if (n <= 0) throw std::runtime_error("n must be > 0");
-    if (!A) throw std::runtime_error("null pointer");
+    if (n <= 0) throw std::invalid_argument("n must be > 0");
+    if (!A) throw std::invalid_argument("null pointer");
 
     const std::size_t n_sz = static_cast<std::size_t>(n);
 
@@ -341,14 +341,15 @@ double condition_number_ge(const double *A, blas_int n) {
     std::vector<blas_int> ipiv(n_sz);
     blas_int info = 0;
     dgetrf_(&n, &n, A_copy.data(), &n, ipiv.data(), &info);
-    if (info != 0) throw std::runtime_error("DGETRF failed, info=" + std::to_string(info));
+    if (info > 0) return std::numeric_limits<double>::infinity();  // exactly singular
+    kf::check_lapack(info, "DGETRF", "LU factorization failed");
 
     // Estimate reciprocal condition number
     double rcond = 0.0;
     std::vector<double> work_con(static_cast<std::size_t>(4 * n));
     std::vector<blas_int> iwork_con(n_sz);
     dgecon_(&norm, &n, A_copy.data(), &n, &anorm, &rcond, work_con.data(), iwork_con.data(), &info);
-    if (info != 0) throw std::runtime_error("DGECON failed, info=" + std::to_string(info));
+    kf::check_lapack(info, "DGECON", "condition number estimate failed");
 
     if (rcond == 0.0) return std::numeric_limits<double>::infinity();
 

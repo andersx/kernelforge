@@ -10,7 +10,7 @@ from numpy.typing import NDArray
 
 import kernelforge._ext.fchl18_kernel as fchl18_kernel
 import kernelforge._ext.fchl18_repr as fchl18_repr
-from kernelforge._ext import kernelmath
+from kernelforge import linalg
 
 from .base import BaseModel, TrainingMode
 from .representations import compute_fchl18
@@ -72,7 +72,7 @@ class FCHL18KRRModel(BaseModel):
 
     # Trained dual coefficients. Annotated explicitly so that the mixed
     # return types of the solvers (np.linalg.solve vs.
-    # kernelmath.cho_solve_rfp) do not widen the inferred dtype union.
+    # linalg.solve_cholesky_rfp) do not widen the inferred dtype union.
     _alpha: NDArray[np.float64]
 
     def __init__(
@@ -134,7 +134,6 @@ class FCHL18KRRModel(BaseModel):
             K_tr = fchl18_kernel.kernel_gaussian_symm(
                 x, n_atoms, n_neighbors, sigma=self.sigma, **kp
             )
-            # Use kernelmath Cholesky for consistency; fall back to np.linalg.solve on failure
             K_tr[np.diag_indices_from(K_tr)] += self.l2
             self._y_train = energies
             # np.linalg.solve is stubbed as returning dtype[floating[Any]];
@@ -150,7 +149,7 @@ class FCHL18KRRModel(BaseModel):
                 coords_f64, z_f64, sigma=self.sigma, **kp
             )
             self._y_train = F_flat
-            self._alpha = kernelmath.cho_solve_rfp(K_rfp, F_flat, l2=self.l2)
+            self._alpha = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=self.l2)
 
         else:  # energy_and_force
             if energies is None:

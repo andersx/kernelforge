@@ -120,7 +120,7 @@ if(NOT KF_CUDA_ONLY)
     SOURCES  src/core/rff/rff_features.cpp src/core/rff/rff_elemental.cpp
     BINDINGS src/bindings/cpu/rff_features.cpp src/bindings/cpu/rff_elemental.cpp)
 
-  kf_add_cpp_module(kernelmath
+  kf_add_cpp_module(linalg
     SOURCES  src/core/linalg/linalg.cpp
     BINDINGS src/bindings/cpu/linalg.cpp)
 endif()

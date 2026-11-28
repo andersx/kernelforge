@@ -19,6 +19,7 @@ except ImportError:
 
 _CUDA_RFF_AVAILABLE = False
 try:
+    from kernelforge import linalg
     from kernelforge._ext import cuda_rff_features as _rff_ext
 
     _CUDA_RFF_AVAILABLE = True
@@ -200,7 +201,7 @@ class CudaGlobalRFFModel(BaseModel):
             if F_flat is None or dX_cuda is None:
                 msg = "F_flat/dX missing in force_only fit — internal error"
                 raise RuntimeError(msg)
-            from kernelforge._ext import kernelmath, kitchen_sinks
+            from kernelforge._ext import kitchen_sinks
 
             X_np = X_cuda.cpu().numpy().astype(np.float64)
             dX_np = dX_cuda.cpu().numpy().astype(np.float64)
@@ -212,7 +213,7 @@ class CudaGlobalRFFModel(BaseModel):
                 F_flat,
             )
             t0 = _t("Step 3  rff_gradient_gramian_symm_rfp (CPU)", t0)
-            weights_np = kernelmath.cho_solve_rfp(GtG_rfp, GtF, l2=self.l2).astype(np.float32)
+            weights_np = linalg.solve_cholesky_rfp(GtG_rfp, GtF, l2=self.l2).astype(np.float32)
             weights_cuda = torch.from_numpy(weights_np).cuda().contiguous()
             t0 = _t("Step 4  cho_solve_rfp (CPU) + H2D weights", t0)
             self._y_train = np.array([], dtype=np.float64)

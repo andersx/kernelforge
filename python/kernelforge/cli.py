@@ -14,7 +14,6 @@ import kernelforge._ext.fchl18_kernel as fchl18_kernel
 import kernelforge._ext.fchl18_repr as fchl18_repr
 from kernelforge._ext import global_kernels, invdist_repr
 from kernelforge._ext.fchl19_repr import generate_fchl_acsf, generate_fchl_acsf_and_gradients
-from kernelforge._ext.kernelmath import get_blas_info
 from kernelforge._ext.kitchen_sinks import (
     rff_features,
     rff_features_elemental,
@@ -52,6 +51,7 @@ from kernelforge._ext.local_kernels import (
     kernel_gaussian_symm,
     kernel_gaussian_symm_rfp,
 )
+from kernelforge.linalg import blas_info
 
 PROGRAM_NAME = "Kernelforge Benchmarks"
 
@@ -3270,7 +3270,7 @@ def print_header(suite_name: str) -> None:
     print()
     print("-" * 80)
     print(title)
-    print(f"BLAS: {get_blas_info()}")
+    print(f"BLAS: {blas_info()}")
     print("-" * 80)
     print()
 

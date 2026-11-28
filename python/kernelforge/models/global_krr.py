@@ -7,7 +7,8 @@ from typing import cast
 import numpy as np
 from numpy.typing import NDArray
 
-from kernelforge._ext import global_kernels, invdist_repr, kernelmath
+from kernelforge import linalg
+from kernelforge._ext import global_kernels, invdist_repr
 
 from .base import BaseModel, TrainingMode
 
@@ -135,7 +136,7 @@ class GlobalKRRModel(BaseModel):
                 raise ValueError(msg)
             K_rfp = global_kernels.kernel_gaussian_symm_rfp(X, self.sigma)
             self._y_train = energies
-            self._alpha = kernelmath.cho_solve_rfp(K_rfp, energies, l2=self.l2)
+            self._alpha = linalg.solve_cholesky_rfp(K_rfp, energies, l2=self.l2)
             self._alpha_desc: NDArray[np.float64] | None = None
 
         elif mode == "force_only":
@@ -148,7 +149,7 @@ class GlobalKRRModel(BaseModel):
             F_flat = forces.ravel()
             K_rfp = global_kernels.kernel_gaussian_hessian_symm_rfp(X, dX, self.sigma)
             self._y_train = F_flat
-            self._alpha = kernelmath.cho_solve_rfp(K_rfp, F_flat, l2=self.l2)
+            self._alpha = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=self.l2)
             # Precompute descriptor-space force coefficients for fast inference.
             # alpha has shape (N*D,); reshape to (N, D) for compute_alpha_desc.
             D = dX.shape[1]
@@ -171,7 +172,7 @@ class GlobalKRRModel(BaseModel):
             y_tr = np.concatenate([energies, F_neg.ravel()])
             K_rfp = global_kernels.kernel_gaussian_full_symm_rfp(X, dX, self.sigma)
             self._y_train = y_tr
-            self._alpha = kernelmath.cho_solve_rfp(K_rfp, y_tr, l2=self.l2)
+            self._alpha = linalg.solve_cholesky_rfp(K_rfp, y_tr, l2=self.l2)
             # Precompute alpha_desc from the force part of alpha.
             D = dX.shape[1]
             alpha_F = self._alpha[self._n_train :].reshape(self._n_train, D)

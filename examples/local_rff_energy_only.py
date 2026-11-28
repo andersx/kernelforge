@@ -32,7 +32,7 @@ import time
 
 import numpy as np
 
-from kernelforge._ext import kernelmath
+from kernelforge import linalg
 from kernelforge.cli import load_ethanol_raw_data
 from kernelforge._ext.fchl19_repr import generate_fchl_acsf_and_gradients
 from kernelforge._ext.kitchen_sinks import (
@@ -155,7 +155,7 @@ def main():
     # 4. Solve  w = (Z^T Z + l2*I)^{-1} Z^T E_train
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    w = kernelmath.cho_solve_rfp(ZtZ_rfp, ZtY, l2=L2)
+    w = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=L2)
     del ZtZ_rfp
     print(f"\n[3] Cholesky solve in {time.perf_counter() - t0:.3f}s")
     print(f"    w: shape={w.shape}  ||w||={np.linalg.norm(w):.4f}")

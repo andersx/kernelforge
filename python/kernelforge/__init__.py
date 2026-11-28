@@ -7,6 +7,7 @@ try:
 except PackageNotFoundError:
     __version__ = "unknown"
 
+from ._errors import LinAlgError as LinAlgError
 from ._ext.kitchen_sinks import (
     rff_features as rff_features,
 )

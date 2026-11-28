@@ -14,7 +14,8 @@ cuda_global_kernels = pytest.importorskip(
 )
 torch = pytest.importorskip("torch", reason="PyTorch not installed")
 
-from kernelforge._ext import kernelmath  # noqa: E402
+
+from kernelforge import linalg  # noqa: E402
 
 _nvidia_smi = shutil.which("nvidia-smi")
 try:
@@ -45,18 +46,15 @@ def _spd(n: int, seed: int = 0) -> np.ndarray:
 def test_rfp_potrf_potrs_matches_numpy(n: int, solve_uplo: str, dtype: np.dtype) -> None:
     """GPU RFP Cholesky agrees with numpy for both UPLO conventions.
 
-    ``kernelmath.full_to_rfp`` uses the C-order UPLO swap (same as LAPACK
-    row-major): pack with the opposite letter of the GPU ``uplo`` argument.
-    FCHL18 kernels write true UPLO=U packing → use ``rfp_potrf(..., uplo="U")``.
-    Local/global CUDA kernels write UPLO=L → ``uplo="L"``.
+    ``linalg.full_to_rfp`` and ``rfp_potrf`` both take LAPACK ``uplo`` flags, so
+    the matrix is packed with the same letter it is solved with.
     """
     K = _spd(n)
     y = np.arange(1, n + 1, dtype=np.float64)
     ref = np.linalg.solve(K + 1e-3 * np.eye(n), y)
 
-    # C-order UPLO swap: pack opposite of GPU solver uplo
-    pack_uplo = "U" if solve_uplo == "L" else "L"
-    K_rfp = kernelmath.full_to_rfp(K, uplo=pack_uplo, transr="N").astype(dtype)
+    pack_uplo = solve_uplo  # linalg and rfp_potrf both use LAPACK uplo flags
+    K_rfp = linalg.full_to_rfp(K, uplo=pack_uplo).astype(dtype)
     K_cuda = torch.from_numpy(np.ascontiguousarray(K_rfp)).cuda()
     rhs = torch.from_numpy(y.astype(dtype)).cuda().unsqueeze(-1).contiguous()
 
@@ -77,8 +75,8 @@ def test_rfp_potrf_fp64_matches_cpu_cho_solve_rfp(n: int) -> None:
     y = np.arange(1, n + 1, dtype=np.float64)
     l2 = 1e-6
     # FCHL18 packing: true UPLO=U → pack with C-order opposite letter "L"
-    K_rfp = kernelmath.full_to_rfp(K, uplo="L", transr="N")
-    ref = kernelmath.cho_solve_rfp(K_rfp.copy(), y, l2=l2)
+    K_rfp = linalg.full_to_rfp(K)
+    ref = linalg.solve_cholesky_rfp(K_rfp.copy(), y, l2=l2)
 
     K_cuda = torch.from_numpy(np.ascontiguousarray(K_rfp)).cuda()
     rhs = torch.from_numpy(y.copy()).cuda().unsqueeze(-1).contiguous()
@@ -99,8 +97,8 @@ def test_rfp_potrs_multi_rhs_matches_numpy(dtype: np.dtype) -> None:
     l2 = 1e-4
     ref = np.linalg.solve(K + l2 * np.eye(n), B)
 
-    pack_uplo = "L"  # GPU uplo="U" → C-order pack with opposite letter
-    K_rfp = kernelmath.full_to_rfp(K, uplo=pack_uplo, transr="N").astype(dtype)
+    pack_uplo = "U"  # same LAPACK uplo flag as the GPU solve
+    K_rfp = linalg.full_to_rfp(K, uplo=pack_uplo).astype(dtype)
     K_cuda = torch.from_numpy(np.ascontiguousarray(K_rfp)).cuda()
     rhs = torch.from_numpy(B.astype(dtype).copy()).cuda().contiguous()
     info = cuda_global_kernels.rfp_potrf(K_cuda, n, l2=l2, uplo="U")

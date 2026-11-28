@@ -1,14 +1,14 @@
 import numpy as np
 import pytest
 
-from kernelforge._ext import kernelmath
+from kernelforge import linalg
 
 
 def test_small_system() -> None:
     K = np.array([[4.0, 2.0, 0.6], [2.0, 5.0, 1.5], [0.6, 1.5, 3.0]], dtype=np.float64)
     y = np.array([1.0, 2.0, 3.0], dtype=np.float64)
 
-    alpha = kernelmath.solve_cholesky(K, y, regularize=0.0)
+    alpha = linalg.solve_cholesky(K, y, l2=0.0)
 
     # Verify K_original @ alpha ≈ y
     K_original = np.array([[4.0, 2.0, 0.6], [2.0, 5.0, 1.5], [0.6, 1.5, 3.0]], dtype=np.float64)
@@ -23,7 +23,7 @@ def test_identity_matrix() -> None:
     K = np.eye(n, dtype=np.float64)
     y = np.arange(1, n + 1, dtype=np.float64)
 
-    alpha = kernelmath.solve_cholesky(K, y)
+    alpha = linalg.solve_cholesky(K, y)
     np.testing.assert_allclose(alpha, y)
 
 
@@ -33,7 +33,7 @@ def test_random_pd_matrix() -> None:
     K = A.T @ A + np.eye(6) * 1e-6  # make SPD
     y = rng.standard_normal(6)
 
-    alpha = kernelmath.solve_cholesky(K, y, regularize=0.0)
+    alpha = linalg.solve_cholesky(K, y, l2=0.0)
 
     np.testing.assert_allclose((A.T @ A + np.eye(6) * 1e-6) @ alpha, y, rtol=1e-10, atol=1e-12)
 
@@ -41,12 +41,12 @@ def test_random_pd_matrix() -> None:
 def test_non_square_matrix() -> None:
     K = np.ones((3, 2), dtype=np.float64)
     y = np.ones(3, dtype=np.float64)
-    with pytest.raises(RuntimeError, match=r".*"):
-        kernelmath.solve_cholesky(K, y)
+    with pytest.raises(ValueError, match=r".*"):
+        linalg.solve_cholesky(K, y)
 
 
 def test_mismatched_size() -> None:
     K = np.eye(3, dtype=np.float64)
     y = np.ones(4, dtype=np.float64)
-    with pytest.raises(RuntimeError, match=r".*"):
-        kernelmath.solve_cholesky(K, y)
+    with pytest.raises(ValueError, match=r".*"):
+        linalg.solve_cholesky(K, y)

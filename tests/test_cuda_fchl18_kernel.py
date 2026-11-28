@@ -315,7 +315,7 @@ def test_kernel_gaussian_symm_matches_rect() -> None:
 
 
 def test_kernel_gaussian_symm_rfp_matches_dense() -> None:
-    import kernelforge._ext.kernelmath as kernelmath
+    from kernelforge import linalg
 
     coords = [WATER_COORDS, AMMONIA_COORDS, HF_COORDS, METHANE_COORDS]
     z = [WATER_Z, AMMONIA_Z, HF_Z, METHANE_Z]
@@ -334,10 +334,8 @@ def test_kernel_gaussian_symm_rfp_matches_dense() -> None:
     assert K_rfp.dtype == torch.float32
 
     # Packed with TRANSR='N', UPLO='U' (rfp_index_upper_N). Due to C-order
-    # UPLO swap in kernelmath.rfp_to_full, unpack with uplo='L'.
-    K_unpacked = kernelmath.rfp_to_full(
-        K_rfp.cpu().numpy().astype(np.float64), nm, uplo="L", transr="N"
-    )
+    # UPLO swap in linalg.rfp_to_full, unpack with uplo='L'.
+    K_unpacked = linalg.rfp_to_full(K_rfp.cpu().numpy().astype(np.float64), nm)
     K_unpacked = np.tril(K_unpacked) + np.triu(K_unpacked.T, 1)
 
     np.testing.assert_allclose(
@@ -350,7 +348,7 @@ def test_kernel_gaussian_symm_rfp_matches_dense() -> None:
 
 def test_kernel_gaussian_symm_rfp_odd_even_nm() -> None:
     """RFP layout differs for even/odd n; cover both with 3 and 4 molecules."""
-    import kernelforge._ext.kernelmath as kernelmath
+    from kernelforge import linalg
 
     for coords, zs in (
         ([WATER_COORDS, AMMONIA_COORDS, HF_COORDS], [WATER_Z, AMMONIA_Z, HF_Z]),
@@ -370,9 +368,7 @@ def test_kernel_gaussian_symm_rfp_odd_even_nm() -> None:
         K_rfp = cuda_fchl18_kernel.kernel_gaussian_symm_rfp(
             x_c, n_c, nn_c, sigma=2.5, **KERNEL_ARGS
         )
-        K_unpacked = kernelmath.rfp_to_full(
-            K_rfp.cpu().numpy().astype(np.float64), nm, uplo="L", transr="N"
-        )
+        K_unpacked = linalg.rfp_to_full(K_rfp.cpu().numpy().astype(np.float64), nm)
         K_unpacked = np.tril(K_unpacked) + np.triu(K_unpacked.T, 1)
         np.testing.assert_allclose(
             K_unpacked,
