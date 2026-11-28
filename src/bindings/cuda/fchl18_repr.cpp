@@ -1,5 +1,7 @@
 #include "cuda/representations/fchl18_repr.hpp"
 
+#include "bindings/cuda/binding_utils.hpp"
+
 #include <pybind11/pybind11.h>
 
 namespace py = pybind11;
@@ -9,7 +11,7 @@ PYBIND11_MODULE(cuda_fchl18_repr, m) {
 
     m.def(
         "generate",
-        &kf::cuda::fchl18::generate_fchl18_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::fchl18::generate_fchl18_cuda),
         py::arg("coords"),
         py::arg("Z"),
         py::arg("N"),
@@ -35,6 +37,7 @@ x : torch.Tensor, shape (nm, max_size, 5, max_size), same dtype as coords, CUDA
     Unused slots are filled with 1e100 (fp64) or 1e30 (fp32).
 nn : torch.Tensor, shape (nm, max_size), int32, CUDA
     Number of neighbours within cut_distance per atom (self at index 0).
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 }

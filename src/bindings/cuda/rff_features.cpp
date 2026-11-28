@@ -2,6 +2,8 @@
 
 #include "cuda/rff/rff_features.hpp"
 
+#include "bindings/cuda/binding_utils.hpp"
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -12,27 +14,29 @@ PYBIND11_MODULE(cuda_rff_features, m) {
 
     m.def(
         "rff_features",
-        &kf::cuda::rff::rff_features_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::rff::rff_features_cuda),
         py::arg("X"),
         py::arg("W"),
         py::arg("b"),
-        "Compute global RFF features Z = sqrt(2/D) * cos(X @ W + b) on GPU."
+        "Compute global RFF features Z = sqrt(2/D) * cos(X @ W + b) on GPU.",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rff_gramian_symm_rfp",
-        &kf::cuda::rff::rff_gramian_symm_rfp_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::rff::rff_gramian_symm_rfp_cuda),
         py::arg("X"),
         py::arg("W"),
         py::arg("b"),
         py::arg("Y"),
         py::arg("chunk_size") = 256,
-        "Compute RFP-packed Z.T @ Z and Z.T @ Y for energy-only RFF training."
+        "Compute RFP-packed Z.T @ Z and Z.T @ Y for energy-only RFF training.",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rff_full_gramian_symm_rfp",
-        &kf::cuda::rff::rff_full_gramian_symm_rfp_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::rff::rff_full_gramian_symm_rfp_cuda),
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
@@ -41,57 +45,62 @@ PYBIND11_MODULE(cuda_rff_features, m) {
         py::arg("F"),
         py::arg("energy_chunk") = 256,
         py::arg("force_chunk") = 64,
-        "Compute RFP-packed full energy+force normal equations for global RFF training."
+        "Compute RFP-packed full energy+force normal equations for global RFF training.",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rff_predict_energy",
-        &kf::cuda::rff::rff_predict_energy_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::rff::rff_predict_energy_cuda),
         py::arg("X"),
         py::arg("W"),
         py::arg("b"),
         py::arg("weights"),
         py::arg("chunk_size") = 256,
-        "Compute energy predictions Z @ weights in chunks on GPU."
+        "Compute energy predictions Z @ weights in chunks on GPU.",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rff_predict_force",
-        &kf::cuda::rff::rff_predict_force_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::rff::rff_predict_force_cuda),
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
         py::arg("b"),
         py::arg("weights"),
         py::arg("chunk_size") = 64,
-        "Compute force predictions G @ weights in chunks on GPU."
+        "Compute force predictions G @ weights in chunks on GPU.",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rff_features_elemental",
-        &kf::cuda::rff::rff_features_elemental_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::rff::rff_features_elemental_cuda),
         py::arg("X"),
         py::arg("Q"),
         py::arg("N"),
         py::arg("W"),
         py::arg("b"),
-        "Compute local elemental RFF features on GPU. Returns (nmol, D) row-major."
+        "Compute local elemental RFF features on GPU. Returns (nmol, D) row-major.",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rff_features_elemental_col_major",
-        &kf::cuda::rff::rff_features_elemental_col_major_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::rff::rff_features_elemental_col_major_cuda),
         py::arg("X"),
         py::arg("Q"),
         py::arg("N"),
         py::arg("W"),
         py::arg("b"),
-        "Compute local elemental RFF features on GPU. Returns (D, nmol) col-major."
+        "Compute local elemental RFF features on GPU. Returns (D, nmol) col-major.",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rff_gradient_elemental",
-        &kf::cuda::rff::rff_gradient_elemental_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::rff::rff_gradient_elemental_cuda),
         py::arg("X"),
         py::arg("dX"),
         py::arg("Q"),
@@ -99,12 +108,13 @@ PYBIND11_MODULE(cuda_rff_features, m) {
         py::arg("W"),
         py::arg("b"),
         py::arg("chunk_size") = 64,
-        "Compute local elemental RFF gradient feature matrix G (total_naq, D) on GPU."
+        "Compute local elemental RFF gradient feature matrix G (total_naq, D) on GPU.",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rff_gradient_elemental_col_major",
-        &kf::cuda::rff::rff_gradient_elemental_col_major_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::rff::rff_gradient_elemental_col_major_cuda),
         py::arg("X"),
         py::arg("dX"),
         py::arg("Q"),
@@ -112,12 +122,13 @@ PYBIND11_MODULE(cuda_rff_features, m) {
         py::arg("W"),
         py::arg("b"),
         py::arg("chunk_size") = 64,
-        "Compute local elemental RFF gradient feature matrix G (D, total_naq) col-major on GPU."
+        "Compute local elemental RFF gradient feature matrix G (D, total_naq) col-major on GPU.",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rff_gramian_elemental_rfp",
-        &kf::cuda::rff::rff_gramian_elemental_rfp_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::rff::rff_gramian_elemental_rfp_cuda),
         py::arg("X"),
         py::arg("Q"),
         py::arg("N"),
@@ -125,12 +136,13 @@ PYBIND11_MODULE(cuda_rff_features, m) {
         py::arg("b"),
         py::arg("Y"),
         py::arg("chunk_size") = 256,
-        "Compute RFP-packed local elemental RFF energy-only normal equations."
+        "Compute RFP-packed local elemental RFF energy-only normal equations.",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rff_predict_energy_elemental",
-        &kf::cuda::rff::rff_predict_energy_elemental_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::rff::rff_predict_energy_elemental_cuda),
         py::arg("X"),
         py::arg("Q"),
         py::arg("N"),
@@ -138,12 +150,13 @@ PYBIND11_MODULE(cuda_rff_features, m) {
         py::arg("b"),
         py::arg("weights"),
         py::arg("chunk_size") = 256,
-        "Compute local elemental RFF energy predictions on GPU."
+        "Compute local elemental RFF energy predictions on GPU.",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rff_full_gramian_elemental_rfp",
-        &kf::cuda::rff::rff_full_gramian_elemental_rfp_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::rff::rff_full_gramian_elemental_rfp_cuda),
         py::arg("X"),
         py::arg("dX"),
         py::arg("Q"),
@@ -154,12 +167,13 @@ PYBIND11_MODULE(cuda_rff_features, m) {
         py::arg("F"),
         py::arg("energy_chunk") = 256,
         py::arg("force_chunk") = 64,
-        "Compute RFP-packed local elemental RFF energy+force normal equations."
+        "Compute RFP-packed local elemental RFF energy+force normal equations.",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rff_predict_force_elemental",
-        &kf::cuda::rff::rff_predict_force_elemental_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::rff::rff_predict_force_elemental_cuda),
         py::arg("X"),
         py::arg("dX"),
         py::arg("Q"),
@@ -168,12 +182,13 @@ PYBIND11_MODULE(cuda_rff_features, m) {
         py::arg("b"),
         py::arg("weights"),
         py::arg("chunk_size") = 64,
-        "Compute local elemental RFF force predictions on GPU."
+        "Compute local elemental RFF force predictions on GPU.",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rff_predict_force_elemental_cached_topology",
-        &kf::cuda::rff::rff_predict_force_elemental_cached_topology_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::rff::rff_predict_force_elemental_cached_topology_cuda),
         py::arg("X"),
         py::arg("dX"),
         py::arg("Q"),
@@ -187,6 +202,7 @@ PYBIND11_MODULE(cuda_rff_features, m) {
         py::arg("total_rows_host"),
         py::arg("total_grads"),
         py::arg("chunk_size") = 64,
-        "Compute local elemental RFF force predictions on GPU with cached topology."
+        "Compute local elemental RFF force predictions on GPU with cached topology.",
+        py::call_guard<py::gil_scoped_release>()
     );
 }

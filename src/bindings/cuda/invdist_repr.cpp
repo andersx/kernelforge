@@ -2,6 +2,8 @@
 
 #include "cuda/representations/invdist_repr.hpp"
 
+#include "bindings/cuda/binding_utils.hpp"
+
 #include <pybind11/pybind11.h>
 
 namespace py = pybind11;
@@ -11,7 +13,7 @@ PYBIND11_MODULE(cuda_invdist_repr, m) {
 
     m.def(
         "inverse_distance_upper",
-        &kf::cuda::invdist::inverse_distance_upper_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::invdist::inverse_distance_upper_cuda),
         py::arg("coords"),
         py::arg("n_atoms"),
         py::arg("eps") = 1e-6f,
@@ -27,12 +29,13 @@ PYBIND11_MODULE(cuda_invdist_repr, m) {
         "Returns\n"
         "-------\n"
         "X : torch.Tensor, shape (nm, M), float32, CUDA\n"
-        "    M = n_atoms*(n_atoms-1)//2.  Entry [m, p] = 1/r_{ij} for pair p=(i<j)."
+        "    M = n_atoms*(n_atoms-1)//2.  Entry [m, p] = 1/r_{ij} for pair p=(i<j).",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "inverse_distance_upper_and_jacobian",
-        &kf::cuda::invdist::inverse_distance_upper_and_jacobian_cuda,
+        kf::cuda::bindings::entry(&kf::cuda::invdist::inverse_distance_upper_and_jacobian_cuda),
         py::arg("coords"),
         py::arg("n_atoms"),
         py::arg("eps") = 1e-6f,
@@ -47,6 +50,7 @@ PYBIND11_MODULE(cuda_invdist_repr, m) {
         "(X, dX) : tuple of torch.Tensor\n"
         "    X  : (nm, M),    float32, CUDA\n"
         "    dX : (nm, D, M), float32, CUDA    D = 3*n_atoms\n"
-        "    dX[m, 3*a+d, p] = d(1/r_ij)/d(R_{a,d}) for pair p=(i<j), atom a, dim d."
+        "    dX[m, 3*a+d, p] = d(1/r_ij)/d(R_{a,d}) for pair p=(i<j), atom a, dim d.",
+        py::call_guard<py::gil_scoped_release>()
     );
 }

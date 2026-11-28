@@ -22,6 +22,8 @@
 
 #include "cuda/kernels/global_kernels.hpp"
 
+#include "bindings/cuda/binding_utils.hpp"
+
 #include <string>
 
 #include <c10/cuda/CUDAStream.h>
@@ -356,7 +358,7 @@ rfp_potrs(L_rfp, B)
 
     m.def(
         "kernel_gaussian_full_symm",
-        &kernel_gaussian_full_symm,
+        kf::cuda::bindings::entry(&kernel_gaussian_full_symm),
         py::arg("X"),
         py::arg("dX"),
         py::arg("sigma"),
@@ -376,12 +378,13 @@ Returns
 -------
 K_full : torch.Tensor, shape (N*(1+D), N*(1+D)), float32, CUDA
     Fully symmetric kernel matrix (both triangles filled).
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_full_symm_rfp",
-        &kernel_gaussian_full_symm_rfp,
+        kf::cuda::bindings::entry(&kernel_gaussian_full_symm_rfp),
         py::arg("X"),
         py::arg("dX"),
         py::arg("sigma"),
@@ -407,12 +410,13 @@ Returns
 K_rfp : torch.Tensor, shape (BIG*(BIG+1)//2,), float32, CUDA
     Lower-triangular RFP packed kernel matrix (TRANSR=N, UPLO=L),
     where BIG = N*(1+D).
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_full_matvec",
-        &kernel_gaussian_full_matvec,
+        kf::cuda::bindings::entry(&kernel_gaussian_full_matvec),
         py::arg("X_q"),
         py::arg("dX_q"),
         py::arg("X_t"),
@@ -446,12 +450,13 @@ Returns
 E_pred : torch.Tensor, shape (N_q,), float32, CUDA
 F_pred : torch.Tensor, shape (N_q, D), float32, CUDA
     Physical forces F = -dE/dR.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_symm_rfp",
-        &kernel_gaussian_symm_rfp,
+        kf::cuda::bindings::entry(&kernel_gaussian_symm_rfp),
         py::arg("X"),
         py::arg("sigma"),
         R"doc(
@@ -471,12 +476,13 @@ Returns
 -------
 K_rfp : torch.Tensor, shape (N*(N+1)//2,), float32, CUDA
     Lower-triangular RFP packed kernel matrix (TRANSR=N, UPLO=L).
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rfp_potrf",
-        &rfp_potrf,
+        kf::cuda::bindings::entry(&rfp_potrf),
         py::arg("K_rfp"),
         py::arg("N"),
         py::arg("l2") = 0.0,
@@ -505,12 +511,13 @@ Returns
 info : int
     0 on success; positive value k means the k-th leading minor is not
     positive definite.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "rfp_potrs",
-        &rfp_potrs,
+        kf::cuda::bindings::entry(&rfp_potrs),
         py::arg("L_rfp"),
         py::arg("B"),
         py::arg("uplo") = "L",
@@ -528,6 +535,7 @@ B : torch.Tensor, shape (N, nrhs), float32, CUDA
     Right-hand side matrix.  Modified in-place; on exit holds the solution.
 uplo : str, default "L"
     Must match the uplo used in rfp_potrf.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 }

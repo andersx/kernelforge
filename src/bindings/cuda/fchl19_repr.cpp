@@ -17,6 +17,8 @@
 
 #include "cuda/representations/fchl19_repr.hpp"
 
+#include "bindings/cuda/binding_utils.hpp"
+
 #include <cmath>
 
 #include <torch/extension.h>
@@ -58,7 +60,7 @@ static torch::Tensor generate_fchl_acsf_py(
     );
 }
 
-static py::tuple generate_fchl_acsf_and_gradients_py(
+static std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_py(
     torch::Tensor coords, torch::Tensor Q, torch::Tensor N, int nelements, int nRs2, int nRs3,
     int nFourier, double eta2, double eta3, double zeta, double rcut, double acut,
     double two_body_decay, double three_body_decay, double three_body_weight, bool deterministic
@@ -83,10 +85,10 @@ static py::tuple generate_fchl_acsf_and_gradients_py(
         w3_norm,
         deterministic
     );
-    return py::make_tuple(rep, grad);
+    return {rep, grad};
 }
 
-static py::tuple generate_fchl_acsf_and_gradients_md_single_py(
+static std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_md_single_py(
     torch::Tensor coords, torch::Tensor Q, torch::Tensor N, int nelements, int nRs2, int nRs3,
     int nFourier, double eta2, double eta3, double zeta, double rcut, double acut,
     double two_body_decay, double three_body_decay, double three_body_weight, bool deterministic
@@ -111,7 +113,7 @@ static py::tuple generate_fchl_acsf_and_gradients_md_single_py(
         w3_norm,
         deterministic
     );
-    return py::make_tuple(rep, grad);
+    return {rep, grad};
 }
 
 // ---------------------------------------------------------------------------
@@ -131,7 +133,7 @@ three_body_weight normalisation is identical to the CPU ``fchl19_repr`` module.
 
     m.def(
         "generate_fchl_acsf",
-        &generate_fchl_acsf_py,
+        kf::cuda::bindings::entry(&generate_fchl_acsf_py),
         py::arg("coords"),
         py::arg("Q"),
         py::arg("N"),
@@ -189,12 +191,13 @@ Returns
 rep : torch.Tensor, shape (nm, max_atoms, rep_size), float32, CUDA
     Per-atom FCHL19 representations.  Padded slots (i >= N[m]) are zeroed.
     rep_size = nelements*nRs2 + nelements*(nelements+1)//2 * nRs3 * 2*nFourier
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "generate_fchl_acsf_and_gradients",
-        &generate_fchl_acsf_and_gradients_py,
+        kf::cuda::bindings::entry(&generate_fchl_acsf_and_gradients_py),
         py::arg("coords"),
         py::arg("Q"),
         py::arg("N"),
@@ -219,12 +222,13 @@ Returns
 (rep, grad)
     rep : torch.Tensor, shape (nm, max_atoms, rep_size), float32, CUDA
         grad : torch.Tensor, shape (nm, max_atoms, rep_size, max_atoms, 3), float32, CUDA
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "generate_fchl_acsf_and_gradients_md_single",
-        &generate_fchl_acsf_and_gradients_md_single_py,
+        kf::cuda::bindings::entry(&generate_fchl_acsf_and_gradients_md_single_py),
         py::arg("coords"),
         py::arg("Q"),
         py::arg("N"),
@@ -252,6 +256,7 @@ Returns
 (rep, grad)
     rep : torch.Tensor, shape (1, max_atoms, rep_size), float32, CUDA
     grad : torch.Tensor, shape (1, max_atoms, rep_size, max_atoms, 3), float32, CUDA
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 }

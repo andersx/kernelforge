@@ -1,5 +1,7 @@
 #include "cuda/kernels/fchl18_kernel.hpp"
 
+#include "bindings/cuda/binding_utils.hpp"
+
 #include <torch/extension.h>
 
 namespace py = pybind11;
@@ -1879,7 +1881,9 @@ Current scope:
 
     m.def(
         "set_three_body_weight_mode",
-        [](int mode) { kf::cuda::fchl18::set_fchl18_three_body_weight_mode(mode); },
+        kf::cuda::bindings::entry([](int mode) {
+            kf::cuda::fchl18::set_fchl18_three_body_weight_mode(mode);
+        }),
         py::arg("mode"),
         R"doc(
 Set the host-side FCHL18 three-body radial weight mode.
@@ -1892,17 +1896,21 @@ Modes
     (``three_body_power`` is used as α)
 
 Applies to subsequent CUDA FCHL18 kernel / Jacobian / Hessian / full calls.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
     m.def(
         "get_three_body_weight_mode",
-        []() { return kf::cuda::fchl18::get_fchl18_three_body_weight_mode(); },
-        R"doc(Return the current three-body radial weight mode (0, 1, or 2).)doc"
+        kf::cuda::bindings::entry([]() {
+            return kf::cuda::fchl18::get_fchl18_three_body_weight_mode();
+        }),
+        R"doc(Return the current three-body radial weight mode (0, 1, or 2).)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian",
-        &kernel_gaussian,
+        kf::cuda::bindings::entry(&kernel_gaussian),
         py::arg("X1"),
         py::arg("X2"),
         py::arg("N1"),
@@ -1941,12 +1949,13 @@ Returns
 -------
 torch.Tensor, shape (nm1, nm2), same dtype as X1, CUDA
     Rectangular energy-only kernel matrix.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_matvec",
-        &kernel_gaussian_matvec,
+        kf::cuda::bindings::entry(&kernel_gaussian_matvec),
         py::arg("X1"),
         py::arg("X2"),
         py::arg("N1"),
@@ -1986,12 +1995,13 @@ Returns
 -------
 torch.Tensor, shape (nm1,), same dtype as X1, CUDA
     Predicted energies E[a] = sum_b K[a,b] * alpha[b].
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_symm",
-        &kernel_gaussian_symm,
+        kf::cuda::bindings::entry(&kernel_gaussian_symm),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
@@ -2029,12 +2039,13 @@ Returns
 -------
 torch.Tensor, shape (nm, nm), same dtype as X, CUDA
     Symmetric energy-only kernel matrix.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_symm_rfp",
-        &kernel_gaussian_symm_rfp,
+        kf::cuda::bindings::entry(&kernel_gaussian_symm_rfp),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
@@ -2077,12 +2088,13 @@ Returns
 -------
 torch.Tensor, shape (nm*(nm+1)//2,), same dtype as X, CUDA
     Upper-triangle RFP-packed energy-only kernel.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_jacobian",
-        &kernel_gaussian_jacobian,
+        kf::cuda::bindings::entry(&kernel_gaussian_jacobian),
         py::arg("X1"),
         py::arg("X2"),
         py::arg("N1"),
@@ -2137,12 +2149,13 @@ Returns
 -------
 torch.Tensor, shape (3 * sum(N1), nm2), same dtype as X1, CUDA
     Jacobian of the energy kernel with respect to the query coordinates.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_jacobian_t",
-        &kernel_gaussian_jacobian_t,
+        kf::cuda::bindings::entry(&kernel_gaussian_jacobian_t),
         py::arg("X1"),
         py::arg("X2"),
         py::arg("N1"),
@@ -2174,12 +2187,13 @@ Jt[b, row] = dK(A_a, B_b) / dR_{A_a}[...] with shape (nm2, 3*sum(N1)).
 Numerically comparable to CPU fchl18_kernel.kernel_gaussian_jacobian_t after
 argument remapping; the CUDA keyword surface uses X1/X2/N1/N2/NN1/NN2/coords1/Z1
 rather than the CPU train/test list API.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_gradient",
-        &kernel_gaussian_gradient,
+        kf::cuda::bindings::entry(&kernel_gaussian_gradient),
         py::arg("X1"),
         py::arg("X2"),
         py::arg("N1"),
@@ -2208,12 +2222,13 @@ Compute the FCHL18 gradient kernel for a single query molecule on GPU.
 Requires nm1 == 1. Returns G with shape (n_atoms_A, 3, nm2) matching CPU
 kernelforge.fchl18_kernel.kernel_gaussian_gradient. Implemented as a reshape of
 kernel_gaussian_jacobian.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_hessian",
-        &kernel_gaussian_hessian,
+        kf::cuda::bindings::entry(&kernel_gaussian_hessian),
         py::arg("X1"),
         py::arg("X2"),
         py::arg("N1"),
@@ -2273,12 +2288,13 @@ Returns
 -------
 torch.Tensor, shape (3 * sum(N1), 3 * sum(N2)), same dtype as X1, CUDA
     Force-force block matrix, one dense (3*N1[a], 3*N2[b]) block per molecule pair.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_hessian_symm",
-        &kernel_gaussian_hessian_symm,
+        kf::cuda::bindings::entry(&kernel_gaussian_hessian_symm),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
@@ -2304,12 +2320,13 @@ Compute the symmetric FCHL18 Hessian kernel on GPU.
 Evaluates lower-triangle molecule pairs once, mirrors off-diagonal blocks, and
 symmetrises diagonal blocks. Shape (D, D) with D = 3*sum(N).
 Matches CPU kernelforge.fchl18_kernel.kernel_gaussian_hessian_symm.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_hessian_symm_rfp",
-        &kernel_gaussian_hessian_symm_rfp,
+        kf::cuda::bindings::entry(&kernel_gaussian_hessian_symm_rfp),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
@@ -2335,12 +2352,13 @@ Compute the symmetric FCHL18 Hessian kernel in RFP format on GPU.
 TRANSR='N', UPLO='U'. Length D*(D+1)/2 with D = 3*sum(N).
 Unpack with: kernelmath.rfp_to_full(H_rfp, D, uplo='L', transr='N')
 Matches CPU kernelforge.fchl18_kernel.kernel_gaussian_hessian_symm_rfp.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_full",
-        &kernel_gaussian_full,
+        kf::cuda::bindings::entry(&kernel_gaussian_full),
         py::arg("X1"),
         py::arg("X2"),
         py::arg("N1"),
@@ -2374,12 +2392,13 @@ Block layout (N_A=nm1, N_B=nm2, D_A=3*sum(N1), D_B=3*sum(N2)):
   K[N_A:,  0:N_B]     jacobian   (dK/dR_A)
   K[N_A:,  N_B:]      hessian
 Matches CPU kernelforge.fchl18_kernel.kernel_gaussian_full.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_full_symm",
-        &kernel_gaussian_full_symm,
+        kf::cuda::bindings::entry(&kernel_gaussian_full_symm),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
@@ -2404,12 +2423,13 @@ Compute the symmetric full FCHL18 energy+force kernel on GPU.
 
 Shape (N+D, N+D) with N=nm and D=3*sum(N). Hessian uses lower-triangle pairs
 only. Matches CPU kernelforge.fchl18_kernel.kernel_gaussian_full_symm.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_full_symm_rfp",
-        &kernel_gaussian_full_symm_rfp,
+        kf::cuda::bindings::entry(&kernel_gaussian_full_symm_rfp),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
@@ -2434,12 +2454,13 @@ Compute the symmetric full FCHL18 kernel in RFP packed format on GPU.
 
 TRANSR='N', UPLO='U'. Unpack with kernelmath.rfp_to_full(..., uplo='L', transr='N').
 Matches CPU kernelforge.fchl18_kernel.kernel_gaussian_full_symm_rfp.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_full_matvec",
-        &kernel_gaussian_full_matvec,
+        kf::cuda::bindings::entry(&kernel_gaussian_full_matvec),
         py::arg("X1"),
         py::arg("X2"),
         py::arg("N1"),
@@ -2472,12 +2493,13 @@ Contracted EF inference on GPU without materialising the full kernel matrix.
 
 Returns (E, F_block) with the same layout as CPU kernel_gaussian_full_matvec.
 ``compute_energy`` precedes alchemy kwargs (CPU binding order) for positional compat.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_hessian_matvec",
-        &kernel_gaussian_hessian_matvec,
+        kf::cuda::bindings::entry(&kernel_gaussian_hessian_matvec),
         py::arg("X1"),
         py::arg("X2"),
         py::arg("N1"),
@@ -2505,12 +2527,13 @@ Returns (E, F_block) with the same layout as CPU kernel_gaussian_full_matvec.
         py::arg("alchemy_group_width") = 1.6,
         R"doc(
 Compute F = H @ alpha_F on GPU without materialising the full combined kernel.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_jacobian_t_matvec",
-        &kernel_gaussian_jacobian_t_matvec,
+        kf::cuda::bindings::entry(&kernel_gaussian_jacobian_t_matvec),
         py::arg("X_train"),
         py::arg("X_test"),
         py::arg("N_train"),
@@ -2536,6 +2559,7 @@ Compute F = H @ alpha_F on GPU without materialising the full combined kernel.
         py::arg("alchemy_group_width") = 1.6,
         R"doc(
 Compute E = J^T @ alpha_F on GPU without materialising the full combined kernel.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 }

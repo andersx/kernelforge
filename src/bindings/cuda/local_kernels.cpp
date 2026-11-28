@@ -23,6 +23,8 @@
 
 #include "cuda/kernels/local_kernels.hpp"
 
+#include "bindings/cuda/binding_utils.hpp"
+
 #include <pybind11/stl.h>
 
 #include <c10/cuda/CUDAStream.h>
@@ -762,7 +764,7 @@ kernel_gaussian_full_matvec(X_q, dX_q, Q_q, N_q, X_t, Q_t, N_t, alpha_E, alpha_d
 
     m.def(
         "kernel_gaussian_full_symm",
-        &kernel_gaussian_full_symm_local,
+        kf::cuda::bindings::entry(&kernel_gaussian_full_symm_local),
         py::arg("X"),
         py::arg("dX"),
         py::arg("Q"),
@@ -788,12 +790,13 @@ Returns
 -------
 K_full : torch.Tensor, shape (nm+naq, nm+naq), float32, CUDA
     Fully symmetric kernel matrix.  naq = 3*sum(N).
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_full_symm_rfp",
-        &kernel_gaussian_full_symm_rfp_local,
+        kf::cuda::bindings::entry(&kernel_gaussian_full_symm_rfp_local),
         py::arg("X"),
         py::arg("dX"),
         py::arg("Q"),
@@ -816,12 +819,13 @@ sigma : float
 Returns
 -------
 K_rfp : torch.Tensor, shape (BIG*(BIG+1)//2,), float32, CUDA
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_symm",
-        &kernel_gaussian_symm_local,
+        kf::cuda::bindings::entry(&kernel_gaussian_symm_local),
         py::arg("X"),
         py::arg("Q"),
         py::arg("N"),
@@ -839,12 +843,13 @@ sigma : float
 Returns
 -------
 K_EE : torch.Tensor, shape (nm, nm), float32, CUDA
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_symm_rfp",
-        &kernel_gaussian_symm_rfp_local,
+        kf::cuda::bindings::entry(&kernel_gaussian_symm_rfp_local),
         py::arg("X"),
         py::arg("Q"),
         py::arg("N"),
@@ -865,12 +870,13 @@ sigma : float
 Returns
 -------
 K_rfp : torch.Tensor, shape (nm*(nm+1)//2,), float32, CUDA
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_rect",
-        &kernel_gaussian_rect_local,
+        kf::cuda::bindings::entry(&kernel_gaussian_rect_local),
         py::arg("X_q"),
         py::arg("Q_q"),
         py::arg("N_q"),
@@ -878,12 +884,13 @@ K_rfp : torch.Tensor, shape (nm*(nm+1)//2,), float32, CUDA
         py::arg("Q_t"),
         py::arg("N_t"),
         py::arg("sigma"),
-        "Build rectangular energy-only kernel K_EE (nm_q × nm_t)."
+        "Build rectangular energy-only kernel K_EE (nm_q × nm_t).",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "compute_alpha_desc",
-        &compute_alpha_desc_local,
+        kf::cuda::bindings::entry(&compute_alpha_desc_local),
         py::arg("dX"),
         py::arg("N"),
         py::arg("alpha_F"),
@@ -905,12 +912,13 @@ alpha_F : torch.Tensor, shape (naq,), float32, CUDA
 Returns
 -------
 alpha_desc : torch.Tensor, shape (nm, max_atoms, rep), float32, CUDA
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_full_matvec",
-        &kernel_gaussian_full_matvec_local,
+        kf::cuda::bindings::entry(&kernel_gaussian_full_matvec_local),
         py::arg("X_q"),
         py::arg("dX_q"),
         py::arg("Q_q"),
@@ -943,12 +951,13 @@ Returns
 -------
 E_pred : torch.Tensor, shape (nm_q,), float32, CUDA
 F_pred : torch.Tensor, shape (naq_q,), float32, CUDA  (flat Cartesian forces)
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "precompute_train",
-        &precompute_train_local,
+        kf::cuda::bindings::entry(&precompute_train_local),
         py::arg("X_t"),
         py::arg("Q_t"),
         py::arg("N_t"),
@@ -979,12 +988,13 @@ alpha_E_t : torch.Tensor, shape (nm_t * max_atoms_t,), float32, CUDA
     Atom-expanded energy dual coefficients alpha_E[mol(t)].
 combined_t : torch.Tensor, shape (nm_t * max_atoms_t, rep), float32, CUDA
     Precomputed combined matrix alpha_desc + alpha_E_t[t] * X_t.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_full_matvec_cached",
-        &kernel_gaussian_full_matvec_cached_local,
+        kf::cuda::bindings::entry(&kernel_gaussian_full_matvec_cached_local),
         py::arg("X_q"),
         py::arg("dX_q"),
         py::arg("Q_q"),
@@ -1027,12 +1037,13 @@ Returns
 -------
 E_pred : torch.Tensor, shape (nm_q,), float32, CUDA
 F_pred : torch.Tensor, shape (naq_q,), float32, CUDA  (flat Cartesian forces)
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_full_matvec_cached_graph",
-        &kernel_gaussian_full_matvec_cached_graph_local,
+        kf::cuda::bindings::entry(&kernel_gaussian_full_matvec_cached_graph_local),
         py::arg("X_q"),
         py::arg("dX_q"),
         py::arg("Q_q"),
@@ -1057,12 +1068,13 @@ Graph-capture-friendly cached matvec variant.
 This variant reuses caller-provided output tensors and precomputed per-element
 query index tensors, avoiding internal device-to-host synchronization so it can
 be captured inside a CUDA graph for repeated fixed-shape inference.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 
     m.def(
         "kernel_gaussian_full_matvec_cached_graph_with_offsets",
-        &kernel_gaussian_full_matvec_cached_graph_with_offsets_local,
+        kf::cuda::bindings::entry(&kernel_gaussian_full_matvec_cached_graph_with_offsets_local),
         py::arg("X_q"),
         py::arg("dX_q"),
         py::arg("Q_q"),
@@ -1087,6 +1099,7 @@ Graph-capture-friendly cached matvec variant with caller-provided query offsets.
 
 This avoids the remaining internal query-offset host synchronization so the
 full cached inference path can be captured and replayed safely.
-)doc"
+)doc",
+        py::call_guard<py::gil_scoped_release>()
     );
 }
