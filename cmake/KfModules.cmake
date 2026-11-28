@@ -44,7 +44,7 @@ function(kf_add_cpp_module name)
 
   add_library(${obj} OBJECT ${ARG_SOURCES})
   target_include_directories(${obj} PRIVATE ${KF_SRC_DIR})
-  target_link_libraries(${obj} PRIVATE kf_blas OpenMP::OpenMP_CXX pybind11::headers Python::Module)
+  target_link_libraries(${obj} PRIVATE kf_blas OpenMP::OpenMP_CXX)
   kf_apply_cxx_flags(${obj})
 
   # Bindings are deliberately NOT built with -ffast-math: it may elide the

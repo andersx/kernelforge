@@ -154,7 +154,7 @@ format-check-cpp:
 # clang-tidy on CPU sources (C++17). CUDA sources need nvcc/torch flags and are
 # checked by the compiler with warnings instead.
 tidy:
-	$(CLANG_TIDY) $(filter-out src/cuda_% src/curfp_%,$(filter %.cpp,$(CPP_SOURCES))) -- -std=c++17 -Isrc
+	$(CLANG_TIDY) $(filter src/core/% src/bindings/cpu/%,$(filter %.cpp,$(CPP_SOURCES))) -- -std=c++17 -Isrc
 
 typecheck:
 	uv run ty check python/ tests/

@@ -79,46 +79,48 @@ include(KfBlas)
 include(KfModules)
 
 # ---- CPU modules -------------------------------------------------------------
+# Core sources (src/core) are pure C++; pybind11 code lives in src/bindings/cpu.
 if(NOT KF_CUDA_ONLY)
   kf_add_cpp_module(global_kernels
-    SOURCES  src/global_kernels.cpp
-    BINDINGS src/global_kernels_bindings.cpp)
+    SOURCES  src/core/kernels/global_kernels.cpp
+    BINDINGS src/bindings/cpu/global_kernels.cpp)
 
   kf_add_cpp_module(local_kernels
-    SOURCES  src/local_kernels.cpp
-    BINDINGS src/local_kernels_bindings.cpp)
-
-  kf_add_cpp_module(fchl19_repr
-    SOURCES  src/fchl19_repr.cpp
-    BINDINGS src/fchl19_repr_bindings.cpp)
-
-  kf_add_cpp_module(fchl19v2_repr
-    SOURCES  src/fchl19v2_repr.cpp
-    BINDINGS src/fchl19v2_repr_bindings.cpp)
-
-  kf_add_cpp_module(invdist_repr
-    SOURCES  src/invdist_repr.cpp
-    BINDINGS src/invdist_repr_bindings.cpp)
-
-  kf_add_cpp_module(kernelmath
-    SOURCES  src/math.cpp
-    BINDINGS src/math_bindings.cpp)
-
-  kf_add_cpp_module(kitchen_sinks
-    SOURCES  src/rff_features.cpp src/rff_elemental.cpp
-    BINDINGS src/rff_features_bindings.cpp src/rff_elemental_bindings.cpp)
-
-  kf_add_cpp_module(fchl18_repr
-    SOURCES  src/fchl18_repr.cpp
-    BINDINGS src/fchl18_repr_bindings.cpp)
+    SOURCES  src/core/kernels/local_kernels.cpp
+    BINDINGS src/bindings/cpu/local_kernels.cpp)
 
   kf_add_cpp_module(fchl18_kernel
-    SOURCES  src/fchl18_kernel.cpp src/fchl18_repr.cpp
-             src/fchl18_scalar_kernels.cpp
-             src/fchl18_jacobian_kernels.cpp
-             src/fchl18_hessian_kernels.cpp
-             src/fchl18_full_kernels.cpp
-    BINDINGS src/fchl18_kernel_bindings.cpp)
+    SOURCES  src/core/kernels/fchl18_kernel.cpp
+             src/core/representations/fchl18_repr.cpp
+    BINDINGS src/bindings/cpu/fchl18_kernel.cpp
+             src/bindings/cpu/fchl18_scalar.cpp
+             src/bindings/cpu/fchl18_jacobian.cpp
+             src/bindings/cpu/fchl18_hessian.cpp
+             src/bindings/cpu/fchl18_full.cpp)
+
+  kf_add_cpp_module(fchl18_repr
+    SOURCES  src/core/representations/fchl18_repr.cpp
+    BINDINGS src/bindings/cpu/fchl18_repr.cpp)
+
+  kf_add_cpp_module(fchl19_repr
+    SOURCES  src/core/representations/fchl19_repr.cpp
+    BINDINGS src/bindings/cpu/fchl19_repr.cpp)
+
+  kf_add_cpp_module(fchl19v2_repr
+    SOURCES  src/core/representations/fchl19v2_repr.cpp
+    BINDINGS src/bindings/cpu/fchl19v2_repr.cpp)
+
+  kf_add_cpp_module(invdist_repr
+    SOURCES  src/core/representations/invdist_repr.cpp
+    BINDINGS src/bindings/cpu/invdist_repr.cpp)
+
+  kf_add_cpp_module(kitchen_sinks
+    SOURCES  src/core/rff/rff_features.cpp src/core/rff/rff_elemental.cpp
+    BINDINGS src/bindings/cpu/rff_features.cpp src/bindings/cpu/rff_elemental.cpp)
+
+  kf_add_cpp_module(kernelmath
+    SOURCES  src/core/linalg/linalg.cpp
+    BINDINGS src/bindings/cpu/linalg.cpp)
 endif()
 
 # ---- CUDA + Torch modules ----------------------------------------------------
@@ -126,48 +128,42 @@ if(KF_WITH_CUDA)
   include(KfTorch)
 
   # cuRFP: Rectangular Full Packed Cholesky on cuBLAS/cuSOLVER (plain C API).
-  add_library(kf_curfp STATIC
-    src/curfp_handle.cpp
-    src/curfp_ssfrk.cpp
-    src/curfp_ssfr2.cpp
-    src/curfp_spftrf.cpp
-    src/curfp_spftrs.cpp
-    src/curfp_dpftrf.cpp
-    src/curfp_dpftrs.cpp)
+  file(GLOB _kf_curfp_sources CONFIGURE_DEPENDS "${KF_SRC_DIR}/cuda/curfp/*.cpp")
+  add_library(kf_curfp STATIC ${_kf_curfp_sources})
   target_include_directories(kf_curfp PUBLIC ${KF_SRC_DIR})
   target_link_libraries(kf_curfp PUBLIC CUDA::cublas CUDA::cusolver)
   target_compile_options(kf_curfp PRIVATE -O3)
 
   kf_add_cuda_module(cuda_global_kernels
-    SOURCES src/cuda_global_kernels.cu src/cuda_global_kernels_bindings.cpp
+    SOURCES src/cuda/kernels/global_kernels.cu src/bindings/cuda/global_kernels.cpp
     LIBS    kf_curfp)
 
   kf_add_cuda_module(cuda_local_kernels
-    SOURCES src/cuda_local_kernels.cu src/cuda_local_kernels_bindings.cpp
+    SOURCES src/cuda/kernels/local_kernels.cu src/bindings/cuda/local_kernels.cpp
     LIBS    CUDA::cublas)
 
   kf_add_cuda_module(cuda_fchl18_kernel
-    SOURCES src/cuda_fchl18_kernel.cu
-            src/cuda_fchl18_jacobian.cu
-            src/cuda_fchl18_hessian.cu
-            src/cuda_fchl18_full.cu
-            src/cuda_fchl18_kernel_bindings.cpp)
+    SOURCES src/cuda/kernels/fchl18_kernel.cu
+            src/cuda/kernels/fchl18_jacobian.cu
+            src/cuda/kernels/fchl18_hessian.cu
+            src/cuda/kernels/fchl18_full.cu
+            src/bindings/cuda/fchl18_kernel.cpp)
 
   kf_add_cuda_module(cuda_fchl18_repr
-    SOURCES src/cuda_fchl18_repr.cu src/cuda_fchl18_repr_bindings.cpp)
+    SOURCES src/cuda/representations/fchl18_repr.cu src/bindings/cuda/fchl18_repr.cpp)
 
   kf_add_cuda_module(cuda_fchl19_repr
-    SOURCES src/cuda_fchl19_repr.cu src/cuda_fchl19_repr_bindings.cpp)
+    SOURCES src/cuda/representations/fchl19_repr.cu src/bindings/cuda/fchl19_repr.cpp)
 
   kf_add_cuda_module(cuda_invdist_repr
-    SOURCES src/cuda_invdist_repr.cu src/cuda_invdist_repr_bindings.cpp)
+    SOURCES src/cuda/representations/invdist_repr.cu src/bindings/cuda/invdist_repr.cpp)
 
   kf_add_cuda_module(cuda_rff_features
-    SOURCES src/cuda_rff_features.cu src/cuda_rff_features_bindings.cpp
+    SOURCES src/cuda/rff/rff_features.cu src/bindings/cuda/rff_features.cpp
     LIBS    kf_curfp)
 
   kf_add_cuda_module(cuda_solvers
-    SOURCES src/cuda_solvers.cu src/cuda_solvers_bindings.cpp
+    SOURCES src/cuda/linalg/solvers.cu src/bindings/cuda/solvers.cpp
     LIBS    CUDA::cublas CUDA::cusolver)
 else()
   message(STATUS "KF_WITH_CUDA=OFF — skipping CUDA kernel extensions")
