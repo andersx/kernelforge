@@ -22,9 +22,13 @@ GOLDEN_DIR = Path(__file__).parent / "golden"
 # v1.2.0 build (3 replays, OpenMP reductions on CPU, atomics on GPU):
 #   float64 CPU/GPU 1e-15 | float32 GPU 3e-7 | CPU models 1e-15 | CUDA models 1e-3.
 # Tolerances leave headroom for legitimate summation-order changes during refactors.
+# The goldens were recorded with MKL; CI replays them with OpenBLAS (Linux) and
+# Accelerate (macOS). Kernels agree to ~1e-12 across vendors, but model fits go through
+# linear solves whose conditioning amplifies BLAS rounding (measured: 5e-7 of max|ref|
+# for LocalRFFModel energy+force on macOS), so CPU models get a looser tolerance.
 TOL_F64 = (1e-10, 1e-12)
 TOL_F32 = (1e-5, 1e-6)
-TOL_MODEL_CPU = (1e-6, 1e-8)
+TOL_MODEL_CPU = (1e-4, 1e-6)
 TOL_MODEL_CUDA = (5e-3, 1e-3)
 
 

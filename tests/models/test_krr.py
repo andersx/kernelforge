@@ -191,7 +191,7 @@ class TestLocalKRRModelEnergyAndForce:
         E_full, F_full = model.predict(te, zte)
         E_only, F_empty = model.predict(te, zte, compute_forces=False)
         # Separate scalar+jacᵀ vs full_matvec can differ at ~1e-9 relative.
-        np.testing.assert_allclose(E_only, E_full, rtol=1e-7, atol=1e-9)
+        np.testing.assert_allclose(E_only, E_full, rtol=1e-7, atol=1e-9 * np.abs(E_full).max())
         assert F_empty.size == 0
         assert F_full.size == 10 * N_ATOMS * 3
 
@@ -355,10 +355,18 @@ class TestLocalKRRModelFastPath:
         E_slow, F_slow = self._slow_force_only_predict(model, te, zte)
 
         np.testing.assert_allclose(
-            E_fast, E_slow, rtol=1e-7, atol=1e-9, err_msg="force_only energies: fast vs slow"
+            E_fast,
+            E_slow,
+            rtol=1e-7,
+            atol=1e-9 * np.abs(E_slow).max(),
+            err_msg="force_only energies: fast vs slow",
         )
         np.testing.assert_allclose(
-            F_fast, F_slow, rtol=1e-7, atol=1e-9, err_msg="force_only forces: fast vs slow"
+            F_fast,
+            F_slow,
+            rtol=1e-7,
+            atol=1e-9 * np.abs(F_slow).max(),
+            err_msg="force_only forces: fast vs slow",
         )
 
     def test_energy_and_force_fast_matches_slow(self, mini_dataset: tuple) -> None:
@@ -376,10 +384,18 @@ class TestLocalKRRModelFastPath:
         E_slow, F_slow = self._slow_energy_and_force_predict(model, te, zte)
 
         np.testing.assert_allclose(
-            E_fast, E_slow, rtol=1e-7, atol=1e-9, err_msg="energy_and_force energies: fast vs slow"
+            E_fast,
+            E_slow,
+            rtol=1e-7,
+            atol=1e-9 * np.abs(E_slow).max(),
+            err_msg="energy_and_force energies: fast vs slow",
         )
         np.testing.assert_allclose(
-            F_fast, F_slow, rtol=1e-7, atol=1e-9, err_msg="energy_and_force forces: fast vs slow"
+            F_fast,
+            F_slow,
+            rtol=1e-7,
+            atol=1e-9 * np.abs(F_slow).max(),
+            err_msg="energy_and_force forces: fast vs slow",
         )
 
     def test_alpha_desc_shape_force_only(self, mini_dataset: tuple) -> None:
