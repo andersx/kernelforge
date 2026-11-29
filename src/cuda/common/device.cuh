@@ -75,10 +75,6 @@ inline void device_free(void *p) {
     if (p != nullptr) c10::cuda::CUDACachingAllocator::raw_delete(p);
 }
 
-inline void stream_sync() {
-    KF_CUDA_CHECK(cudaStreamSynchronize(current_stream()));
-}
-
 // Drop-in for cudaMemcpy: copy on the current stream; host-involving copies
 // complete before returning (same host-visible semantics as cudaMemcpy).
 inline void memcpy_sync(void *dst, const void *src, size_t bytes, cudaMemcpyKind kind) {

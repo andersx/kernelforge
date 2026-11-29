@@ -427,8 +427,6 @@ static void build_kernel_gpu_symm_lower(
         add_sym_norms_kernel<<<grd, blk, 0, kf::cuda::current_stream()>>>(d_C, d_norms, N);
         build_C_C4_kernel<<<grd, blk, 0, kf::cuda::current_stream()>>>(d_C, d_C4, inv_s2, N, N);
     }
-    kf::cuda::stream_sync();
-
     /* Zero K_full */
     kf::cuda::memset_async(d_K_full, 0, full_rows * full_rows * sizeof(float));
 
@@ -455,8 +453,6 @@ static void build_kernel_gpu_symm_lower(
         N,
         D
     );
-    kf::cuda::stream_sync();
-
     /* Phase 3: row-batched SGEMM + assemble */
     {
         int brows = (N < BUILD_BATCH) ? N : BUILD_BATCH;
@@ -508,8 +504,6 @@ static void build_kernel_gpu_symm_lower(
             }
         }
     }
-    kf::cuda::stream_sync();
-
     kf::cuda::device_free(d_G_batch);
 }
 
@@ -539,7 +533,6 @@ void kernel_gaussian_full_symm_cu(
             full_rows
         );
     }
-    kf::cuda::stream_sync();
 }
 
 // ---------------------------------------------------------------------------
@@ -597,14 +590,8 @@ void kernel_gaussian_full_matvec_cu(
     kf::cuda::DeviceAlloc d_ones_t_mem((size_t)N_t * sizeof(float));
     d_ones_t = d_ones_t_mem.as<std::remove_pointer_t<decltype(d_ones_t)>>();
 
-    /* Fill ones vector */
-    {
-        float *h_ones = (float *)malloc(N_t * sizeof(float));
-        for (int i = 0; i < N_t; i++)
-            h_ones[i] = 1.0f;
-        kf::cuda::memcpy_sync(d_ones_t, h_ones, N_t * sizeof(float), cudaMemcpyHostToDevice);
-        free(h_ones);
-    }
+    fill_ones_kernel<<<(N_t + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_ones_t, N_t);
+    KF_CUDA_LAUNCH_CHECK();
 
     /* Phase 1: squared norms */
     compute_sqnorms_kernel<<<(N_q + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
@@ -650,8 +637,6 @@ void kernel_gaussian_full_matvec_cu(
         );
         build_C_kernel<<<grd, blk, 0, kf::cuda::current_stream()>>>(d_C, inv_s2, N_q, N_t);
     }
-    kf::cuda::stream_sync();
-
     /* Phase 3: self_cross_F[b] = x_t[b] · alpha_desc_F[b]
      * alpha_desc_F is (M, N_t) col-major = (N_t, M) row-major.
      * X_t same layout.  row_dot_kernel uses (N_t, M) row-major ordering. */
@@ -688,8 +673,6 @@ void kernel_gaussian_full_matvec_cu(
         d_cross_F,
         N_q
     ));
-    kf::cuda::stream_sync();
-
     /* Phase 5: weight_F[a,b] = C[a,b]/sigma² * (cross_F[a,b] - self_cross_F[b]) */
     {
         dim3 blk(16, 16);
@@ -734,8 +717,6 @@ void kernel_gaussian_full_matvec_cu(
         d_sum_F,
         1
     ));
-    kf::cuda::stream_sync();
-
     /* Phase 7: E_pred and combined */
     fused_energy_kernel<<<(N_q + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(
         d_E_pred,
@@ -796,8 +777,6 @@ void kernel_gaussian_full_matvec_cu(
         d_G_full,
         M
     ));
-    kf::cuda::stream_sync();
-
     /* G_full[:,a] -= combined[a] * X_q[:,a] */
     {
         dim3 blk(16, 16);
@@ -810,8 +789,6 @@ void kernel_gaussian_full_matvec_cu(
             N_q
         );
     }
-    kf::cuda::stream_sync();
-
     /* Phase 10: F_pred[a] = -dX_q[a] @ G_full[a]  (batched SGEMV)
      * dXT_q is (M, N_q*D) col-major → batch a at offset a*D*M, each (M,D) col-major, lda=M
      * G_full is (M, N_q) col-major → column a at a*M, stride M between batches
@@ -834,8 +811,6 @@ void kernel_gaussian_full_matvec_cu(
         (long long)D,
         N_q
     ));
-    kf::cuda::stream_sync();
-
     /* Cleanup */
 }
 
@@ -919,7 +894,6 @@ void kernel_gaussian_symm_rfp_cu(const float *d_X, float *d_K_rfp, float sigma, 
         inv_s2,
         nt
     );
-    kf::cuda::stream_sync();
 }
 
 // ---------------------------------------------------------------------------
@@ -945,8 +919,6 @@ void rfp_potrf_cu(float *d_K_rfp, int N, float l2, int *info, bool uplo_upper) {
                 <<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_K_rfp, l2, N);
     }
 
-    kf::cuda::stream_sync();
-
     const curfpFillMode_t uplo = uplo_upper ? CURFP_FILL_MODE_UPPER : CURFP_FILL_MODE_LOWER;
 
     /* Cholesky factorisation in-place */
@@ -971,8 +943,6 @@ void rfp_potrf_cu(double *d_K_rfp, int N, double l2, int *info, bool uplo_upper)
             add_l2_diag_rfp_kernel<double>
                 <<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_K_rfp, l2, N);
     }
-
-    kf::cuda::stream_sync();
 
     const curfpFillMode_t uplo = uplo_upper ? CURFP_FILL_MODE_UPPER : CURFP_FILL_MODE_LOWER;
 
@@ -1009,7 +979,6 @@ void rfp_potrs_cu(const float *d_L_rfp, float *d_B, int N, int nrhs, bool uplo_u
         d_B,
         N
     ));
-    kf::cuda::stream_sync();
 }
 
 void rfp_potrs_cu(const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo_upper) {
@@ -1025,7 +994,6 @@ void rfp_potrs_cu(const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo
         d_B,
         N
     ));
-    kf::cuda::stream_sync();
 }
 
 // ---------------------------------------------------------------------------
@@ -1103,8 +1071,6 @@ void kernel_gaussian_full_symm_rfp_cu(
         add_sym_norms_kernel<<<grd, blk, 0, kf::cuda::current_stream()>>>(d_C, d_norms, N);
         build_C_C4_kernel<<<grd, blk, 0, kf::cuda::current_stream()>>>(d_C, d_C4, inv_s2, N, N);
     }
-    kf::cuda::stream_sync();
-
     /* Phase 2: V1X2 = dXT^T @ X, then U1 from diagonal */
     KF_CUBLAS_CHECK(cublasSgemm(
         kf::cuda::blas_handle(),
@@ -1128,8 +1094,6 @@ void kernel_gaussian_full_symm_rfp_cu(
         N,
         D
     );
-    kf::cuda::stream_sync();
-
     /* Phase 3: row-batched SGEMM + scatter into RFP buffer */
     {
         int brows = (N < BUILD_BATCH) ? N : BUILD_BATCH;
@@ -1181,8 +1145,6 @@ void kernel_gaussian_full_symm_rfp_cu(
             }
         }
     }
-    kf::cuda::stream_sync();
-
     kf::cuda::device_free(d_G_batch);
 }
 

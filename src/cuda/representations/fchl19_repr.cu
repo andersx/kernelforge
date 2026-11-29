@@ -32,8 +32,10 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <mutex>
 #include <stdexcept>
+#include <string>
 #include <tuple>
 #include <unordered_map>
 #include <vector>
@@ -1132,6 +1134,36 @@ __global__ static void fchl19_md_single_three_body_grad_kernel(
 // Host driver
 // ===========================================================================
 
+namespace {
+
+// Small host-built constant tables (basis grids, angular weights), uploaded once per
+// (contents, dtype, device) and reused, so later calls copy nothing host->device and are
+// CUDA-graph capturable. Deliberately leaked: freeing CUDA memory from a static
+// destructor at interpreter exit can run after the driver has shut down.
+template <class T>
+at::Tensor device_constant(
+    const std::vector<T> &h, at::ScalarType dtype, const at::Device &device
+) {
+    using Key = std::tuple<int, int, std::string>;
+    static auto *mu = new std::mutex();
+    static auto *cache = new std::map<Key, at::Tensor>();
+    Key key{
+        static_cast<int>(device.index()),
+        static_cast<int>(dtype),
+        std::string(reinterpret_cast<const char *>(h.data()), h.size() * sizeof(T))
+    };
+    std::lock_guard<std::mutex> lock(*mu);
+    auto it = cache->find(key);
+    if (it != cache->end()) return it->second;
+    auto d = torch::from_blob(const_cast<T *>(h.data()), {static_cast<int64_t>(h.size())}, dtype)
+                 .to(device)
+                 .contiguous();
+    cache->emplace(std::move(key), d);
+    return d;
+}
+
+}  // namespace
+
 namespace kf::cuda {
 namespace fchl19 {
 
@@ -1200,22 +1232,13 @@ torch::Tensor generate_fchl_acsf_cuda(
         h_ang_w[l] = 2.0f * std::exp(-0.5f * tv * tv);
     }
 
-    // Upload (from_blob → .to(device) copies to CUDA)
-    auto d_Rs2 =
-        torch::from_blob(h_Rs2.data(), {nbasis2}, torch::kFloat32).to(coords.device()).contiguous();
-    auto d_log_Rs2 = torch::from_blob(h_log_Rs2.data(), {nbasis2}, torch::kFloat32)
-                         .to(coords.device())
-                         .contiguous();
-    auto d_inv_Rs2 = torch::from_blob(h_inv_Rs2.data(), {nbasis2}, torch::kFloat32)
-                         .to(coords.device())
-                         .contiguous();
-    auto d_Rs3 =
-        torch::from_blob(h_Rs3.data(), {nbasis3}, torch::kFloat32).to(coords.device()).contiguous();
-    auto d_ang_w = torch::from_blob(h_ang_w.data(), {n_harm}, torch::kFloat32)
-                       .to(coords.device())
-                       .contiguous();
-    auto d_ang_o =
-        torch::from_blob(h_ang_o.data(), {n_harm}, torch::kInt32).to(coords.device()).contiguous();
+    // Upload once per (contents, device); see device_constant.
+    auto d_Rs2 = device_constant(h_Rs2, torch::kFloat32, coords.device());
+    auto d_log_Rs2 = device_constant(h_log_Rs2, torch::kFloat32, coords.device());
+    auto d_inv_Rs2 = device_constant(h_inv_Rs2, torch::kFloat32, coords.device());
+    auto d_Rs3 = device_constant(h_Rs3, torch::kFloat32, coords.device());
+    auto d_ang_w = device_constant(h_ang_w, torch::kFloat32, coords.device());
+    auto d_ang_o = device_constant(h_ang_o, torch::kInt32, coords.device());
 
     // -----------------------------------------------------------------------
     // Compute rep_size and output tensor
@@ -1331,16 +1354,10 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_cuda(
     for (int i = 1; i <= nbasis3; ++i)
         h_Rs3[i - 1] = acut * (float)i / (float)nbasis3;
 
-    auto d_Rs2 =
-        torch::from_blob(h_Rs2.data(), {nbasis2}, torch::kFloat32).to(coords.device()).contiguous();
-    auto d_log_Rs2 = torch::from_blob(h_log_Rs2.data(), {nbasis2}, torch::kFloat32)
-                         .to(coords.device())
-                         .contiguous();
-    auto d_inv_Rs2 = torch::from_blob(h_inv_Rs2.data(), {nbasis2}, torch::kFloat32)
-                         .to(coords.device())
-                         .contiguous();
-    auto d_Rs3 =
-        torch::from_blob(h_Rs3.data(), {nbasis3}, torch::kFloat32).to(coords.device()).contiguous();
+    auto d_Rs2 = device_constant(h_Rs2, torch::kFloat32, coords.device());
+    auto d_log_Rs2 = device_constant(h_log_Rs2, torch::kFloat32, coords.device());
+    auto d_inv_Rs2 = device_constant(h_inv_Rs2, torch::kFloat32, coords.device());
+    auto d_Rs3 = device_constant(h_Rs3, torch::kFloat32, coords.device());
 
     auto rep = torch::zeros({nm, max_atoms, rep_size}, coords.options());
     auto grad = torch::zeros({nm, max_atoms, rep_size, max_atoms, 3}, coords.options());
@@ -1435,14 +1452,9 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_md_sin
     for (int i = 1; i <= nbasis3; ++i)
         h_Rs3[i - 1] = acut * (float)i / (float)nbasis3;
 
-    auto d_log_Rs2 = torch::from_blob(h_log_Rs2.data(), {nbasis2}, torch::kFloat32)
-                         .to(coords.device())
-                         .contiguous();
-    auto d_inv_Rs2 = torch::from_blob(h_inv_Rs2.data(), {nbasis2}, torch::kFloat32)
-                         .to(coords.device())
-                         .contiguous();
-    auto d_Rs3 =
-        torch::from_blob(h_Rs3.data(), {nbasis3}, torch::kFloat32).to(coords.device()).contiguous();
+    auto d_log_Rs2 = device_constant(h_log_Rs2, torch::kFloat32, coords.device());
+    auto d_inv_Rs2 = device_constant(h_inv_Rs2, torch::kFloat32, coords.device());
+    auto d_Rs3 = device_constant(h_Rs3, torch::kFloat32, coords.device());
 
     auto rep = torch::zeros({nm, max_atoms, rep_size}, coords.options());
     auto grad = torch::zeros({nm, max_atoms, rep_size, max_atoms, 3}, coords.options());

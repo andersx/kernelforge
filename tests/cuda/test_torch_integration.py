@@ -60,6 +60,33 @@ def test_side_stream_matches_default_stream(name: str) -> None:
 
 
 @pytest.mark.parametrize("name", list(_calls()))
+def test_cuda_graph_capture_and_replay(name: str) -> None:
+    """Calls are capturable: no host syncs or raw allocations, all on the current stream."""
+    fn, static = _calls()[name], _inputs()
+    side = torch.cuda.Stream()
+    side.wait_stream(torch.cuda.current_stream())
+    with torch.cuda.stream(side):  # warm up outside the graph (lazy init, workspaces)
+        for _ in range(2):
+            fn(static)
+    torch.cuda.current_stream().wait_stream(side)
+
+    graph = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph):
+        out = _first(fn(static))
+
+    g = torch.Generator(device="cpu").manual_seed(1)
+    fresh = {
+        k: v + 0.05 * torch.randn(v.shape, generator=g).to(v.device) if v.is_floating_point() else v
+        for k, v in static.items()
+    }
+    for k, v in fresh.items():
+        static[k].copy_(v)
+    graph.replay()
+    torch.cuda.synchronize()
+    torch.testing.assert_close(out, _first(fn(fresh)), rtol=1e-5, atol=1e-6)
+
+
+@pytest.mark.parametrize("name", list(_calls()))
 def test_no_memory_growth(name: str) -> None:
     fn, d = _calls()[name], _inputs()
     fn(d)  # warm caches / workspaces

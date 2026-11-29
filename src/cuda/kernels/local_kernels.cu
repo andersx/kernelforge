@@ -366,7 +366,6 @@ static void ensure_cached_local_training_element_cache(
             R_t
         );
         KF_CUDA_LAUNCH_CHECK();
-        kf::cuda::stream_sync();
         cache.groups.push_back(group);
     }
 
@@ -2502,7 +2501,6 @@ void kernel_gaussian_full_symm_local_cu(
         ncols_max,
         BIG
     );
-    kf::cuda::stream_sync();
     KF_PROF(cudaEventRecord(ev_s4, kf::cuda::current_stream()));
     KF_PROF(cudaEventSynchronize(ev_s4));
 
@@ -2566,7 +2564,6 @@ void compute_alpha_desc_local_cu(
         max_atoms,
         rep_size
     );
-    kf::cuda::stream_sync();
 }
 
 // ---------------------------------------------------------------------------
@@ -2679,7 +2676,6 @@ void kernel_gaussian_full_matvec_local_cu(
                 max_atoms_t
             );
         }
-        kf::cuda::stream_sync();
 
         // 2. Precompute S_adF[t] = Σ_k X_t[t,k] * alpha_desc[t,k]
         float *d_S_adF;
@@ -2742,7 +2738,6 @@ void kernel_gaussian_full_matvec_local_cu(
                 N_t
             );
         }
-        kf::cuda::stream_sync();
 
         // 5. Precompute alpha_E_t[t] = alpha_E[mol(t)] and
         //    combined_t[t,k] = alpha_desc[t,k] + alpha_E_t[t] * X_t[t,k]
@@ -2816,8 +2811,6 @@ void kernel_gaussian_full_matvec_local_cu(
             rep_size
         ));
 
-        kf::cuda::stream_sync();
-
         // 8. E_partial and wE (per query atom). row_sum_expd_iF already built.
         {
             dim3 blk_e(32, 1);
@@ -2851,7 +2844,6 @@ void kernel_gaussian_full_matvec_local_cu(
                 rep_size
             );
         }
-        kf::cuda::stream_sync();
     }
     KF_PROF(cudaEventRecord(ev_mv1, kf::cuda::current_stream()));
 
@@ -2868,7 +2860,6 @@ void kernel_gaussian_full_matvec_local_cu(
             nm_q,
             max_atoms_q
         );
-        kf::cuda::stream_sync();
     }
     KF_PROF(cudaEventRecord(ev_mv2, kf::cuda::current_stream()));
 
@@ -2887,7 +2878,6 @@ void kernel_gaussian_full_matvec_local_cu(
             max_atoms_q,
             rep_size
         );
-        kf::cuda::stream_sync();
     }
     KF_PROF(cudaEventRecord(ev_mv3, kf::cuda::current_stream()));
     KF_PROF(cudaEventSynchronize(ev_mv3));
@@ -2983,8 +2973,6 @@ void kernel_gaussian_precompute_train_local_cu(
             nm_t
         );
     }
-
-    kf::cuda::stream_sync();
 }
 
 // ===========================================================================
@@ -3566,7 +3554,6 @@ void kernel_gaussian_symm_local_cu(
         rep_size,
         N
     );
-    kf::cuda::stream_sync();
 
     // Download Q and N to host for element screening
     int *h_Q = (int *)malloc(N * sizeof(int));
@@ -3723,8 +3710,6 @@ void kernel_gaussian_symm_local_cu(
                         nm,
                         ri != rj ? 1 : 0
                     );
-
-                    kf::cuda::stream_sync();
                 }
             }
         }
@@ -3828,7 +3813,6 @@ void kernel_gaussian_symm_rfp_local_cu(
         rep_size,
         N
     );
-    kf::cuda::stream_sync();
 
     /* Download Q and N to host for element screening */
     int *h_Q = (int *)malloc(N * sizeof(int));
@@ -3977,8 +3961,6 @@ void kernel_gaussian_symm_rfp_local_cu(
                         nm,
                         ri == rj ? 1 : 0
                     );
-
-                    kf::cuda::stream_sync();
                 }
             }
         }
@@ -4057,7 +4039,6 @@ void kernel_gaussian_rect_local_cu(
             max_atoms_t
         );
     }
-    kf::cuda::stream_sync();
 
     // Reduce C_qt to K_EE
     {
@@ -4075,7 +4056,6 @@ void kernel_gaussian_rect_local_cu(
             N_q
         );
     }
-    kf::cuda::stream_sync();
 }
 
 // ===========================================================================
