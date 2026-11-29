@@ -40,7 +40,12 @@ def _stale_names() -> set[str]:
 
 def _files() -> list[Path]:
     files = [ROOT / "README.md", ROOT / "AGENTS.md"]
-    for folder, pattern in (("python", "*.py"), ("examples", "*.py"), ("examples", "*.md")):
+    for folder, pattern in (
+        ("python", "*.py"),
+        ("examples", "*.py"),
+        ("examples", "*.md"),
+        ("examples", "*.ipynb"),
+    ):
         files += sorted((ROOT / folder).rglob(pattern))
     files += sorted((ROOT / "docs").rglob("*.md"))
     return files

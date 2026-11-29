@@ -59,6 +59,7 @@ The Makefile hard-codes `/opt/homebrew/opt/llvm/bin/clang{++}` as the compiler.
 make test           # full suite
 make test-fast      # what CI runs: -m "not slow and not integration"
 make test-cuda      # GPU tests (auto-skipped without a CUDA device)
+make test-notebooks # execute examples/notebooks/ (install with EXTRAS=...,notebooks)
 ```
 
 Markers (`pyproject.toml`): `integration` (downloads datasets), `slow`, `cuda`.

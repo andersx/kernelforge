@@ -19,12 +19,21 @@ examples need the CUDA extensions (`pip install 'kernelforge[cuda]'`).
 | `fchl18/` | FCHL18 analytical kernels (`kernelforge.kernels.fchl18`), the same training modes, qmllib cross-checks and a CUDA matvec benchmark. |
 | `rff/` | Random Fourier features (`kernelforge.rff`): global (`global_*`) and elemental/local (`local_*`) variants, plus a direct normal-equations solve. |
 | `md/` | Molecular dynamics and geometry optimisation with ASE (`pip install 'kernelforge[ase]'`) on rMD17 molecules, and a trajectory → SDF converter (needs RDKit). |
-| `notebooks/` | Older exploratory notebooks (see below). |
+| `notebooks/` | Worked derivations with plots (see below). |
 
 ## Notebooks
 
-The notebooks in `notebooks/` predate the 1.0 API (they import the long-removed
-`kernelforge._kernels` / `kernelforge._fchl19` modules and kernels such as
-`rbf_hessian_full_tiled_gemm` or a Matérn-5/2 assembler that no longer exist) and do
-not run as-is. They are kept for reference only; outputs are stripped (an
-`nbstripout` pre-commit hook keeps it that way).
+Install the `notebooks` extra (`make install ... EXTRAS=test,dev,ase,notebooks`), then
+open them in Jupyter or run them all with `make test-notebooks`. Each loads its data
+through `kernelforge.datasets` and runs in under a minute on a laptop CPU.
+
+| Notebook | What it shows |
+|---|---|
+| `01_global_krr_energy_and_forces` | Global KRR on inverse distances: energy training (forces from `kernel_jacobian`) and GDML-style force training (`kernel_hessian_symm`, energies from `kernel_jacobian_t`). |
+| `02_local_fchl19_energy` | Local FCHL19 KRR trained on energies; forces from the local `kernel_jacobian`. |
+| `03_local_fchl19_force_training` | Local FCHL19 KRR trained on forces with the local Hessian kernel. |
+| `04_qm7b_models` | QM7b with padded descriptors: the low-level kernels and `LocalKRRModel` give the same predictions. |
+| `05_sgdml_permutation_symmetry` | sGDML-style kernels symmetrised over ethanol's permutation group (found from the bond graph); exact permutation invariance and better accuracy. |
+| `06_gdml_hessian_from_scratch` | The force kernel derived and implemented in NumPy, checked against `kernel_hessian` (Gaussian) and finite differences (Matérn-5/2). |
+
+Outputs are not committed (the `nbstripout` pre-commit hook strips them).

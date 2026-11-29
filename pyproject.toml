@@ -41,6 +41,13 @@ dev = [
 ase = [
     "ase>=3.28.0",
 ]
+# Run and test the notebooks in examples/notebooks/ (make test-notebooks).
+notebooks = [
+    "ipykernel>=6.29",
+    "nbclient>=0.10",
+    "nbformat>=5.10",
+    "matplotlib>=3.8",
+]
 # Linux-only optional deps for CUDA workflows. Pulls torch + the companion
 # package that drops cuda_*.so into site-packages/kernelforge/. No-op on
 # macOS/Windows. Companion wheels ship for CPython 3.11–3.15; the
@@ -91,7 +98,6 @@ fallback_version = "0.0.0.dev0"
 line-length = 100
 target-version = "py311"
 src = ["python/"]
-extend-exclude = ["examples/notebooks/"]
 
 [tool.ruff.lint]
 select = [

@@ -15,7 +15,7 @@
 	install-linux-openblas install-linux-openblas-ilp64 install-linux-mkl-icpx \
 	install-linux-mkl-ilp64-cuda install-macos install-macos-ilp64 \
 	wheel-cpu wheel-cuda demo-cuda-wheels \
-	test test-fast test-cuda check check-ci lint format format-python format-cpp \
+	test test-fast test-cuda test-notebooks check check-ci lint format format-python format-cpp \
 	format-check-cpp tidy typecheck clean
 
 PYTHON_VERSION ?= 3.14
@@ -130,6 +130,10 @@ test-fast:
 
 test-cuda:
 	$(UV_RUN) pytest -m "cuda and not slow"
+
+# Execute examples/notebooks/ (needs EXTRAS including notebooks; downloads datasets).
+test-notebooks:
+	$(UV_RUN) pytest tests/test_notebooks.py
 
 # ---- Code quality ---------------------------------------------------------------
 check: format lint typecheck

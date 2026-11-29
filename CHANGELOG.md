@@ -83,6 +83,9 @@ its replacement (it is generated from the golden-test mapping by
 - `kernelforge.cuda.is_available()` / `require_cuda()`.
 - `kernelforge.kernels.fchl18.DEFAULT_PARAMS`: the read-only keyword defaults
   shared by every FCHL18 kernel (CPU and CUDA), checked against the bindings.
+- `examples/notebooks/`: six notebooks rewritten for the 2.0 API (the seven old
+  ones imported modules removed before 1.0), loading data through
+  `kernelforge.datasets`; a `notebooks` extra and `make test-notebooks` run them.
 - CUDA kernels and representations can be captured in `torch.cuda.graph`
   (tested for global kernels, the full matvec, invdist and FCHL19).
 
