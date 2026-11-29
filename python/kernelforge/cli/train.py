@@ -27,6 +27,10 @@ GPU invdist (requires CUDA build)::
     kernelcli --dataset rmd17_ethanol --representation invdist \\
               --cuda --sigma 3.0 --l2 1e-5 --n-train 200 --n-test 200
 
+Hyperparameter flags (``--sigma``, ``--l2``, ``--d-rff``, solver settings, ...) default
+to the chosen model class's own defaults; a flag the chosen model does not take is an
+error.  ``--krr-solver`` / ``--rff-solver`` select the CUDA local solvers.
+
 Representation/kernel parameters can be overridden with ``--repr-param KEY=VALUE``
 (repeatable).  For FCHL19 these map to ``repr_params``; for FCHL18 they map to
 ``kernel_params``.  Values are auto-cast to int, float, bool, or str::
@@ -41,9 +45,11 @@ Entry point registered as ``kernelcli`` in pyproject.toml.
 from __future__ import annotations
 
 import argparse
+import inspect
 import time
+import typing
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
@@ -62,7 +68,9 @@ from kernelforge.models import (
     LocalKRRModel,
     LocalRFFModel,
 )
-from kernelforge.models.base import _coerce_forces, _compute_score
+from kernelforge.models.base import BaseModel
+from kernelforge.models.cuda_local_krr import KRRSolver, Preprocessing
+from kernelforge.models.cuda_local_rff import GelsVariant, RFFSolver
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -71,12 +79,51 @@ from kernelforge.models.base import _coerce_forces, _compute_score
 VALID_DATASETS = ["qm7b", "qm9", "small_mols_mini"] + [
     f"rmd17_{m}" for m in datasets.RMD17_MOLECULES
 ]
-_DEFAULT_CUDA_LOCAL_SOLVER = "eigh"
-_DEFAULT_CUDA_LOCAL_PREPROCESSING = "diagonal_scale"
-_DEFAULT_SPECTRAL_RTOL = 0.0
-_DEFAULT_SPECTRAL_ATOL = 0.0
-_DEFAULT_CG_RTOL = 2e-2
-_DEFAULT_CG_ATOL = 0.0
+
+#: (--cuda, --representation, --regressor) -> model class.
+MODELS: dict[tuple[bool, str, str], type[BaseModel]] = {
+    (False, "invdist", "krr"): GlobalKRRModel,
+    (False, "invdist", "rff"): GlobalRFFModel,
+    (False, "fchl19", "krr"): LocalKRRModel,
+    (False, "fchl19", "rff"): LocalRFFModel,
+    (False, "fchl18", "krr"): FCHL18KRRModel,
+    (True, "invdist", "krr"): CudaGlobalKRRModel,
+    (True, "invdist", "rff"): CudaGlobalRFFModel,
+    (True, "fchl19", "krr"): CudaLocalKRRModel,
+    (True, "fchl19", "rff"): CudaLocalRFFModel,
+    (True, "fchl18", "krr"): CudaFCHL18KRRModel,
+}
+
+#: CLI dests passed to the model constructor under the same name when given.
+#: Each defaults to None (or False for switches), meaning "use the model's default".
+_MODEL_FLAGS = (
+    "sigma",
+    "l2",
+    "d_rff",
+    "seed",
+    "elements",
+    "max_size",
+    "preprocessing",
+    "spectral_rtol",
+    "spectral_atol",
+    "spectral_max_rank",
+    "cg_rtol",
+    "cg_atol",
+    "cg_max_iter",
+    "rcond",
+    "gels_variant",
+    "svdr_rank",
+    "svdr_p",
+    "svdr_niters",
+    "n_pca",
+    "pca_center",
+    "pca_whiten",
+    "dtype",
+    "infer_dtype",
+    "device",
+)
+#: Flags that also mean something outside the model (``--seed`` drives the QM7b split).
+_NOT_ONLY_MODEL = frozenset({"seed"})
 
 
 # ---------------------------------------------------------------------------
@@ -127,139 +174,76 @@ def _parse_repr_params(raw: list[str] | None) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
+def _model_class(args: argparse.Namespace) -> type[BaseModel]:
+    """The model class selected by --cuda / --representation / --regressor."""
+    key = (bool(args.cuda), args.representation, args.regressor)
+    if key not in MODELS:
+        device = "CUDA" if args.cuda else "CPU"
+        msg = (
+            f"no {device} model for --representation {args.representation} "
+            f"--regressor {args.regressor}"
+        )
+        raise ValueError(msg)
+    return MODELS[key]
+
+
+def _flag(dest: str) -> str:
+    return "--" + dest.replace("_", "-")
+
+
+def _model_kwargs(args: argparse.Namespace, cls: type[BaseModel]) -> dict[str, Any]:
+    """Constructor arguments for *cls* from the flags the user set.
+
+    Raises
+    ------
+    ValueError
+        If a flag was given that *cls* does not take.
+    """
+    params = set(inspect.signature(cls.__init__).parameters) - {"self"}
+    given: dict[str, tuple[str, Any]] = {}  # constructor name -> (flag, value)
+    for dest in _MODEL_FLAGS:
+        value = getattr(args, dest)
+        if value is not None and value is not False:
+            given[dest] = (_flag(dest), value)
+    for regressor in ("krr", "rff"):
+        solver = getattr(args, f"{regressor}_solver")
+        if solver is None:
+            continue
+        if args.regressor != regressor:
+            msg = f"{_flag(regressor + '_solver')} needs --regressor {regressor}"
+            raise ValueError(msg)
+        given["solver"] = (_flag(regressor + "_solver"), solver)
+    repr_params = _parse_repr_params(args.repr_param)
+    if repr_params:
+        name = "kernel_params" if "kernel_params" in params else "repr_params"
+        given[name] = ("--repr-param", repr_params)
+
+    unused = sorted(flag for name, (flag, _) in given.items() if name not in params)
+    unused = [f for f in unused if f.lstrip("-").replace("-", "_") not in _NOT_ONLY_MODEL]
+    if unused:
+        msg = f"{', '.join(unused)} not used by {cls.__name__}"
+        raise ValueError(msg)
+    return {name: value for name, (_, value) in given.items() if name in params}
+
+
 def _build_model(
-    regressor: str,
-    representation: str,
-    sigma: float,
-    l2: float,
-    solver: str,
-    preprocessing: str,
-    spectral_rtol: float,
-    spectral_atol: float,
-    spectral_max_rank: int | None,
-    cg_rtol: float,
-    cg_atol: float,
-    cg_max_iter: int | None,
-    elements: list[int] | None,
-    max_size: int | None,
-    d_rff: int,
-    seed: int,
+    args: argparse.Namespace,
     z_tr: list[NDArray[np.int32]],
     z_te: list[NDArray[np.int32]],
-    repr_params: dict[str, Any] | None = None,
-    cuda: bool = False,
-    rcond: float = -1.0,
-    gels_variant: str = "SS",
-    svdr_rank: int = 256,
-    svdr_p: int = 10,
-    svdr_niters: int = 2,
-    n_pca: int | None = None,
-    pca_center: bool = False,
-    pca_whiten: bool = False,
-    dtype: str = "float64",
-    infer_dtype: str = "float64",
-) -> (
-    LocalKRRModel
-    | LocalRFFModel
-    | FCHL18KRRModel
-    | GlobalKRRModel
-    | GlobalRFFModel
-    | CudaGlobalKRRModel
-    | CudaGlobalRFFModel
-    | CudaLocalKRRModel
-    | CudaLocalRFFModel
-    | CudaFCHL18KRRModel
-):
-    """Construct and return the appropriate model instance."""
-    repr_params = repr_params or {}
+) -> BaseModel:
+    """Construct the model selected by *args*.
 
-    # Inverse-distance global descriptor (no element list or atom-padding needed)
-    if representation == "invdist":
-        if cuda:
-            if regressor == "rff":
-                return CudaGlobalRFFModel(
-                    sigma=sigma,
-                    l2=l2,
-                    d_rff=d_rff,
-                    seed=seed,
-                )
-            return CudaGlobalKRRModel(sigma=sigma, l2=l2)
-        if regressor == "krr":
-            return GlobalKRRModel(sigma=sigma, l2=l2)
-        # rff
-        return GlobalRFFModel(sigma=sigma, l2=l2, d_rff=d_rff, seed=seed)
-
-    # Auto-detect elements from training data if not overridden
-    if elements is None:
-        all_z = np.unique(np.concatenate([z.astype(np.int32) for z in z_tr]))
-        elements = sorted(int(z) for z in all_z)
-
-    # Auto-detect max_size from both train and test to avoid padding errors at predict time
-    if max_size is None:
-        max_size = max(len(z) for z in z_tr + z_te)
-
-    if representation == "fchl18":
-        # repr_params override kernel_params for FCHL18
-        if cuda:
-            return CudaFCHL18KRRModel(
-                sigma=sigma,
-                l2=l2,
-                max_size=max_size,
-                kernel_params=repr_params or None,
-                dtype=cast(Literal["float32", "float64"], dtype),
-                infer_dtype=cast(Literal["float32", "float64"], infer_dtype),
-            )
-        return FCHL18KRRModel(
-            sigma=sigma, l2=l2, max_size=max_size, kernel_params=repr_params or None
-        )
-
-    # FCHL19 — GPU (CudaLocalKRRModel), KRR, or RFF
-    if cuda:
-        if regressor == "rff":
-            return CudaLocalRFFModel(
-                sigma=sigma,
-                l2=l2,
-                d_rff=d_rff,
-                seed=seed,
-                elements=elements,
-                repr_params=repr_params or None,
-                solver=solver
-                if solver in ("cholesky", "svd", "qr", "gels", "svdr")
-                else "cholesky",
-                rcond=rcond,
-                gels_variant=gels_variant,
-                svdr_rank=svdr_rank,
-                svdr_p=svdr_p,
-                svdr_niters=svdr_niters,
-                n_pca=n_pca,
-                pca_center=pca_center,
-                pca_whiten=pca_whiten,
-            )
-        return CudaLocalKRRModel(
-            sigma=sigma,
-            l2=l2,
-            elements=elements,
-            repr_params=repr_params or None,
-            solver=cast("Literal['cholesky', 'eigh', 'cg']", solver),
-            preprocessing=cast("Literal['none', 'diagonal_scale']", preprocessing),
-            spectral_rtol=spectral_rtol,
-            spectral_atol=spectral_atol,
-            spectral_max_rank=spectral_max_rank,
-            cg_rtol=cg_rtol,
-            cg_atol=cg_atol,
-            cg_max_iter=cg_max_iter,
-        )
-    if regressor == "krr":
-        return LocalKRRModel(sigma=sigma, l2=l2, elements=elements, repr_params=repr_params or None)
-    # rff
-    return LocalRFFModel(
-        sigma=sigma,
-        l2=l2,
-        d_rff=d_rff,
-        seed=seed,
-        elements=elements,
-        repr_params=repr_params or None,
-    )
+    ``elements`` defaults to the elements of the training set and ``max_size`` to the
+    largest molecule in train + test, for the models that take them.
+    """
+    cls = _model_class(args)
+    kwargs = _model_kwargs(args, cls)
+    params = inspect.signature(cls.__init__).parameters
+    if "elements" in params and "elements" not in kwargs:
+        kwargs["elements"] = sorted({int(z) for zi in z_tr for z in zi})
+    if "max_size" in params and "max_size" not in kwargs:
+        kwargs["max_size"] = max(len(z) for z in [*z_tr, *z_te])
+    return cls(**kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -275,44 +259,19 @@ def _print_header(args: argparse.Namespace) -> None:
     print(f"  dataset        : {args.dataset}")
     print(f"  regressor      : {args.regressor.upper()}")
     print(f"  representation : {args.representation.upper()}")
-    if args.cuda:
-        print("  device         : CUDA (GPU)")
+    print(f"  device         : {'CUDA (GPU)' if args.cuda else 'CPU'}")
     print(f"  mode           : {args.mode}")
-    print(f"  sigma          : {args.sigma}")
-    print(f"  l2             : {args.l2}")
-    if args.cuda and args.representation == "fchl18":
-        print(f"  dtype          : {args.dtype}")
-        print(f"  infer_dtype    : {args.infer_dtype}")
-    if args.cuda and args.representation == "fchl19":
-        print(f"  solver         : {args.solver}")
-        print(f"  preprocessing  : {args.preprocessing}")
-        if args.solver == "gels":
-            print(f"  gels_variant   : {args.gels_variant}")
-        if args.solver == "svdr":
-            print(f"  svdr_rank      : {args.svdr_rank}")
-            print(f"  svdr_p         : {args.svdr_p}")
-            print(f"  svdr_niters    : {args.svdr_niters}")
-        if args.solver == "eigh":
-            print(f"  spectral_rtol  : {args.spectral_rtol}")
-            print(f"  spectral_atol  : {args.spectral_atol}")
-            print(f"  spectral_max_rank: {args.spectral_max_rank}")
-        if args.solver == "cg":
-            print(f"  cg_rtol        : {args.cg_rtol}")
-            print(f"  cg_atol        : {args.cg_atol}")
-            print(f"  cg_max_iter    : {args.cg_max_iter}")
-    if args.regressor == "rff":
-        print(f"  d_rff          : {args.d_rff}")
-        if args.cuda and args.n_pca is not None:
-            print(f"  n_pca          : {args.n_pca}")
-            print(f"  pca_center     : {args.pca_center}")
-            print(f"  pca_whiten     : {args.pca_whiten}")
     if args.dataset.startswith("rmd17_"):
         print(f"  split          : {args.split}")
-    parsed_rp = _parse_repr_params(args.repr_param)
-    if parsed_rp:
-        for k, v in parsed_rp.items():
-            print(f"  repr-param     : {k}={v}")
+    for k, v in _parse_repr_params(args.repr_param).items():
+        print(f"  repr-param     : {k}={v}")
     print("=" * 62)
+
+
+def _print_model(model: BaseModel) -> None:
+    print(f"\n[2] Model: {type(model).__name__}")
+    for name, value in model.get_params().items():
+        print(f"    {name:<16}: {value}")
 
 
 def _print_data_summary(
@@ -335,228 +294,82 @@ def _print_data_summary(
 # Argument parser
 # ---------------------------------------------------------------------------
 
+_MD = " Default: the model's."
+
 
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="kernelcli",
-        description="kernelforge model testing CLI",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        description=(
+            "kernelforge model testing CLI. Model hyperparameters default to the chosen "
+            "model class's defaults."
+        ),
     )
     add_verbose_argument(p)
-    p.add_argument(
-        "--dataset",
-        required=True,
-        choices=VALID_DATASETS,
-        help="Dataset to use.",
+
+    g = p.add_argument_group("data and model selection")
+    g.add_argument("--dataset", required=True, choices=VALID_DATASETS, help="Dataset to use.")
+    g.add_argument(
+        "--regressor", default="krr", choices=["krr", "rff"], help="Regression method (krr)."
     )
-    p.add_argument(
-        "--regressor",
-        default="krr",
-        choices=["krr", "rff"],
-        help="Regression method.",
-    )
-    p.add_argument(
+    g.add_argument(
         "--representation",
         default="fchl19",
         choices=["fchl19", "fchl18", "invdist"],
-        help="Molecular representation.",
+        help="Molecular representation (fchl19).",
     )
-    p.add_argument(
+    g.add_argument(
         "--mode",
         default="energy_and_force",
         choices=["energy_only", "force_only", "energy_and_force"],
-        help="Training mode.",
+        help="Training mode (energy_and_force).",
     )
-    p.add_argument("--n-train", type=int, default=None, help="Number of training samples.")
-    p.add_argument("--n-test", type=int, default=None, help="Number of test samples.")
-    p.add_argument(
+    g.add_argument("--n-train", type=int, default=None, help="Number of training samples.")
+    g.add_argument("--n-test", type=int, default=None, help="Number of test samples.")
+    g.add_argument(
         "--split",
         type=int,
         default=1,
         choices=[1, 2, 3, 4, 5],
         help="Fold/split index (1-5) for rMD17 and QM9. Ignored for qm7b/small_mols_mini.",
     )
-    p.add_argument(
-        "--sigma",
-        type=float,
-        default=20.0,
-        help=(
-            "Kernel length-scale.  Defaults suit FCHL19 (~20); for FCHL18 use "
-            "about 2.5 (see examples)."
-        ),
-    )
-    p.add_argument(
-        "--l2",
-        type=float,
-        default=1e-8,
-        help=(
-            "L2 regularisation.  FCHL18 force / energy+force often needs ~1e-4 "
-            "for Cholesky stability."
-        ),
-    )
-    p.add_argument(
-        "--solver",
-        default=_DEFAULT_CUDA_LOCAL_SOLVER,
-        choices=["eigh", "cholesky", "cg", "svd", "qr", "gels", "svdr"],
-        help=(
-            "Solver to use. For CUDA local KRR (--cuda --representation fchl19 --regressor krr): "
-            "eigh, cholesky, or cg. "
-            "For CUDA local RFF (--cuda --regressor rff): cholesky, svd, qr, gels, or svdr."
-        ),
-    )
-    p.add_argument(
-        "--rcond",
-        type=float,
-        default=-1.0,
-        help="rcond threshold for SVD truncation (--solver svd only). -1 uses eps heuristic.",
-    )
-    p.add_argument(
-        "--gels-variant",
-        default="SS",
-        choices=["SS", "SH", "SB", "SX"],
-        help=(
-            "Internal precision for --solver gels (cusolverDn<variant>gels IRS). "
-            "SS=single/single (default), SH=single/half, SB=single/bfloat16, "
-            "SX=single/tensorfloat32. All produce float32 output."
-        ),
-    )
-    p.add_argument(
-        "--svdr-rank",
-        type=int,
-        default=256,
-        help="Target rank k for --solver svdr (cusolverDnXgesvdr). k+p must be <= d_rff.",
-    )
-    p.add_argument(
-        "--svdr-p",
-        type=int,
-        default=10,
-        help="Oversampling parameter p for --solver svdr. Default 10.",
-    )
-    p.add_argument(
-        "--svdr-niters",
-        type=int,
-        default=2,
-        help="Power iterations for --solver svdr. More iterations = better accuracy. Default 2.",
-    )
-    p.add_argument(
-        "--preprocessing",
-        default=_DEFAULT_CUDA_LOCAL_PREPROCESSING,
-        choices=["none", "diagonal_scale"],
-        help="Optional linear-system preprocessing for CUDA local KRR.",
-    )
-    p.add_argument(
-        "--spectral-rtol",
-        type=float,
-        default=_DEFAULT_SPECTRAL_RTOL,
-        help="Relative eigenvalue cutoff for truncated eigh (0.0 = keep all positive eigenvalues).",
-    )
-    p.add_argument(
-        "--spectral-atol",
-        type=float,
-        default=_DEFAULT_SPECTRAL_ATOL,
-        help="Absolute eigenvalue cutoff for CUDA local truncated eigh.",
-    )
-    p.add_argument(
-        "--spectral-max-rank",
-        type=int,
-        default=None,
-        help="Optional rank cap for CUDA local truncated eigh.",
-    )
-    p.add_argument(
-        "--cg-rtol",
-        type=float,
-        default=_DEFAULT_CG_RTOL,
-        help="Relative residual tolerance for CUDA local CG solve.",
-    )
-    p.add_argument(
-        "--cg-atol",
-        type=float,
-        default=_DEFAULT_CG_ATOL,
-        help="Absolute residual tolerance for CUDA local CG solve.",
-    )
-    p.add_argument(
-        "--cg-max-iter",
-        type=int,
-        default=None,
-        help="Optional iteration cap for CUDA local CG solve.",
-    )
-    p.add_argument("--d-rff", type=int, default=1024, help="RFF feature dimension (RFF only).")
-    p.add_argument("--seed", type=int, default=42, help="RNG seed (RFF weights + QM7b split).")
-    p.add_argument(
-        "--n-pca",
-        type=int,
-        default=None,
-        metavar="INT",
-        help="Per-element PCA compression: number of components (None = no PCA, CUDA RFF only).",
-    )
-    p.add_argument(
-        "--pca-center",
+    g.add_argument(
+        "--cuda",
         action="store_true",
-        default=False,
-        help="Subtract per-element mean before PCA projection (CUDA RFF only).",
+        help=(
+            "Use the GPU model for the representation/regressor: CudaGlobalKRRModel, "
+            "CudaGlobalRFFModel, CudaLocalKRRModel, CudaLocalRFFModel or CudaFCHL18KRRModel. "
+            "Requires the kernelforge-cuda extensions."
+        ),
     )
-    p.add_argument(
-        "--pca-whiten",
-        action="store_true",
-        default=False,
-        help="Divide PCA components by their standard deviation (CUDA RFF only).",
+    g.add_argument("--device", default=None, help="CUDA device, e.g. cuda:1 (--cuda only)." + _MD)
+    g.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="RNG seed (RFF weights; QM7b split uses 42 if unset).",
     )
-    p.add_argument(
+    g.add_argument("--save", default=None, metavar="PATH", help="Save fitted model to .npz file.")
+
+    g = p.add_argument_group("hyperparameters")
+    g.add_argument("--sigma", type=float, default=None, help="Kernel length-scale." + _MD)
+    g.add_argument("--l2", type=float, default=None, help="L2 regularisation." + _MD)
+    g.add_argument("--d-rff", type=int, default=None, help="RFF feature dimension." + _MD)
+    g.add_argument(
         "--elements",
         type=int,
         nargs="+",
         default=None,
         metavar="Z",
-        help="Override element list, e.g. --elements 1 6 8 (FCHL19 only).",
+        help="Element list for FCHL19, e.g. --elements 1 6 8. Default: the training set's.",
     )
-    p.add_argument(
+    g.add_argument(
         "--max-size",
         type=int,
         default=None,
-        help="Override max_size padding (FCHL18 only). Auto-detected if omitted.",
+        help="FCHL18 max_size padding. Default: the largest molecule in train + test.",
     )
-    p.add_argument(
-        "--save",
-        type=str,
-        default=None,
-        metavar="PATH",
-        help="Save fitted model to .npz file.",
-    )
-    p.add_argument(
-        "--cuda",
-        action="store_true",
-        default=False,
-        help=(
-            "Use GPU-accelerated model (cuBLAS + cuSOLVER via PyTorch). "
-            "With --representation invdist uses CudaGlobalKRRModel for KRR or "
-            "CudaGlobalRFFModel for energy-only RFF; "
-            "with --representation fchl19 uses CudaLocalKRRModel; "
-            "with --representation fchl18 uses CudaFCHL18KRRModel. "
-            "Requires a CUDA-enabled build of kernelforge."
-        ),
-    )
-    p.add_argument(
-        "--dtype",
-        type=str,
-        default="float64",
-        choices=["float32", "float64"],
-        help=(
-            "Training floating-point precision for --cuda --representation fchl18 "
-            "(default: float64). Both float32 and float64 use GPU rfp_potrf / "
-            "rfp_potrs for the RFP fit."
-        ),
-    )
-    p.add_argument(
-        "--infer-dtype",
-        type=str,
-        default="float64",
-        choices=["float32", "float64"],
-        help=(
-            "Inference floating-point precision for --cuda --representation fchl18 "
-            "(default: float64). Independent of --dtype; use float32 for faster MD."
-        ),
-    )
-    p.add_argument(
+    g.add_argument(
         "--repr-param",
         action="append",
         default=None,
@@ -564,9 +377,9 @@ def _build_parser() -> argparse.ArgumentParser:
         help=(
             "Override a representation or kernel parameter (repeatable). "
             "Values are auto-cast to int/float/bool/str. "
-            "For FCHL19: nRs2, nRs3, nFourier, eta2, eta3, zeta, rcut, acut, "
+            "For FCHL19 (repr_params): nRs2, nRs3, nFourier, eta2, eta3, zeta, rcut, acut, "
             "two_body_decay, three_body_decay, three_body_weight. "
-            "For FCHL18: two_body_width, three_body_width, cut_distance, "
+            "For FCHL18 (kernel_params): two_body_width, three_body_width, cut_distance, "
             "two_body_scaling, three_body_scaling, two_body_power, "
             "three_body_power, cut_start, fourier_order, use_atm, "
             "use_alchemy, alchemy_period_width, alchemy_group_width; "
@@ -574,167 +387,133 @@ def _build_parser() -> argparse.ArgumentParser:
             "Example: --repr-param rcut=6.0 --repr-param use_alchemy=true"
         ),
     )
+
+    g = p.add_argument_group("CUDA local KRR (--cuda --representation fchl19 --regressor krr)")
+    g.add_argument(
+        "--krr-solver", default=None, choices=typing.get_args(KRRSolver), help="Solver." + _MD
+    )
+    g.add_argument(
+        "--preprocessing",
+        default=None,
+        choices=typing.get_args(Preprocessing),
+        help="Linear-system preprocessing." + _MD,
+    )
+    g.add_argument(
+        "--spectral-rtol",
+        type=float,
+        default=None,
+        help="Relative eigenvalue cutoff for --krr-solver eigh." + _MD,
+    )
+    g.add_argument(
+        "--spectral-atol",
+        type=float,
+        default=None,
+        help="Absolute eigenvalue cutoff for --krr-solver eigh." + _MD,
+    )
+    g.add_argument(
+        "--spectral-max-rank",
+        type=int,
+        default=None,
+        help="Rank cap for --krr-solver eigh." + _MD,
+    )
+    g.add_argument(
+        "--cg-rtol", type=float, default=None, help="Relative residual tolerance for CG." + _MD
+    )
+    g.add_argument(
+        "--cg-atol", type=float, default=None, help="Absolute residual tolerance for CG." + _MD
+    )
+    g.add_argument("--cg-max-iter", type=int, default=None, help="CG iteration cap." + _MD)
+
+    g = p.add_argument_group("CUDA local RFF (--cuda --representation fchl19 --regressor rff)")
+    g.add_argument(
+        "--rff-solver", default=None, choices=typing.get_args(RFFSolver), help="Solver." + _MD
+    )
+    g.add_argument(
+        "--rcond",
+        type=float,
+        default=None,
+        help="SVD truncation threshold for --rff-solver svd (-1: eps heuristic)." + _MD,
+    )
+    g.add_argument(
+        "--gels-variant",
+        default=None,
+        choices=typing.get_args(GelsVariant),
+        help=(
+            "Internal precision for --rff-solver gels (cusolverDn<variant>gels IRS): "
+            "SS=single/single, SH=single/half, SB=single/bfloat16, SX=single/tf32." + _MD
+        ),
+    )
+    g.add_argument(
+        "--svdr-rank",
+        type=int,
+        default=None,
+        help="Target rank k for --rff-solver svdr; k+p must be <= d_rff." + _MD,
+    )
+    g.add_argument(
+        "--svdr-p", type=int, default=None, help="Oversampling p for --rff-solver svdr." + _MD
+    )
+    g.add_argument(
+        "--svdr-niters",
+        type=int,
+        default=None,
+        help="Power iterations for --rff-solver svdr." + _MD,
+    )
+    g.add_argument(
+        "--n-pca", type=int, default=None, metavar="INT", help="Per-element PCA components."
+    )
+    g.add_argument("--pca-center", action="store_true", help="Center before PCA projection.")
+    g.add_argument("--pca-whiten", action="store_true", help="Whiten PCA components.")
+
+    g = p.add_argument_group("CUDA FCHL18 (--cuda --representation fchl18)")
+    g.add_argument(
+        "--dtype",
+        default=None,
+        choices=["float32", "float64"],
+        help="Training precision (both use GPU rfp_potrf / rfp_potrs)." + _MD,
+    )
+    g.add_argument(
+        "--infer-dtype",
+        default=None,
+        choices=["float32", "float64"],
+        help="Inference precision, independent of --dtype; float32 is faster for MD." + _MD,
+    )
     return p
 
 
+# CUDA extensions each GPU model needs, for a clear error before any data is loaded.
+_CUDA_EXTENSIONS: dict[str, tuple[str, ...]] = {
+    "CudaGlobalKRRModel": ("cuda_global_kernels",),
+    "CudaGlobalRFFModel": ("cuda_global_kernels", "cuda_rff"),
+    "CudaLocalKRRModel": ("cuda_local_kernels", "cuda_fchl19_repr"),
+    "CudaLocalRFFModel": ("cuda_local_kernels", "cuda_fchl19_repr", "cuda_rff"),
+    "CudaFCHL18KRRModel": ("cuda_fchl18_kernel", "cuda_fchl18_repr"),
+}
+
+
 def _validate(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
-    """Validate cross-argument constraints."""
+    """Validate cross-argument constraints (calls ``parser.error`` on failure)."""
+    try:
+        cls = _model_class(args)
+        _model_kwargs(args, cls)
+    except ValueError as e:
+        parser.error(str(e))
+
     if args.cuda:
         import importlib.util
 
         from kernelforge.cuda import CUDA_EXT_HINT
 
-        def _need(mod: str, why: str) -> None:
+        for mod in _CUDA_EXTENSIONS[cls.__name__]:
             if importlib.util.find_spec(f"kernelforge._ext.{mod}") is None:
-                parser.error(f"{why} requires {mod} (not built).\n{CUDA_EXT_HINT}")
+                parser.error(f"{cls.__name__} requires {mod} (not built).\n{CUDA_EXT_HINT}")
 
-        # Check that the appropriate CUDA extension is built
-        if args.representation == "invdist":
-            _need("cuda_global_kernels", "--cuda with --representation invdist")
-            if args.regressor == "rff":
-                _need(
-                    "cuda_rff",
-                    "--cuda --regressor rff with --representation invdist",
-                )
-        elif args.representation == "fchl19":
-            _need("cuda_local_kernels", "--cuda with --representation fchl19")
-            _need("cuda_fchl19_repr", "--cuda with --representation fchl19")
-            if args.regressor == "rff":
-                _need(
-                    "cuda_rff",
-                    "--cuda --regressor rff with --representation fchl19",
-                )
-        elif args.representation == "fchl18":
-            _need("cuda_fchl18_kernel", "--cuda with --representation fchl18")
-            _need("cuda_fchl18_repr", "--cuda with --representation fchl18")
-        else:
-            parser.error(
-                f"--cuda requires --representation invdist, fchl19, or fchl18 "
-                f"(got --representation {args.representation})."
-            )
-        if args.mode not in ("energy_only", "energy_and_force", "force_only"):
-            parser.error(
-                f"--cuda supports energy_only, force_only, and energy_and_force "
-                f"(got --mode {args.mode})."
-            )
-        if args.mode == "force_only" and args.representation not in (
-            "fchl18",
-            "fchl19",
-            "invdist",
-        ):
-            parser.error(
-                "--cuda --mode force_only requires --representation fchl18, fchl19, or invdist."
-            )
-        if args.regressor == "rff" and (
-            args.representation not in ("invdist", "fchl19")
-            or args.mode not in ("energy_only", "force_only", "energy_and_force")
-        ):
-            parser.error(
-                "--cuda --regressor rff is currently supported only with "
-                "--representation invdist/fchl19 and --mode energy_only, "
-                "force_only, or energy_and_force."
-            )
-        if args.dtype != "float64" and args.representation != "fchl18":
-            parser.error(
-                "--dtype is only supported with --cuda --representation fchl18 "
-                f"(got --representation {args.representation})."
-            )
-        if args.infer_dtype != "float64" and args.representation != "fchl18":
-            parser.error(
-                "--infer-dtype is only supported with --cuda --representation fchl18 "
-                f"(got --representation {args.representation})."
-            )
-        if args.representation != "fchl19" and args.solver != _DEFAULT_CUDA_LOCAL_SOLVER:
-            parser.error("--solver is only configurable for --cuda --representation fchl19.")
-        if (
-            args.representation != "fchl19"
-            and args.preprocessing != _DEFAULT_CUDA_LOCAL_PREPROCESSING
-        ):
-            parser.error("--preprocessing is only supported with --cuda --representation fchl19.")
-        if args.representation != "fchl19" and args.spectral_max_rank is not None:
-            parser.error(
-                "--spectral-max-rank is only supported with --cuda --representation fchl19."
-            )
-        if args.representation != "fchl19" and args.cg_max_iter is not None:
-            parser.error("--cg-max-iter is only supported with --cuda --representation fchl19.")
-        if args.representation != "fchl19" and (
-            args.spectral_rtol != _DEFAULT_SPECTRAL_RTOL
-            or args.spectral_atol != _DEFAULT_SPECTRAL_ATOL
-        ):
-            parser.error(
-                "--spectral-rtol/--spectral-atol are only supported with "
-                "--cuda --representation fchl19."
-            )
-        if args.representation != "fchl19" and (
-            args.cg_rtol != _DEFAULT_CG_RTOL or args.cg_atol != _DEFAULT_CG_ATOL
-        ):
-            parser.error(
-                "--cg-rtol/--cg-atol are only supported with --cuda --representation fchl19."
-            )
-        if args.representation == "fchl19":
-            if args.spectral_rtol < 0.0:
-                parser.error("--spectral-rtol must be >= 0.")
-            if args.spectral_atol < 0.0:
-                parser.error("--spectral-atol must be >= 0.")
-            if args.spectral_max_rank is not None and args.spectral_max_rank <= 0:
-                parser.error("--spectral-max-rank must be > 0 when provided.")
-            if args.cg_rtol < 0.0:
-                parser.error("--cg-rtol must be >= 0.")
-            if args.cg_atol < 0.0:
-                parser.error("--cg-atol must be >= 0.")
-            if args.cg_max_iter is not None and args.cg_max_iter <= 0:
-                parser.error("--cg-max-iter must be > 0 when provided.")
-            if args.svdr_rank <= 0:
-                parser.error("--svdr-rank must be > 0.")
-            if args.svdr_p < 0:
-                parser.error("--svdr-p must be >= 0.")
-            if args.svdr_niters < 0:
-                parser.error("--svdr-niters must be >= 0.")
-    else:
-        if args.dtype != "float64":
-            parser.error("--dtype is only supported with --cuda --representation fchl18.")
-        if args.infer_dtype != "float64":
-            parser.error("--infer-dtype is only supported with --cuda --representation fchl18.")
-        if args.solver != _DEFAULT_CUDA_LOCAL_SOLVER:
-            parser.error("--solver is only supported with --cuda --representation fchl19.")
-        if args.preprocessing != _DEFAULT_CUDA_LOCAL_PREPROCESSING:
-            parser.error("--preprocessing is only supported with --cuda --representation fchl19.")
-        if (
-            args.spectral_rtol != _DEFAULT_SPECTRAL_RTOL
-            or args.spectral_atol != _DEFAULT_SPECTRAL_ATOL
-        ):
-            parser.error(
-                "--spectral-rtol/--spectral-atol are only supported with "
-                "--cuda --representation fchl19."
-            )
-        if args.spectral_max_rank is not None:
-            parser.error(
-                "--spectral-max-rank is only supported with --cuda --representation fchl19."
-            )
-        if args.cg_rtol != _DEFAULT_CG_RTOL or args.cg_atol != _DEFAULT_CG_ATOL:
-            parser.error(
-                "--cg-rtol/--cg-atol are only supported with --cuda --representation fchl19."
-            )
-        if args.cg_max_iter is not None:
-            parser.error("--cg-max-iter is only supported with --cuda --representation fchl19.")
-
-    if args.representation == "fchl18" and args.regressor == "rff":
-        parser.error(
-            "RFF regressor is not supported with the FCHL18 representation. "
-            "Use --regressor krr or --representation fchl19."
-        )
-    if args.representation == "fchl18" and args.elements is not None:
-        parser.error(
-            "--elements is only used with --representation fchl19 "
-            "(FCHL18 uses nuclear charges from the structures)."
-        )
-    if args.representation != "fchl18" and args.max_size is not None:
-        parser.error("--max-size is only supported with --representation fchl18.")
-
-    # FCHL18 --repr-param: CUDA-only keys must not be passed on the CPU path
-    # (would become unexpected kwargs into the pybind kernels).
-    fchl18_rp = _parse_repr_params(args.repr_param) if args.representation == "fchl18" else {}
-    if "three_body_weight_mode" in fchl18_rp and not args.cuda:
+    # CPU FCHL18 kernels take product three-body weights only; the key would reach them
+    # as an unexpected keyword.
+    if (
+        args.representation == "fchl18"
+        and not args.cuda
+        and "three_body_weight_mode" in _parse_repr_params(args.repr_param)
+    ):
         parser.error(
             "--repr-param three_body_weight_mode requires --cuda "
             "(CPU FCHL18 uses product weights only)."
@@ -777,7 +556,9 @@ def run(args: argparse.Namespace) -> None:
         )
     elif args.dataset == "qm7b":
         train, test = datasets.load_qm7b(
-            n_train=args.n_train or 5000, n_test=args.n_test or 2000, seed=args.seed
+            n_train=args.n_train or 5000,
+            n_test=args.n_test or 2000,
+            seed=42 if args.seed is None else args.seed,
         )
     elif args.dataset == "qm9":
         train, test = datasets.load_qm9(
@@ -796,46 +577,11 @@ def run(args: argparse.Namespace) -> None:
     print(f"    loaded in       : {load_time:.2f}s")
 
     # ------------------------------------------------------------------
-    # 2. Build model
+    # 2. Build and fit the model
     # ------------------------------------------------------------------
-    repr_params = _parse_repr_params(args.repr_param)
-    model = _build_model(
-        regressor=args.regressor,
-        representation=args.representation,
-        sigma=args.sigma,
-        l2=args.l2,
-        solver=args.solver,
-        preprocessing=args.preprocessing,
-        spectral_rtol=args.spectral_rtol,
-        spectral_atol=args.spectral_atol,
-        spectral_max_rank=args.spectral_max_rank,
-        cg_rtol=args.cg_rtol,
-        cg_atol=args.cg_atol,
-        cg_max_iter=args.cg_max_iter,
-        elements=args.elements,
-        max_size=args.max_size,
-        d_rff=args.d_rff,
-        seed=args.seed,
-        z_tr=z_tr,
-        z_te=z_te,
-        repr_params=repr_params,
-        cuda=args.cuda,
-        rcond=args.rcond,
-        gels_variant=args.gels_variant,
-        svdr_rank=args.svdr_rank,
-        svdr_p=args.svdr_p,
-        svdr_niters=args.svdr_niters,
-        n_pca=args.n_pca,
-        pca_center=args.pca_center,
-        pca_whiten=args.pca_whiten,
-        dtype=args.dtype,
-        infer_dtype=args.infer_dtype,
-    )
-    print(f"\n[2] Model: {type(model).__name__}")
+    model = _build_model(args, z_tr, z_te)
+    _print_model(model)
 
-    # ------------------------------------------------------------------
-    # 3. Fit
-    # ------------------------------------------------------------------
     fit_energies = E_tr if args.mode in ("energy_only", "energy_and_force") else None
     fit_forces = F_tr if args.mode in ("force_only", "energy_and_force") else None
 
@@ -858,23 +604,18 @@ def run(args: argparse.Namespace) -> None:
         print(f"    train force     : {model.train_score_['force']}")
 
     # ------------------------------------------------------------------
-    # 4. Score on test set
+    # 3. Score on the test set (energies unless force-only training — those
+    #    energies are only defined up to a constant — and forces when the dataset
+    #    has them and the model predicts them)
     # ------------------------------------------------------------------
-    # Always score energies when available. For forces: score whenever reference
-    # forces exist and the model produced non-empty predictions. FCHL18 energy_only
-    # predicts forces via the gradient kernel; LocalKRR/RFF energy_only returns an
-    # empty array. We call predict() once and compute scores directly to avoid the
-    # base.score() guard that blocks force scoring in energy_only mode.
     t0 = time.perf_counter()
-    E_pred, F_pred = model.predict(coords_te, z_te)
+    test_scores = model.score(
+        coords_te,
+        z_te,
+        energies=E_te if args.mode != "force_only" else None,
+        forces=F_te if F_te is not None and model.supports_forces else None,
+    )
     score_time = time.perf_counter() - t0
-
-    test_scores: dict[str, object] = {}
-    if args.mode in ("energy_only", "energy_and_force"):
-        test_scores["energy"] = _compute_score(E_te, E_pred)
-    if F_te is not None and F_pred.size > 0:
-        F_ref = _coerce_forces(F_te)
-        test_scores["force"] = _compute_score(F_ref, F_pred)
 
     print(f"\n[3] Test set ({len(E_te)} molecules, scored in {score_time:.2f}s)")
     if "energy" in test_scores:
@@ -883,7 +624,7 @@ def run(args: argparse.Namespace) -> None:
         print(f"    test  force     : {test_scores['force']}")
 
     # ------------------------------------------------------------------
-    # 5. Optional save
+    # 4. Optional save
     # ------------------------------------------------------------------
     if args.save is not None:
         save_path = Path(args.save)
@@ -899,7 +640,10 @@ def main() -> None:
     args = parser.parse_args()
     _validate(args, parser)
     configure_logging(verbose=args.verbose)
-    run(args)
+    try:
+        run(args)
+    except ValueError as e:  # invalid hyperparameter values, reported by the model
+        parser.exit(2, f"kernelcli: error: {e}\n")
 
 
 if __name__ == "__main__":

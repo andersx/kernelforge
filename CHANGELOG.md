@@ -51,6 +51,11 @@ its replacement (it is generated from the golden-test mapping by
 - Model files moved: `models/krr.py` → `local_krr.py`, `models/rff.py` →
   `local_rff.py` (class names unchanged). `kernelforge.cli`'s dataset loaders
   moved to `kernelforge.datasets`.
+- **`kernelcli`.** Hyperparameter flags default to the chosen model's own
+  defaults (previously `--sigma 20 --l2 1e-8` for every model); a flag the
+  chosen model does not take is an error instead of being ignored. `--solver`
+  is split into `--krr-solver {cholesky,eigh,cg}` and
+  `--rff-solver {cholesky,svd,qr,gels,svdr}`.
 
 ### Added
 
@@ -59,6 +64,14 @@ its replacement (it is generated from the golden-test mapping by
 - `BaseModel.supports_forces`, `get_params()`, `ModelScore.from_predictions`,
   `models.registry`; `kernelmd` loads CPU models too.
 - Library logging via `logging.getLogger("kernelforge")`; `-v/--verbose` on the CLIs.
+- CUDA models take `device=` (`"cuda"`, `"cuda:<i>"` or a `torch.device`), saved
+  with the model; `load(path, **overrides)` / `load_model(path, **overrides)`
+  replace saved parameters, e.g. `device="cuda:0"`. `kernelcli` / `kernelmd`
+  gain `--device`.
+- `CudaLocalKRRModel` / `CudaLocalRFFModel` validate `solver`, `preprocessing`,
+  `gels_variant` and the tolerance / rank arguments at construction
+  (`ValueError`); the choices are the `Literal` aliases `KRRSolver`,
+  `Preprocessing`, `RFFSolver`, `GelsVariant`.
 - `kernelforge.cuda.is_available()` / `require_cuda()`.
 
 ### Fixed (bugs present in 1.2.0)
@@ -73,9 +86,11 @@ its replacement (it is generated from the golden-test mapping by
 - `kernelbench` RFF gradient/full Gramian benchmarks crashed (wrong axis).
 - CUDA `curfp` RFP Cholesky did not support `UPLO='U'`; a dead
   `fill_rfp_diag_kernel` had a wrong index formula.
-- `import kernelforge.cuda.*` failed in a fresh interpreter unless torch was
-  imported first.
 - CUDA FCHL18 model left the extension's global weight mode changed.
+- `LocalKRRModel` / `LocalRFFModel` computed and stored training-set FCHL19
+  gradients in `energy_only` mode, which never uses them (QM7b, 5000 molecules:
+  >24 GB peak → 4 GB; smaller model files).
+- `kernelcli --solver eigh --cuda --regressor rff` silently used Cholesky.
 - CI downloaded MD17 in unmarked tests; 84 tests silently skipped when data was
   not cached.
 

@@ -1,9 +1,10 @@
-"""Logging and timing helpers shared by the models."""
+"""Logging, timing and parameter-validation helpers shared by the models."""
 
 from __future__ import annotations
 
 import logging
 import time
+import typing
 
 #: All library diagnostics go to this logger; the CLIs configure it (INFO by default,
 #: DEBUG with --verbose). Libraries embedding kernelforge see nothing unless they opt in.
@@ -36,3 +37,21 @@ class StageTimer:
         now = time.perf_counter()
         logger.debug("%s %-48s %8.2f ms", self.prefix, label, (now - self._t0) * 1e3)
         self._t0 = now
+
+
+def check_choice(name: str, value: object, choices: object) -> None:
+    """Raise ValueError unless *value* is one of the ``Literal`` alias *choices*."""
+    allowed = typing.get_args(choices)
+    if value not in allowed:
+        msg = f"{name} must be one of {', '.join(map(repr, allowed))}, got {value!r}"
+        raise ValueError(msg)
+
+
+def check_min(name: str, value: float | None, minimum: float, *, strict: bool = False) -> None:
+    """Raise ValueError unless *value* is None or ``>= minimum`` (``>`` if *strict*)."""
+    if value is None:
+        return
+    if value < minimum or (strict and value == minimum):
+        op = ">" if strict else ">="
+        msg = f"{name} must be {op} {minimum}, got {value!r}"
+        raise ValueError(msg)

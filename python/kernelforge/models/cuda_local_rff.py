@@ -5,7 +5,7 @@ from __future__ import annotations
 import contextlib
 from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -13,7 +13,7 @@ from numpy.typing import NDArray
 from kernelforge.cuda import ext
 
 from ._cuda_utils import check_device, device_context, no_grad, require
-from ._utils import StageTimer, logger
+from ._utils import StageTimer, check_choice, check_min, logger
 from .base import BaseModel
 
 if TYPE_CHECKING:
@@ -29,6 +29,12 @@ with contextlib.suppress(ImportError):
 
 with contextlib.suppress(ImportError):
     _solvers_ext = ext("cuda_linalg")
+
+
+#: Linear solvers of :class:`CudaLocalRFFModel` (``solver=``).
+RFFSolver = Literal["cholesky", "svd", "qr", "gels", "svdr"]
+#: cuSOLVER IRS precisions for ``solver="gels"`` (``gels_variant=``).
+GelsVariant = Literal["SS", "SH", "SB", "SX"]
 
 
 def _require_cuda() -> None:
@@ -192,9 +198,9 @@ class CudaLocalRFFModel(BaseModel):
         elements: list[int] | None = None,
         repr_params: dict[str, Any] | None = None,
         chunk_size: int = 256,
-        solver: str = "cholesky",
+        solver: RFFSolver = "cholesky",
         rcond: float = -1.0,
-        gels_variant: str = "SS",
+        gels_variant: GelsVariant = "SS",
         svdr_rank: int = 256,
         svdr_p: int = 10,
         svdr_niters: int = 2,
@@ -221,6 +227,12 @@ class CudaLocalRFFModel(BaseModel):
         self.n_pca = n_pca
         self.pca_center = pca_center
         self.pca_whiten = pca_whiten
+        check_choice("solver", solver, RFFSolver)
+        check_choice("gels_variant", gels_variant, GelsVariant)
+        check_min("svdr_rank", svdr_rank, 0, strict=True)
+        check_min("svdr_p", svdr_p, 0)
+        check_min("svdr_niters", svdr_niters, 0)
+        check_min("n_pca", n_pca, 0, strict=True)
         self.device = check_device(device)
         self.is_fitted_ = False
         self._cached_force_topology: dict[str, Any] | None = None
@@ -440,18 +452,6 @@ class CudaLocalRFFModel(BaseModel):
                 "CudaLocalRFFModel supports energy_only, force_only, and energy_and_force training."
             )
             raise NotImplementedError(msg)
-        if self.solver not in ("cholesky", "svd", "qr", "gels", "svdr"):
-            msg = (
-                f"CudaLocalRFFModel: unknown solver '{self.solver}'. "
-                "Use 'cholesky', 'svd', 'qr', 'gels', or 'svdr'."
-            )
-            raise ValueError(msg)
-        if self.solver == "gels" and self.gels_variant not in ("SS", "SH", "SB", "SX"):
-            msg = (
-                f"CudaLocalRFFModel: unknown gels_variant '{self.gels_variant}'. "
-                "Use 'SS', 'SH', 'SB', or 'SX'."
-            )
-            raise ValueError(msg)
         if self.solver in ("svd", "qr", "gels", "svdr"):
             _require_cuda_linalg()
         if mode in ("energy_only", "energy_and_force") and energies is None:

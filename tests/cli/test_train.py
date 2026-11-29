@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from kernelforge.cli.train import (
+    MODELS,
     _build_model,
     _build_parser,
     _parse_repr_params,
@@ -367,190 +368,117 @@ class TestValidation:
 # Model factory
 # ---------------------------------------------------------------------------
 
+Z_TR = [np.array([1, 6, 8, 1, 1, 1, 1, 1, 1], dtype=np.int32)] * 5
+
+
+def _args(*argv: str) -> argparse.Namespace:
+    return _build_parser().parse_args(["--dataset", "small_mols_mini", *argv])
+
 
 class TestBuildModel:
-    def _z_tr(self):
-        # Minimal z_tr with H, C, O
-        return [np.array([1, 6, 8, 1, 1, 1, 1, 1, 1], dtype=np.int32)] * 5
+    @pytest.mark.parametrize(
+        ("argv", "cls_name"),
+        [
+            ((), "LocalKRRModel"),
+            (("--regressor", "rff"), "LocalRFFModel"),
+            (("--representation", "fchl18"), "FCHL18KRRModel"),
+            (("--representation", "invdist"), "GlobalKRRModel"),
+            (("--representation", "invdist", "--regressor", "rff"), "GlobalRFFModel"),
+        ],
+    )
+    def test_selects_cpu_model(self, argv: tuple[str, ...], cls_name: str) -> None:
+        model = _build_model(_args(*argv), Z_TR, Z_TR)
+        assert type(model).__name__ == cls_name
+        assert MODELS[(False, model_rep(argv), model_reg(argv))].__name__ == cls_name
 
-    def test_krr_fchl19(self):
-        from kernelforge.models import LocalKRRModel
+    def test_unset_flags_use_model_defaults(self) -> None:
+        from kernelforge.models import FCHL18KRRModel, LocalKRRModel
 
+        model = _build_model(_args(), Z_TR, Z_TR)
+        assert model.get_params()["sigma"] == inspect_default(LocalKRRModel, "sigma")
+        model = _build_model(_args("--representation", "fchl18"), Z_TR, Z_TR)
+        assert model.get_params()["l2"] == inspect_default(FCHL18KRRModel, "l2")
+
+    def test_flags_reach_the_model(self) -> None:
+        argv = ("--regressor", "rff", "--sigma", "7", "--d-rff", "32", "--seed", "3")
+        params = _build_model(_args(*argv), Z_TR, Z_TR).get_params()
+        assert (params["sigma"], params["d_rff"], params["seed"]) == (7.0, 32, 3)
+
+    def test_auto_elements(self) -> None:
+        model = _build_model(_args(), Z_TR, Z_TR)
+        assert model.get_params()["elements"] == [1, 6, 8]
+
+    def test_override_elements(self) -> None:
+        model = _build_model(_args("--elements", "1", "6", "8", "16"), Z_TR, Z_TR)
+        assert model.get_params()["elements"] == [1, 6, 8, 16]
+
+    def test_auto_max_size(self) -> None:
+        model = _build_model(_args("--representation", "fchl18"), Z_TR, Z_TR)
+        assert model.get_params()["max_size"] == 9  # both z_tr and z_te have 9-atom molecules
+
+    def test_override_max_size(self) -> None:
+        model = _build_model(_args("--representation", "fchl18", "--max-size", "15"), Z_TR, Z_TR)
+        assert model.get_params()["max_size"] == 15
+
+    def test_repr_param_maps_to_kernel_params_for_fchl18(self) -> None:
         model = _build_model(
-            "krr",
-            "fchl19",
-            20.0,
-            1e-8,
-            solver="eigh",
-            preprocessing="diagonal_scale",
-            spectral_rtol=0.0,
-            spectral_atol=0.0,
-            spectral_max_rank=None,
-            cg_rtol=2e-2,
-            cg_atol=0.0,
-            cg_max_iter=None,
-            elements=None,
-            max_size=None,
-            d_rff=512,
-            seed=42,
-            z_tr=self._z_tr(),
-            z_te=self._z_tr(),
+            _args("--representation", "fchl18", "--repr-param", "cut_distance=6.0"), Z_TR, Z_TR
         )
-        assert isinstance(model, LocalKRRModel)
+        assert model.get_params()["kernel_params"] == {"cut_distance": 6.0}
 
-    def test_rff_fchl19(self):
-        from kernelforge.models import LocalRFFModel
+    @pytest.mark.parametrize(
+        ("argv", "message"),
+        [
+            (("--d-rff", "64"), "--d-rff not used by LocalKRRModel"),
+            (("--krr-solver", "cg"), "--krr-solver not used by LocalKRRModel"),
+            (("--regressor", "rff", "--krr-solver", "cg"), "--krr-solver needs --regressor krr"),
+            (("--rff-solver", "svd"), "--rff-solver needs --regressor rff"),
+            (("--device", "cuda:0"), "--device not used by LocalKRRModel"),
+            (("--representation", "fchl18", "--regressor", "rff"), "no CPU model"),
+        ],
+    )
+    def test_rejects_flags_the_model_does_not_take(
+        self, argv: tuple[str, ...], message: str
+    ) -> None:
+        with pytest.raises(ValueError, match=message):
+            _build_model(_args(*argv), Z_TR, Z_TR)
 
+    def test_seed_is_not_model_only(self) -> None:
+        """--seed also drives the QM7b split, so KRR models silently ignore it."""
+        _build_model(_args("--seed", "7"), Z_TR, Z_TR)
+
+    @pytest.mark.cuda
+    def test_cuda_solvers_reach_the_models(self) -> None:
         model = _build_model(
-            "rff",
-            "fchl19",
-            20.0,
-            1e-8,
-            solver="eigh",
-            preprocessing="diagonal_scale",
-            spectral_rtol=0.0,
-            spectral_atol=0.0,
-            spectral_max_rank=None,
-            cg_rtol=2e-2,
-            cg_atol=0.0,
-            cg_max_iter=None,
-            elements=None,
-            max_size=None,
-            d_rff=512,
-            seed=42,
-            z_tr=self._z_tr(),
-            z_te=self._z_tr(),
+            _args("--cuda", "--krr-solver", "cg", "--cg-max-iter", "5", "--device", "cuda:0"),
+            Z_TR,
+            Z_TR,
         )
-        assert isinstance(model, LocalRFFModel)
-
-    def test_krr_fchl18(self):
-        from kernelforge.models import FCHL18KRRModel
-
+        params = model.get_params()
+        assert (params["solver"], params["cg_max_iter"], params["device"]) == ("cg", 5, "cuda:0")
         model = _build_model(
-            "krr",
-            "fchl18",
-            2.5,
-            1e-4,
-            solver="eigh",
-            preprocessing="diagonal_scale",
-            spectral_rtol=0.0,
-            spectral_atol=0.0,
-            spectral_max_rank=None,
-            cg_rtol=2e-2,
-            cg_atol=0.0,
-            cg_max_iter=None,
-            elements=None,
-            max_size=None,
-            d_rff=512,
-            seed=42,
-            z_tr=self._z_tr(),
-            z_te=self._z_tr(),
+            _args("--cuda", "--regressor", "rff", "--rff-solver", "svd"), Z_TR, Z_TR
         )
-        assert isinstance(model, FCHL18KRRModel)
+        assert model.get_params()["solver"] == "svd"
 
-    def test_auto_elements(self):
-        from kernelforge.models import LocalKRRModel
+    @pytest.mark.cuda
+    def test_cuda_models_validate_values(self) -> None:
+        with pytest.raises(ValueError, match="cg_max_iter must be > 0"):
+            _build_model(_args("--cuda", "--cg-max-iter", "0"), Z_TR, Z_TR)
 
-        model = _build_model(
-            "krr",
-            "fchl19",
-            20.0,
-            1e-8,
-            solver="eigh",
-            preprocessing="diagonal_scale",
-            spectral_rtol=0.0,
-            spectral_atol=0.0,
-            spectral_max_rank=None,
-            cg_rtol=2e-2,
-            cg_atol=0.0,
-            cg_max_iter=None,
-            elements=None,
-            max_size=None,
-            d_rff=512,
-            seed=42,
-            z_tr=self._z_tr(),
-            z_te=self._z_tr(),
-        )
-        assert isinstance(model, LocalKRRModel)
-        # elements not exposed on model but auto-detection didn't crash
-        assert model is not None
 
-    def test_override_elements(self):
-        from kernelforge.models import LocalKRRModel
+def model_rep(argv: tuple[str, ...]) -> str:
+    return argv[argv.index("--representation") + 1] if "--representation" in argv else "fchl19"
 
-        model = _build_model(
-            "krr",
-            "fchl19",
-            20.0,
-            1e-8,
-            solver="eigh",
-            preprocessing="diagonal_scale",
-            spectral_rtol=0.0,
-            spectral_atol=0.0,
-            spectral_max_rank=None,
-            cg_rtol=2e-2,
-            cg_atol=0.0,
-            cg_max_iter=None,
-            elements=[1, 6, 8],
-            max_size=None,
-            d_rff=512,
-            seed=42,
-            z_tr=self._z_tr(),
-            z_te=self._z_tr(),
-        )
-        assert isinstance(model, LocalKRRModel)
 
-    def test_auto_max_size(self):
-        from kernelforge.models import FCHL18KRRModel
+def model_reg(argv: tuple[str, ...]) -> str:
+    return argv[argv.index("--regressor") + 1] if "--regressor" in argv else "krr"
 
-        model = _build_model(
-            "krr",
-            "fchl18",
-            2.5,
-            1e-4,
-            solver="eigh",
-            preprocessing="diagonal_scale",
-            spectral_rtol=0.0,
-            spectral_atol=0.0,
-            spectral_max_rank=None,
-            cg_rtol=2e-2,
-            cg_atol=0.0,
-            cg_max_iter=None,
-            elements=None,
-            max_size=None,
-            d_rff=512,
-            seed=42,
-            z_tr=self._z_tr(),
-            z_te=self._z_tr(),
-        )
-        assert isinstance(model, FCHL18KRRModel)
-        assert model.max_size == 9  # both z_tr and z_te have 9-atom molecules
 
-    def test_override_max_size(self):
-        from kernelforge.models import FCHL18KRRModel
+def inspect_default(cls: type, name: str) -> object:
+    import inspect
 
-        model = _build_model(
-            "krr",
-            "fchl18",
-            2.5,
-            1e-4,
-            solver="eigh",
-            preprocessing="diagonal_scale",
-            spectral_rtol=0.0,
-            spectral_atol=0.0,
-            spectral_max_rank=None,
-            cg_rtol=2e-2,
-            cg_atol=0.0,
-            cg_max_iter=None,
-            elements=None,
-            max_size=15,
-            d_rff=512,
-            seed=42,
-            z_tr=self._z_tr(),
-            z_te=self._z_tr(),
-        )
-        assert isinstance(model, FCHL18KRRModel)
-        assert model.max_size == 15
+    return inspect.signature(cls.__init__).parameters[name].default
 
 
 # ---------------------------------------------------------------------------
@@ -558,46 +486,13 @@ class TestBuildModel:
 # ---------------------------------------------------------------------------
 
 
-def _make_args(**kwargs: str | int | float | list | None) -> argparse.Namespace:
-    """Build an argparse.Namespace with sensible defaults, overridden by kwargs."""
-    defaults: dict[str, str | int | float | bool | list | None] = {
-        "dataset": "small_mols_mini",
-        "regressor": "krr",
-        "representation": "fchl19",
-        "mode": "energy_and_force",
-        "n_train": 10,
-        "n_test": 10,
-        "split": 1,
-        "sigma": 20.0,
-        "l2": 1e-6,
-        "solver": "eigh",
-        "preprocessing": "diagonal_scale",
-        "spectral_rtol": 0.0,
-        "spectral_atol": 0.0,
-        "spectral_max_rank": None,
-        "cg_rtol": 2e-2,
-        "cg_atol": 0.0,
-        "cg_max_iter": None,
-        "d_rff": 64,
-        "seed": 42,
-        "elements": None,
-        "max_size": None,
-        "save": None,
-        "repr_param": None,
-        "cuda": False,
-        "rcond": -1.0,
-        "gels_variant": "SS",
-        "svdr_rank": 256,
-        "svdr_p": 10,
-        "svdr_niters": 2,
-        "n_pca": None,
-        "pca_center": False,
-        "pca_whiten": False,
-        "dtype": "float64",
-        "infer_dtype": "float64",
-    }
-    defaults.update(kwargs)
-    return argparse.Namespace(**defaults)
+def _make_args(**overrides: object) -> argparse.Namespace:
+    """Parsed defaults for a tiny small_mols_mini run, with attributes overridden."""
+    args = _args("--n-train", "10", "--n-test", "10", "--sigma", "20", "--l2", "1e-6")
+    for name, value in overrides.items():
+        assert hasattr(args, name), name
+        setattr(args, name, value)
+    return args
 
 
 @pytest.mark.slow

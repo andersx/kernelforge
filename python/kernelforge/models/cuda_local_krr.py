@@ -42,7 +42,7 @@ from numpy.typing import NDArray
 from kernelforge.cuda import ext
 
 from ._cuda_utils import check_device, device_context, no_grad, require
-from ._utils import StageTimer, logger
+from ._utils import StageTimer, check_choice, check_min, logger
 from .base import BaseModel
 
 if TYPE_CHECKING:
@@ -61,6 +61,12 @@ with contextlib.suppress(ImportError):
 
 with contextlib.suppress(ImportError):
     _cuda_fchl19 = ext("cuda_fchl19_repr")
+
+
+#: Linear solvers of :class:`CudaLocalKRRModel` (``solver=``).
+KRRSolver = Literal["cholesky", "eigh", "cg"]
+#: Linear-system preprocessing of :class:`CudaLocalKRRModel` (``preprocessing=``).
+Preprocessing = Literal["none", "diagonal_scale"]
 
 
 def _require_cuda_ext() -> None:
@@ -274,8 +280,8 @@ def _prepare_linear_system(
     K: Any,  # noqa: ANN401
     rhs: Any,  # noqa: ANN401
     l2: float,
-    solver: str,
-    preprocessing: str,
+    solver: KRRSolver,
+    preprocessing: Preprocessing,
 ) -> tuple[Any, Any, Any | None, float]:
     """Apply diagonal regularisation and optional similarity scaling in place."""
     import torch
@@ -316,9 +322,9 @@ def _recover_training_predictions(
 def _solve_linear_system_gpu(
     K: Any,  # noqa: ANN401
     rhs: Any,  # noqa: ANN401
-    solver: str,
+    solver: KRRSolver,
     l2: float,
-    preprocessing: str,
+    preprocessing: Preprocessing,
     spectral_rtol: float,
     spectral_atol: float,
     spectral_max_rank: int | None,
@@ -459,8 +465,8 @@ class CudaLocalKRRModel(BaseModel):
         l2: float = 1e-4,
         elements: list[int] | None = None,
         repr_params: dict[str, Any] | None = None,
-        solver: Literal["cholesky", "eigh", "cg"] = "eigh",
-        preprocessing: Literal["none", "diagonal_scale"] = "diagonal_scale",
+        solver: KRRSolver = "eigh",
+        preprocessing: Preprocessing = "diagonal_scale",
         spectral_rtol: float = 3e-6,
         spectral_atol: float = 0.0,
         spectral_max_rank: int | None = None,
@@ -485,6 +491,12 @@ class CudaLocalKRRModel(BaseModel):
         self.cg_rtol = cg_rtol
         self.cg_atol = cg_atol
         self.cg_max_iter = cg_max_iter
+        check_choice("solver", solver, KRRSolver)
+        check_choice("preprocessing", preprocessing, Preprocessing)
+        for name in ("spectral_rtol", "spectral_atol", "cg_rtol", "cg_atol"):
+            check_min(name, getattr(self, name), 0.0)
+        check_min("spectral_max_rank", spectral_max_rank, 0, strict=True)
+        check_min("cg_max_iter", cg_max_iter, 0, strict=True)
         self.device = check_device(device)
         self.is_fitted_ = False
         self._cached_graph_state: dict[str, Any] | None = None
