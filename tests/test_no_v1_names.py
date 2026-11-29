@@ -24,7 +24,11 @@ ALLOWED = {
 
 
 def _current_names() -> set[str]:
+    # Compiled modules from their stubs, so a CPU-only build sees the CUDA names too.
     names: set[str] = set()
+    for stub in (ROOT / "python" / "kernelforge" / "_ext").glob("*.pyi"):
+        names.add(stub.stem)
+        names |= set(re.findall(r"^(?:def|class) (\w+)", stub.read_text(), flags=re.M))
     for info in pkgutil.walk_packages(kernelforge.__path__, "kernelforge."):
         try:
             names |= set(dir(importlib.import_module(info.name)))
