@@ -11,6 +11,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from kernelforge.cuda import ext
+from kernelforge.kernels.fchl18 import DEFAULT_PARAMS
 
 from ._cuda_utils import check_device, device_context, no_grad, require
 from .base import BaseModel, pack_ragged, unpack_ragged
@@ -30,16 +31,7 @@ with contextlib.suppress(ImportError):
     _cuda_repr = ext("cuda_fchl18_repr")
 
 _DEFAULT_KERNEL_PARAMS: dict[str, Any] = {
-    "two_body_scaling": np.sqrt(8),
-    "three_body_scaling": 1.6,
-    "two_body_width": 0.2,
-    "three_body_width": np.pi,
-    "two_body_power": 4.0,
-    "three_body_power": 2.0,
-    "cut_start": 1.0,
-    "cut_distance": 5.0,
-    "fourier_order": 1,
-    "use_atm": True,
+    **DEFAULT_PARAMS,
     # 0=product, 1=bond_norm_product, 2=bond_norm_exp_sum (see cuda_fchl18_kernel)
     "three_body_weight_mode": 0,
 }

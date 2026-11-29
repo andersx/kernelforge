@@ -10,24 +10,14 @@ from numpy.typing import NDArray
 
 from kernelforge import linalg
 from kernelforge.kernels import fchl18 as fchl18_kernel
+from kernelforge.kernels.fchl18 import DEFAULT_PARAMS
 from kernelforge.representations import fchl18 as fchl18_repr
 
 from .base import BaseModel, pack_ragged, unpack_ragged
 from .representations import compute_fchl18
 
-# Default FCHL18 kernel hyperparameters matching the examples
-_DEFAULT_KERNEL_PARAMS: dict[str, Any] = {
-    "two_body_scaling": np.sqrt(8),
-    "three_body_scaling": 1.6,
-    "two_body_width": 0.2,
-    "three_body_width": np.pi,
-    "two_body_power": 4.0,
-    "three_body_power": 2.0,
-    "cut_start": 1.0,
-    "cut_distance": 5.0,
-    "fourier_order": 1,
-    "use_atm": True,
-}
+# Defaults of the FCHL18 kernels themselves (kernelforge.kernels.fchl18.DEFAULT_PARAMS).
+_DEFAULT_KERNEL_PARAMS: dict[str, Any] = dict(DEFAULT_PARAMS)
 
 
 class FCHL18KRRModel(BaseModel):

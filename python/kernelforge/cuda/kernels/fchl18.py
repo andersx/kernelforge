@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import TypeVar
 
 from kernelforge.cuda import ext
+from kernelforge.kernels.fchl18 import DEFAULT_PARAMS
 
 _m = ext("cuda_fchl18_kernel")
 
@@ -59,6 +60,7 @@ kernel_hessian_matvec = _with_weight_mode(_m.kernel_hessian_matvec)
 kernel_jacobian_t_matvec = _with_weight_mode(_m.kernel_jacobian_t_matvec)
 
 __all__ = [
+    "DEFAULT_PARAMS",
     "kernel",
     "kernel_full",
     "kernel_full_matvec",
