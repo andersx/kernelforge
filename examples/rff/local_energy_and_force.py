@@ -5,8 +5,8 @@ Trains simultaneously on energies and forces using elemental random Fourier
 features (RFF) with FCHL19 representations.  The full elemental feature matrix
 stacks energy and force rows:
 
-  Z_full[:N,  :] = Z      (energy features, from rff_features_elemental)
-  Z_full[N:,  :] = G^T    (force  features, from rff_gradient_elemental, transposed)
+  Z_full[:N,  :] = Z      (energy features, from rff.features_elemental)
+  Z_full[N:,  :] = G^T    (force  features, from rff.gradient_elemental, transposed)
 
 The combined normal equations are:
   (Z_full^T Z_full + l2*I) @ w = Z_full^T y_train
@@ -15,14 +15,14 @@ The combined normal equations are:
   Note: Z_full^T Z_full = Z^T Z + G G^T
 
 Predictions from the single weight vector w:
-  Energies: Z(x_test) @ w         (= rff_features_elemental(X_test) @ w)
-  Forces  : G(x_test).T @ w       (= rff_gradient_elemental(X_test,...).T @ w)
-  Combined: Z_full(x_test) @ w    (= full_elemental(X_test, ...) @ w)
+  Energies: Z(x_test) @ w         (= rff.features_elemental(X_test) @ w)
+  Forces  : G(x_test).T @ w       (= rff.gradient_elemental(X_test,...).T @ w)
+  Combined: Z_full(x_test) @ w    (= rff.full_elemental(X_test, ...) @ w)
 
 RFF functions used
 ------------------
-  Training (normal eqs, RFP): rff_full_gramian_elemental_rfp  →  (ZtZ_rfp, ZtY)
-  Predict E + F              : rff_full_elemental               →  Z_full (N_test*(1+naq), D_rff)
+  Training (normal eqs, RFP): rff.full_gramian_elemental_rfp  →  (ZtZ_rfp, ZtY)
+  Predict E + F              : rff.full_elemental               →  Z_full (N_test*(1+naq), D_rff)
 
 Dataset: ethanol MD17, FCHL19 representation.
 """

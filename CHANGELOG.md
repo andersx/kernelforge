@@ -56,6 +56,11 @@ its replacement (it is generated from the golden-test mapping by
   chosen model does not take is an error instead of being ignored. `--solver`
   is split into `--krr-solver {cholesky,eigh,cg}` and
   `--rff-solver {cholesky,svd,qr,gels,svdr}`.
+- **`kernelbench`.** Benchmark names follow the 2.0 function names
+  (`global_kernel_gaussian_symm` → `global_kernel_symm`, `rff_gramian_symm_rfp`
+  → `rff_gramian_rfp`, …). Local Jacobian benchmarks are named after the 2.0
+  function they call (v1 `local_kernel_gaussian_jacobian` is now
+  `local_kernel_jacobian_t`).
 
 ### Added
 
@@ -73,6 +78,10 @@ its replacement (it is generated from the golden-test mapping by
   (`ValueError`); the choices are the `Literal` aliases `KRRSolver`,
   `Preprocessing`, `RFFSolver`, `GelsVariant`.
 - `kernelforge.cuda.is_available()` / `require_cuda()`.
+- `kernelforge.kernels.fchl18.DEFAULT_PARAMS`: the read-only keyword defaults
+  shared by every FCHL18 kernel (CPU and CUDA), checked against the bindings.
+- CUDA kernels and representations can be captured in `torch.cuda.graph`
+  (tested for global kernels, the full matvec, invdist and FCHL19).
 
 ### Fixed (bugs present in 1.2.0)
 

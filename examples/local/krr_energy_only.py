@@ -12,13 +12,13 @@ handling molecules with the same composition.
 
 Kernel usage
 ------------
-  Training kernel :  kernel_gaussian_symm_rfp   — scalar, symmetric, RFP packed
-  Training error  :  kernel_gaussian_symm        — scalar, symmetric, full matrix
-  Predict energies:  kernel_gaussian              — scalar, asymmetric
-  Predict forces  :  kernel_gaussian_jacobian_t   — Jacobian-transpose, asymmetric
+  Training kernel :  kernel_symm_rfp   — scalar, symmetric, RFP packed
+  Training error  :  kernel_symm        — scalar, symmetric, full matrix
+  Predict energies:  kernel              — scalar, asymmetric
+  Predict forces  :  kernel_jacobian             — Jacobian, asymmetric
                      shape (N_test*naq, N_train)  where naq = n_atoms*3
 
-The Jacobian-transpose kernel K_jact[i*naq+d, j] = dK(x_test_i, x_train_j)/d(coord_d_i),
+The Jacobian kernel K_jac[i*naq+d, j] = dK(x_test_i, x_train_j)/d(coord_d_i),
 so -(K_jact @ alpha) gives predicted forces: forces = -dE/dR = -(dK/dR @ alpha).
 
 Dataset: ethanol MD17, FCHL19 representation.
@@ -157,7 +157,7 @@ def main():
     print(f"\n[5] Energy prediction kernel built in {time.perf_counter() - t0:.4f}s")
 
     # ------------------------------------------------------------------
-    # 6. Test prediction — forces via Jacobian-transpose kernel
+    # 6. Test prediction — forces via the Jacobian kernel (derivative on the test set)
     #    K_jact shape: (N_test*naq, N_train)
     #    K_jact returns +dK/dR;  forces = -dE/dR = -(K_jact @ alpha)
     # ------------------------------------------------------------------

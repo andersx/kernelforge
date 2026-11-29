@@ -5,7 +5,7 @@ Trains a kernel ridge regression model on molecular energies using the FCHL18
 representation and Gaussian kernel, then predicts both energies and forces on
 a held-out test set.  Forces are obtained analytically as minus the gradient
 of the KRR energy prediction with respect to atomic coordinates, using
-kernel_gaussian_gradient.
+kernel_gradient.
 
 Kernel usage
 ------------
@@ -179,7 +179,7 @@ def main():
     # ------------------------------------------------------------------
     # 6. Test prediction — forces via gradient kernel
     #
-    #    kernel_gaussian_gradient returns G[alpha, mu, b] = dK(A,b)/dR_A[alpha,mu]
+    #    kernel_gradient returns G[alpha, mu, b] = dK(A,b)/dR_A[alpha,mu]
     #    The KRR energy prediction is  E_pred(A) = sum_b K(A,b) * alpha[b]
     #    so predicted forces are       F_pred = -dE_pred/dR = -(G @ alpha)
     # ------------------------------------------------------------------

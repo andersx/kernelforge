@@ -8,10 +8,10 @@ Trains on energies alone using the scalar Gaussian kernel, then predicts:
 
 Kernel usage
 ------------
-  Training kernel :  kernel_gaussian_symm_rfp  -- scalar, symmetric, RFP packed
-  Training error  :  kernel_gaussian_symm       -- scalar, symmetric, full matrix
-  Predict energies:  kernel_gaussian             -- scalar, asymmetric
-  Predict forces  :  kernel_gaussian_jacobian    -- Jacobian, asymmetric
+  Training kernel :  kernel_symm_rfp  -- scalar, symmetric, RFP packed
+  Training error  :  kernel_symm       -- scalar, symmetric, full matrix
+  Predict energies:  kernel             -- scalar, asymmetric
+  Predict forces  :  kernel_jacobian    -- Jacobian, asymmetric
                      shape (N_test*ncoords, N_train)
 
 The Jacobian kernel K_jac[i*ncoords+d, j] = dK(x_test_i, x_train_j)/d(coord_d_i),

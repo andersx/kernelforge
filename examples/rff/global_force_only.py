@@ -7,14 +7,14 @@ feature matrix G (D_rff, N_train*ncoords) plays the role of the design matrix:
   G^T @ G  @ w = G^T @ F_train_flat   (force-only normal equations)
 
 Predictions:
-  Forces  : G(x_test).T @ w   where G = rff_gradient (D_rff, N_test*ncoords)
-  Energies: z(x_test) @ w     where z = rff_features (N_test, D_rff)
+  Forces  : G(x_test).T @ w   where G = rff.gradient (D_rff, N_test*ncoords)
+  Energies: z(x_test) @ w     where z = rff.features (N_test, D_rff)
 
 RFF functions used
 ------------------
-  Training (normal eqs, RFP): rff_gradient_gramian_symm_rfp  ->  (GtG_rfp, GtF)
-  Predict forces             : rff_gradient                    ->  G (D_rff, N_test*ncoords)
-  Predict energies           : rff_features                    ->  Z (N_test, D_rff)
+  Training (normal eqs, RFP): rff.gradient_gramian_rfp  ->  (GtG_rfp, GtF)
+  Predict forces             : rff.gradient                    ->  G (D_rff, N_test*ncoords)
+  Predict energies           : rff.features                    ->  Z (N_test, D_rff)
 
 Dataset: ethanol MD17, inverse-distance representation (M=36, ncoords=27).
 """

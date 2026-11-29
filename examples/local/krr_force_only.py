@@ -3,21 +3,21 @@ Local KRR with force-only training — predict both energies and forces.
 
 Trains on forces alone using the local Hessian (force-force) kernel, then predicts:
   - Forces   via the local Hessian kernel           (force-force, asymmetric)
-  - Energies via the local transposed-Jacobian      (energy-force, asymmetric)
-    kernel_gaussian_jacobian_t maps the force-coefficient vector alpha to
-    energy predictions.
+  - Energies via the local Jacobian-transpose kernel (energy-force, asymmetric):
+    kernel_jacobian_t (derivative on the training set) maps the force-coefficient
+    vector alpha to energy predictions.
 
 Kernel usage
 ------------
-  Training kernel :  kernel_gaussian_hessian_symm_rfp  — Hessian, symmetric, RFP
+  Training kernel :  kernel_hessian_symm_rfp  — Hessian, symmetric, RFP
   Training error  :  derived from normal equations      (no extra allocation)
-  Predict forces  :  kernel_gaussian_hessian             — Hessian, asymmetric
+  Predict forces  :  kernel_hessian             — Hessian, asymmetric
                      shape (N_test*naq, N_train*naq)
-  Predict energies:  kernel_gaussian_jacobian             — Jacobian, asymmetric
+  Predict energies:  kernel_jacobian_t           — Jacobian-transpose, asymmetric
                      shape (N_test, N_train*naq)
 
-The jacobian kernel K_j[i, j*naq+d] = dK(x_test_i, x_train_j)/d(coord_d_j),
-so -(K_j @ alpha) (with alpha the force coefficients) gives energy predictions.
+The jacobian_t kernel K_jt[i, j*naq+d] = dK(x_test_i, x_train_j)/d(coord_d_j),
+so -(K_jt @ alpha) (with alpha the force coefficients) gives energy predictions.
 
 Dataset: ethanol MD17, FCHL19 representation.
 """

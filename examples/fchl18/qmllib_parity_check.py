@@ -18,7 +18,7 @@ Hyperparameter mapping (kernelforge → qmllib defaults):
     fourier_order      = 1
 
 Jacobian convention:
-    kernelforge kernel_gaussian_gradient(coords_B, z_B, x_A, n_A, nn_A)
+    kernelforge kernel_gradient(coords_B, z_B, x_A, n_A, nn_A)
     returns dK[B,A_batch]/dR_B, shape (n_atoms_B, 3, nA).
 
     qmllib get_local_gradient_kernels(X_A, X_B_displaced) returns a
@@ -134,7 +134,7 @@ def _check(label, actual, desired, rtol, atol):
 
 
 def check_scalar_symm():
-    print("Scalar symmetric kernel (kernel_gaussian_symm vs get_local_symmetric_kernels)")
+    print("Scalar symmetric kernel (kernel_symm vs get_local_symmetric_kernels)")
     coords_list, charges_list = _load_qm7b(N_MOLS)
 
     X_qml = _build_qml_repr(coords_list, charges_list)
@@ -147,7 +147,7 @@ def check_scalar_symm():
         )[0]
         K_kf = km.kernel_symm(x_kf, n_kf, nn_kf, sigma=sigma, **KARGS)
         ok &= _check(
-            f"kernel_gaussian_symm sigma={sigma}",
+            f"kernel_symm sigma={sigma}",
             K_kf,
             K_qml,
             rtol=KERN_RTOL,
@@ -157,7 +157,7 @@ def check_scalar_symm():
 
 
 def check_scalar_asymm():
-    print("Scalar asymmetric kernel (kernel_gaussian vs get_local_kernels)")
+    print("Scalar asymmetric kernel (kernel vs get_local_kernels)")
     # Load all molecules together so qmllib can share max_size, then split
     coords_all, charges_all = _load_qm7b(N_MOLS)
     nm1, _nm2 = 3, N_MOLS - 3  # split 3 vs 2
@@ -191,7 +191,7 @@ def check_scalar_asymm():
         )
         # qmllib get_local_kernels returns (nm1, nm2), same layout as kernelforge
         ok &= _check(
-            f"kernel_gaussian sigma={sigma}",
+            f"kernel sigma={sigma}",
             K_kf,
             K_qml,
             rtol=KERN_RTOL,
@@ -201,15 +201,15 @@ def check_scalar_asymm():
 
 
 def check_jacobian():
-    """Compare kernelforge kernel_gaussian_gradient against qmllib get_local_gradient_kernels.
+    """Compare kernelforge kernel_gradient against qmllib get_local_gradient_kernels.
 
     qmllib computes dK[A,B]/dR_B via finite differences (dx=0.005 Å).
     kernelforge computes the same quantity analytically by calling
-    kernel_gaussian_gradient(coords_B, z_B, x_A, n_A, nn_A), which gives
+    kernel_gradient(coords_B, z_B, x_A, n_A, nn_A), which gives
     dK[B, A_batch]/dR_B (shape (n_atoms_B, 3, nA)) — identical to dK[A,B]/dR_B
     since K is symmetric.  Tolerance reflects finite-difference error in qmllib.
     """
-    print(f"Jacobian kernel (kernel_gaussian_gradient vs get_local_gradient_kernels, dx={GRAD_DX})")
+    print(f"Jacobian kernel (kernel_gradient vs get_local_gradient_kernels, dx={GRAD_DX})")
 
     coords_all, charges_all = _load_qm7b(N_MOLS)
     nA_set, nB_set = 3, N_MOLS - 3  # 3 query mols (A), 2 training mols (B)

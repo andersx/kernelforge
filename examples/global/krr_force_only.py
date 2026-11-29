@@ -9,11 +9,11 @@ Trains on forces alone using the Hessian (force-force) kernel, then predicts:
 
 Kernel usage
 ------------
-  Training kernel :  kernel_gaussian_hessian_symm_rfp  -- Hessian, symmetric, RFP
-  Training error  :  kernel_gaussian_hessian_symm       -- Hessian, symmetric, full
-  Predict forces  :  kernel_gaussian_hessian             -- Hessian, asymmetric
+  Training kernel :  kernel_hessian_symm_rfp  -- Hessian, symmetric, RFP
+  Training error  :  derived from the normal equations (no extra kernel)
+  Predict forces  :  kernel_hessian             -- Hessian, asymmetric
                      shape (N_test*ncoords, N_train*ncoords)
-  Predict energies:  kernel_gaussian_jacobian_t          -- Jacobian-transpose, asymmetric
+  Predict energies:  kernel_jacobian_t          -- Jacobian-transpose, asymmetric
                      shape (N_test, N_train*ncoords)
 
 The jacobian_t kernel K_jt[i, j*ncoords+d] = dK(x_test_i, x_train_j)/d(coord_d_j),

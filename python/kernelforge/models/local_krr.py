@@ -154,7 +154,7 @@ class LocalKRRModel(BaseModel):
             _t("Step 2  kernel_full_symm_rfp (CPU)")
             self._y_train = y_tr
             self._alpha = linalg.solve_cholesky_rfp(K_rfp, y_tr, l2=self.l2)
-            _t("Step 3  cho_solve_rfp (CPU, f64)")
+            _t("Step 3  solve_cholesky_rfp (CPU, f64)")
             # Precompute descriptor-space force coefficients for fast inference.
             # alpha[n_train:] are the Cartesian force coefficients.
             alpha_F = self._alpha[self._n_train :]

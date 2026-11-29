@@ -12,10 +12,10 @@ which fuses the scalar, Jacobian, and Hessian blocks into a single BIG x BIG sys
 
 Kernel usage
 ------------
-  Training kernel :  kernel_gaussian_full  -- full combined, dense square matrix
+  Training kernel :  kernel_full  -- full combined, dense square matrix
                      (symmetric: K_tr[i,j] == K_tr[j,i])
   Training error  :  derived from normal equations  (no extra allocation)
-  Predict E + F   :  kernel_gaussian_full  -- full combined, asymmetric
+  Predict E + F   :  kernel_full  -- full combined, asymmetric
                      shape (N_test*(1+naq), N_train*(1+naq))
 
 The prediction kernel applied to alpha gives:

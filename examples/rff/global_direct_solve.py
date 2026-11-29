@@ -110,7 +110,7 @@ def main():
     w_cho = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=L2)
     del ZtZ_rfp
     print(
-        f"[5] cho_solve_rfp in {time.perf_counter() - t0:.3f}s  ||w||={np.linalg.norm(w_cho):.4f}"
+        f"[5] solve_cholesky_rfp in {time.perf_counter() - t0:.3f}s  ||w||={np.linalg.norm(w_cho):.4f}"
     )
 
     # ------------------------------------------------------------------
@@ -130,7 +130,7 @@ def main():
 
     print("\n[6] Test MAE (centred energies)")
     print(f"    solve_svd  (direct):         {mae_svd:.4f} kcal/mol")
-    print(f"    cho_solve_rfp (normal eqs):  {mae_cho:.4f} kcal/mol")
+    print(f"    solve_cholesky_rfp (normal eqs):  {mae_cho:.4f} kcal/mol")
     print("\n" + "=" * 65 + "\nDone.\n" + "=" * 65)
 
 

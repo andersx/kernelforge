@@ -204,7 +204,7 @@ class CudaGlobalRFFModel(BaseModel):
             _t("Step 3  gradient_gramian_rfp (CPU)")
             weights_np = linalg.solve_cholesky_rfp(GtG_rfp, GtF, l2=self.l2).astype(np.float32)
             weights_cuda = torch.from_numpy(weights_np).cuda().contiguous()
-            _t("Step 4  cho_solve_rfp (CPU) + H2D weights")
+            _t("Step 4  solve_cholesky_rfp (CPU) + H2D weights")
             self._y_train = np.array([], dtype=np.float64)
             self._y_pred_train = np.array([], dtype=np.float64)
             f_pred_cuda = _rff_ext.predict_force(

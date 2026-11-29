@@ -12,9 +12,9 @@ system (BIG = N*(1+ncoords)):
 
 Kernel usage
 ------------
-  Training kernel :  kernel_gaussian_full_symm_rfp  -- full combined, symmetric, RFP
+  Training kernel :  kernel_full_symm_rfp  -- full combined, symmetric, RFP
   Training error  :  derived from normal equations  (no extra allocation)
-  Predict E + F   :  kernel_gaussian_full            -- full combined, asymmetric
+  Predict E + F   :  kernel_full            -- full combined, asymmetric
                      shape (N_test*(1+ncoords), N_train*(1+ncoords))
 
 The prediction kernel applied to alpha gives:

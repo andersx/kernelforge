@@ -4,8 +4,8 @@ RFF regression with combined energy + force training — predict both.
 Trains simultaneously on energies and forces by stacking energy and force
 feature rows into a single "full" design matrix Z_full (N*(1+ncoords), D_rff):
 
-  Z_full[:N,  :] = Z      (energy features, from rff_features)
-  Z_full[N:,  :] = G^T    (force  features, from rff_gradient, transposed)
+  Z_full[:N,  :] = Z      (energy features, from rff.features)
+  Z_full[N:,  :] = G^T    (force  features, from rff.gradient, transposed)
 
 The combined normal equations are:
   (Z_full^T Z_full + l2*I) @ w = Z_full^T y_train
@@ -14,14 +14,14 @@ The combined normal equations are:
   Note: Z_full^T Z_full = Z^T Z + G G^T
 
 Predictions from the single weight vector w:
-  Energies: Z_test @ w        (= rff_features(X_test) @ w)
-  Forces  : G_test^T @ w      (= rff_gradient(X_test,...).T @ w)
-  Combined: Z_full_test @ w   (= full(X_test, ...) @ w)
+  Energies: Z_test @ w        (= rff.features(X_test) @ w)
+  Forces  : G_test^T @ w      (= rff.gradient(X_test,...).T @ w)
+  Combined: Z_full_test @ w   (= rff.full(X_test, ...) @ w)
 
 RFF functions used
 ------------------
-  Training (normal eqs, RFP): rff_full_gramian_symm_rfp  ->  (ZtZ_rfp, ZtY)
-  Predict E + F              : rff_full                    ->  Z_full (N_test*(1+ncoords), D_rff)
+  Training (normal eqs, RFP): rff.full_gramian_rfp  ->  (ZtZ_rfp, ZtY)
+  Predict E + F              : rff.full                    ->  Z_full (N_test*(1+ncoords), D_rff)
 
 Dataset: ethanol MD17, inverse-distance representation (M=36, ncoords=27).
 """

@@ -17,13 +17,13 @@ The normal equations for energy training are:
 Predictions:
   Energies: Z(x_test) @ w
   Forces  : -dZ/dx_test^T @ w  =  G(x_test).T @ w
-             where G = rff_gradient_elemental (D_rff, N_test*naq).
+             where G = rff.gradient_elemental (D_rff, N_test*naq).
 
 RFF functions used
 ------------------
-  Training (normal eqs, RFP): rff_gramian_elemental_rfp  →  (ZtZ_rfp, ZtY)
-  Predict energies           : rff_features_elemental     →  Z (N_test, D_rff)
-  Predict forces             : rff_gradient_elemental     →  G (D_rff, N_test*naq)
+  Training (normal eqs, RFP): rff.gramian_elemental_rfp  →  (ZtZ_rfp, ZtY)
+  Predict energies           : rff.features_elemental     →  Z (N_test, D_rff)
+  Predict forces             : rff.gradient_elemental     →  G (D_rff, N_test*naq)
 
 Dataset: ethanol MD17, FCHL19 representation.
 """
@@ -174,7 +174,7 @@ def main():
 
     # ------------------------------------------------------------------
     # 7. Test prediction — forces via G^T @ w
-    #    G = rff_gradient_elemental  shape (D_rff, N_test*naq)
+    #    G = rff.gradient_elemental  shape (D_rff, N_test*naq)
     #    F_pred = G^T @ w  shape (N_test*naq,)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()

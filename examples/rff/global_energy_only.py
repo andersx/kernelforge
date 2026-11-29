@@ -13,13 +13,13 @@ where Z (N_train, D_rff) is the RFF feature matrix.
 Predictions:
   Energies: z(x_test) @ w
   Forces  : -dz/dx_test^T @ w  =  G(x_test).T @ w
-             where G = rff_gradient (D_rff, N_test*ncoords).
+             where G = rff.gradient (D_rff, N_test*ncoords).
 
 RFF functions used
 ------------------
-  Training (normal eqs, RFP): rff_gramian_symm_rfp  ->  (ZtZ_rfp, ZtY)
-  Predict energies           : rff_features          ->  Z (N_test, D_rff)
-  Predict forces             : rff_gradient          ->  G (D_rff, N_test*ncoords)
+  Training (normal eqs, RFP): rff.gramian_rfp  ->  (ZtZ_rfp, ZtY)
+  Predict energies           : rff.features          ->  Z (N_test, D_rff)
+  Predict forces             : rff.gradient          ->  G (D_rff, N_test*ncoords)
 
 Dataset: ethanol MD17, inverse-distance representation (M=36, ncoords=27).
 """
@@ -149,7 +149,7 @@ def main():
 
     # ------------------------------------------------------------------
     # 7. Test prediction — forces via G^T @ w
-    #    G = rff_gradient  shape (D_rff, N_test*ncoords)
+    #    G = rff.gradient  shape (D_rff, N_test*ncoords)
     #    F_pred = G^T @ w  shape (N_test*ncoords,)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()

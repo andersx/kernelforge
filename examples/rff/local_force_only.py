@@ -8,14 +8,14 @@ role of the design matrix:
   G^T @ G @ w = G^T @ F_train_flat   (force-only normal equations)
 
 Predictions:
-  Forces  : G(x_test).T @ w   where G = rff_gradient_elemental (D_rff, N_test*naq)
-  Energies: Z(x_test) @ w     where Z = rff_features_elemental  (N_test, D_rff)
+  Forces  : G(x_test).T @ w   where G = rff.gradient_elemental (D_rff, N_test*naq)
+  Energies: Z(x_test) @ w     where Z = rff.features_elemental  (N_test, D_rff)
 
 RFF functions used
 ------------------
-  Training (normal eqs, RFP): rff_gradient_gramian_elemental_rfp  →  (GtG_rfp, GtF)
-  Predict forces             : rff_gradient_elemental               →  G (D_rff, N_test*naq)
-  Predict energies           : rff_features_elemental               →  Z (N_test, D_rff)
+  Training (normal eqs, RFP): rff.gradient_gramian_elemental_rfp  →  (GtG_rfp, GtF)
+  Predict forces             : rff.gradient_elemental               →  G (D_rff, N_test*naq)
+  Predict energies           : rff.features_elemental               →  Z (N_test, D_rff)
 
 Dataset: ethanol MD17, FCHL19 representation.
 """

@@ -91,7 +91,7 @@ def demo_large_kernel_rfp(n=50_000, d=128, sigma=1.0, regularize=1e-6):
     assert K_rfp.shape[0] == n * (n + 1) // 2
 
     # Solve kernel ridge regression using RFP Cholesky
-    # cho_solve_rfp overwrites K_rfp, so pass a copy to preserve the original
+    # solve_cholesky_rfp overwrites K_rfp, so pass a copy to preserve the original
     print(f"\nSolving Kα = y using RFP Cholesky (l2={regularize})...")
     alpha_coeffs = linalg.solve_cholesky_rfp(K_rfp.copy(), y, l2=regularize)
 

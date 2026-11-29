@@ -7,11 +7,11 @@ global invdist kernel.
 
 Kernel usage
 ------------
-  Training kernel :  kernel_gaussian_hessian_symm_rfp — Hessian, symmetric, RFP
+  Training kernel :  kernel_hessian_symm_rfp — Hessian, symmetric, RFP
   Training error  :  derived from normal equations (no extra allocation)
-  Predict forces  :  kernel_gaussian_hessian           — Hessian, asymmetric
+  Predict forces  :  kernel_hessian           — Hessian, asymmetric
                      shape (N_test*D, N_train*D)
-  Predict energies:  kernel_gaussian_jacobian_t         — Jacobian-transpose
+  Predict energies:  kernel_jacobian_t         — Jacobian-transpose
                      shape (N_test, N_train*D)
 
 The jacobian_t kernel K_jt[i, j*D+d] = dK(test_i, train_j)/dR_{train_j}[d],
@@ -19,7 +19,7 @@ so K_jt @ alpha (with alpha the force coefficients) gives energy predictions.
 Energy is only determined up to an additive constant when training on forces alone;
 both predicted and reference energies are centred before reporting MAE.
 
-Restrictions on kernel_gaussian_hessian / hessian_symm_rfp
+Restrictions on kernel_hessian / hessian_symm_rfp
 -----------------------------------------------------------
   - cut_start must be >= 1.0  (soft-cutoff Hessian support region)
 
