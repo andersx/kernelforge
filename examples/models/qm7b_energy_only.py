@@ -2,9 +2,9 @@
 High-level model API — LocalKRRModel, energy-only training on QM7b.
 
 Demonstrates the simplest use of the kernelforge model API:
-  1. Load 250 QM7b molecules (variable size, up to 20 heavy atoms + H)
-  2. Fit LocalKRRModel on 200 training energies
-  3. Predict energies on 50 test molecules
+  1. Load 7000 QM7b molecules (variable size, up to 7 heavy atoms + H)
+  2. Fit LocalKRRModel on 5000 training energies
+  3. Predict energies on 2000 test molecules
   4. Save the model to a .npz file and reload it
 
 Dataset: QM7b (PBE/def2-SVP total energies in kcal/mol)
@@ -105,8 +105,10 @@ model.save(save_path)
 print(f"\n[5] Model saved to {save_path}")
 
 loaded = LocalKRRModel.load(save_path)
-E_orig, _ = model.predict(coords_te, z_te)
-E_reloaded, _ = loaded.predict(coords_te, z_te)
+# Energies only: forces would need the FCHL19 gradients of all 2000 test molecules at
+# once (~50 GB). Predict forces in smaller batches when you need them.
+E_orig, _ = model.predict(coords_te, z_te, compute_forces=False)
+E_reloaded, _ = loaded.predict(coords_te, z_te, compute_forces=False)
 max_diff = float(np.max(np.abs(E_reloaded - E_orig)))
 print(f"    Reloaded model max prediction diff: {max_diff:.2e}  (should be ~0)")
 
