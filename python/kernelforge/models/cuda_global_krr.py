@@ -309,10 +309,7 @@ class CudaGlobalKRRModel(BaseModel):
             F_flat = forces.ravel()
             K_rfp = global_kernels.kernel_hessian_symm_rfp(X_cpu, dX_cpu, sigma=self.sigma)
             alpha_np = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=self.l2)
-            alpha_desc = global_kernels.compute_alpha_desc(
-                dX_cpu,
-                alpha_np.reshape(N, D),
-            )
+            alpha_desc = global_kernels.compute_alpha_desc(dX_cpu, alpha_np)
             _t("Step 2  hessian_symm_rfp + cho_solve (CPU)")
 
             self._X_tr = X_cpu
@@ -454,7 +451,7 @@ class CudaGlobalKRRModel(BaseModel):
                     self._X_tr,
                     self._alpha_desc,
                     sigma=self.sigma,
-                ).ravel()
+                )
             if compute_energy:
                 E_pred = -global_kernels.kernel_jacobian_t_matvec(
                     X_te,
@@ -604,7 +601,7 @@ class CudaGlobalKRRModel(BaseModel):
         Returns
         -------
         E_pred : torch.Tensor, shape (N_test,), float32 CUDA  (baseline-subtracted)
-        F_pred : torch.Tensor, shape (N_test, D), float32 CUDA
+        F_pred : torch.Tensor, shape (N_test * D,), float32 CUDA (the layout of predict())
         """
         if not self.is_fitted_:
             msg = "Model is not fitted. Call fit() first."

@@ -6,17 +6,17 @@ features (RFF) with FCHL19 representations.  The full elemental feature matrix
 stacks energy and force rows:
 
   Z_full[:N,  :] = Z      (energy features, from rff.features_elemental)
-  Z_full[N:,  :] = G^T    (force  features, from rff.gradient_elemental, transposed)
+  Z_full[N:,  :] = G^T    (force  features, from rff.gradient_elemental = dZ/dR, transposed)
 
 The combined normal equations are:
   (Z_full^T Z_full + l2*I) @ w = Z_full^T y_train
-  where y_train = [E_train; F_train_flat]
+  where y_train = [E_train; -F_train_flat]   (F = -dE/dR = -G^T w)
 
   Note: Z_full^T Z_full = Z^T Z + G G^T
 
 Predictions from the single weight vector w:
   Energies: Z(x_test) @ w         (= rff.features_elemental(X_test) @ w)
-  Forces  : G(x_test).T @ w       (= rff.gradient_elemental(X_test,...).T @ w)
+  Forces  : -G(x_test).T @ w      (= -rff.gradient_elemental(X_test,...).T @ w)
   Combined: Z_full(x_test) @ w    (= rff.full_elemental(X_test, ...) @ w)
 
 RFF functions used
@@ -152,7 +152,7 @@ def main():
     #    ZtY     : 1D array, length D_rff
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    ZtZ_rfp, ZtY = full_gramian_elemental_rfp(X_tr, dX_tr, Q_tr, W, b, E_tr, F_tr.ravel())
+    ZtZ_rfp, ZtY = full_gramian_elemental_rfp(X_tr, dX_tr, Q_tr, W, b, E_tr, -F_tr.ravel())
     print(f"\n[2] Normal equations (energy+force, RFP) built in {time.perf_counter() - t0:.3f}s")
     print(f"    ZtZ_rfp length={len(ZtZ_rfp)}  ({len(ZtZ_rfp) * 8 / 1024**2:.1f} MB)")
     assert len(ZtZ_rfp) == D_RFF * (D_RFF + 1) // 2
@@ -172,14 +172,14 @@ def main():
     Z_full_tr = full_elemental(X_tr, dX_tr, Q_tr, W, b)  # (N_train*(1+naq), D_rff)
     y_tr_pred = Z_full_tr @ w
     train_mae_E = np.mean(np.abs(y_tr_pred[:N_TRAIN] - E_tr))
-    train_mae_F = np.mean(np.abs(y_tr_pred[N_TRAIN:].reshape(N_TRAIN, naq) - F_tr))
+    train_mae_F = np.mean(np.abs(-y_tr_pred[N_TRAIN:].reshape(N_TRAIN, naq) - F_tr))
     print(
         f"\n[4] Training MAE — energy: {train_mae_E:.6f} kcal/mol"
         f"   force: {train_mae_F:.6f} kcal/(mol·Å)"
     )
 
     # ------------------------------------------------------------------
-    # 6. Test prediction  —  Z_full_te @ w gives [E_pred; F_pred_flat]
+    # 6. Test prediction  —  Z_full_te @ w gives [E_pred; -F_pred_flat]
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     Z_full_te = full_elemental(X_te, dX_te, Q_te, W, b)  # (N_test*(1+naq), D_rff)
@@ -190,7 +190,7 @@ def main():
     # 7. Evaluation
     # ------------------------------------------------------------------
     E_te_pred = y_te_pred[:N_TEST]
-    F_te_pred = y_te_pred[N_TEST:].reshape(N_TEST, naq)
+    F_te_pred = -y_te_pred[N_TEST:].reshape(N_TEST, naq)
 
     E_te_pred_c = E_te_pred - E_te_pred.mean()
     E_te_c = E_te - E_te.mean()

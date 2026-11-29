@@ -566,7 +566,7 @@ class CudaLocalRFFModel(BaseModel):
                     raise RuntimeError(msg)
                 dX5_cuda = dX_cuda.reshape(nmol, max_atoms, rep_size, max_atoms, 3).contiguous()
                 F_flat64 = _compact_forces(forces, N_np)
-                F_cuda = _to_cuda_f32(F_flat64.astype(np.float32))
+                F_cuda = _to_cuda_f32(-F_flat64.astype(np.float32))  # labels for G = dPhi/dR
                 G_cuda = _rff_ext._gradient_elemental_col_major(
                     X_cuda,
                     dX5_cuda,
@@ -586,7 +586,7 @@ class CudaLocalRFFModel(BaseModel):
                     raise RuntimeError(msg)
                 dX5_cuda = dX_cuda.reshape(nmol, max_atoms, rep_size, max_atoms, 3).contiguous()
                 F_flat64 = _compact_forces(forces, N_np)
-                F_cuda = _to_cuda_f32(F_flat64.astype(np.float32))
+                F_cuda = _to_cuda_f32(-F_flat64.astype(np.float32))  # labels for G = dPhi/dR
                 Z_cuda = _rff_ext._features_elemental_col_major(
                     X_cuda,
                     Q_idx_cuda,
@@ -633,7 +633,7 @@ class CudaLocalRFFModel(BaseModel):
                 raise RuntimeError(msg)
             dX5_cuda = dX_cuda.reshape(nmol, max_atoms, rep_size, max_atoms, 3).contiguous()
             F_flat64 = _compact_forces(forces, N_np)
-            F_cuda = _to_cuda_f32(F_flat64.astype(np.float32))
+            F_cuda = _to_cuda_f32(-F_flat64.astype(np.float32))  # labels for G = dPhi/dR
             # No CUDA gradient-gramian RFP yet: materialize G and form normal equations.
             G_cuda = _rff_ext._gradient_elemental_col_major(
                 X_cuda,
@@ -660,7 +660,7 @@ class CudaLocalRFFModel(BaseModel):
             dX5_cuda = dX_cuda.reshape(nmol, max_atoms, rep_size, max_atoms, 3).contiguous()
             F_flat64 = _compact_forces(forces, N_np)
             F_flat = F_flat64.astype(np.float32)
-            F_cuda = _to_cuda_f32(F_flat)
+            F_cuda = _to_cuda_f32(-F_flat)  # labels for G = dPhi/dR
             ZtZ_rfp, ZtY = _rff_ext.full_gramian_elemental_rfp(
                 X_cuda,
                 dX5_cuda,

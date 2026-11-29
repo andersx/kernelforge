@@ -16,8 +16,8 @@ The normal equations for energy training are:
 
 Predictions:
   Energies: Z(x_test) @ w
-  Forces  : -dZ/dx_test^T @ w  =  G(x_test).T @ w
-             where G = rff.gradient_elemental (D_rff, N_test*naq).
+  Forces  : -dZ/dx_test^T @ w  =  -G(x_test).T @ w
+             where G = rff.gradient_elemental = dZ/dR (D_rff, N_test*naq).
 
 RFF functions used
 ------------------
@@ -175,11 +175,11 @@ def main():
     # ------------------------------------------------------------------
     # 7. Test prediction — forces via G^T @ w
     #    G = rff.gradient_elemental  shape (D_rff, N_test*naq)
-    #    F_pred = G^T @ w  shape (N_test*naq,)
+    #    F_pred = -G^T @ w  shape (N_test*naq,)  (G = dZ/dR)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     G_te = gradient_elemental(X_te, dX_te, Q_te, W, b)  # (D_rff, N_test*naq)
-    F_te_pred = (G_te.T @ w).reshape(N_TEST, naq)
+    F_te_pred = -(G_te.T @ w).reshape(N_TEST, naq)
     print(f"    Force  prediction  in {time.perf_counter() - t0:.4f}s")
 
     # ------------------------------------------------------------------

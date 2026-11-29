@@ -567,7 +567,7 @@ def benchmark_global_compute_alpha_desc() -> tuple[float, str]:
     dX = np.array(dX_list)
     ncoords = dX.shape[1]
     rng = np.random.default_rng(42)
-    alpha = rng.standard_normal((n, ncoords))
+    alpha = rng.standard_normal(n * ncoords)
 
     start = time.perf_counter()
     _ = global_kernels.compute_alpha_desc(dX, alpha)
@@ -596,7 +596,7 @@ def benchmark_global_kernel_hessian_matvec() -> tuple[float, str]:
     ncoords = dX.shape[1]
     sigma = 2.5
     rng = np.random.default_rng(42)
-    alpha = rng.standard_normal((n, ncoords))
+    alpha = rng.standard_normal(n * ncoords)
     alpha_desc = global_kernels.compute_alpha_desc(dX, alpha)
 
     start = time.perf_counter()
@@ -627,7 +627,7 @@ def benchmark_global_kernel_jacobian_t_matvec() -> tuple[float, str]:
     ncoords = dX.shape[1]
     sigma = 2.5
     rng = np.random.default_rng(42)
-    alpha = rng.standard_normal((n, ncoords))
+    alpha = rng.standard_normal(n * ncoords)
     alpha_desc = global_kernels.compute_alpha_desc(dX, alpha)
 
     start = time.perf_counter()
@@ -659,7 +659,7 @@ def benchmark_global_kernel_full_matvec() -> tuple[float, str]:
     sigma = 2.5
     rng = np.random.default_rng(42)
     alpha_E = rng.standard_normal(n)
-    alpha_F = rng.standard_normal((n, ncoords))
+    alpha_F = rng.standard_normal(n * ncoords)
     alpha_desc_F = global_kernels.compute_alpha_desc(dX, alpha_F)
 
     start = time.perf_counter()

@@ -60,7 +60,18 @@ its replacement (it is generated from the golden-test mapping by
   other derivative kernel (v1's local `kernel_gaussian_jacobian_t` returned
   `-∂k/∂R1`), and `kernelforge.cuda.kernels.global_.kernel_full_matvec` returns the
   `kernel_full` product like the CPU function (v1 CUDA returned its negative
-  forces). See the *Signs* section of `docs/conventions.md`.
+  forces). The elemental RFF gradients (`rff.gradient_elemental` and the gradient
+  rows / right-hand sides of `full_elemental` and the elemental Gramians, CPU and CUDA)
+  return `+∂Φ/∂R` like the global ones (v1: `-∂Φ/∂R`); pass `-F` to the force Gramians
+  for an energy model `Φ·w`. CUDA `rff.predict_force` returns the force `-∂(Φ·w)/∂R`
+  like `predict_force_elemental` (v1: `+∂(Φ·w)/∂R`). See the *Signs* section of
+  `docs/conventions.md`.
+- **Flat force vectors everywhere.** The global matvecs take and return flat vectors
+  like the local and FCHL18 ones: `kernels.global_.compute_alpha_desc(dX, alpha)` takes
+  `alpha` of shape `(n D,)` (v1: `(n, D)`), and `kernel_hessian_matvec` /
+  `kernel_full_matvec` (CPU and CUDA) return forces of shape `(n1 D,)` (v1: `(n1, D)`).
+  `CudaGlobalKRRModel` energy+force predictions are flat like every other model's
+  (v1: `(n, D)`).
 - **`kernelbench`.** Benchmark names follow the 2.0 function names
   (`global_kernel_gaussian_symm` → `global_kernel_symm`, `rff_gramian_symm_rfp`
   → `rff_gramian_rfp`, …). Local Jacobian benchmarks are named after the 2.0

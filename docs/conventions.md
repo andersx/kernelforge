@@ -19,7 +19,7 @@ follow it; reviews should point here instead of re-litigating style.
 | `l2` | Ridge / Tikhonov regularisation added to the diagonal | `float` |
 | `alpha` | Regression weights in the kernel's own space | `(n,)` or `(n·n_coords,)` |
 | `alpha_E`, `alpha_F` | Energy / force regression weights | `(n_mol,)`, `(3·ΣN,)` |
-| `alpha_desc` | Force weights projected to descriptor space (`compute_alpha_desc`) | shape of `X` |
+| `alpha_desc` | Force weights projected to descriptor space (`compute_alpha_desc`, from the flat force coefficients) | shape of `X` |
 | `elements` | Sorted list of atomic numbers that defines the element channels | `list[int]` |
 
 The pre-scaled exponent `-1/(2σ²)` is an implementation detail and is never part
@@ -74,12 +74,26 @@ for global, local and FCHL18 kernels alike. Physical forces are `F = -∂E/∂R`
 | energies, `alpha` | `kernel(X, X_tr) @ alpha` | `-kernel_jacobian(X, dX, X_tr) @ alpha` |
 | forces, `alpha` (fit `kernel_hessian_symm @ alpha = F`) | `-kernel_jacobian_t(X, X_tr, dX_tr) @ alpha` + const | `kernel_hessian(X, dX, X_tr, dX_tr) @ alpha` |
 
-The same holds for the global random Fourier features with `features` / `gradient` in
-place of the kernel and its Jacobian. **Exception:** the elemental RFF gradient functions
-(`gradient_elemental` and the gradient blocks of `full_elemental` and the elemental
-Gramians, CPU and CUDA) return `-∂Φ/∂R`, as in v1; `LocalRFFModel` /
-`CudaLocalRFFModel` account for it. Every model is tested to predict `F = -∂E/∂R` exactly
+The same holds for random Fourier features, global and elemental, CPU and CUDA:
+`gradient` / `gradient_elemental` and the gradient rows of `full` / `full_elemental` are
+`+∂Φ/∂R`, so for `E = Φ·w` the forces are `-Gᵀw`, and the force Gramians
+(`gradient_gramian*`, `full_gramian*`) take `-F` as the force labels of that energy
+model. The CUDA `predict_force` / `predict_force_elemental` return the force itself,
+`-∂(Φ·w)/∂R`. Every model is tested to predict `F = -∂E/∂R` exactly
 (`tests/models/test_forces_are_energy_gradients.py`).
+
+### Layout of force vectors
+
+Force coefficients and forces are flat vectors in the row order of `kernel_full`'s force
+block: molecule by molecule, atom by atom, x/y/z — shape `(n D,)` for global kernels and
+`(3 sum(N),)` for local and FCHL18. That holds for every `alpha` / `alpha_F` input
+(`compute_alpha_desc`, `*_matvec`) and every force output (`kernel_hessian_matvec`,
+`kernel_full_matvec`, models' `predict`), CPU and CUDA.
+
+### Condition numbers
+
+`linalg.condition_number` is the 1-norm condition number `‖A‖₁‖A⁻¹‖₁` (LAPACK estimate);
+there is no other condition number in the API.
 
 ## RFP packed storage
 

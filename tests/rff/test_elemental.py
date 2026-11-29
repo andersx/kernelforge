@@ -57,7 +57,7 @@ def _data(
 
 
 def _gradient_reference(d: dict[str, Any]) -> np.ndarray:
-    """G (D, 3 * total_atoms) with G = +sqrt(2/D) sin(z) W^T dX, i.e. minus dLZ/dR."""
+    """G (D, 3 * total_atoms) with G = -sqrt(2/D) sin(z) W^T dX = +dLZ/dR."""
     X, dX, Q, W, b = d["X"], d["dX"], d["Q"], d["W"], d["b"]
     D, rep_size = W.shape[2], W.shape[1]
     G = np.zeros((D, 3 * sum(len(q) for q in Q)))
@@ -65,7 +65,7 @@ def _gradient_reference(d: dict[str, Any]) -> np.ndarray:
     for i, q in enumerate(Q):
         n = len(q)
         for j, e in enumerate(q):
-            dg = np.sqrt(2.0 / D) * np.sin(X[i, j] @ W[e] + b[e])[:, None] * W[e].T
+            dg = -np.sqrt(2.0 / D) * np.sin(X[i, j] @ W[e] + b[e])[:, None] * W[e].T
             G[:, col : col + 3 * n] += dg @ dX[i, j, :, :n, :].reshape(rep_size, 3 * n)
         col += 3 * n
     return G
@@ -116,8 +116,8 @@ def test_gradient_matches_reference(case: str) -> None:
 
 
 def test_gradient_finite_difference() -> None:
-    """gradient_elemental returns minus the derivative of the features (opposite to global
-    ``gradient``): G[:, col(i, a, c)] = -dLZ[i]/dR[a, c] with dR moving X[i] along dX[i, ..., a, c].
+    """gradient_elemental is the derivative of the features, like the global ``gradient``:
+    G[:, col(i, a, c)] = +dLZ[i]/dR[a, c] with dR moving X[i] along dX[i, ..., a, c].
     """
     d = _data(3, (2, 4), 6, 12, 2, seed=5)
     X, dX, Q, W, b = d["X"], d["dX"], d["Q"], d["W"], d["b"]
@@ -133,7 +133,7 @@ def test_gradient_finite_difference() -> None:
                 fd = (features_elemental(Xp, Q, W, b)[i] - features_elemental(Xm, Q, W, b)[i]) / (
                     2 * eps
                 )
-                np.testing.assert_allclose(G[:, col + 3 * a + c], -fd, rtol=1e-6, atol=1e-7)
+                np.testing.assert_allclose(G[:, col + 3 * a + c], fd, rtol=1e-6, atol=1e-7)
         col += 3 * len(q)
 
 

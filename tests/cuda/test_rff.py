@@ -143,7 +143,7 @@ def test_rff_predict_force_vs_cpu() -> None:
     b = rng.uniform(0, 2 * np.pi, size=(D,)).astype(np.float64)
     weights = rng.normal(size=(D,)).astype(np.float64)
 
-    pred_ref = rff_gradient(X, dX, W, b).T @ weights
+    pred_ref = -(rff_gradient(X, dX, W, b).T @ weights)  # the force -d(phi . w)/dR
     pred = cuda_rff_features.predict_force(
         _to_cuda(X),
         _to_cuda(dX),
@@ -299,7 +299,7 @@ def test_rff_predict_force_elemental_vs_cpu() -> None:
     b = rng.uniform(0, 2 * np.pi, size=(nel, D)).astype(np.float64)
     weights = rng.normal(size=(D,)).astype(np.float64)
 
-    ref = rff_gradient_elemental(X, dX, _q_list_from_padded(Q, N), W, b).T @ weights
+    ref = -(rff_gradient_elemental(X, dX, _q_list_from_padded(Q, N), W, b).T @ weights)  # force
     got = cuda_rff_features.predict_force_elemental(
         _to_cuda(X),
         _to_cuda(dX),

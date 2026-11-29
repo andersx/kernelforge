@@ -135,7 +135,7 @@ def predict_force(
     *,
     chunk_size: int = 64,
 ) -> torch.Tensor:
-    """Compute force predictions G @ weights in chunks on GPU."""
+    """Forces F = -d(phi . weights)/dR = -G^T weights of the RFF energy model, in chunks on GPU."""
 
 def predict_force_elemental(
     X: torch.Tensor,
@@ -148,4 +148,4 @@ def predict_force_elemental(
     *,
     chunk_size: int = 64,
 ) -> torch.Tensor:
-    """Compute local elemental RFF force predictions on GPU."""
+    """Forces F = -d(phi . weights)/dR of the elemental RFF energy model, on GPU."""

@@ -5,10 +5,10 @@ Trains on forces alone using elemental random Fourier features (RFF) with FCHL19
 representations.  The gradient feature matrix G (D_rff, N_train*naq) plays the
 role of the design matrix:
 
-  G^T @ G @ w = G^T @ F_train_flat   (force-only normal equations)
+  G^T @ G @ w = -G^T @ F_train_flat   (force-only normal equations; G = dZ/dR, F = -G^T w)
 
 Predictions:
-  Forces  : G(x_test).T @ w   where G = rff.gradient_elemental (D_rff, N_test*naq)
+  Forces  : -G(x_test).T @ w  where G = rff.gradient_elemental = dZ/dR (D_rff, N_test*naq)
   Energies: Z(x_test) @ w     where Z = rff.features_elemental  (N_test, D_rff)
 
 RFF functions used
@@ -140,7 +140,7 @@ def main():
     #    GtF     : 1D array, length D_rff
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    GtG_rfp, GtF = gradient_gramian_elemental_rfp(X_tr, dX_tr, Q_tr, W, b, F_tr_flat)
+    GtG_rfp, GtF = gradient_gramian_elemental_rfp(X_tr, dX_tr, Q_tr, W, b, -F_tr_flat)
     print(f"\n[2] Normal equations (force, RFP) built in {time.perf_counter() - t0:.3f}s")
     print(f"    GtG_rfp length={len(GtG_rfp)}  ({len(GtG_rfp) * 8 / 1024**2:.1f} MB)")
     assert len(GtG_rfp) == D_RFF * (D_RFF + 1) // 2
@@ -158,7 +158,7 @@ def main():
     # 5. Training error  —  recompute G_tr^T @ w
     # ------------------------------------------------------------------
     G_tr = gradient_elemental(X_tr, dX_tr, Q_tr, W, b)  # (D_rff, N_train*naq)
-    F_tr_pred_flat = G_tr.T @ w  # (N_train*naq,)
+    F_tr_pred_flat = -(G_tr.T @ w)  # (N_train*naq,)
     train_mae = np.mean(np.abs(F_tr_pred_flat.reshape(N_TRAIN, naq) - F_tr))
     print(f"\n[4] Training MAE (force): {train_mae:.6f} kcal/(mol·Å)")
 
@@ -167,7 +167,7 @@ def main():
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     G_te = gradient_elemental(X_te, dX_te, Q_te, W, b)  # (D_rff, N_test*naq)
-    F_te_pred = (G_te.T @ w).reshape(N_TEST, naq)
+    F_te_pred = -(G_te.T @ w).reshape(N_TEST, naq)
     print(f"\n[5] Force prediction in {time.perf_counter() - t0:.4f}s")
 
     # ------------------------------------------------------------------

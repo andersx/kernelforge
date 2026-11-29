@@ -16,18 +16,20 @@ def _data(N_q: int, N_t: int, M: int, D: int, seed: int) -> tuple[np.ndarray, ..
     X_t = rng.normal(size=(N_t, M))
     dX_t = rng.normal(size=(N_t, D, M))
     alpha_E = rng.normal(size=N_t)
-    alpha_F = rng.normal(size=(N_t, D))
+    alpha_F = rng.normal(size=N_t * D)  # flat, one coefficient per training coordinate
     return X_q, dX_q, X_t, dX_t, alpha_E, alpha_F
 
 
 def test_compute_alpha_desc_matches_einsum() -> None:
     rng = np.random.default_rng(42)
     dX = rng.normal(size=(3, 4, 5))
-    alpha = rng.normal(size=(3, 4))
+    alpha = rng.normal(size=3 * 4)
 
     result = _kernels.compute_alpha_desc(dX, alpha)
 
-    np.testing.assert_allclose(result, np.einsum("ndm,nd->nm", dX, alpha), rtol=1e-13, atol=1e-15)
+    np.testing.assert_allclose(
+        result, np.einsum("ndm,nd->nm", dX, alpha.reshape(3, 4)), rtol=1e-13, atol=1e-15
+    )
 
 
 @pytest.mark.parametrize(("N_q", "N_t", "M", "D"), SIZES)
@@ -39,8 +41,8 @@ def test_hessian_matvec_matches_dense(N_q: int, N_t: int, M: int, D: int) -> Non
     alpha_desc = _kernels.compute_alpha_desc(dX_t, alpha_F)
     F = _kernels.kernel_hessian_matvec(X_q, dX_q, X_t, alpha_desc, sigma=sigma)
 
-    assert F.shape == (N_q, D)
-    np.testing.assert_allclose(F, (H @ alpha_F.ravel()).reshape(N_q, D), rtol=1e-10, atol=1e-12)
+    assert F.shape == (N_q * D,)
+    np.testing.assert_allclose(F, H @ alpha_F, rtol=1e-10, atol=1e-12)
 
 
 @pytest.mark.parametrize(("N_q", "N_t", "M", "D"), SIZES)
@@ -67,6 +69,6 @@ def test_full_matvec_matches_dense(N_q: int, N_t: int, M: int, D: int) -> None:
     E, F = _kernels.kernel_full_matvec(X_q, dX_q, X_t, alpha_E, alpha_desc, sigma=sigma)
 
     assert E.shape == (N_q,)
-    assert F.shape == (N_q, D)
+    assert F.shape == (N_q * D,)
     np.testing.assert_allclose(E, pred[:N_q], rtol=1e-9, atol=1e-11)
-    np.testing.assert_allclose(F, pred[N_q:].reshape(N_q, D), rtol=1e-9, atol=1e-11)
+    np.testing.assert_allclose(F, pred[N_q:], rtol=1e-9, atol=1e-11)

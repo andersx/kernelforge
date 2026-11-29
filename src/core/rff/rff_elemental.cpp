@@ -364,8 +364,8 @@ void gradient_elemental(
     if (nmol == 0 || max_atoms == 0 || rep_size == 0 || nelements == 0 || D == 0)
         throw std::invalid_argument("gradient_elemental: zero dimension");
 
-    const double normalization = -std::sqrt(2.0 / static_cast<double>(D));
-    const double neg_norm = std::sqrt(2.0 / static_cast<double>(D));  // = -normalization
+    // d/dR sqrt(2/D) cos(z) = -sqrt(2/D) sin(z) dz/dR: G = +dPhi/dR, like the global gradient.
+    const double grad_scale = -std::sqrt(2.0 / static_cast<double>(D));
 
     // Zero output G (D, ngrads) row-major
     std::memset(G, 0, D * ngrads * sizeof(double));
@@ -391,10 +391,10 @@ void gradient_elemental(
     // nested threading.
     //
     // Per-atom computation (replaces the old dg-fill + DGEMM approach):
-    //   G_chunk += sqrt(2/D) * diag(sin(dZ)) @ We^T @ dX_atom
+    //   G_chunk += -sqrt(2/D) * diag(sin(dZ)) @ We^T @ dX_atom   (= +dPhi/dR)
     // Split as:
     //   1. DGEMM: G_tmp = We^T @ dX_atom  (beta=0, D×ncols result, efficient transpose)
-    //   2. Scale-accumulate: G_chunk[d,:] += sin(dZ[d]) * sqrt(2/D) * G_tmp[d,:]
+    //   2. Scale-accumulate: G_chunk[d,:] += sin(dZ[d]) * grad_scale * G_tmp[d,:]
     //
     // This avoids the dg (D×rep_size) buffer whose construction reads We column-by-
     // column (stride D) — a severe cache miss pattern. G_tmp is D×ncols (much
@@ -475,9 +475,9 @@ void gradient_elemental(
                     static_cast<int>(ncols)
                 );
 
-                // G[:, g_start[i]:+ncols] += sin(dZ[d]) * sqrt(2/D) * G_tmp[d,:]
+                // G[:, g_start[i]:+ncols] += sin(dZ[d]) * grad_scale * G_tmp[d,:]
                 for (std::size_t d = 0; d < D; ++d) {
-                    const double factor = std::sin(dZ[d]) * neg_norm;
+                    const double factor = std::sin(dZ[d]) * grad_scale;
                     const double *tmp_row = G_tmp + d * ncols;
                     double *g_row = G + d * ngrads + g_start[i];
 #pragma omp simd

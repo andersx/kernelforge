@@ -27,7 +27,8 @@ def kernel_full_matvec(
     Returns
     -------
     E : torch.Tensor, shape (n1,)
-    F : torch.Tensor, shape (n1, D)
+    F : torch.Tensor, shape (n1 D,)
+        Same layout as the force rows of kernel_full.
     """
 
 def kernel_full_symm(X: torch.Tensor, dX: torch.Tensor, *, sigma: float) -> torch.Tensor:
@@ -98,7 +99,7 @@ def rfp_potrf(K_rfp: torch.Tensor, n: int, *, l2: float = 0.0, uplo: str = "U") 
     """
 
 def rfp_potrs(L_rfp: torch.Tensor, B: torch.Tensor, *, uplo: str = "U") -> None:
-    """Solve with a factor from ``rfp_potrf``; ``B`` is overwritten by the solution.
+    """Solve with a factor from ``py_rfp_potrf``; ``B`` is overwritten by the solution.
 
     All tensors on one CUDA device (float32 or float64).
 

@@ -628,7 +628,8 @@ torch::Tensor rff_gradient_elemental_chunk_sgemm(
         cudaMemcpyHostToDevice
     );
 
-    const float scale = std::sqrt(2.0f / (float)D);
+    // G = +dPhi/dR (d cos = -sin), like the global gradient and the CPU kernels.
+    const float scale = -std::sqrt(2.0f / (float)D);
     const float one = 1.0f;
     const float zero = 0.0f;
     const int D_tile = std::min(D, D_TILE_DEFAULT);
@@ -1305,7 +1306,9 @@ torch::Tensor predict_force(
     int ncoords = (int)dX.size(1);
     int D = (int)b.size(0);
     auto F = torch::empty({N * ncoords}, X.options());
-    const float one = 1.0f;
+    // F = -dE/dR of the energy model E = phi . w, i.e. -G^T w with G = dPhi/dR
+    // (the same contract as predict_force_elemental).
+    const float minus_one = -1.0f;
     const float zero = 0.0f;
 
     for (int cs = 0; cs < N; cs += chunk_size) {
@@ -1317,7 +1320,7 @@ torch::Tensor predict_force(
             CUBLAS_OP_T,
             D,
             ngrads,
-            &one,
+            &minus_one,
             G.data_ptr<float>(),
             D,
             weights.data_ptr<float>(),

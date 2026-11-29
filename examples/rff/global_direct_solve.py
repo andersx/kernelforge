@@ -9,7 +9,7 @@ directly with DGELSD (divide-and-conquer SVD via linalg.solve_svd).
 
 For N_train < D_rff (underdetermined), DGELSD returns the minimum-norm solution,
 which implicitly regularises without an explicit l2 term.  The condition number
-of Z^T Z is printed for comparison with the normal-equations path.
+of Z^T Z (1-norm) is printed for comparison with the normal-equations path.
 
 Dataset: ethanol MD17, inverse-distance representation (M=36, ncoords=27).
 """
@@ -92,7 +92,9 @@ def main():
     ZtZ = Z_tr.T @ Z_tr
     cond = linalg.condition_number(ZtZ)
     del ZtZ
-    print(f"\n[3] cond(Z^T Z) = {cond:.3e}  (computed in {time.perf_counter() - t0:.3f}s)")
+    print(
+        f"\n[3] cond_1(Z^T Z) = {cond:.3e}  (1-norm; computed in {time.perf_counter() - t0:.3f}s)"
+    )
 
     # ------------------------------------------------------------------
     # 5. Direct solve: min||Z_tr @ w - E_tr||_2  via DGELSD

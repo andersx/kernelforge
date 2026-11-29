@@ -67,7 +67,7 @@ def _global_full_matvec() -> tuple[Any, Any]:
     X1, dX1 = rng.standard_normal((5, 6)), rng.standard_normal((5, 9, 6))
     X2, dX2 = rng.standard_normal((7, 6)), rng.standard_normal((7, 9, 6))
     alpha_E = rng.standard_normal(7)
-    alpha_desc = cpu_global.compute_alpha_desc(dX2, rng.standard_normal((7, 9)))
+    alpha_desc = cpu_global.compute_alpha_desc(dX2, rng.standard_normal(7 * 9))
     gpu = cuda_global.kernel_full_matvec(
         _f32(X1), _f32(dX1), _f32(X2), _f32(alpha_E), _f32(alpha_desc), sigma=2.0
     )

@@ -583,22 +583,20 @@ static py::array_t<double> py_kernel_full_symm_rfp(
 // ---- J^T·α trick: compute_alpha_desc ----
 static py::array_t<double> py_compute_alpha_desc(
     py::array_t<double, py::array::c_style | py::array::forcecast> dX,    // (N, D, M)
-    py::array_t<double, py::array::c_style | py::array::forcecast> alpha  // (N, D)
+    py::array_t<double, py::array::c_style | py::array::forcecast> alpha  // (N * D,)
 ) {
     if (dX.ndim() != 3) throw std::invalid_argument("dX must be 3D (N,D,M).");
-    if (alpha.ndim() != 2) throw std::invalid_argument("alpha must be 2D (N,D).");
+    if (alpha.ndim() != 1) throw std::invalid_argument("alpha must be 1D (N*D,).");
 
     const auto N = static_cast<std::size_t>(dX.shape(0));
     const auto D = static_cast<std::size_t>(dX.shape(1));
     const auto M = static_cast<std::size_t>(dX.shape(2));
 
-    if (static_cast<std::size_t>(alpha.shape(0)) != N)
-        throw std::invalid_argument("alpha.shape[0] must equal dX.shape[0] (N).");
-    if (static_cast<std::size_t>(alpha.shape(1)) != D)
-        throw std::invalid_argument("alpha.shape[1] must equal dX.shape[1] (D).");
+    if (static_cast<std::size_t>(alpha.shape(0)) != N * D)
+        throw std::invalid_argument("alpha length must equal N * D (dX.shape[0] * dX.shape[1]).");
 
     const double *dXp = dX.unchecked<3>().data(0, 0, 0);
-    const double *alphap = alpha.unchecked<2>().data(0, 0);
+    const double *alphap = alpha.unchecked<1>().data(0);
 
     // Output (N, M)
     py::array_t<double> alpha_desc({static_cast<py::ssize_t>(N), static_cast<py::ssize_t>(M)});
@@ -646,9 +644,10 @@ static py::array_t<double> py_kernel_hessian_matvec(
     const double *X_tp = X2.unchecked<2>().data(0, 0);
     const double *adp = alpha_desc.unchecked<2>().data(0, 0);
 
-    // Output (n1, D)
-    py::array_t<double> F({static_cast<py::ssize_t>(n1), static_cast<py::ssize_t>(D)});
-    auto Fv = F.mutable_unchecked<2>();
+    // Output (n1*D,), the force-row layout of kernel_full
+    py::array_t<double> F({static_cast<py::ssize_t>(n1 * D)}
+    );  // flat (n1*D,), like kernel_full rows
+    auto Fv = F.mutable_unchecked<1>();
 
     {
         py::gil_scoped_release nogil;
@@ -662,7 +661,7 @@ static py::array_t<double> py_kernel_hessian_matvec(
             M,
             D,
             sigma,
-            Fv.mutable_data(0, 0)
+            Fv.mutable_data(0)
         );
     }
     return F;
@@ -748,9 +747,10 @@ static std::tuple<py::array_t<double>, py::array_t<double>> py_kernel_full_matve
 
     // Outputs
     py::array_t<double> E({static_cast<py::ssize_t>(n1)});
-    py::array_t<double> F({static_cast<py::ssize_t>(n1), static_cast<py::ssize_t>(D)});
+    py::array_t<double> F({static_cast<py::ssize_t>(n1 * D)}
+    );  // flat (n1*D,), like kernel_full rows
     auto Ev = E.mutable_unchecked<1>();
-    auto Fv = F.mutable_unchecked<2>();
+    auto Fv = F.mutable_unchecked<1>();
 
     {
         py::gil_scoped_release nogil;
@@ -766,7 +766,7 @@ static std::tuple<py::array_t<double>, py::array_t<double>> py_kernel_full_matve
             D,
             sigma,
             Ev.mutable_data(0),
-            Fv.mutable_data(0, 0)
+            Fv.mutable_data(0)
         );
     }
     return {E, F};
@@ -1073,7 +1073,8 @@ Project force weights into descriptor space for the ``*_matvec`` predictors.
 Parameters
 ----------
 dX : ndarray, shape (n, D, M)
-alpha : ndarray, shape (n, D)
+alpha : ndarray, shape (n D,)
+    Force coefficients, one per Cartesian coordinate (molecule-major, as in kernel_full).
     Force weights.
 
 Returns
@@ -1105,7 +1106,8 @@ sigma : float
 
 Returns
 -------
-F : ndarray, shape (n1, D)
+F : ndarray, shape (n1 D,)
+    Same layout as the force rows of kernel_full.
 )pbdoc"
     );
     m.def(
@@ -1157,7 +1159,8 @@ sigma : float
 Returns
 -------
 E : ndarray, shape (n1,)
-F : ndarray, shape (n1, D)
+F : ndarray, shape (n1 D,)
+    Same layout as the force rows of kernel_full.
 )pbdoc"
     );
 }

@@ -135,11 +135,12 @@ class LocalRFFModel(BaseModel):
             # compute_fchl19 returns 4D (n_mols, n_atoms, rep_size, n_atoms*3) — reshape here.
             dX_5d: NDArray[np.float64] = dX.reshape(n_mols, n_atoms, rep_size, n_atoms, 3)
             F_flat = forces.ravel()
-            GtG_rfp, GtF = gradient_gramian_elemental_rfp(X, dX_5d, Q_rff, W, b, F_flat)
+            # G = dPhi/dR, so E = Phi . w has forces -G^T w: fit G^T w = -F.
+            GtG_rfp, GtF = gradient_gramian_elemental_rfp(X, dX_5d, Q_rff, W, b, -F_flat)
             self._y_train = F_flat
             self._weights = linalg.solve_cholesky_rfp(GtG_rfp, GtF, l2=self.l2)
             G_tr = gradient_elemental(X, dX_5d, Q_rff, W, b)
-            self._y_pred_train = G_tr.T @ self._weights
+            self._y_pred_train = -(G_tr.T @ self._weights)
 
         else:  # energy_and_force
             if energies is None:
@@ -154,15 +155,17 @@ class LocalRFFModel(BaseModel):
             dX_5d: NDArray[np.float64] = np.asarray(dX).reshape(
                 n_mols, n_atoms, rep_size, n_atoms, 3
             )
-            # RFF full kernel uses physical forces directly (no sign flip needed —
-            # the elemental RFF conventions match the training target sign)
+            # The force rows of the full features are G = dPhi/dR, so E = Phi . w has
+            # forces -G^T w: the force labels are -F.
             F_flat = forces.ravel()
             y_tr = np.concatenate([energies, F_flat])
-            ZtZ_rfp, ZtY = full_gramian_elemental_rfp(X, dX_5d, Q_rff, W, b, energies, F_flat)
+            ZtZ_rfp, ZtY = full_gramian_elemental_rfp(X, dX_5d, Q_rff, W, b, energies, -F_flat)
             self._y_train = y_tr
             self._weights = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=self.l2)
             Z_full_tr = full_elemental(X, dX_5d, Q_rff, W, b)
-            self._y_pred_train = Z_full_tr @ self._weights
+            y_fit = Z_full_tr @ self._weights
+            y_fit[n_mols:] *= -1.0
+            self._y_pred_train = y_fit
 
     # ------------------------------------------------------------------
     # Training score (cheap path — no kernel evaluation needed)
@@ -226,7 +229,7 @@ class LocalRFFModel(BaseModel):
                 dX_te_5d: NDArray[np.float64] = dX_te.reshape(
                     n_test, n_atoms_te, rep_size_te, n_atoms_te, 3
                 )
-                F_pred = gradient_elemental(X_te, dX_te_5d, Q_rff_te, W, b).T @ w
+                F_pred = -(gradient_elemental(X_te, dX_te_5d, Q_rff_te, W, b).T @ w)
 
         elif mode == "force_only":
             if dX_te is None:
@@ -234,7 +237,7 @@ class LocalRFFModel(BaseModel):
                 raise RuntimeError(msg)
             dX_te_5d = dX_te.reshape(n_test, n_atoms_te, rep_size_te, n_atoms_te, 3)
             if compute_forces:
-                F_pred = gradient_elemental(X_te, dX_te_5d, Q_rff_te, W, b).T @ w
+                F_pred = -(gradient_elemental(X_te, dX_te_5d, Q_rff_te, W, b).T @ w)
             if compute_energy:
                 E_pred = features_elemental(X_te, Q_rff_te, W, b) @ w
 
@@ -247,7 +250,7 @@ class LocalRFFModel(BaseModel):
                 y_pred = full_elemental(X_te, dX_te_5d, Q_rff_te, W, b) @ w
                 if compute_energy:
                     E_pred = y_pred[:n_test]
-                F_pred = y_pred[n_test:]
+                F_pred = -y_pred[n_test:]  # force rows are dPhi/dR: F = -G^T w
             elif compute_energy:
                 E_pred = features_elemental(X_te, Q_rff_te, W, b) @ w
 

@@ -99,12 +99,7 @@ class GlobalKRRModel(BaseModel):
             self._y_train = F_flat
             self._alpha = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=self.l2)
             # Precompute descriptor-space force coefficients for fast inference.
-            # alpha has shape (N*D,); reshape to (N, D) for compute_alpha_desc.
-            D = dX.shape[1]
-            self._alpha_desc = global_kernels.compute_alpha_desc(
-                dX,
-                self._alpha.reshape(self._n_train, D),
-            )
+            self._alpha_desc = global_kernels.compute_alpha_desc(dX, self._alpha)
 
         else:  # energy_and_force
             if energies is None:
@@ -123,9 +118,7 @@ class GlobalKRRModel(BaseModel):
             self._y_train = y_tr
             self._alpha = linalg.solve_cholesky_rfp(K_rfp, y_tr, l2=self.l2)
             # Precompute alpha_desc from the force part of alpha.
-            D = dX.shape[1]
-            alpha_F = self._alpha[self._n_train :].reshape(self._n_train, D)
-            self._alpha_desc = global_kernels.compute_alpha_desc(dX, alpha_F)
+            self._alpha_desc = global_kernels.compute_alpha_desc(dX, self._alpha[self._n_train :])
 
     # ------------------------------------------------------------------
     # Internal predict
@@ -174,7 +167,7 @@ class GlobalKRRModel(BaseModel):
                         X_tr,
                         self._alpha_desc,
                         sigma=self.sigma,
-                    ).ravel()
+                    )
                 if compute_energy:
                     E_pred = -global_kernels.kernel_jacobian_t_matvec(
                         X_te,
@@ -204,7 +197,7 @@ class GlobalKRRModel(BaseModel):
             if compute_forces:
                 if self._alpha_desc is not None:
                     alpha_E = alpha[:N_tr]
-                    E_block, F_2d = global_kernels.kernel_full_matvec(
+                    E_block, F_block = global_kernels.kernel_full_matvec(
                         X_te,
                         dX_te,
                         X_tr,
@@ -212,7 +205,7 @@ class GlobalKRRModel(BaseModel):
                         self._alpha_desc,
                         sigma=self.sigma,
                     )
-                    F_pred = -F_2d.ravel()
+                    F_pred = -F_block
                     if compute_energy:
                         E_pred = E_block
                 else:

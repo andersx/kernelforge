@@ -216,7 +216,8 @@ class CudaGlobalRFFModel(BaseModel):
                 chunk_size=int(self.chunk_size),
             )
             self._f_train = F_flat
-            self._f_pred_train = f_pred_cuda.cpu().numpy().astype(np.float64)
+            # Force fits solve G^T w = F (energy -phi . w); predict_force is -G^T w.
+            self._f_pred_train = -f_pred_cuda.cpu().numpy().astype(np.float64)
             _t("Step 5  train force prediction + D2H")
         elif mode == "energy_and_force":
             if F_flat is None or Y_cuda is None:
@@ -263,7 +264,8 @@ class CudaGlobalRFFModel(BaseModel):
                 chunk_size=int(self.chunk_size),
             )
             self._f_train = F_flat
-            self._f_pred_train = f_pred_cuda.cpu().numpy().astype(np.float64)
+            # Force fits solve G^T w = F (energy -phi . w); predict_force is -G^T w.
+            self._f_pred_train = -f_pred_cuda.cpu().numpy().astype(np.float64)
             _t("Step 5b train force prediction + D2H")
             assert energies is not None  # noqa: S101
             self._y_train = energies
@@ -373,7 +375,7 @@ class CudaGlobalRFFModel(BaseModel):
             )
             _tp("predict_energy (GPU)")
             E_pred: NDArray[np.float64] = E_cuda.cpu().numpy().astype(np.float64)
-            # predict_energy is phi . w and predict_force is G^T w = d(phi . w)/dR.
+            # predict_energy is phi . w and predict_force is -d(phi . w)/dR.
             # Energy-only training fits phi . w = E; force fits (force_only and
             # energy_and_force) fit G^T w = F, which makes the energy -(phi . w).
             if self.training_mode_ != "energy_only":
@@ -391,8 +393,8 @@ class CudaGlobalRFFModel(BaseModel):
             )
             _tp("predict_force (GPU)")
             F_pred = F_cuda.cpu().numpy().astype(np.float64)
-            if self.training_mode_ == "energy_only":
-                F_pred = -F_pred  # E = phi . w  =>  F = -dE/dR = -G^T w
+            if self.training_mode_ != "energy_only":
+                F_pred = -F_pred  # the energy model is -(phi . w) after force training
         else:
             F_pred = np.empty(0, dtype=np.float64)
         _tp("D2H predictions")
