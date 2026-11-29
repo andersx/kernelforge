@@ -556,7 +556,8 @@ class CudaGlobalKRRModel(BaseModel):
                 if compute_energy
                 else np.zeros(n_test, dtype=np.float64)
             )
-            F_pred = F_cuda.cpu().numpy().astype(np.float64)
+            # The fit used labels [E; -F] and kernel_full_matvec is the kernel_full product.
+            F_pred = -F_cuda.cpu().numpy().astype(np.float64)
             return E_pred, F_pred
 
         # Energy without forces: scalar + jac_T (match full_matvec energy block).
@@ -616,7 +617,7 @@ class CudaGlobalKRRModel(BaseModel):
             raise RuntimeError(msg)
 
         with self._device_context():
-            return _ext.kernel_full_matvec(
+            E, F = _ext.kernel_full_matvec(
                 X_te,
                 dX_te,
                 self._X_train_cuda,
@@ -624,6 +625,7 @@ class CudaGlobalKRRModel(BaseModel):
                 self._alpha_desc_F_cuda,
                 sigma=float(self.sigma),
             )
+            return E, -F  # labels were [E; -F]
 
     # ------------------------------------------------------------------
     # Training score

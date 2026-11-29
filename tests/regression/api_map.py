@@ -26,6 +26,13 @@ def _negate(out: Any) -> Any:
     return -out
 
 
+def _transpose_A(kw: dict[str, Any]) -> dict[str, Any]:
+    """v1 condition_number returned cond_inf(A) = cond_1(A.T); replay on A.T."""
+    import numpy as np
+
+    return {**kw, "A": np.ascontiguousarray(np.asarray(kw["A"]).T)}
+
+
 def _rfp_u_to_l(out: Any) -> Any:
     """2.0 CUDA global/local/RFF RFP outputs use UPLO='U' (v1: 'L'); repack for comparison."""
     import numpy as np
@@ -234,7 +241,11 @@ V2_MAP: dict[str, V2] = {
     ),
     "kernelmath.solve_qr": V2("kernelforge.linalg.solve_qr"),
     "kernelmath.solve_svd": V2("kernelforge.linalg.solve_svd"),
-    "kernelmath.condition_number_ge": V2("kernelforge.linalg.condition_number"),
+    "kernelmath.condition_number_ge": V2(
+        "kernelforge.linalg.condition_number",
+        kw=_transpose_A,
+        note="1-norm condition number as documented (v1 returned the inf-norm one)",
+    ),
     "kernelmath.get_blas_info": V2("kernelforge.linalg.blas_info"),
     # --- representations ---------------------------------------------------
     "invdist_repr.inverse_distance_upper": V2("kernelforge.representations.invdist.generate"),
@@ -544,6 +555,8 @@ V2_MAP: dict[str, V2] = {
     "cuda_global_kernels.kernel_gaussian_full_matvec": V2(
         "kernelforge._ext.cuda_global_kernels.kernel_full_matvec",
         {"X_q": "X1", "dX_q": "dX1", "X_t": "X2", "alpha_desc_F": "alpha_desc"},
+        out=_neg_f,
+        note="F is the kernel_full product (+dk/dR), as on CPU (v1 CUDA returned its negative)",
     ),
     "cuda_global_kernels.kernel_gaussian_symm_rfp": V2(
         "kernelforge._ext.cuda_global_kernels.kernel_symm_rfp", out=_rfp_u_to_l

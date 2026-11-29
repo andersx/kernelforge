@@ -558,7 +558,7 @@ void kernel_full_matvec(
     float inv_s2 = 1.0f / (sigma * sigma);
     float sigma2 = sigma * sigma;
     float neg2 = -2.0f;
-    const float one = 1.0f, zero = 0.0f, neg_one = -1.0f;
+    const float one = 1.0f, zero = 0.0f;
 
     /* Allocate all temporaries */
     float *d_norms_q, *d_norms_t, *d_C, *d_cross_F, *d_self_cross_F;
@@ -789,7 +789,9 @@ void kernel_full_matvec(
             N_q
         );
     }
-    /* Phase 10: F_pred[a] = -dX_q[a] @ G_full[a]  (batched SGEMV)
+    /* Phase 10: F_pred[a] = dX_q[a] @ G_full[a]  (batched SGEMV). Like the CPU
+     * kernel_full_matvec this is the kernel_full product (+dk/dR blocks); the model
+     * turns it into physical forces.
      * dXT_q is (M, N_q*D) col-major → batch a at offset a*D*M, each (M,D) col-major, lda=M
      * G_full is (M, N_q) col-major → column a at a*M, stride M between batches
      * F_pred is (N_q*D) = (N_q, D) row-major → batch a at a*D, stride D */
@@ -798,7 +800,7 @@ void kernel_full_matvec(
         CUBLAS_OP_T,
         M,
         D,
-        &neg_one,
+        &one,
         d_dXT_q,
         M,
         (long long)M * D,

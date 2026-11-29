@@ -1,5 +1,6 @@
 // C++ standard library
 #include <cstring>
+#include <exception>
 #include <stdexcept>
 #include <vector>
 
@@ -241,8 +242,6 @@ static py::array_t<double> py_kernel_hessian(
 
     if (static_cast<int>(z_A_list.size()) != nm_A)
         throw std::invalid_argument("coords_A_list and z_A_list must have the same length");
-    if (static_cast<int>(coords_B_list.size()) != nm_B)
-        throw std::invalid_argument("coords_B_list and z_B_list must have the same length");
     if (static_cast<int>(z_B_list.size()) != nm_B)
         throw std::invalid_argument("coords_B_list and z_B_list must have the same length");
 
@@ -268,56 +267,65 @@ static py::array_t<double> py_kernel_hessian(
     py::array_t<double> H({(py::ssize_t)D_A, (py::ssize_t)D_B});
     std::memset(H.mutable_data(), 0, sizeof(double) * D_A * D_B);
 
+    // An exception must not leave an OpenMP region (std::terminate): keep the first one
+    // and rethrow it after the loop, so bad input raises ValueError in Python.
+    std::exception_ptr error = nullptr;
     {
         py::gil_scoped_release release;
 
 #pragma omp parallel for collapse(2) schedule(dynamic)
         for (int a = 0; a < nm_A; ++a) {
             for (int b = 0; b < nm_B; ++b) {
-                const kf::fchl18::MolData &ma = mols_A[a];
-                const int na3A = ma.n_atoms * 3;
-                const int r0 = row_offset[a];
-                const kf::fchl18::MolData &mb = mols_B[b];
-                const int na3B = mb.n_atoms * 3;
-                const int c0 = col_offset[b];
+                try {
+                    const kf::fchl18::MolData &ma = mols_A[a];
+                    const int na3A = ma.n_atoms * 3;
+                    const int r0 = row_offset[a];
+                    const kf::fchl18::MolData &mb = mols_B[b];
+                    const int na3B = mb.n_atoms * 3;
+                    const int c0 = col_offset[b];
 
-                std::vector<double> block(static_cast<std::size_t>(na3A) * na3B, 0.0);
+                    std::vector<double> block(static_cast<std::size_t>(na3A) * na3B, 0.0);
 
-                kf::fchl18::kernel_hessian(
-                    ma.coords.data(),
-                    ma.z.data(),
-                    mb.coords.data(),
-                    mb.z.data(),
-                    ma.n_atoms,
-                    mb.n_atoms,
-                    sigma,
-                    two_body_scaling,
-                    two_body_width,
-                    two_body_power,
-                    three_body_scaling,
-                    three_body_width,
-                    three_body_power,
-                    cut_start,
-                    cut_distance,
-                    fourier_order,
-                    use_atm,
-                    block.data(),
-                    use_alchemy,
-                    alchemy_period_width,
-                    alchemy_group_width
-                );
+                    kf::fchl18::kernel_hessian(
+                        ma.coords.data(),
+                        ma.z.data(),
+                        mb.coords.data(),
+                        mb.z.data(),
+                        ma.n_atoms,
+                        mb.n_atoms,
+                        sigma,
+                        two_body_scaling,
+                        two_body_width,
+                        two_body_power,
+                        three_body_scaling,
+                        three_body_width,
+                        three_body_power,
+                        cut_start,
+                        cut_distance,
+                        fourier_order,
+                        use_atm,
+                        block.data(),
+                        use_alchemy,
+                        alchemy_period_width,
+                        alchemy_group_width
+                    );
 
-                double *H_ptr = H.mutable_data();
-                for (int amu = 0; amu < na3A; ++amu) {
-                    const int row = r0 + amu;
-                    for (int bnu = 0; bnu < na3B; ++bnu) {
-                        H_ptr[row * D_B + (c0 + bnu)] =
-                            block[static_cast<std::size_t>(amu) * na3B + bnu];
+                    double *H_ptr = H.mutable_data();
+                    for (int amu = 0; amu < na3A; ++amu) {
+                        const int row = r0 + amu;
+                        for (int bnu = 0; bnu < na3B; ++bnu) {
+                            H_ptr[row * D_B + (c0 + bnu)] =
+                                block[static_cast<std::size_t>(amu) * na3B + bnu];
+                        }
                     }
+                } catch (...) {
+#pragma omp critical(kf_fchl18_hessian_error)
+                    if (!error) error = std::current_exception();
                 }
             }
         }
     }
+    if (error) std::rethrow_exception(error);
 
     return H;
 }

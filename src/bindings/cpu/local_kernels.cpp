@@ -1277,6 +1277,15 @@ K_rfp : ndarray, shape (D (D + 1) / 2,), D = n + 3 sum(N)
             const int rep_size = static_cast<int>(dx2.shape(2));
             if (dx2.shape(3) != 3 * max_atoms2) throw std::invalid_argument("dX2 shape mismatch");
             if (n2.shape(0) != nm2) throw std::invalid_argument("N2 length mismatch");
+            long long naq2 = 0;
+            for (int i = 0; i < nm2; ++i) {
+                const int ni = n2.data()[i];
+                if (ni < 0 || ni > max_atoms2)
+                    throw std::invalid_argument("N2 entries must be in [0, max_atoms]");
+                naq2 += 3LL * ni;
+            }
+            if (alpha.shape(0) != naq2)
+                throw std::invalid_argument("alpha length must equal 3 * sum(N2)");
 
             // Allocate output: (nm2, max_atoms2, rep_size)
             const std::size_t output_size = (std::size_t)nm2 * max_atoms2 * rep_size;

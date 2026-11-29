@@ -74,8 +74,11 @@ for global, local and FCHL18 kernels alike. Physical forces are `F = -∂E/∂R`
 | energies, `alpha` | `kernel(X, X_tr) @ alpha` | `-kernel_jacobian(X, dX, X_tr) @ alpha` |
 | forces, `alpha` (fit `kernel_hessian_symm @ alpha = F`) | `-kernel_jacobian_t(X, X_tr, dX_tr) @ alpha` + const | `kernel_hessian(X, dX, X_tr, dX_tr) @ alpha` |
 
-The same holds for random Fourier features with `features` / `gradient` in place of the
-kernel and its Jacobian. Every model is tested to predict `F = -∂E/∂R` exactly
+The same holds for the global random Fourier features with `features` / `gradient` in
+place of the kernel and its Jacobian. **Exception:** the elemental RFF gradient functions
+(`gradient_elemental` and the gradient blocks of `full_elemental` and the elemental
+Gramians, CPU and CUDA) return `-∂Φ/∂R`, as in v1; `LocalRFFModel` /
+`CudaLocalRFFModel` account for it. Every model is tested to predict `F = -∂E/∂R` exactly
 (`tests/models/test_forces_are_energy_gradients.py`).
 
 ## RFP packed storage

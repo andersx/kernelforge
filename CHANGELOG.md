@@ -58,7 +58,9 @@ its replacement (it is generated from the golden-test mapping by
   `--rff-solver {cholesky,svd,qr,gels,svdr}`.
 - **Derivative signs.** `kernels.local.kernel_jacobian` returns `+∂k/∂R1` like every
   other derivative kernel (v1's local `kernel_gaussian_jacobian_t` returned
-  `-∂k/∂R1`). See the *Signs* section of `docs/conventions.md`.
+  `-∂k/∂R1`), and `kernelforge.cuda.kernels.global_.kernel_full_matvec` returns the
+  `kernel_full` product like the CPU function (v1 CUDA returned its negative
+  forces). See the *Signs* section of `docs/conventions.md`.
 - **`kernelbench`.** Benchmark names follow the 2.0 function names
   (`global_kernel_gaussian_symm` → `global_kernel_symm`, `rff_gramian_symm_rfp`
   → `rff_gramian_rfp`, …). Local Jacobian benchmarks are named after the 2.0
@@ -83,6 +85,10 @@ its replacement (it is generated from the golden-test mapping by
 - `kernelforge.cuda.is_available()` / `require_cuda()`.
 - `kernelforge.kernels.fchl18.DEFAULT_PARAMS`: the read-only keyword defaults
   shared by every FCHL18 kernel (CPU and CUDA), checked against the bindings.
+- Test suite reorganised and cut from ~1600 to ~880 tests (shape-only, duplicate and
+  per-model copies of generic tests removed; one independent check per function kept;
+  validation tests per module; CUDA-vs-CPU and ASE tests now run in CI on bundled data).
+  The full suite, slow and integration tests included, runs in under a minute.
 - `examples/notebooks/`: six notebooks rewritten for the 2.0 API (the seven old
   ones imported modules removed before 1.0), loading data through
   `kernelforge.datasets`; a `notebooks` extra and `make test-notebooks` run them.
@@ -106,6 +112,12 @@ its replacement (it is generated from the golden-test mapping by
   gradients in `energy_only` mode, which never uses them (QM7b, 5000 molecules:
   >24 GB peak → 4 GB; smaller model files).
 - `kernelcli --solver eigh --cuda --regressor rff` silently used Cholesky.
+- `kernels.fchl18.kernel_hessian` aborted the Python process on invalid input (e.g.
+  `sigma <= 0`): the error was thrown inside an OpenMP loop. It now raises `ValueError`.
+- `kernels.local.compute_alpha_desc` did not check the length of `alpha` and read past
+  the buffer when it was too short; it now raises `ValueError`.
+- `linalg.condition_number` returned the infinity-norm condition number; it now returns
+  the documented 1-norm one.
 - Models predicted the wrong sign for their indirectly learned quantity:
   forces of energy-only `GlobalKRRModel` / `CudaGlobalKRRModel`, and energies of
   force-only `GlobalRFFModel`, `CudaGlobalRFFModel`, `FCHL18KRRModel` and

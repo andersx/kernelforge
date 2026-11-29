@@ -330,10 +330,10 @@ double condition_number_ge(const double *A, blas_int n) {
     std::vector<double> A_copy(n_sz * n_sz);
     std::memcpy(A_copy.data(), A, n_sz * n_sz * sizeof(double));
 
-    const char norm = '1';
+    // LAPACK sees the row-major buffer as A^T, and ||A^T||_inf = ||A||_1, so the
+    // infinity norm here gives the documented 1-norm condition number of A.
+    const char norm = 'I';
 
-    // Compute 1-norm of A (Fortran sees A^T, but DLANGE('1') on A^T = DLANGE('I') on A)
-    // For condition number: cond(A) = cond(A^T), so this is fine.
     std::vector<double> work_norm(n_sz);
     const double anorm = dlange_(&norm, &n, &n, A_copy.data(), &n, work_norm.data());
 
