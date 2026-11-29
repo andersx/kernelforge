@@ -3286,10 +3286,10 @@ void kernel_full_matvec(
     int naq1,  // must equal 3 * sum(n1)
     double sigma,
     double *E_out,  // (nm1,) output energies
-    double *F_out   // (naq1,) output forces
+    double *dY_out  // (naq1,) output derivative rows (+dk/dR)
 ) {
     if (!x1 || !dx1 || !x2 || !alpha_desc_F || !alpha_E || !q1 || !q2 || !n1 || !n2 || !E_out ||
-        !F_out)
+        !dY_out)
         throw std::invalid_argument("null pointer");
     if (nm1 <= 0 || nm2 <= 0 || max_atoms1 <= 0 || max_atoms2 <= 0 || rep_size <= 0)
         throw std::invalid_argument("dimensions must be positive");
@@ -3311,7 +3311,7 @@ void kernel_full_matvec(
     if (naq1 != sum1) throw std::invalid_argument("naq1 != 3*sum(n1)");
 
     std::fill(E_out, E_out + nm1, 0.0);
-    std::fill(F_out, F_out + naq1, 0.0);
+    std::fill(dY_out, dY_out + naq1, 0.0);
 
     const double inv_2sigma2 = -1.0 / (2.0 * sigma * sigma);
     const double inv_sigma2 = 1.0 / (sigma * sigma);
@@ -3492,7 +3492,7 @@ void kernel_full_matvec(
                 &G[(size_t)i * rep_size],
                 1,
                 1.0,
-                F_out + offs1[a],
+                dY_out + offs1[a],
                 1
             );
         }

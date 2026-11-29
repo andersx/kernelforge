@@ -582,21 +582,21 @@ static py::array_t<double> py_kernel_full_symm_rfp(
 
 // ---- J^T·α trick: compute_alpha_desc ----
 static py::array_t<double> py_compute_alpha_desc(
-    py::array_t<double, py::array::c_style | py::array::forcecast> dX,    // (N, D, M)
-    py::array_t<double, py::array::c_style | py::array::forcecast> alpha  // (N * D,)
+    py::array_t<double, py::array::c_style | py::array::forcecast> dX,      // (N, D, M)
+    py::array_t<double, py::array::c_style | py::array::forcecast> alpha_F  // (N * D,)
 ) {
     if (dX.ndim() != 3) throw std::invalid_argument("dX must be 3D (N,D,M).");
-    if (alpha.ndim() != 1) throw std::invalid_argument("alpha must be 1D (N*D,).");
+    if (alpha_F.ndim() != 1) throw std::invalid_argument("alpha_F must be 1D (N*D,).");
 
     const auto N = static_cast<std::size_t>(dX.shape(0));
     const auto D = static_cast<std::size_t>(dX.shape(1));
     const auto M = static_cast<std::size_t>(dX.shape(2));
 
-    if (static_cast<std::size_t>(alpha.shape(0)) != N * D)
-        throw std::invalid_argument("alpha length must equal N * D (dX.shape[0] * dX.shape[1]).");
+    if (static_cast<std::size_t>(alpha_F.shape(0)) != N * D)
+        throw std::invalid_argument("alpha_F length must equal N * D (dX.shape[0] * dX.shape[1]).");
 
     const double *dXp = dX.unchecked<3>().data(0, 0, 0);
-    const double *alphap = alpha.unchecked<1>().data(0);
+    const double *alpha_Fp = alpha_F.unchecked<1>().data(0);
 
     // Output (N, M)
     py::array_t<double> alpha_desc({static_cast<py::ssize_t>(N), static_cast<py::ssize_t>(M)});
@@ -604,7 +604,7 @@ static py::array_t<double> py_compute_alpha_desc(
 
     {
         py::gil_scoped_release nogil;
-        kf::global::compute_alpha_desc(dXp, alphap, N, D, M, ad.mutable_data(0, 0));
+        kf::global::compute_alpha_desc(dXp, alpha_Fp, N, D, M, ad.mutable_data(0, 0));
     }
     return alpha_desc;
 }
@@ -1066,21 +1066,22 @@ K_rfp : ndarray, shape (n (1 + D) (n (1 + D) + 1) / 2,)
         "compute_alpha_desc",
         &py_compute_alpha_desc,
         py::arg("dX"),
-        py::arg("alpha"),
+        py::arg("alpha_F"),
         R"pbdoc(
-Project force weights into descriptor space for the ``*_matvec`` predictors.
+Project the derivative-row coefficients into descriptor space for the ``*_matvec``
+predictors.
 
 Parameters
 ----------
 dX : ndarray, shape (n, D, M)
-alpha : ndarray, shape (n D,)
-    Force coefficients, one per Cartesian coordinate (molecule-major, as in kernel_full).
-    Force weights.
+alpha_F : ndarray, shape (n D,)
+    Coefficients of the derivative rows, one per Cartesian coordinate (molecule-major,
+    as in kernel_full).
 
 Returns
 -------
 alpha_desc : ndarray, shape (n, M)
-    ``alpha_desc[b] = dX[b].T @ alpha[b]``.
+    ``alpha_desc[b] = dX[b].T @ alpha_F[b]``.
 )pbdoc"
     );
     m.def(

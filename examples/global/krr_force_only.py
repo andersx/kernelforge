@@ -16,8 +16,9 @@ Kernel usage
   Predict energies:  kernel_jacobian_t          -- Jacobian-transpose, asymmetric
                      shape (N_test, N_train*ncoords)
 
+The training labels are the energy gradients dY = -F (the Hessian rows are +d2k/dR dR').
 The jacobian_t kernel K_jt[i, j*ncoords+d] = dK(x_test_i, x_train_j)/d(coord_d_j),
-so -(K_jt @ alpha) (with alpha the force coefficients) gives energy predictions.
+so K_jt @ alpha gives the energies (up to a constant) and -K_hess @ alpha the forces.
 
 Dataset: ethanol MD17, inverse-distance representation (M=36, ncoords=27).
 """
@@ -92,7 +93,7 @@ def main():
     print(f"\n[1] Data loaded in {time.perf_counter() - t0:.2f}s")
     print(f"    M={X_tr.shape[1]}  ncoords={D}")
 
-    F_tr_flat = F_tr.ravel()  # (N_train*ncoords,) -- training labels
+    dY_tr = -F_tr.ravel()  # (N_train*ncoords,) -- training labels dY = dE/dR = -F
 
     # ------------------------------------------------------------------
     # 2. Build training kernel  --  Hessian, symmetric, RFP packed
@@ -105,10 +106,10 @@ def main():
     assert len(K_rfp) == ND * (ND + 1) // 2
 
     # ------------------------------------------------------------------
-    # 3. Solve  alpha = (K + l2*I)^{-1} F_train_flat
+    # 3. Solve  alpha = (K + l2*I)^{-1} dY_train
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    alpha = linalg.solve_cholesky_rfp(K_rfp, F_tr_flat, l2=L2)
+    alpha = linalg.solve_cholesky_rfp(K_rfp, dY_tr, l2=L2)
     del K_rfp  # free ~2.7 GB RFP buffer
     print(f"\n[3] Cholesky solve in {time.perf_counter() - t0:.3f}s")
     print(f"    alpha: shape={alpha.shape}  ||alpha||={np.linalg.norm(alpha):.4f}")
@@ -117,8 +118,7 @@ def main():
     # 4. Training error  —  derived from the normal equations (no extra allocation)
     #    We solved (K + l2*I) @ alpha = y, so K @ alpha = y - l2*alpha exactly.
     # ------------------------------------------------------------------
-    F_tr_pred_flat = F_tr_flat - L2 * alpha  # K @ alpha = y - l2*alpha
-    F_tr_pred = F_tr_pred_flat.reshape(N_TRAIN, D)
+    F_tr_pred = -(dY_tr - L2 * alpha).reshape(N_TRAIN, D)  # K @ alpha = y - l2*alpha
     train_mae = np.mean(np.abs(F_tr_pred - F_tr))
     _fit = ModelScore.from_predictions(F_tr, F_tr_pred)
     slope_F_tr, intercept_F_tr = _fit.slope, _fit.intercept
@@ -133,7 +133,7 @@ def main():
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     K_te_hess = kernel_hessian(X_te, dX_te, X_tr, dX_tr, sigma=SIGMA)  # (N_test*D, N_train*D)
-    F_te_pred = (K_te_hess @ alpha).reshape(N_TEST, D)
+    F_te_pred = -(K_te_hess @ alpha).reshape(N_TEST, D)
     del K_te_hess
     print(f"\n[5] Force prediction kernel built in {time.perf_counter() - t0:.3f}s")
 
@@ -144,8 +144,8 @@ def main():
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     K_te_jt = kernel_jacobian_t(X_te, X_tr, dX_tr, sigma=SIGMA)  # (N_test, N_train*ncoords)
-    # Force training fit H alpha = F, so E = -(dK/dR_train) alpha (up to a constant).
-    E_te_pred = -(K_te_jt @ alpha)  # (N_test,)
+    # Force training fit H alpha = -F, so E = (dK/dR_train) alpha (up to a constant).
+    E_te_pred = K_te_jt @ alpha  # (N_test,)
     print(f"    Energy prediction kernel built in {time.perf_counter() - t0:.4f}s")
 
     # ------------------------------------------------------------------

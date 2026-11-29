@@ -1101,10 +1101,10 @@ void kernel_hessian_matvec(
     const std::vector<std::vector<int>> &z_B_list, const double *alpha_F, double sigma,
     double two_body_scaling, double two_body_width, double two_body_power,
     double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
-    double cut_distance, int fourier_order, bool use_atm, double *F_out, bool use_alchemy,
+    double cut_distance, int fourier_order, bool use_atm, double *dY_out, bool use_alchemy,
     double alchemy_period_width, double alchemy_group_width
 ) {
-    if (!F_out) throw std::invalid_argument("F_out is null");
+    if (!dY_out) throw std::invalid_argument("dY_out is null");
     if (sigma <= 0.0) throw std::invalid_argument("sigma must be > 0");
     const int N_A = static_cast<int>(coords_A_list.size());
     const int N_B = static_cast<int>(coords_B_list.size());
@@ -1206,7 +1206,7 @@ void kernel_hessian_matvec(
 #ifdef _OPENMP
     #pragma omp atomic
 #endif
-                F_out[r0 + amu] += acc;
+                dY_out[r0 + amu] += acc;
             }
         }
     }
@@ -1218,10 +1218,10 @@ void kernel_jacobian_matvec(
     int nm2, int max_size2, const double *alpha_E, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
-    int fourier_order, bool use_atm, double *F_out, bool use_alchemy, double alchemy_period_width,
+    int fourier_order, bool use_atm, double *dY_out, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
-    if (!F_out) throw std::invalid_argument("F_out is null");
+    if (!dY_out) throw std::invalid_argument("dY_out is null");
     if (sigma <= 0.0) throw std::invalid_argument("sigma must be > 0");
     const int N_A = static_cast<int>(coords_A_list.size());
     if (N_A == 0) throw std::invalid_argument("jacobian_matvec: empty query set");
@@ -1312,7 +1312,7 @@ void kernel_jacobian_matvec(
 #ifdef _OPENMP
     #pragma omp atomic
 #endif
-                F_out[row] += acc;
+                dY_out[row] += acc;
             }
         }
     }

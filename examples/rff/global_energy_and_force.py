@@ -4,23 +4,23 @@ RFF regression with combined energy + force training — predict both.
 Trains simultaneously on energies and forces by stacking energy and force
 feature rows into a single "full" design matrix Z_full (N*(1+ncoords), D_rff):
 
-  Z_full[:N,  :] = Z      (energy features, from rff.features)
-  Z_full[N:,  :] = G^T    (force  features, from rff.gradient, transposed)
+  Z_full[:N,  :] = Phi    (energy features, from rff.features)
+  Z_full[N:,  :] = G^T    (gradient features, from rff.gradient, transposed; G = +dPhi/dR)
 
 The combined normal equations are:
   (Z_full^T Z_full + l2*I) @ w = Z_full^T y_train
-  where y_train = [E_train; F_train_flat]
+  where y_train = [E_train; dY_train] with dY = dE/dR = -F
 
-  Note: Z_full^T Z_full = Z^T Z + G G^T
+  Note: Z_full^T Z_full = Phi^T Phi + G G^T
 
 Predictions from the single weight vector w:
-  Energies: Z_test @ w        (= rff.features(X_test) @ w)
-  Forces  : G_test^T @ w      (= rff.gradient(X_test,...).T @ w)
-  Combined: Z_full_test @ w   (= rff.full(X_test, ...) @ w)
+  Energies: Phi_test @ w          (= rff.features(X_test) @ w)
+  Forces  : -G_test^T @ w         (= -rff.gradient(X_test,...).T @ w)
+  Combined: Z_full_test @ w       (= rff.full(X_test, ...) @ w = [E; -F])
 
 RFF functions used
 ------------------
-  Training (normal eqs, RFP): rff.full_gramian_rfp  ->  (ZtZ_rfp, ZtY)
+  Training (normal eqs, RFP): rff.full_gramian_rfp  ->  (A_rfp, rhs)
   Predict E + F              : rff.full                    ->  Z_full (N_test*(1+ncoords), D_rff)
 
 Dataset: ethanol MD17, inverse-distance representation (M=36, ncoords=27).
@@ -120,21 +120,21 @@ def main():
 
     # ------------------------------------------------------------------
     # 3. Build combined energy + force normal equations  —  RFP packed
-    #    ZtZ_rfp : 1D array, length D_rff*(D_rff+1)//2
-    #    ZtY     : 1D array, length D_rff
+    #    A_rfp : 1D array, length D_rff*(D_rff+1)//2
+    #    rhs   : 1D array, length D_rff
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    ZtZ_rfp, ZtY = full_gramian_rfp(X_tr, dX_tr, W, b, E_tr, F_tr.ravel())
+    A_rfp, rhs = full_gramian_rfp(X_tr, dX_tr, W, b, E_tr, -F_tr.ravel())  # dY = -F
     print(f"\n[2] Normal equations (energy+force, RFP) built in {time.perf_counter() - t0:.3f}s")
-    print(f"    ZtZ_rfp length={len(ZtZ_rfp)}  ({len(ZtZ_rfp) * 8 / 1024**2:.1f} MB)")
-    assert len(ZtZ_rfp) == D_RFF * (D_RFF + 1) // 2
+    print(f"    A_rfp length={len(A_rfp)}  ({len(A_rfp) * 8 / 1024**2:.1f} MB)")
+    assert len(A_rfp) == D_RFF * (D_RFF + 1) // 2
 
     # ------------------------------------------------------------------
     # 4. Solve  w = (Z_full^T Z_full + l2*I)^{-1} Z_full^T y_train
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    w = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=L2)
-    del ZtZ_rfp
+    w = linalg.solve_cholesky_rfp(A_rfp, rhs, l2=L2)
+    del A_rfp
     print(f"\n[3] Cholesky solve in {time.perf_counter() - t0:.3f}s")
     print(f"    w: shape={w.shape}  ||w||={np.linalg.norm(w):.4f}")
 
@@ -144,7 +144,7 @@ def main():
     Z_full_tr = full(X_tr, dX_tr, W, b)  # (N_train*(1+ncoords), D_rff)
     y_tr_pred = Z_full_tr @ w
     E_tr_pred = y_tr_pred[:N_TRAIN]
-    F_tr_pred = y_tr_pred[N_TRAIN:].reshape(N_TRAIN, ncoords)
+    F_tr_pred = -y_tr_pred[N_TRAIN:].reshape(N_TRAIN, ncoords)
     train_mae_E = np.mean(np.abs(E_tr_pred - E_tr))
     train_mae_F = np.mean(np.abs(F_tr_pred - F_tr))
     _fit = ModelScore.from_predictions(E_tr, E_tr_pred)
@@ -160,7 +160,7 @@ def main():
     )
 
     # ------------------------------------------------------------------
-    # 6. Test prediction  —  Z_full_te @ w gives [E_pred; F_pred_flat]
+    # 6. Test prediction  —  Z_full_te @ w gives [E_pred; -F_pred_flat]
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     Z_full_te = full(X_te, dX_te, W, b)  # (N_test*(1+ncoords), D_rff)
@@ -171,7 +171,7 @@ def main():
     # 7. Evaluation
     # ------------------------------------------------------------------
     E_te_pred = y_te_pred[:N_TEST]
-    F_te_pred = y_te_pred[N_TEST:].reshape(N_TEST, ncoords)
+    F_te_pred = -y_te_pred[N_TEST:].reshape(N_TEST, ncoords)
 
     E_te_pred_c = E_te_pred - E_te_pred.mean()
     E_te_c = E_te - E_te.mean()

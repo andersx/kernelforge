@@ -229,10 +229,10 @@ static py::tuple py_gramian(
     if (static_cast<std::size_t>(Y_arr.shape(0)) != N)
         throw std::invalid_argument("Y.shape[0] must equal X.shape[0] (N)");
 
-    double *ZtZ_ptr = aligned_alloc_64(D * D);
-    double *ZtY_ptr = aligned_alloc_64(D);
-    auto cap_gram = py::capsule(ZtZ_ptr, [](void *p) { aligned_free_64(p); });
-    auto cap_proj = py::capsule(ZtY_ptr, [](void *p) { aligned_free_64(p); });
+    double *A_ptr = aligned_alloc_64(D * D);
+    double *rhs_ptr = aligned_alloc_64(D);
+    auto cap_gram = py::capsule(A_ptr, [](void *p) { aligned_free_64(p); });
+    auto cap_proj = py::capsule(rhs_ptr, [](void *p) { aligned_free_64(p); });
 
     {
         py::gil_scoped_release nogil;
@@ -245,26 +245,26 @@ static py::tuple py_gramian(
             rep_size,
             D,
             chunk_size,
-            ZtZ_ptr,
-            ZtY_ptr
+            A_ptr,
+            rhs_ptr
         );
     }
 
-    auto ZtZ_out = py::array_t<double>(
+    auto A_out = py::array_t<double>(
         {static_cast<py::ssize_t>(D), static_cast<py::ssize_t>(D)},
         {static_cast<py::ssize_t>(D * sizeof(double)), static_cast<py::ssize_t>(sizeof(double))},
-        ZtZ_ptr,
+        A_ptr,
         cap_gram
     );
 
-    auto ZtY_out = py::array_t<double>(
+    auto rhs_out = py::array_t<double>(
         {static_cast<py::ssize_t>(D)},
         {static_cast<py::ssize_t>(sizeof(double))},
-        ZtY_ptr,
+        rhs_ptr,
         cap_proj
     );
 
-    return py::make_tuple(ZtZ_out, ZtY_out);
+    return py::make_tuple(A_out, rhs_out);
 }
 
 // ---- gradient_gramian binding --------------------------------------
@@ -274,14 +274,14 @@ static py::tuple py_gradient_gramian(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &dX_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &b_arr,
-    const py::array_t<double, py::array::c_style | py::array::forcecast> &F_arr,
+    const py::array_t<double, py::array::c_style | py::array::forcecast> &dY_arr,
     std::size_t chunk_size
 ) {
     if (X_arr.ndim() != 2) throw std::invalid_argument("X must be 2D (N, rep_size)");
     if (dX_arr.ndim() != 3) throw std::invalid_argument("dX must be 3D (N, ncoords, rep_size)");
     if (W_arr.ndim() != 2) throw std::invalid_argument("W must be 2D (rep_size, D)");
     if (b_arr.ndim() != 1) throw std::invalid_argument("b must be 1D (D,)");
-    if (F_arr.ndim() != 1) throw std::invalid_argument("F must be 1D (N*ncoords,)");
+    if (dY_arr.ndim() != 1) throw std::invalid_argument("dY must be 1D (N*ncoords,)");
 
     const auto N = static_cast<std::size_t>(X_arr.shape(0));
     const auto rep_size = static_cast<std::size_t>(X_arr.shape(1));
@@ -298,17 +298,17 @@ static py::tuple py_gradient_gramian(
         throw std::invalid_argument("W.shape[1] must equal b.shape[0] (D)");
 
     const std::size_t total_grads = N * ncoords;
-    if (static_cast<std::size_t>(F_arr.shape(0)) != total_grads)
+    if (static_cast<std::size_t>(dY_arr.shape(0)) != total_grads)
         throw std::invalid_argument(
-            "F.shape[0] must equal N * ncoords = " + std::to_string(total_grads)
+            "dY.shape[0] must equal N * ncoords = " + std::to_string(total_grads)
         );
 
     double *dX_T = transpose_dX(dX_arr.data(), N, ncoords, rep_size);
 
-    double *GtG_ptr = aligned_alloc_64(D * D);
-    double *GtF_ptr = aligned_alloc_64(D);
-    auto cap_gram = py::capsule(GtG_ptr, [](void *p) { aligned_free_64(p); });
-    auto cap_proj = py::capsule(GtF_ptr, [](void *p) { aligned_free_64(p); });
+    double *A_ptr = aligned_alloc_64(D * D);
+    double *rhs_ptr = aligned_alloc_64(D);
+    auto cap_gram = py::capsule(A_ptr, [](void *p) { aligned_free_64(p); });
+    auto cap_proj = py::capsule(rhs_ptr, [](void *p) { aligned_free_64(p); });
 
     {
         py::gil_scoped_release nogil;
@@ -317,35 +317,35 @@ static py::tuple py_gradient_gramian(
             dX_T,
             W_arr.data(),
             b_arr.data(),
-            F_arr.data(),
+            dY_arr.data(),
             N,
             rep_size,
             D,
             ncoords,
             chunk_size,
             total_grads,  // dX_T_stride = N * ncoords
-            GtG_ptr,
-            GtF_ptr
+            A_ptr,
+            rhs_ptr
         );
     }
 
     aligned_free_64(dX_T);
 
-    auto GtG_out = py::array_t<double>(
+    auto A_out = py::array_t<double>(
         {static_cast<py::ssize_t>(D), static_cast<py::ssize_t>(D)},
         {static_cast<py::ssize_t>(D * sizeof(double)), static_cast<py::ssize_t>(sizeof(double))},
-        GtG_ptr,
+        A_ptr,
         cap_gram
     );
 
-    auto GtF_out = py::array_t<double>(
+    auto rhs_out = py::array_t<double>(
         {static_cast<py::ssize_t>(D)},
         {static_cast<py::ssize_t>(sizeof(double))},
-        GtF_ptr,
+        rhs_ptr,
         cap_proj
     );
 
-    return py::make_tuple(GtG_out, GtF_out);
+    return py::make_tuple(A_out, rhs_out);
 }
 
 // ---- full_gramian binding ------------------------------------------
@@ -356,7 +356,7 @@ static py::tuple py_full_gramian(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &b_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &Y_arr,
-    const py::array_t<double, py::array::c_style | py::array::forcecast> &F_arr,
+    const py::array_t<double, py::array::c_style | py::array::forcecast> &dY_arr,
     std::size_t energy_chunk, std::size_t gradient_chunk
 ) {
     if (X_arr.ndim() != 2) throw std::invalid_argument("X must be 2D (N, rep_size)");
@@ -364,7 +364,7 @@ static py::tuple py_full_gramian(
     if (W_arr.ndim() != 2) throw std::invalid_argument("W must be 2D (rep_size, D)");
     if (b_arr.ndim() != 1) throw std::invalid_argument("b must be 1D (D,)");
     if (Y_arr.ndim() != 1) throw std::invalid_argument("Y must be 1D (N,)");
-    if (F_arr.ndim() != 1) throw std::invalid_argument("F must be 1D (N*ncoords,)");
+    if (dY_arr.ndim() != 1) throw std::invalid_argument("dY must be 1D (N*ncoords,)");
 
     const auto N = static_cast<std::size_t>(X_arr.shape(0));
     const auto rep_size = static_cast<std::size_t>(X_arr.shape(1));
@@ -383,17 +383,17 @@ static py::tuple py_full_gramian(
         throw std::invalid_argument("Y.shape[0] must equal X.shape[0] (N)");
 
     const std::size_t total_grads = N * ncoords;
-    if (static_cast<std::size_t>(F_arr.shape(0)) != total_grads)
+    if (static_cast<std::size_t>(dY_arr.shape(0)) != total_grads)
         throw std::invalid_argument(
-            "F.shape[0] must equal N * ncoords = " + std::to_string(total_grads)
+            "dY.shape[0] must equal N * ncoords = " + std::to_string(total_grads)
         );
 
     double *dX_T = transpose_dX(dX_arr.data(), N, ncoords, rep_size);
 
-    double *ZtZ_ptr = aligned_alloc_64(D * D);
-    double *ZtY_ptr = aligned_alloc_64(D);
-    auto cap_gram = py::capsule(ZtZ_ptr, [](void *p) { aligned_free_64(p); });
-    auto cap_proj = py::capsule(ZtY_ptr, [](void *p) { aligned_free_64(p); });
+    double *A_ptr = aligned_alloc_64(D * D);
+    double *rhs_ptr = aligned_alloc_64(D);
+    auto cap_gram = py::capsule(A_ptr, [](void *p) { aligned_free_64(p); });
+    auto cap_proj = py::capsule(rhs_ptr, [](void *p) { aligned_free_64(p); });
 
     {
         py::gil_scoped_release nogil;
@@ -403,7 +403,7 @@ static py::tuple py_full_gramian(
             W_arr.data(),
             b_arr.data(),
             Y_arr.data(),
-            F_arr.data(),
+            dY_arr.data(),
             N,
             rep_size,
             D,
@@ -411,28 +411,28 @@ static py::tuple py_full_gramian(
             energy_chunk,
             gradient_chunk,
             total_grads,  // dX_T_stride = N * ncoords
-            ZtZ_ptr,
-            ZtY_ptr
+            A_ptr,
+            rhs_ptr
         );
     }
 
     aligned_free_64(dX_T);
 
-    auto ZtZ_out = py::array_t<double>(
+    auto A_out = py::array_t<double>(
         {static_cast<py::ssize_t>(D), static_cast<py::ssize_t>(D)},
         {static_cast<py::ssize_t>(D * sizeof(double)), static_cast<py::ssize_t>(sizeof(double))},
-        ZtZ_ptr,
+        A_ptr,
         cap_gram
     );
 
-    auto ZtY_out = py::array_t<double>(
+    auto rhs_out = py::array_t<double>(
         {static_cast<py::ssize_t>(D)},
         {static_cast<py::ssize_t>(sizeof(double))},
-        ZtY_ptr,
+        rhs_ptr,
         cap_proj
     );
 
-    return py::make_tuple(ZtZ_out, ZtY_out);
+    return py::make_tuple(A_out, rhs_out);
 }
 
 // ---- gramian_rfp binding -------------------------------------------
@@ -461,10 +461,10 @@ static py::tuple py_gramian_rfp(
         throw std::invalid_argument("Y.shape[0] must equal X.shape[0] (N)");
 
     const std::size_t nt = D * (D + 1) / 2;
-    double *ZtZ_rfp_ptr = aligned_alloc_64(nt);
-    double *ZtY_ptr = aligned_alloc_64(D);
-    auto cap_rfp = py::capsule(ZtZ_rfp_ptr, [](void *p) { aligned_free_64(p); });
-    auto cap_proj = py::capsule(ZtY_ptr, [](void *p) { aligned_free_64(p); });
+    double *A_rfp_ptr = aligned_alloc_64(nt);
+    double *rhs_ptr = aligned_alloc_64(D);
+    auto cap_rfp = py::capsule(A_rfp_ptr, [](void *p) { aligned_free_64(p); });
+    auto cap_proj = py::capsule(rhs_ptr, [](void *p) { aligned_free_64(p); });
 
     {
         py::gil_scoped_release nogil;
@@ -477,26 +477,26 @@ static py::tuple py_gramian_rfp(
             rep_size,
             D,
             chunk_size,
-            ZtZ_rfp_ptr,
-            ZtY_ptr
+            A_rfp_ptr,
+            rhs_ptr
         );
     }
 
-    auto ZtZ_rfp_out = py::array_t<double>(
+    auto A_rfp_out = py::array_t<double>(
         {static_cast<py::ssize_t>(nt)},
         {static_cast<py::ssize_t>(sizeof(double))},
-        ZtZ_rfp_ptr,
+        A_rfp_ptr,
         cap_rfp
     );
 
-    auto ZtY_out = py::array_t<double>(
+    auto rhs_out = py::array_t<double>(
         {static_cast<py::ssize_t>(D)},
         {static_cast<py::ssize_t>(sizeof(double))},
-        ZtY_ptr,
+        rhs_ptr,
         cap_proj
     );
 
-    return py::make_tuple(ZtZ_rfp_out, ZtY_out);
+    return py::make_tuple(A_rfp_out, rhs_out);
 }
 
 // ---- gradient_gramian_rfp binding ----------------------------------
@@ -506,14 +506,14 @@ static py::tuple py_gradient_gramian_rfp(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &dX_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &b_arr,
-    const py::array_t<double, py::array::c_style | py::array::forcecast> &F_arr,
+    const py::array_t<double, py::array::c_style | py::array::forcecast> &dY_arr,
     std::size_t chunk_size
 ) {
     if (X_arr.ndim() != 2) throw std::invalid_argument("X must be 2D (N, rep_size)");
     if (dX_arr.ndim() != 3) throw std::invalid_argument("dX must be 3D (N, ncoords, rep_size)");
     if (W_arr.ndim() != 2) throw std::invalid_argument("W must be 2D (rep_size, D)");
     if (b_arr.ndim() != 1) throw std::invalid_argument("b must be 1D (D,)");
-    if (F_arr.ndim() != 1) throw std::invalid_argument("F must be 1D (N*ncoords,)");
+    if (dY_arr.ndim() != 1) throw std::invalid_argument("dY must be 1D (N*ncoords,)");
 
     const auto N = static_cast<std::size_t>(X_arr.shape(0));
     const auto rep_size = static_cast<std::size_t>(X_arr.shape(1));
@@ -530,18 +530,18 @@ static py::tuple py_gradient_gramian_rfp(
         throw std::invalid_argument("W.shape[1] must equal b.shape[0] (D)");
 
     const std::size_t total_grads = N * ncoords;
-    if (static_cast<std::size_t>(F_arr.shape(0)) != total_grads)
+    if (static_cast<std::size_t>(dY_arr.shape(0)) != total_grads)
         throw std::invalid_argument(
-            "F.shape[0] must equal N * ncoords = " + std::to_string(total_grads)
+            "dY.shape[0] must equal N * ncoords = " + std::to_string(total_grads)
         );
 
     double *dX_T = transpose_dX(dX_arr.data(), N, ncoords, rep_size);
 
     const std::size_t nt = D * (D + 1) / 2;
-    double *GtG_rfp_ptr = aligned_alloc_64(nt);
-    double *GtF_ptr = aligned_alloc_64(D);
-    auto cap_rfp = py::capsule(GtG_rfp_ptr, [](void *p) { aligned_free_64(p); });
-    auto cap_proj = py::capsule(GtF_ptr, [](void *p) { aligned_free_64(p); });
+    double *A_rfp_ptr = aligned_alloc_64(nt);
+    double *rhs_ptr = aligned_alloc_64(D);
+    auto cap_rfp = py::capsule(A_rfp_ptr, [](void *p) { aligned_free_64(p); });
+    auto cap_proj = py::capsule(rhs_ptr, [](void *p) { aligned_free_64(p); });
 
     {
         py::gil_scoped_release nogil;
@@ -550,35 +550,35 @@ static py::tuple py_gradient_gramian_rfp(
             dX_T,
             W_arr.data(),
             b_arr.data(),
-            F_arr.data(),
+            dY_arr.data(),
             N,
             rep_size,
             D,
             ncoords,
             chunk_size,
             total_grads,  // dX_T_stride = N * ncoords
-            GtG_rfp_ptr,
-            GtF_ptr
+            A_rfp_ptr,
+            rhs_ptr
         );
     }
 
     aligned_free_64(dX_T);
 
-    auto GtG_rfp_out = py::array_t<double>(
+    auto A_rfp_out = py::array_t<double>(
         {static_cast<py::ssize_t>(nt)},
         {static_cast<py::ssize_t>(sizeof(double))},
-        GtG_rfp_ptr,
+        A_rfp_ptr,
         cap_rfp
     );
 
-    auto GtF_out = py::array_t<double>(
+    auto rhs_out = py::array_t<double>(
         {static_cast<py::ssize_t>(D)},
         {static_cast<py::ssize_t>(sizeof(double))},
-        GtF_ptr,
+        rhs_ptr,
         cap_proj
     );
 
-    return py::make_tuple(GtG_rfp_out, GtF_out);
+    return py::make_tuple(A_rfp_out, rhs_out);
 }
 
 // ---- full_gramian_rfp binding --------------------------------------
@@ -589,7 +589,7 @@ static py::tuple py_full_gramian_rfp(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &b_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &Y_arr,
-    const py::array_t<double, py::array::c_style | py::array::forcecast> &F_arr,
+    const py::array_t<double, py::array::c_style | py::array::forcecast> &dY_arr,
     std::size_t energy_chunk, std::size_t gradient_chunk
 ) {
     if (X_arr.ndim() != 2) throw std::invalid_argument("X must be 2D (N, rep_size)");
@@ -597,7 +597,7 @@ static py::tuple py_full_gramian_rfp(
     if (W_arr.ndim() != 2) throw std::invalid_argument("W must be 2D (rep_size, D)");
     if (b_arr.ndim() != 1) throw std::invalid_argument("b must be 1D (D,)");
     if (Y_arr.ndim() != 1) throw std::invalid_argument("Y must be 1D (N,)");
-    if (F_arr.ndim() != 1) throw std::invalid_argument("F must be 1D (N*ncoords,)");
+    if (dY_arr.ndim() != 1) throw std::invalid_argument("dY must be 1D (N*ncoords,)");
 
     const auto N = static_cast<std::size_t>(X_arr.shape(0));
     const auto rep_size = static_cast<std::size_t>(X_arr.shape(1));
@@ -616,18 +616,18 @@ static py::tuple py_full_gramian_rfp(
         throw std::invalid_argument("Y.shape[0] must equal X.shape[0] (N)");
 
     const std::size_t total_grads = N * ncoords;
-    if (static_cast<std::size_t>(F_arr.shape(0)) != total_grads)
+    if (static_cast<std::size_t>(dY_arr.shape(0)) != total_grads)
         throw std::invalid_argument(
-            "F.shape[0] must equal N * ncoords = " + std::to_string(total_grads)
+            "dY.shape[0] must equal N * ncoords = " + std::to_string(total_grads)
         );
 
     double *dX_T = transpose_dX(dX_arr.data(), N, ncoords, rep_size);
 
     const std::size_t nt = D * (D + 1) / 2;
-    double *ZtZ_rfp_ptr = aligned_alloc_64(nt);
-    double *ZtY_ptr = aligned_alloc_64(D);
-    auto cap_rfp = py::capsule(ZtZ_rfp_ptr, [](void *p) { aligned_free_64(p); });
-    auto cap_proj = py::capsule(ZtY_ptr, [](void *p) { aligned_free_64(p); });
+    double *A_rfp_ptr = aligned_alloc_64(nt);
+    double *rhs_ptr = aligned_alloc_64(D);
+    auto cap_rfp = py::capsule(A_rfp_ptr, [](void *p) { aligned_free_64(p); });
+    auto cap_proj = py::capsule(rhs_ptr, [](void *p) { aligned_free_64(p); });
 
     {
         py::gil_scoped_release nogil;
@@ -637,7 +637,7 @@ static py::tuple py_full_gramian_rfp(
             W_arr.data(),
             b_arr.data(),
             Y_arr.data(),
-            F_arr.data(),
+            dY_arr.data(),
             N,
             rep_size,
             D,
@@ -645,28 +645,28 @@ static py::tuple py_full_gramian_rfp(
             energy_chunk,
             gradient_chunk,
             total_grads,  // dX_T_stride = N * ncoords
-            ZtZ_rfp_ptr,
-            ZtY_ptr
+            A_rfp_ptr,
+            rhs_ptr
         );
     }
 
     aligned_free_64(dX_T);
 
-    auto ZtZ_rfp_out = py::array_t<double>(
+    auto A_rfp_out = py::array_t<double>(
         {static_cast<py::ssize_t>(nt)},
         {static_cast<py::ssize_t>(sizeof(double))},
-        ZtZ_rfp_ptr,
+        A_rfp_ptr,
         cap_rfp
     );
 
-    auto ZtY_out = py::array_t<double>(
+    auto rhs_out = py::array_t<double>(
         {static_cast<py::ssize_t>(D)},
         {static_cast<py::ssize_t>(sizeof(double))},
-        ZtY_ptr,
+        rhs_ptr,
         cap_proj
     );
 
-    return py::make_tuple(ZtZ_rfp_out, ZtY_out);
+    return py::make_tuple(A_rfp_out, rhs_out);
 }
 
 // ---- Module definition ------------------------------------------------------
@@ -765,8 +765,8 @@ chunk_size : int
 
 Returns
 -------
-ZtZ : ndarray, shape (D, D)
-ZtY : ndarray, shape (D,)
+A : ndarray, shape (D, D)
+rhs : ndarray, shape (D,)
 )pbdoc"
     );
 
@@ -790,14 +790,14 @@ W : ndarray, shape (rep_size, D)
 b : ndarray, shape (D,)
 dX : ndarray, shape (n, n_coords, rep_size)
 dY : ndarray, shape (n n_coords,)
-    Gradient labels dE/dR (flattened); for the energy model Z . w these are minus the forces.
+    Gradient labels dE/dR (flattened); for the energy model Phi . w these are minus the forces.
 chunk_size : int
     Rows per GEMM chunk (memory/speed trade-off).
 
 Returns
 -------
-GtG : ndarray, shape (D, D)
-GtdY : ndarray, shape (D,)
+A : ndarray, shape (D, D)
+rhs : ndarray, shape (D,)
 )pbdoc"
     );
 
@@ -825,7 +825,7 @@ dX : ndarray, shape (n, n_coords, rep_size)
 Y : ndarray, shape (n,)
     Energies.
 dY : ndarray, shape (n n_coords,)
-    Gradient labels dE/dR (flattened); for the energy model Z . w these are minus the forces.
+    Gradient labels dE/dR (flattened); for the energy model Phi . w these are minus the forces.
 energy_chunk, gradient_chunk : int
     Rows per GEMM chunk for the energy / gradient parts.
 
@@ -860,8 +860,8 @@ chunk_size : int
 
 Returns
 -------
-ZtZ_rfp : ndarray, shape (D (D + 1) / 2,)
-ZtY : ndarray, shape (D,)
+A_rfp : ndarray, shape (D (D + 1) / 2,)
+rhs : ndarray, shape (D,)
 )pbdoc"
     );
 
@@ -885,14 +885,14 @@ W : ndarray, shape (rep_size, D)
 b : ndarray, shape (D,)
 dX : ndarray, shape (n, n_coords, rep_size)
 dY : ndarray, shape (n n_coords,)
-    Gradient labels dE/dR (flattened); for the energy model Z . w these are minus the forces.
+    Gradient labels dE/dR (flattened); for the energy model Phi . w these are minus the forces.
 chunk_size : int
     Rows per GEMM chunk (memory/speed trade-off).
 
 Returns
 -------
-GtG_rfp : ndarray, shape (D (D + 1) / 2,)
-GtdY : ndarray, shape (D,)
+A_rfp : ndarray, shape (D (D + 1) / 2,)
+rhs : ndarray, shape (D,)
 )pbdoc"
     );
 
@@ -920,7 +920,7 @@ dX : ndarray, shape (n, n_coords, rep_size)
 Y : ndarray, shape (n,)
     Energies.
 dY : ndarray, shape (n n_coords,)
-    Gradient labels dE/dR (flattened); for the energy model Z . w these are minus the forces.
+    Gradient labels dE/dR (flattened); for the energy model Phi . w these are minus the forces.
 energy_chunk, gradient_chunk : int
     Rows per GEMM chunk for the energy / gradient parts.
 

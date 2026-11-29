@@ -67,20 +67,23 @@ Representations expose `generate(R, Z, *, …)` and `generate_with_gradients(R, 
 Every derivative kernel returns the **plain derivative of the kernel**, `+∂k/∂R`:
 `kernel_jacobian`, `kernel_jacobian_t`, `kernel_hessian`, `kernel_gradient` (FCHL18),
 their `_matvec` forms and the off-diagonal blocks of `kernel_full`, on CPU and CUDA,
-for global, local and FCHL18 kernels alike. Physical forces are `F = -∂E/∂R`, so:
+for global, local and FCHL18 kernels alike. Physical forces are `F = -∂E/∂R`, so one
+rule covers every training mode: **fit energies `E` and gradients `dY = -F`; the energy
+rows give `E`, the derivative rows give `-F`.**
 
-| Trained on | Energy | Forces |
+| Trained on (labels) | Energy | Forces |
 |---|---|---|
-| energies, `alpha` | `kernel(X, X_tr) @ alpha` | `-kernel_jacobian(X, dX, X_tr) @ alpha` |
-| forces, `alpha` (fit `kernel_hessian_symm @ alpha = F`) | `-kernel_jacobian_t(X, X_tr, dX_tr) @ alpha` + const | `kernel_hessian(X, dX, X_tr, dX_tr) @ alpha` |
+| energies: `kernel_symm @ alpha = E` | `kernel(X, X_tr) @ alpha` | `-kernel_jacobian(X, dX, X_tr) @ alpha` |
+| forces: `kernel_hessian_symm @ alpha = -F` | `kernel_jacobian_t(X, X_tr, dX_tr) @ alpha` + const | `-kernel_hessian(X, dX, X_tr, dX_tr) @ alpha` |
+| both: `kernel_full_symm @ alpha = [E; -F]` | `(kernel_full(...) @ alpha)[:n]` | `-(kernel_full(...) @ alpha)[n:]` |
 
 The same holds for random Fourier features, global and elemental, CPU and CUDA:
 `gradient` / `gradient_elemental` and the gradient rows of `full` / `full_elemental` are
-`+∂Φ/∂R`, so for `E = Φ·w` the forces are `-Gᵀw`, and the Gramians
+`+∂Φ/∂R`, so for `E = Φ·w` the forces are `-Gᵀw` in every training mode, and the Gramians
 (`gradient_gramian*`, `full_gramian*`) take gradient labels `dY = ∂E/∂R = -F` (and a
 `gradient_chunk` size), not forces. The CUDA `predict_force` / `predict_force_elemental` return the force itself,
-`-∂(Φ·w)/∂R`. Every model is tested to predict `F = -∂E/∂R` exactly
-(`tests/models/test_forces_are_energy_gradients.py`).
+`-∂(Φ·w)/∂R`. Every model is tested to predict `F = -∂E/∂R` exactly and to reproduce
+its training labels (`tests/models/test_forces_are_energy_gradients.py`).
 
 ### Force or gradient?
 

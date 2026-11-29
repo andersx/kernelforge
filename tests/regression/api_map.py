@@ -34,8 +34,8 @@ def _transpose_A(kw: dict[str, Any]) -> dict[str, Any]:
 
 
 def _flat_alpha(kw: dict[str, Any]) -> dict[str, Any]:
-    """v1 global compute_alpha_desc took alpha as (n, D); 2.0 takes the flat (n D,) vector."""
-    return {**kw, "alpha": kw["alpha"].reshape(-1)}
+    """v1 global compute_alpha_desc took alpha as (n, D); 2.0 takes the flat (n D,) alpha_F."""
+    return {**kw, "alpha_F": kw["alpha_F"].reshape(-1)}
 
 
 def _forces_2d(f: Callable[..., Any], kw: dict[str, Any]) -> Any:
@@ -166,9 +166,10 @@ _V1_MODEL_BUGS: dict[tuple[str, str], Callable[[Any], Any]] = {
     # v1 returned the negated energy of force-trained models.
     ("GlobalRFFModel", "force_only"): _neg_e,
     ("CudaGlobalRFFModel", "force_only"): _neg_e,
-    # v1 negated phi . w but then added the per-element baseline, so its energies are
-    # 2 * baseline - E (baseline unknown here); only the forces are comparable.
-    ("CudaGlobalRFFModel", "energy_and_force"): lambda out: (UNCOMPARABLE, *out[1:]),
+    # v1 fitted energies and +F in one system (a wrong relative sign), so its weights,
+    # energies and forces all differ from the fixed fit.
+    ("GlobalRFFModel", "energy_and_force"): lambda out: tuple(UNCOMPARABLE for _ in out),
+    ("CudaGlobalRFFModel", "energy_and_force"): lambda out: tuple(UNCOMPARABLE for _ in out),
     ("FCHL18KRRModel", "force_only"): _neg_e,
     ("CudaFCHL18KRRModel", "force_only"): _neg_e,
     # v1 returned zero forces (CUDA local) or none (CUDA global RFF) for energy-only models.
@@ -347,8 +348,9 @@ V2_MAP: dict[str, V2] = {
     ),
     "global_kernels.kernel_gaussian_compute_alpha_desc": V2(
         "kernelforge.kernels.global_.compute_alpha_desc",
+        {"alpha": "alpha_F"},
         kw=_flat_alpha,
-        note="alpha is the flat (n D,) vector, like the local function",
+        note="alpha_F is the flat (n D,) vector, like the local function",
     ),
     "global_kernels.kernel_gaussian_hessian_matvec": V2(
         "kernelforge.kernels.global_.kernel_hessian_matvec",
@@ -404,7 +406,7 @@ V2_MAP: dict[str, V2] = {
     ),
     "local_kernels.kernel_gaussian_local_compute_alpha_desc": V2(
         "kernelforge.kernels.local.compute_alpha_desc",
-        {"dX2": "dX", "N2": "N"},
+        {"dX2": "dX", "N2": "N", "alpha": "alpha_F"},
         kw=lambda kw: {k: v for k, v in kw.items() if k != "Q2"},
         note="unused Z argument removed",
     ),
@@ -645,7 +647,7 @@ V2_MAP: dict[str, V2] = {
         {"X_q": "X1", "Q_q": "Z1", "N_q": "N1", "X_t": "X2", "Q_t": "Z2", "N_t": "N2"},
     ),
     "cuda_local_kernels.compute_alpha_desc": V2(
-        "kernelforge._ext.cuda_local_kernels.compute_alpha_desc", {"alpha_F": "alpha"}
+        "kernelforge._ext.cuda_local_kernels.compute_alpha_desc"
     ),
     "cuda_local_kernels.kernel_gaussian_full_matvec": V2(
         "kernelforge._ext.cuda_local_kernels.kernel_full_matvec",

@@ -306,9 +306,9 @@ class CudaGlobalKRRModel(BaseModel):
             self._D = D
             _t("Step 1  build invdist repr (CPU f64)")
 
-            F_flat = forces.ravel()
+            dY = -forces.ravel()  # gradient labels: the Hessian rows are +d2k/dR dR'
             K_rfp = global_kernels.kernel_hessian_symm_rfp(X_cpu, dX_cpu, sigma=self.sigma)
-            alpha_np = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=self.l2)
+            alpha_np = linalg.solve_cholesky_rfp(K_rfp, dY, l2=self.l2)
             alpha_desc = global_kernels.compute_alpha_desc(dX_cpu, alpha_np)
             _t("Step 2  hessian_symm_rfp + cho_solve (CPU)")
 
@@ -316,7 +316,7 @@ class CudaGlobalKRRModel(BaseModel):
             self._dX_tr: NDArray[np.float64] | None = dX_cpu
             self._alpha = alpha_np
             self._alpha_desc: NDArray[np.float64] | None = alpha_desc
-            self._y_train = F_flat
+            self._y_train = dY
             return
 
         # ==================================================================
@@ -445,7 +445,7 @@ class CudaGlobalKRRModel(BaseModel):
                 if dX_te is None:
                     msg = "dX_te is None in force_only predict — internal error"
                     raise RuntimeError(msg)
-                F_pred = global_kernels.kernel_hessian_matvec(
+                F_pred = -global_kernels.kernel_hessian_matvec(
                     X_te,
                     dX_te,
                     self._X_tr,
@@ -453,7 +453,7 @@ class CudaGlobalKRRModel(BaseModel):
                     sigma=self.sigma,
                 )
             if compute_energy:
-                E_pred = -global_kernels.kernel_jacobian_t_matvec(
+                E_pred = global_kernels.kernel_jacobian_t_matvec(
                     X_te,
                     self._X_tr,
                     self._alpha_desc,
@@ -474,7 +474,7 @@ class CudaGlobalKRRModel(BaseModel):
                     self._dX_tr,
                     sigma=self.sigma,
                 )
-                F_pred = (K_hess @ self._alpha).ravel()
+                F_pred = -(K_hess @ self._alpha).ravel()
             if compute_energy:
                 K_jt = global_kernels.kernel_jacobian_t(
                     X_te,
@@ -482,7 +482,7 @@ class CudaGlobalKRRModel(BaseModel):
                     self._dX_tr,
                     sigma=self.sigma,
                 )
-                E_pred = -(K_jt @ self._alpha)
+                E_pred = K_jt @ self._alpha
         return E_pred, F_pred
 
     def _predict_energy_only(
@@ -635,8 +635,8 @@ class CudaGlobalKRRModel(BaseModel):
         n = self._n_train
         if self.training_mode_ == "energy_only":
             return {"energy": (self._y_train, y_pred)}
-        if self.training_mode_ == "force_only":
-            return {"force": (self._y_train, y_pred)}
+        if self.training_mode_ == "force_only":  # y_train = -F
+            return {"force": (-self._y_train, -y_pred)}
         # energy_and_force
         return {
             "energy": (self._y_train[:n], y_pred[:n]),

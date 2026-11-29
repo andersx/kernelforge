@@ -334,8 +334,9 @@ class CudaFCHL18KRRModel(BaseModel):
         elif mode == "force_only":
             if forces is None:
                 raise ValueError("forces must be provided for force_only mode")
-            F_flat = np.asarray(forces, dtype=np.float64).ravel()
-            self._y_train = F_flat
+            # Gradient labels: the Hessian rows are +d2k/dR dR'.
+            dY = -np.asarray(forces, dtype=np.float64).ravel()
+            self._y_train = dY
             K_rfp = _cuda_kernel.kernel_hessian_symm_rfp(
                 x,
                 n,
@@ -345,16 +346,16 @@ class CudaFCHL18KRRModel(BaseModel):
                 sigma=self.sigma,
                 **kp_cuda,
             )
-            n_force = int(F_flat.shape[0])
-            self._alpha = self._solve_rfp_gpu(K_rfp, F_flat, n_force)
+            n_force = int(dY.shape[0])
+            self._alpha = self._solve_rfp_gpu(K_rfp, dY, n_force)
 
         else:  # energy_and_force
             if energies is None:
                 raise ValueError("energies must be provided for energy_and_force mode")
             if forces is None:
                 raise ValueError("forces must be provided for energy_and_force mode")
-            F_neg = -np.asarray(forces, dtype=np.float64)
-            y_tr = np.concatenate([np.asarray(energies, dtype=np.float64), F_neg.ravel()])
+            dY = -np.asarray(forces, dtype=np.float64)
+            y_tr = np.concatenate([np.asarray(energies, dtype=np.float64), dY.ravel()])
             self._y_train = y_tr
             if self.use_rfp:
                 K_rfp = _cuda_kernel.kernel_full_symm_rfp(
@@ -391,8 +392,8 @@ class CudaFCHL18KRRModel(BaseModel):
         n = self._n_train
         if mode == "energy_only":
             return {"energy": (self._y_train, y_pred)}
-        if mode == "force_only":
-            return {"force": (self._y_train, y_pred)}
+        if mode == "force_only":  # y_train = -F
+            return {"force": (-self._y_train, -y_pred)}
         return {
             "energy": (self._y_train[:n], y_pred[:n]),
             "force": (-self._y_train[n:], -y_pred[n:]),
@@ -473,7 +474,7 @@ class CudaFCHL18KRRModel(BaseModel):
 
         elif mode == "force_only":
             if compute_forces:
-                F_pred = (
+                F_pred = -(
                     _cuda_kernel.kernel_hessian_matvec(
                         x_te,
                         n_te,
@@ -497,8 +498,8 @@ class CudaFCHL18KRRModel(BaseModel):
             else:
                 F_pred = np.empty(0, dtype=np.float64)
             if compute_energy:
-                # E = -(dK/dR_train) alpha makes F = H alpha = -dE/dR.
-                E_pred = -(
+                # Force training fits H alpha = -F, so E = J_t alpha up to a constant.
+                E_pred = (
                     _cuda_kernel.kernel_jacobian_t_matvec(
                         x_te,
                         n_te,

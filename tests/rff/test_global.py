@@ -30,7 +30,7 @@ def _data(N: int, rep_size: int, D: int, ncoords: int = 6, seed: int = 0) -> dic
         "W": rng.normal(size=(rep_size, D)),
         "b": rng.uniform(0, 2 * np.pi, size=(D,)),
         "Y": rng.normal(size=(N,)),
-        "F": rng.normal(size=(N * ncoords,)),
+        "dY": rng.normal(size=(N * ncoords,)),
     }
 
 
@@ -97,7 +97,7 @@ def test_full_stacks_features_and_gradient() -> None:
     d = _data(6, 8, 15)
     Z_full = full(d["X"], d["dX"], d["W"], d["b"])
     N = d["X"].shape[0]
-    assert Z_full.shape == (N + d["F"].size, 15)
+    assert Z_full.shape == (N + d["dY"].size, 15)
     np.testing.assert_allclose(Z_full[:N], features(d["X"], d["W"], d["b"]), rtol=1e-12)
     np.testing.assert_allclose(
         Z_full[N:], gradient(d["X"], d["dX"], d["W"], d["b"]).T, rtol=1e-12, atol=1e-12
@@ -114,19 +114,19 @@ def _reference_gramians(d: dict[str, np.ndarray]) -> dict[str, tuple[np.ndarray,
     G = gradient(d["X"], d["dX"], d["W"], d["b"])
     return {
         "gramian": (Z.T @ Z, Z.T @ d["Y"]),
-        "gradient_gramian": (G @ G.T, G @ d["F"]),
-        "full_gramian": (Z.T @ Z + G @ G.T, Z.T @ d["Y"] + G @ d["F"]),
+        "gradient_gramian": (G @ G.T, G @ d["dY"]),
+        "full_gramian": (Z.T @ Z + G @ G.T, Z.T @ d["Y"] + G @ d["dY"]),
     }
 
 
 def _gramian_calls(d: dict[str, np.ndarray], c: int) -> dict[str, Callable[..., Any]]:
     """Each dense/RFP Gramian as a function of itself, with chunk size c."""
-    X, dX, W, b, Y, F = (d[k] for k in ("X", "dX", "W", "b", "Y", "F"))
+    X, dX, W, b, Y, dY = (d[k] for k in ("X", "dX", "W", "b", "Y", "dY"))
     return {
         "gramian": lambda fn: fn(X, W, b, Y, chunk_size=c),
-        "gradient_gramian": lambda fn: fn(X, dX, W, b, F, chunk_size=c),
+        "gradient_gramian": lambda fn: fn(X, dX, W, b, dY, chunk_size=c),
         "full_gramian": lambda fn: fn(
-            X, dX, W, b, Y, F, energy_chunk=c, gradient_chunk=max(c // 2, 1)
+            X, dX, W, b, Y, dY, energy_chunk=c, gradient_chunk=max(c // 2, 1)
         ),
     }
 
@@ -141,7 +141,7 @@ RFP = {
 
 @pytest.mark.parametrize("name", list(DENSE))
 def test_gramian_matches_direct(name: str) -> None:
-    """A = Zᵀ Z (+ G Gᵀ), rhs = Zᵀ Y (+ G F) for every chunk size."""
+    """A = Zᵀ Z (+ G Gᵀ), rhs = Zᵀ Y (+ G dY) for every chunk size."""
     d = _data(12, 10, 20)
     A_ref, rhs_ref = _reference_gramians(d)[name]
     for c in CHUNKS:
@@ -168,15 +168,15 @@ def test_gramian_rfp_matches_dense(name: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("case", ["X_ndim", "dX_ndim", "Y_shape", "F_shape"])
+@pytest.mark.parametrize("case", ["X_ndim", "dX_ndim", "Y_shape", "dY_shape"])
 def test_bad_input_raises(case: str) -> None:
     d = _data(5, 8, 15)
-    X, dX, W, b, Y, F = (d[k] for k in ("X", "dX", "W", "b", "Y", "F"))
+    X, dX, W, b, Y, dY = (d[k] for k in ("X", "dX", "W", "b", "Y", "dY"))
     call, match = {
         "X_ndim": (lambda: features(X[0], W, b), "X must be 2D"),
         "dX_ndim": (lambda: gradient(X, dX[:, 0], W, b), "dX must be 3D"),
         "Y_shape": (lambda: gramian(X, W, b, np.append(Y, 0.0)), r"Y\.shape"),
-        "F_shape": (lambda: full_gramian(X, dX, W, b, Y, np.append(F, 0.0)), r"F\.shape"),
+        "dY_shape": (lambda: full_gramian(X, dX, W, b, Y, np.append(dY, 0.0)), r"dY\.shape"),
     }[case]
     with pytest.raises(ValueError, match=match):
         call()

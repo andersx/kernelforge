@@ -68,7 +68,7 @@ def test_keyword_names_match_positional(data: tuple) -> None:
     np.testing.assert_array_equal(f_kw, f_pos)
 
     alpha = np.random.default_rng(1).normal(size=x2.shape[0] * dx2.shape[1])
-    alpha_desc = gk.compute_alpha_desc(dX=dx2, alpha=alpha)
+    alpha_desc = gk.compute_alpha_desc(dX=dx2, alpha_F=alpha)
     alpha_desc_pos = gk.compute_alpha_desc(dx2, alpha)
     np.testing.assert_array_equal(alpha_desc, alpha_desc_pos)
 

@@ -508,7 +508,7 @@ class CudaLocalRFFModel(BaseModel):
 
         self._f_train: NDArray[np.float64] = np.array([], dtype=np.float64)
         self._f_pred_train: NDArray[np.float64] = np.array([], dtype=np.float64)
-        F_cuda = None
+        dY_cuda = None
         dX5_cuda = None
         F_flat64: NDArray[np.float64] | None = None
 
@@ -566,7 +566,7 @@ class CudaLocalRFFModel(BaseModel):
                     raise RuntimeError(msg)
                 dX5_cuda = dX_cuda.reshape(nmol, max_atoms, rep_size, max_atoms, 3).contiguous()
                 F_flat64 = _compact_forces(forces, N_np)
-                F_cuda = _to_cuda_f32(-F_flat64.astype(np.float32))  # labels for G = dPhi/dR
+                dY_cuda = _to_cuda_f32(-F_flat64.astype(np.float32))  # dY = -F: G = +dPhi/dR
                 G_cuda = _rff_ext._gradient_elemental_col_major(
                     X_cuda,
                     dX5_cuda,
@@ -577,7 +577,7 @@ class CudaLocalRFFModel(BaseModel):
                     chunk_size=int(self.chunk_size),
                 )
                 _t("Step 3  gradient_elemental (G col-major)")
-                weights_cuda = _solve_direct(G_cuda, F_cuda, k_eff)
+                weights_cuda = _solve_direct(G_cuda, dY_cuda, k_eff)
                 _t(f"Step 4  cuda.linalg.solve_{self.solver} (force_only)")
                 del G_cuda
             elif mode == "energy_and_force":
@@ -586,7 +586,7 @@ class CudaLocalRFFModel(BaseModel):
                     raise RuntimeError(msg)
                 dX5_cuda = dX_cuda.reshape(nmol, max_atoms, rep_size, max_atoms, 3).contiguous()
                 F_flat64 = _compact_forces(forces, N_np)
-                F_cuda = _to_cuda_f32(-F_flat64.astype(np.float32))  # labels for G = dPhi/dR
+                dY_cuda = _to_cuda_f32(-F_flat64.astype(np.float32))  # dY = -F: G = +dPhi/dR
                 Z_cuda = _rff_ext._features_elemental_col_major(
                     X_cuda,
                     Q_idx_cuda,
@@ -606,12 +606,12 @@ class CudaLocalRFFModel(BaseModel):
                 )
                 _t("Step 3b gradient_elemental (G col-major)")
                 ZG_cuda = torch.cat([Z_cuda, G_cuda], dim=1)
-                EF_cuda = torch.cat([Y_cuda, F_cuda], dim=0)
+                EdY_cuda = torch.cat([Y_cuda, dY_cuda], dim=0)
                 del Z_cuda, G_cuda
                 _t("Step 3c cat [Z;G] col-major and [E;F]")
-                weights_cuda = _solve_direct(ZG_cuda, EF_cuda, k_eff)
+                weights_cuda = _solve_direct(ZG_cuda, EdY_cuda, k_eff)
                 _t(f"Step 4  cuda.linalg.solve_{self.solver} (E+F)")
-                del ZG_cuda, EF_cuda
+                del ZG_cuda, EdY_cuda
             else:
                 if Y_cuda is None:
                     msg = "Y_cuda is None in energy_only fit — internal error"
@@ -633,7 +633,7 @@ class CudaLocalRFFModel(BaseModel):
                 raise RuntimeError(msg)
             dX5_cuda = dX_cuda.reshape(nmol, max_atoms, rep_size, max_atoms, 3).contiguous()
             F_flat64 = _compact_forces(forces, N_np)
-            F_cuda = _to_cuda_f32(-F_flat64.astype(np.float32))  # labels for G = dPhi/dR
+            dY_cuda = _to_cuda_f32(-F_flat64.astype(np.float32))  # dY = -F: G = +dPhi/dR
             # No CUDA gradient-gramian RFP yet: materialize G and form normal equations.
             G_cuda = _rff_ext._gradient_elemental_col_major(
                 X_cuda,
@@ -645,14 +645,14 @@ class CudaLocalRFFModel(BaseModel):
                 chunk_size=int(self.chunk_size),
             )
             _t("Step 3  gradient_elemental (G col-major)")
-            GtG = G_cuda @ G_cuda.mT
-            GtG.diagonal().add_(float(self.l2))
-            GtF = G_cuda @ F_cuda
+            A = G_cuda @ G_cuda.mT
+            A.diagonal().add_(float(self.l2))
+            rhs = G_cuda @ dY_cuda
             del G_cuda
-            L = torch.linalg.cholesky(GtG)
-            weights_cuda = torch.cholesky_solve(GtF.unsqueeze(-1), L).squeeze(-1).contiguous()
-            del GtG, GtF, L
-            _t("Step 4  cholesky solve GtG (force_only, GPU)")
+            L = torch.linalg.cholesky(A)
+            weights_cuda = torch.cholesky_solve(rhs.unsqueeze(-1), L).squeeze(-1).contiguous()
+            del A, rhs, L
+            _t("Step 4  cholesky solve (force_only, GPU)")
         elif mode == "energy_and_force":
             if forces is None or dX_cuda is None or Y_cuda is None:
                 msg = "forces/dX/Y missing in energy_and_force fit — internal error"
@@ -660,8 +660,8 @@ class CudaLocalRFFModel(BaseModel):
             dX5_cuda = dX_cuda.reshape(nmol, max_atoms, rep_size, max_atoms, 3).contiguous()
             F_flat64 = _compact_forces(forces, N_np)
             F_flat = F_flat64.astype(np.float32)
-            F_cuda = _to_cuda_f32(-F_flat)  # labels for G = dPhi/dR
-            ZtZ_rfp, ZtY = _rff_ext.full_gramian_elemental_rfp(
+            dY_cuda = _to_cuda_f32(-F_flat)  # dY = -F: G = +dPhi/dR
+            A_rfp, rhs = _rff_ext.full_gramian_elemental_rfp(
                 X_cuda,
                 dX5_cuda,
                 Q_idx_cuda,
@@ -669,28 +669,28 @@ class CudaLocalRFFModel(BaseModel):
                 W_cuda,
                 b_cuda,
                 Y_cuda,
-                F_cuda,
+                dY_cuda,
                 energy_chunk=int(self.chunk_size),
                 gradient_chunk=int(self.chunk_size),
             )
             _t("Step 3  full_gramian_elemental_rfp")
-            rhs = ZtY.unsqueeze(-1)
+            rhs = rhs.unsqueeze(-1)
             _t("Step 4a build RHS view")
-            info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
+            info = _kern_ext.rfp_potrf(A_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
             if info != 0:
                 msg = (
                     f"rfp_potrf (CudaLocalRFFModel {mode}): Cholesky factorization failed "
                     f"(info={info}). Try increasing l2."
                 )
                 raise RuntimeError(msg)
-            _kern_ext.rfp_potrs(ZtZ_rfp, rhs)  # type: ignore[union-attr]
+            _kern_ext.rfp_potrs(A_rfp, rhs)  # type: ignore[union-attr]
             _t("Step 4b rfp_potrf + rfp_potrs (GPU)")
             weights_cuda = rhs.squeeze(-1).contiguous()
         else:
             if Y_cuda is None:
                 msg = "Y_cuda is None in energy_only fit — internal error"
                 raise RuntimeError(msg)
-            ZtZ_rfp, ZtY = _rff_ext.gramian_elemental_rfp(
+            A_rfp, rhs = _rff_ext.gramian_elemental_rfp(
                 X_cuda,
                 Q_idx_cuda,
                 N_cuda,
@@ -700,16 +700,16 @@ class CudaLocalRFFModel(BaseModel):
                 chunk_size=int(self.chunk_size),
             )
             _t("Step 3  gramian_elemental_rfp")
-            rhs = ZtY.unsqueeze(-1)
+            rhs = rhs.unsqueeze(-1)
             _t("Step 4a build RHS view")
-            info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
+            info = _kern_ext.rfp_potrf(A_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
             if info != 0:
                 msg = (
                     f"rfp_potrf (CudaLocalRFFModel {mode}): Cholesky factorization failed "
                     f"(info={info}). Try increasing l2."
                 )
                 raise RuntimeError(msg)
-            _kern_ext.rfp_potrs(ZtZ_rfp, rhs)  # type: ignore[union-attr]
+            _kern_ext.rfp_potrs(A_rfp, rhs)  # type: ignore[union-attr]
             _t("Step 4b rfp_potrf + rfp_potrs (GPU)")
             weights_cuda = rhs.squeeze(-1).contiguous()
 
@@ -760,7 +760,7 @@ class CudaLocalRFFModel(BaseModel):
         self._N_train_np = N_np.astype(np.int32)
         _t("Step 6  D2H train outputs + store state")
 
-        del X_cuda, dX_cuda, Q_idx_cuda, N_cuda, Y_cuda, F_cuda
+        del X_cuda, dX_cuda, Q_idx_cuda, N_cuda, Y_cuda, dY_cuda
 
     def _training_labels_and_predictions(
         self,

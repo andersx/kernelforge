@@ -194,15 +194,16 @@ class CudaGlobalRFFModel(BaseModel):
 
             X_np = X_cuda.cpu().numpy().astype(np.float64)
             dX_np = dX_cuda.cpu().numpy().astype(np.float64)
-            GtG_rfp, GtF = _rff.gradient_gramian_rfp(
+            # Fit the gradient G^T w = dY = -F (G = +dPhi/dR), so E = Phi w.
+            A_rfp, rhs_np = _rff.gradient_gramian_rfp(
                 X_np,
                 dX_np,
                 W_np.astype(np.float64),
                 b_np.astype(np.float64),
-                F_flat,
+                -F_flat,
             )
             _t("Step 3  gradient_gramian_rfp (CPU)")
-            weights_np = linalg.solve_cholesky_rfp(GtG_rfp, GtF, l2=self.l2).astype(np.float32)
+            weights_np = linalg.solve_cholesky_rfp(A_rfp, rhs_np, l2=self.l2).astype(np.float32)
             weights_cuda = torch.from_numpy(weights_np).cuda().contiguous()
             _t("Step 4  solve_cholesky_rfp (CPU) + H2D weights")
             self._y_train = np.array([], dtype=np.float64)
@@ -216,35 +217,35 @@ class CudaGlobalRFFModel(BaseModel):
                 chunk_size=int(self.chunk_size),
             )
             self._f_train = F_flat
-            # Force fits solve G^T w = F (energy -phi . w); predict_force is -G^T w.
-            self._f_pred_train = -f_pred_cuda.cpu().numpy().astype(np.float64)
+            self._f_pred_train = f_pred_cuda.cpu().numpy().astype(np.float64)
             _t("Step 5  train force prediction + D2H")
         elif mode == "energy_and_force":
             if F_flat is None or Y_cuda is None:
                 msg = "F_flat/Y missing in energy_and_force fit — internal error"
                 raise RuntimeError(msg)
-            F_cuda = _to_cuda(F_flat.astype(np.float32))
-            ZtZ_rfp, ZtY = _rff_ext.full_gramian_rfp(
+            # Fit [Phi; G^T] w = [E; dY] with dY = -F.
+            dY_cuda = _to_cuda(-F_flat.astype(np.float32))
+            A_rfp, rhs = _rff_ext.full_gramian_rfp(
                 X_cuda,
                 dX_cuda,
                 W_cuda,
                 b_cuda,
                 Y_cuda,
-                F_cuda,
+                dY_cuda,
                 energy_chunk=int(self.chunk_size),
                 gradient_chunk=int(self.chunk_size),
             )
             _t("Step 3  full_gramian_rfp (GPU, RFP)")
-            rhs = ZtY.unsqueeze(-1)
+            rhs = rhs.unsqueeze(-1)
             _t("Step 4a build RHS view")
-            info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
+            info = _kern_ext.rfp_potrf(A_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
             if info != 0:
                 msg = (
                     f"rfp_potrf (CudaGlobalRFFModel {mode}): Cholesky factorization failed "
                     f"(info={info}). Try increasing l2."
                 )
                 raise RuntimeError(msg)
-            _kern_ext.rfp_potrs(ZtZ_rfp, rhs)  # type: ignore[union-attr]
+            _kern_ext.rfp_potrs(A_rfp, rhs)  # type: ignore[union-attr]
             _t("Step 4b rfp_potrf + rfp_potrs (GPU)")
             weights_cuda = rhs.squeeze(-1).contiguous()
             y_pred_cuda = _rff_ext.predict_energy(
@@ -264,19 +265,17 @@ class CudaGlobalRFFModel(BaseModel):
                 chunk_size=int(self.chunk_size),
             )
             self._f_train = F_flat
-            # Force fits solve G^T w = F (energy -phi . w); predict_force is -G^T w.
-            self._f_pred_train = -f_pred_cuda.cpu().numpy().astype(np.float64)
+            self._f_pred_train = f_pred_cuda.cpu().numpy().astype(np.float64)
             _t("Step 5b train force prediction + D2H")
             assert energies is not None  # noqa: S101
             self._y_train = energies
-            # Same convention as GlobalRFFModel: E = -(phi . w), F = G^T w = -dE/dR.
-            self._y_pred_train = -y_pred_cuda.cpu().numpy().astype(np.float64)
-            del F_cuda, ZtZ_rfp, ZtY, rhs
+            self._y_pred_train = y_pred_cuda.cpu().numpy().astype(np.float64)
+            del dY_cuda, A_rfp, rhs
         else:
             if Y_cuda is None:
                 msg = "Y_cuda is None in energy_only fit — internal error"
                 raise RuntimeError(msg)
-            ZtZ_rfp, ZtY = _rff_ext.gramian_rfp(
+            A_rfp, rhs = _rff_ext.gramian_rfp(
                 X_cuda,
                 W_cuda,
                 b_cuda,
@@ -284,16 +283,16 @@ class CudaGlobalRFFModel(BaseModel):
                 chunk_size=int(self.chunk_size),
             )
             _t("Step 3  gramian_rfp (GPU, RFP)")
-            rhs = ZtY.unsqueeze(-1)
+            rhs = rhs.unsqueeze(-1)
             _t("Step 4a build RHS view")
-            info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
+            info = _kern_ext.rfp_potrf(A_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
             if info != 0:
                 msg = (
                     f"rfp_potrf (CudaGlobalRFFModel {mode}): Cholesky factorization failed "
                     f"(info={info}). Try increasing l2."
                 )
                 raise RuntimeError(msg)
-            _kern_ext.rfp_potrs(ZtZ_rfp, rhs)  # type: ignore[union-attr]
+            _kern_ext.rfp_potrs(A_rfp, rhs)  # type: ignore[union-attr]
             _t("Step 4b rfp_potrf + rfp_potrs (GPU)")
             weights_cuda = rhs.squeeze(-1).contiguous()
             y_pred_cuda = _rff_ext.predict_energy(
@@ -307,7 +306,7 @@ class CudaGlobalRFFModel(BaseModel):
             assert energies is not None  # noqa: S101
             self._y_train = energies
             self._y_pred_train = y_pred_cuda.cpu().numpy().astype(np.float64)
-            del ZtZ_rfp, ZtY, rhs
+            del A_rfp, rhs
 
         self._W_np = W_np
         self._b_np = b_np
@@ -375,11 +374,6 @@ class CudaGlobalRFFModel(BaseModel):
             )
             _tp("predict_energy (GPU)")
             E_pred: NDArray[np.float64] = E_cuda.cpu().numpy().astype(np.float64)
-            # predict_energy is phi . w and predict_force is -d(phi . w)/dR.
-            # Energy-only training fits phi . w = E; force fits (force_only and
-            # energy_and_force) fit G^T w = F, which makes the energy -(phi . w).
-            if self.training_mode_ != "energy_only":
-                E_pred = -E_pred
         else:
             E_pred = np.zeros(len(coords_list), dtype=np.float64)
         if need_gradients:
@@ -393,8 +387,6 @@ class CudaGlobalRFFModel(BaseModel):
             )
             _tp("predict_force (GPU)")
             F_pred = F_cuda.cpu().numpy().astype(np.float64)
-            if self.training_mode_ != "energy_only":
-                F_pred = -F_pred  # the energy model is -(phi . w) after force training
         else:
             F_pred = np.empty(0, dtype=np.float64)
         _tp("D2H predictions")

@@ -34,7 +34,7 @@ def data() -> dict[str, Any]:
         "W": rng.standard_normal((len(ELEMENTS), rep, D)),
         "b": rng.uniform(0, 2 * np.pi, (len(ELEMENTS), D)),
         "Y": np.asarray(tr.energies, dtype=np.float64),
-        "F": np.concatenate([np.asarray(f).ravel() for f in tr.forces]),
+        "dY": -np.concatenate([np.asarray(f).ravel() for f in tr.forces]),
     }
 
 
@@ -44,10 +44,10 @@ CASES = {
     "full_elemental": ("X", "dX"),
     "gramian_elemental": ("X", "Y"),
     "gramian_elemental_rfp": ("X", "Y"),
-    "gradient_gramian_elemental": ("X", "dX", "F"),
-    "gradient_gramian_elemental_rfp": ("X", "dX", "F"),
-    "full_gramian_elemental": ("X", "dX", "Y", "F"),
-    "full_gramian_elemental_rfp": ("X", "dX", "Y", "F"),
+    "gradient_gramian_elemental": ("X", "dX", "dY"),
+    "gradient_gramian_elemental_rfp": ("X", "dX", "dY"),
+    "full_gramian_elemental": ("X", "dX", "Y", "dY"),
+    "full_gramian_elemental_rfp": ("X", "dX", "Y", "dY"),
 }
 
 
@@ -55,7 +55,7 @@ CASES = {
 def test_wrapper_matches_compiled(name: str, data: dict[str, Any]) -> None:
     inputs = CASES[name]
     rep = [data[k] for k in inputs if k in ("X", "dX")]
-    targets = [data[k] for k in inputs if k in ("Y", "F")]
+    targets = [data[k] for k in inputs if k in ("Y", "dY")]
     idx = rff.element_indices(data["Z"], ELEMENTS)
     got = getattr(rff, name)(*rep, data["Z"], data["W"], data["b"], *targets, elements=ELEMENTS)
     want = getattr(_ext, name)(*rep, idx, data["W"], data["b"], *targets)

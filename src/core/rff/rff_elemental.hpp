@@ -59,8 +59,8 @@ void full_elemental(
 );
 
 // Compute chunked Gramian for energy-only RFF training:
-//   ZtZ = sum_chunks  LZ_chunk^T @ LZ_chunk   (D, D)
-//   ZtY  = sum_chunks  LZ_chunk^T @ Y_chunk     (D,)
+//   A = sum_chunks  LZ_chunk^T @ LZ_chunk   (D, D)
+//   rhs  = sum_chunks  LZ_chunk^T @ Y_chunk     (D,)
 //
 // Calls features_elemental internally for each chunk, then accumulates
 // via DSYRK and DGEMV.
@@ -68,78 +68,80 @@ void full_elemental(
 // X, Q, sizes, W, b: same as features_elemental
 // Y:          (nmol,) target energies
 // chunk_size: number of molecules per chunk
-// ZtZ:      (D, D) row-major output — symmetric Gram matrix
-// ZtY:       (D,) output — projection vector
+// A:      (D, D) row-major output — symmetric Gram matrix
+// rhs:       (D,) output — projection vector
 void gramian_elemental(
     const double *X, const int *Q, const int *sizes, const double *W, const double *b,
     const double *Y, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
-    std::size_t nelements, std::size_t D, std::size_t chunk_size, double *ZtZ, double *ZtY
+    std::size_t nelements, std::size_t D, std::size_t chunk_size, double *A, double *rhs
 );
 
 // Compute chunked Gramian for force-only elemental RFF training:
-//   GtG = G @ G^T,  GtF = G @ F
+//   A = G @ G^T,  rhs = G @ dY
 //
-// F:          (ngrads_total,) force targets, ngrads_total = 3 * sum(sizes)
+// dY:          (ngrads_total,) gradient labels dE/dR (= -forces), ngrads_total = 3 * sum(sizes)
 // chunk_size: number of molecules per chunk
-// GtG:        (D, D) row-major output
-// GtF:        (D,) output
+// A:        (D, D) row-major output
+// rhs:        (D,) output
 void gradient_gramian_elemental(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
-    const double *b, const double *F, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
-    std::size_t nelements, std::size_t D, std::size_t chunk_size, double *GtG, double *GtF
+    const double *b, const double *dY, std::size_t nmol, std::size_t max_atoms,
+    std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t chunk_size, double *A,
+    double *rhs
 );
 
 // Compute chunked Gramian for energy+force RFF training.
-//   ZtZ accumulates both energy and force contributions:
+//   A accumulates both energy and force contributions:
 //     Energy: LZ^T @ LZ  (from features_elemental, chunked)
 //     Forces: G @ G^T    (from gradient_elemental, chunked)
-//   ZtY accumulates both:
+//   rhs accumulates both:
 //     Energy: LZ^T @ Y
-//     Forces: G @ F
+//     Gradients: G @ dY
 //
 // All inputs same as gramian_elemental plus:
 // dX:           (nmol, max_atoms, rep_size, max_atoms, 3) row-major
-// F:            (ngrads_total,) force targets, ngrads_total = 3 * sum(sizes)
+// dY:            (ngrads_total,) gradient labels dE/dR (= -forces), ngrads_total = 3 * sum(sizes)
 // energy_chunk: chunk size for energy loop
 // gradient_chunk:  chunk size for the gradient loop
-// ZtZ:        (D, D) row-major output
-// ZtY:         (D,) output
+// A:        (D, D) row-major output
+// rhs:         (D,) output
 void full_gramian_elemental(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
-    const double *b, const double *Y, const double *F, std::size_t nmol, std::size_t max_atoms,
+    const double *b, const double *Y, const double *dY, std::size_t nmol, std::size_t max_atoms,
     std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t energy_chunk,
-    std::size_t gradient_chunk, double *ZtZ, double *ZtY
+    std::size_t gradient_chunk, double *A, double *rhs
 );
 
 // Chunked Gramian for energy-only elemental RFF training, RFP-packed output:
-//   ZtZ_rfp = pack_upper(Z^T @ Z),  ZtY = Z^T @ Y
+//   A_rfp = pack_upper(Z^T @ Z),  rhs = Z^T @ Y
 //
-// ZtZ_rfp: 1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
+// A_rfp: 1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
 void gramian_elemental_rfp(
     const double *X, const int *Q, const int *sizes, const double *W, const double *b,
     const double *Y, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
-    std::size_t nelements, std::size_t D, std::size_t chunk_size, double *ZtZ_rfp, double *ZtY
+    std::size_t nelements, std::size_t D, std::size_t chunk_size, double *A_rfp, double *rhs
 );
 
 // Chunked Gramian for force-only elemental RFF training, RFP-packed output:
-//   GtG_rfp = pack_upper(G @ G^T),  GtF = G @ F
+//   A_rfp = pack_upper(G @ G^T),  rhs = G @ dY
 //
-// GtG_rfp: 1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
+// A_rfp: 1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
 void gradient_gramian_elemental_rfp(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
-    const double *b, const double *F, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
-    std::size_t nelements, std::size_t D, std::size_t chunk_size, double *GtG_rfp, double *GtF
+    const double *b, const double *dY, std::size_t nmol, std::size_t max_atoms,
+    std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t chunk_size,
+    double *A_rfp, double *rhs
 );
 
 // Chunked Gramian for energy+force elemental RFF training, RFP-packed output:
-//   ZtZ_rfp = pack_upper(Z^T@Z + G@G^T),  ZtY = Z^T@Y + G@F
+//   A_rfp = pack_upper(Z^T@Z + G@G^T),  rhs = Z^T@Y + G@dY
 //
-// ZtZ_rfp: 1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
+// A_rfp: 1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
 void full_gramian_elemental_rfp(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
-    const double *b, const double *Y, const double *F, std::size_t nmol, std::size_t max_atoms,
+    const double *b, const double *Y, const double *dY, std::size_t nmol, std::size_t max_atoms,
     std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t energy_chunk,
-    std::size_t gradient_chunk, double *ZtZ_rfp, double *ZtY
+    std::size_t gradient_chunk, double *A_rfp, double *rhs
 );
 
 }  // namespace kf::rff

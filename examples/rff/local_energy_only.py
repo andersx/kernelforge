@@ -21,7 +21,7 @@ Predictions:
 
 RFF functions used
 ------------------
-  Training (normal eqs, RFP): rff.gramian_elemental_rfp  →  (ZtZ_rfp, ZtY)
+  Training (normal eqs, RFP): rff.gramian_elemental_rfp  →  (A_rfp, rhs)
   Predict energies           : rff.features_elemental     →  Z (N_test, D_rff)
   Predict forces             : rff.gradient_elemental     →  G (D_rff, N_test*naq)
 
@@ -138,21 +138,21 @@ def main():
 
     # ------------------------------------------------------------------
     # 3. Build training normal equations  —  RFP packed
-    #    ZtZ_rfp  : 1D array, length D_rff*(D_rff+1)//2
-    #    ZtY      : 1D array, length D_rff
+    #    A_rfp  : 1D array, length D_rff*(D_rff+1)//2
+    #    rhs      : 1D array, length D_rff
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    ZtZ_rfp, ZtY = gramian_elemental_rfp(X_tr, Q_tr, W, b, E_tr)
+    A_rfp, rhs = gramian_elemental_rfp(X_tr, Q_tr, W, b, E_tr)
     print(f"\n[2] Normal equations (energy, RFP) built in {time.perf_counter() - t0:.3f}s")
-    print(f"    ZtZ_rfp length={len(ZtZ_rfp)}  ({len(ZtZ_rfp) * 8 / 1024**2:.1f} MB)")
-    assert len(ZtZ_rfp) == D_RFF * (D_RFF + 1) // 2
+    print(f"    A_rfp length={len(A_rfp)}  ({len(A_rfp) * 8 / 1024**2:.1f} MB)")
+    assert len(A_rfp) == D_RFF * (D_RFF + 1) // 2
 
     # ------------------------------------------------------------------
     # 4. Solve  w = (Z^T Z + l2*I)^{-1} Z^T E_train
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    w = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=L2)
-    del ZtZ_rfp
+    w = linalg.solve_cholesky_rfp(A_rfp, rhs, l2=L2)
+    del A_rfp
     print(f"\n[3] Cholesky solve in {time.perf_counter() - t0:.3f}s")
     print(f"    w: shape={w.shape}  ||w||={np.linalg.norm(w):.4f}")
 
@@ -173,7 +173,7 @@ def main():
     print(f"\n[5] Energy prediction in {time.perf_counter() - t0:.4f}s")
 
     # ------------------------------------------------------------------
-    # 7. Test prediction — forces via G^T @ w
+    # 7. Test prediction — forces via -G^T @ w
     #    G = rff.gradient_elemental  shape (D_rff, N_test*naq)
     #    F_pred = -G^T @ w  shape (N_test*naq,)  (G = dZ/dR)
     # ------------------------------------------------------------------

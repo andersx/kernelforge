@@ -121,10 +121,10 @@ class LocalKRRModel(BaseModel):
             if dX is None:
                 msg = "dX is None in force_only mode — internal error"
                 raise RuntimeError(msg)
-            F_flat = forces.ravel()
+            dY = -forces.ravel()  # gradient labels: the Hessian rows are +d2k/dR dR'
             K_rfp = local_kernels.kernel_hessian_symm_rfp(X, dX, Q_krr, N, sigma=self.sigma)
-            self._y_train = F_flat
-            self._alpha = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=self.l2)
+            self._y_train = dY
+            self._alpha = linalg.solve_cholesky_rfp(K_rfp, dY, l2=self.l2)
             # Precompute descriptor-space force coefficients for fast inference.
             # alpha has shape (naq_tr,) — Cartesian force coefficients.
             self._alpha_desc = local_kernels.compute_alpha_desc(dX, N, self._alpha)
@@ -148,8 +148,8 @@ class LocalKRRModel(BaseModel):
             # Forces stored with negated sign for full-kernel convention:
             # the full kernel computes +dK/dR for the force-energy block,
             # so we pass -F (= +dE/dR) as training labels.
-            F_neg = -forces  # (n_train, n_atoms*3)  dE/dR = -F
-            y_tr = np.concatenate([energies, F_neg.ravel()])
+            dY = -forces  # (n_train, n_atoms*3), dY = dE/dR = -F
+            y_tr = np.concatenate([energies, dY.ravel()])
             K_rfp = local_kernels.kernel_full_symm_rfp(X, dX, Q_krr, N, sigma=self.sigma)
             _t("Step 2  kernel_full_symm_rfp (CPU)")
             self._y_train = y_tr
@@ -218,7 +218,7 @@ class LocalKRRModel(BaseModel):
                 raise RuntimeError(msg)
             if self._alpha_desc is not None:
                 if compute_forces:
-                    F_pred = local_kernels.kernel_hessian_matvec(
+                    F_pred = -local_kernels.kernel_hessian_matvec(
                         X_te,
                         dX_te,
                         Q_te,
@@ -230,7 +230,7 @@ class LocalKRRModel(BaseModel):
                         sigma=self.sigma,
                     )
                 if compute_energy:
-                    E_pred = -local_kernels.kernel_jacobian_t_matvec(
+                    E_pred = local_kernels.kernel_jacobian_t_matvec(
                         X_te,
                         Q_te,
                         N_te,
@@ -256,7 +256,7 @@ class LocalKRRModel(BaseModel):
                         N_tr,
                         sigma=self.sigma,
                     )
-                    F_pred = K_hess @ alpha
+                    F_pred = -(K_hess @ alpha)
                 if compute_energy:
                     K_j = local_kernels.kernel_jacobian_t(
                         X_te,
@@ -268,7 +268,7 @@ class LocalKRRModel(BaseModel):
                         N_tr,
                         sigma=self.sigma,
                     )
-                    E_pred = -(K_j @ alpha)
+                    E_pred = K_j @ alpha
 
         else:  # energy_and_force
             if dX_te is None or (self._alpha_desc is None and dX_tr is None):
@@ -366,8 +366,8 @@ class LocalKRRModel(BaseModel):
         n = self._n_train
         if mode == "energy_only":
             return {"energy": (self._y_train, y_pred)}
-        elif mode == "force_only":
-            return {"force": (self._y_train, y_pred)}
+        elif mode == "force_only":  # y_train = -F
+            return {"force": (-self._y_train, -y_pred)}
         else:  # energy_and_force — y_train = [E; -F.ravel()], undo sign on forces
             return {
                 "energy": (self._y_train[:n], y_pred[:n]),

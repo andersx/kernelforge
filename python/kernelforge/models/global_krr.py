@@ -94,10 +94,11 @@ class GlobalKRRModel(BaseModel):
             if dX is None:
                 msg = "dX is None in force_only mode — internal error"
                 raise RuntimeError(msg)
-            F_flat = forces.ravel()
+            # Fit the gradient dY = -F; the Hessian rows are +d2k/dR dR'.
+            dY = -forces.ravel()
             K_rfp = global_kernels.kernel_hessian_symm_rfp(X, dX, sigma=self.sigma)
-            self._y_train = F_flat
-            self._alpha = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=self.l2)
+            self._y_train = dY
+            self._alpha = linalg.solve_cholesky_rfp(K_rfp, dY, l2=self.l2)
             # Precompute descriptor-space force coefficients for fast inference.
             self._alpha_desc = global_kernels.compute_alpha_desc(dX, self._alpha)
 
@@ -111,9 +112,8 @@ class GlobalKRRModel(BaseModel):
             if dX is None:
                 msg = "dX is None in energy_and_force mode — internal error"
                 raise RuntimeError(msg)
-            # Full kernel convention: pass -F as training labels (dE/dR, not force).
-            F_neg = -forces
-            y_tr = np.concatenate([energies, F_neg.ravel()])
+            # Labels [E; dY] with dY = -F: the derivative rows are +dk/dR.
+            y_tr = np.concatenate([energies, -forces.ravel()])
             K_rfp = global_kernels.kernel_full_symm_rfp(X, dX, sigma=self.sigma)
             self._y_train = y_tr
             self._alpha = linalg.solve_cholesky_rfp(K_rfp, y_tr, l2=self.l2)
@@ -161,7 +161,7 @@ class GlobalKRRModel(BaseModel):
                 raise RuntimeError(msg)
             if self._alpha_desc is not None:
                 if compute_forces:
-                    F_pred = global_kernels.kernel_hessian_matvec(
+                    F_pred = -global_kernels.kernel_hessian_matvec(
                         X_te,
                         dX_te,
                         X_tr,
@@ -169,7 +169,7 @@ class GlobalKRRModel(BaseModel):
                         sigma=self.sigma,
                     )
                 if compute_energy:
-                    E_pred = -global_kernels.kernel_jacobian_t_matvec(
+                    E_pred = global_kernels.kernel_jacobian_t_matvec(
                         X_te,
                         X_tr,
                         self._alpha_desc,
@@ -180,12 +180,12 @@ class GlobalKRRModel(BaseModel):
                     msg = "dX_tr is None in force_only fallback — internal error"
                     raise RuntimeError(msg)
                 if compute_forces:
-                    F_pred = (
+                    F_pred = -(
                         global_kernels.kernel_hessian(X_te, dX_te, X_tr, dX_tr, sigma=self.sigma)
                         @ alpha
                     ).ravel()
                 if compute_energy:
-                    E_pred = -(
+                    E_pred = (
                         global_kernels.kernel_jacobian_t(X_te, X_tr, dX_tr, sigma=self.sigma)
                         @ alpha
                     )
@@ -253,8 +253,8 @@ class GlobalKRRModel(BaseModel):
         n = self._n_train
         if mode == "energy_only":
             return {"energy": (self._y_train, y_pred)}
-        elif mode == "force_only":
-            return {"force": (self._y_train, y_pred)}
+        elif mode == "force_only":  # y_train = -F
+            return {"force": (-self._y_train, -y_pred)}
         else:  # energy_and_force — y_train = [E; -F], undo sign on forces
             return {
                 "energy": (self._y_train[:n], y_pred[:n]),

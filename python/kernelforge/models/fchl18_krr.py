@@ -138,15 +138,15 @@ class FCHL18KRRModel(BaseModel):
             if forces is None:
                 msg = "forces must be provided for force_only mode"
                 raise ValueError(msg)
-            F_flat = forces.ravel()
+            dY = -forces.ravel()  # gradient labels: the Hessian rows are +d2k/dR dR'
             K_rfp = fchl18_kernel.kernel_hessian_symm_rfp(
                 coords_f64,
                 z_f64,
                 sigma=self.sigma,
                 **kp,
             )
-            self._y_train = F_flat
-            self._alpha = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=self.l2)
+            self._y_train = dY
+            self._alpha = linalg.solve_cholesky_rfp(K_rfp, dY, l2=self.l2)
 
         else:  # energy_and_force
             if energies is None:
@@ -156,8 +156,8 @@ class FCHL18KRRModel(BaseModel):
                 msg = "forces must be provided for energy_and_force mode"
                 raise ValueError(msg)
             # Forces stored with negated sign: full kernel uses +dK/dR convention
-            F_neg = -forces  # (n_train, n_atoms*3)
-            y_tr = np.concatenate([energies, F_neg.ravel()])
+            dY = -forces  # (n_train, n_atoms*3)
+            y_tr = np.concatenate([energies, dY.ravel()])
             K = fchl18_kernel.kernel_full_symm(coords_f64, z_f64, sigma=self.sigma, **kp)
             K[np.diag_indices_from(K)] += self.l2
             self._y_train = y_tr
@@ -176,8 +176,8 @@ class FCHL18KRRModel(BaseModel):
         n = self._n_train
         if mode == "energy_only":
             return {"energy": (self._y_train, y_pred)}
-        elif mode == "force_only":
-            return {"force": (self._y_train, y_pred)}
+        elif mode == "force_only":  # y_train = -F
+            return {"force": (-self._y_train, -y_pred)}
         else:  # energy_and_force — y_train = [E; -F.ravel()], undo sign on forces
             return {
                 "energy": (self._y_train[:n], y_pred[:n]),
@@ -247,7 +247,7 @@ class FCHL18KRRModel(BaseModel):
 
         elif mode == "force_only":
             if compute_forces:
-                F_pred = fchl18_kernel.kernel_hessian_matvec(
+                F_pred = -fchl18_kernel.kernel_hessian_matvec(
                     coords_te,
                     z_te,
                     self._R_tr,
@@ -266,9 +266,8 @@ class FCHL18KRRModel(BaseModel):
                     max_size=self.max_size,
                     cut_distance=cut_distance,
                 )
-                # Force training fits H alpha = F; the matching energy is
-                # E = -(dK/dR_train) alpha (up to a constant), so F = -dE/dR.
-                E_pred = -fchl18_kernel.kernel_jacobian_t_matvec(
+                # Force training fits H alpha = -F, so E = J_t alpha up to a constant.
+                E_pred = fchl18_kernel.kernel_jacobian_t_matvec(
                     x_te,
                     n_te,
                     nn_te,

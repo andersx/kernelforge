@@ -7,17 +7,18 @@ the Gaussian kernel via the Bochner / Rahimi-Recht mapping:
   z(x) = sqrt(2/D) * cos(W^T x + b),   W ~ N(0, 1/sigma^2),  b ~ Uniform(0, 2pi)
 
 The normal equations for energy training are:
-  (Z^T Z + l2*I) @ w = Z^T E_train
-where Z (N_train, D_rff) is the RFF feature matrix.
+  (Phi^T Phi + l2*I) @ w = Phi^T (E_train - mean)
+where Phi (N_train, D_rff) is the RFF feature matrix. The mean training energy is
+subtracted first: the features cannot represent a large constant offset.
 
 Predictions:
-  Energies: z(x_test) @ w
-  Forces  : -dz/dx_test^T @ w  =  G(x_test).T @ w
-             where G = rff.gradient (D_rff, N_test*ncoords).
+  Energies: Phi(x_test) @ w + mean
+  Forces  : -dPhi/dR_test^T @ w  =  -G(x_test).T @ w
+             where G = rff.gradient (D_rff, N_test*ncoords) = +dPhi/dR.
 
 RFF functions used
 ------------------
-  Training (normal eqs, RFP): rff.gramian_rfp  ->  (ZtZ_rfp, ZtY)
+  Training (normal eqs, RFP): rff.gramian_rfp  ->  (A_rfp, rhs)
   Predict energies           : rff.features          ->  Z (N_test, D_rff)
   Predict forces             : rff.gradient          ->  G (D_rff, N_test*ncoords)
 
@@ -108,21 +109,22 @@ def main():
 
     # ------------------------------------------------------------------
     # 3. Build training normal equations  —  RFP packed
-    #    ZtZ_rfp  : 1D array, length D_rff*(D_rff+1)//2
-    #    ZtY      : 1D array, length D_rff
+    #    A_rfp  : 1D array, length D_rff*(D_rff+1)//2
+    #    rhs      : 1D array, length D_rff
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    ZtZ_rfp, ZtY = gramian_rfp(X_tr, W, b, E_tr)
+    E_mean = E_tr.mean()
+    A_rfp, rhs = gramian_rfp(X_tr, W, b, E_tr - E_mean)
     print(f"\n[2] Normal equations (energy, RFP) built in {time.perf_counter() - t0:.3f}s")
-    print(f"    ZtZ_rfp length={len(ZtZ_rfp)}  ({len(ZtZ_rfp) * 8 / 1024**2:.1f} MB)")
-    assert len(ZtZ_rfp) == D_RFF * (D_RFF + 1) // 2
+    print(f"    A_rfp length={len(A_rfp)}  ({len(A_rfp) * 8 / 1024**2:.1f} MB)")
+    assert len(A_rfp) == D_RFF * (D_RFF + 1) // 2
 
     # ------------------------------------------------------------------
     # 4. Solve  w = (Z^T Z + l2*I)^{-1} Z^T E_train
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    w = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=L2)
-    del ZtZ_rfp
+    w = linalg.solve_cholesky_rfp(A_rfp, rhs, l2=L2)
+    del A_rfp
     print(f"\n[3] Cholesky solve in {time.perf_counter() - t0:.3f}s")
     print(f"    w: shape={w.shape}  ||w||={np.linalg.norm(w):.4f}")
 
@@ -130,7 +132,7 @@ def main():
     # 5. Training error  —  recompute Z_tr @ w
     # ------------------------------------------------------------------
     Z_tr = features(X_tr, W, b)  # (N_train, D_rff)
-    E_tr_pred = Z_tr @ w
+    E_tr_pred = Z_tr @ w + E_mean
     train_mae = np.mean(np.abs(E_tr_pred - E_tr))
     _fit = ModelScore.from_predictions(E_tr, E_tr_pred)
     slope_E_tr, intercept_E_tr = _fit.slope, _fit.intercept
@@ -144,23 +146,23 @@ def main():
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     Z_te = features(X_te, W, b)  # (N_test, D_rff)
-    E_te_pred = Z_te @ w  # (N_test,)
+    E_te_pred = Z_te @ w + E_mean  # (N_test,)
     print(f"\n[5] Energy prediction in {time.perf_counter() - t0:.4f}s")
 
     # ------------------------------------------------------------------
-    # 7. Test prediction — forces via G^T @ w
-    #    G = rff.gradient  shape (D_rff, N_test*ncoords)
-    #    F_pred = G^T @ w  shape (N_test*ncoords,)
+    # 7. Test prediction — forces via -G^T @ w
+    #    G = rff.gradient = +dPhi/dR, shape (D_rff, N_test*ncoords)
+    #    F_pred = -G^T @ w  shape (N_test*ncoords,)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     G_te = gradient(X_te, dX_te, W, b)  # (D_rff, N_test*ncoords)
-    F_te_pred = (G_te.T @ w).reshape(N_TEST, ncoords)
+    F_te_pred = -(G_te.T @ w).reshape(N_TEST, ncoords)
     print(f"    Force  prediction  in {time.perf_counter() - t0:.4f}s")
 
     # ------------------------------------------------------------------
     # 8. Evaluation
     # ------------------------------------------------------------------
-    # Centre energies — RFF doesn't learn the absolute energy offset
+    # Centred energies, as in the other examples
     E_te_pred_c = E_te_pred - E_te_pred.mean()
     E_te_c = E_te - E_te.mean()
     test_mae_E = np.mean(np.abs(E_te_pred_c - E_te_c))

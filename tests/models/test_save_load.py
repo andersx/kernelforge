@@ -22,15 +22,29 @@ def _var() -> tuple[Dataset, Dataset]:
 
 
 def _fixed() -> tuple[Dataset, Dataset]:
-    """Conformers of one molecule (global models need a fixed atom count)."""
+    """Conformers of one molecule (global models need a fixed atom count), labelled with a
+    harmonic pair potential so that the forces are exactly -dE/dR."""
     tr, _ = load_small_mols_mini(n_train=4)
     rng = np.random.default_rng(0)
-    R, Z = tr.coords[3], tr.z[3]
+    R0, Z = tr.coords[3], tr.z[3]
+    iu = np.triu_indices(len(Z), 1)
+
+    def dist(R: np.ndarray) -> np.ndarray:
+        return np.linalg.norm(R[:, None] - R[None], axis=-1)
+
+    d0 = dist(R0)
 
     def make(n: int) -> Dataset:
-        coords = [R + 0.05 * rng.standard_normal(R.shape) for _ in range(n)]
-        forces = [rng.standard_normal(R.shape) for _ in range(n)]
-        return Dataset(coords, [Z] * n, rng.standard_normal(n), forces)
+        coords = [R0 + 0.05 * rng.standard_normal(R0.shape) for _ in range(n)]
+        energies, forces = [], []
+        for R in coords:
+            d = dist(R)
+            np.fill_diagonal(d, 1.0)
+            g = 2 * (d - d0)  # dE/dd for E = sum_{i<j} (d_ij - d0_ij)^2
+            np.fill_diagonal(g, 0.0)
+            energies.append(np.sum((d - d0)[iu] ** 2))
+            forces.append(-np.sum((g / d)[..., None] * (R[:, None] - R[None]), axis=1))
+        return Dataset(coords, [Z] * n, np.array(energies), forces)
 
     return make(12), make(3)
 

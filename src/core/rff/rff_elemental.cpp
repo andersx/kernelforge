@@ -134,14 +134,14 @@ void features_elemental(
 void gramian_elemental(
     const double *X, const int *Q, const int *sizes, const double *W, const double *b,
     const double *Y, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
-    std::size_t nelements, std::size_t D, std::size_t chunk_size, double *ZtZ, double *ZtY
+    std::size_t nelements, std::size_t D, std::size_t chunk_size, double *A, double *rhs
 ) {
-    if (!X || !Q || !sizes || !W || !b || !Y || !ZtZ || !ZtY)
+    if (!X || !Q || !sizes || !W || !b || !Y || !A || !rhs)
         throw std::invalid_argument("gramian_elemental: null pointer");
     if (nmol == 0 || D == 0) throw std::invalid_argument("gramian_elemental: zero dimension");
     if (chunk_size == 0) throw std::invalid_argument("gramian_elemental: zero chunk_size");
 
-    // Accumulate directly into ZtZ/ZtY; clear_or_sum avoids memset.
+    // Accumulate directly into A/rhs; clear_or_sum avoids memset.
     std::size_t chunk_idx = 0;
     for (std::size_t chunk_start = 0; chunk_start < nmol; chunk_start += chunk_size, ++chunk_idx) {
         const std::size_t chunk_end = std::min(chunk_start + chunk_size, nmol);
@@ -167,7 +167,7 @@ void gramian_elemental(
             LZ
         );
 
-        // ZtZ += LZ^T @ LZ  (upper triangle via DSYRK)
+        // A += LZ^T @ LZ  (upper triangle via DSYRK)
         cblas_dsyrk(
             CblasRowMajor,
             CblasUpper,
@@ -178,11 +178,11 @@ void gramian_elemental(
             LZ,
             static_cast<int>(D),
             clear_or_sum,
-            ZtZ,
+            A,
             static_cast<int>(D)
         );
 
-        // ZtY += LZ^T @ Y_chunk
+        // rhs += LZ^T @ Y_chunk
         cblas_dgemv(
             CblasRowMajor,
             CblasTrans,
@@ -194,7 +194,7 @@ void gramian_elemental(
             Y + chunk_start,
             1,
             clear_or_sum,
-            ZtY,
+            rhs,
             1
         );
     }
@@ -203,23 +203,23 @@ void gramian_elemental(
 #pragma omp parallel for schedule(static)
     for (std::size_t i = 0; i < D; ++i) {
         for (std::size_t j = i + 1; j < D; ++j) {
-            ZtZ[j * D + i] = ZtZ[i * D + j];
+            A[j * D + i] = A[i * D + j];
         }
     }
 }
 
 void full_gramian_elemental(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
-    const double *b, const double *Y, const double *F, std::size_t nmol, std::size_t max_atoms,
+    const double *b, const double *Y, const double *dY, std::size_t nmol, std::size_t max_atoms,
     std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t energy_chunk,
-    std::size_t gradient_chunk, double *ZtZ, double *ZtY
+    std::size_t gradient_chunk, double *A, double *rhs
 ) {
-    if (!X || !dX || !Q || !sizes || !W || !b || !Y || !F || !ZtZ || !ZtY)
+    if (!X || !dX || !Q || !sizes || !W || !b || !Y || !dY || !A || !rhs)
         throw std::invalid_argument("full_gramian_elemental: null pointer");
     if (nmol == 0 || D == 0) throw std::invalid_argument("full_gramian_elemental: zero dimension");
 
     // ---- Energy loop (chunked) ----
-    // Accumulate directly into ZtZ/ZtY; clear_or_sum avoids memset.
+    // Accumulate directly into A/rhs; clear_or_sum avoids memset.
     {
         std::size_t chunk_idx = 0;
         for (std::size_t cs = 0; cs < nmol; cs += energy_chunk, ++chunk_idx) {
@@ -256,7 +256,7 @@ void full_gramian_elemental(
                 LZ,
                 static_cast<int>(D),
                 clear_or_sum,
-                ZtZ,
+                A,
                 static_cast<int>(D)
             );
 
@@ -271,7 +271,7 @@ void full_gramian_elemental(
                 Y + cs,
                 1,
                 clear_or_sum,
-                ZtY,
+                rhs,
                 1
             );
         }
@@ -279,7 +279,7 @@ void full_gramian_elemental(
 
     // ---- Force loop (chunked) ----
     // Energy loop already ran so beta=1.0 always.
-    // Precompute cumulative atom offsets for F indexing
+    // Precompute cumulative atom offsets for dY indexing
     std::vector<std::size_t> cum_atoms(nmol + 1);
     cum_atoms[0] = 0;
     for (std::size_t i = 0; i < nmol; ++i)
@@ -313,7 +313,7 @@ void full_gramian_elemental(
             G
         );
 
-        // ZtZ += G @ G^T  (upper triangle, main thread)
+        // A += G @ G^T  (upper triangle, main thread)
         cblas_dsyrk(
             CblasRowMajor,
             CblasUpper,
@@ -324,11 +324,11 @@ void full_gramian_elemental(
             G,
             static_cast<int>(ngrads_chunk),
             1.0,
-            ZtZ,
+            A,
             static_cast<int>(D)
         );
 
-        // ZtY += G @ F_chunk
+        // rhs += G @ F_chunk
         cblas_dgemv(
             CblasRowMajor,
             CblasNoTrans,
@@ -337,10 +337,10 @@ void full_gramian_elemental(
             1.0,
             G,
             static_cast<int>(ngrads_chunk),
-            F + 3 * cum_atoms[cs],
+            dY + 3 * cum_atoms[cs],
             1,
             1.0,
-            ZtY,
+            rhs,
             1
         );
     }
@@ -349,7 +349,7 @@ void full_gramian_elemental(
 #pragma omp parallel for schedule(static)
     for (std::size_t i = 0; i < D; ++i) {
         for (std::size_t j = i + 1; j < D; ++j) {
-            ZtZ[j * D + i] = ZtZ[i * D + j];
+            A[j * D + i] = A[i * D + j];
         }
     }
 }
@@ -523,22 +523,23 @@ void full_elemental(
 
 void gradient_gramian_elemental(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
-    const double *b, const double *F, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
-    std::size_t nelements, std::size_t D, std::size_t chunk_size, double *GtG, double *GtF
+    const double *b, const double *dY, std::size_t nmol, std::size_t max_atoms,
+    std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t chunk_size, double *A,
+    double *rhs
 ) {
-    if (!X || !dX || !Q || !sizes || !W || !b || !F || !GtG || !GtF)
+    if (!X || !dX || !Q || !sizes || !W || !b || !dY || !A || !rhs)
         throw std::invalid_argument("gradient_gramian_elemental: null pointer");
     if (nmol == 0 || D == 0)
         throw std::invalid_argument("gradient_gramian_elemental: zero dimension");
     if (chunk_size == 0) throw std::invalid_argument("gradient_gramian_elemental: zero chunk_size");
 
-    // Precompute cumulative atom offsets for F indexing
+    // Precompute cumulative atom offsets for dY indexing
     std::vector<std::size_t> cum_atoms(nmol + 1);
     cum_atoms[0] = 0;
     for (std::size_t i = 0; i < nmol; ++i)
         cum_atoms[i + 1] = cum_atoms[i] + static_cast<std::size_t>(sizes[i]);
 
-    // Accumulate directly into GtG/GtF; clear_or_sum avoids memset.
+    // Accumulate directly into A/rhs; clear_or_sum avoids memset.
     // chunk_idx only incremented when a chunk actually does work (ngrads_chunk > 0).
     std::size_t chunk_idx = 0;
     for (std::size_t cs = 0; cs < nmol; cs += chunk_size) {
@@ -572,7 +573,7 @@ void gradient_gramian_elemental(
             G
         );
 
-        // GtG += G @ G^T (upper triangle)
+        // A += G @ G^T (upper triangle)
         cblas_dsyrk(
             CblasRowMajor,
             CblasUpper,
@@ -583,11 +584,11 @@ void gradient_gramian_elemental(
             G,
             static_cast<int>(ngrads_chunk),
             clear_or_sum,
-            GtG,
+            A,
             static_cast<int>(D)
         );
 
-        // GtF += G @ F_chunk
+        // rhs += G @ F_chunk
         cblas_dgemv(
             CblasRowMajor,
             CblasNoTrans,
@@ -596,10 +597,10 @@ void gradient_gramian_elemental(
             1.0,
             G,
             static_cast<int>(ngrads_chunk),
-            F + 3 * cum_atoms[cs],
+            dY + 3 * cum_atoms[cs],
             1,
             clear_or_sum,
-            GtF,
+            rhs,
             1
         );
 
@@ -610,7 +611,7 @@ void gradient_gramian_elemental(
 #pragma omp parallel for schedule(static)
     for (std::size_t i = 0; i < D; ++i) {
         for (std::size_t j = i + 1; j < D; ++j) {
-            GtG[j * D + i] = GtG[i * D + j];
+            A[j * D + i] = A[i * D + j];
         }
     }
 }
@@ -618,15 +619,15 @@ void gradient_gramian_elemental(
 void gramian_elemental_rfp(
     const double *X, const int *Q, const int *sizes, const double *W, const double *b,
     const double *Y, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
-    std::size_t nelements, std::size_t D, std::size_t chunk_size, double *ZtZ_rfp, double *ZtY
+    std::size_t nelements, std::size_t D, std::size_t chunk_size, double *A_rfp, double *rhs
 ) {
-    if (!X || !Q || !sizes || !W || !b || !Y || !ZtZ_rfp || !ZtY)
+    if (!X || !Q || !sizes || !W || !b || !Y || !A_rfp || !rhs)
         throw std::invalid_argument("gramian_elemental_rfp: null pointer");
     if (nmol == 0 || D == 0) throw std::invalid_argument("gramian_elemental_rfp: zero dimension");
     if (chunk_size == 0) throw std::invalid_argument("gramian_elemental_rfp: zero chunk_size");
 
     // features_elemental uses OMP internally → serial outer loop.
-    // Accumulate directly into ZtZ_rfp/ZtY; clear_or_sum avoids memset.
+    // Accumulate directly into A_rfp/rhs; clear_or_sum avoids memset.
     std::size_t chunk_idx = 0;
     for (std::size_t cs = 0; cs < nmol; cs += chunk_size, ++chunk_idx) {
         const std::size_t ce = std::min(cs + chunk_size, nmol);
@@ -664,7 +665,7 @@ void gramian_elemental_rfp(
             LZ,
             static_cast<blas_int>(D),
             clear_or_sum,
-            ZtZ_rfp
+            A_rfp
         );
 
         cblas_dgemv(
@@ -678,7 +679,7 @@ void gramian_elemental_rfp(
             Y + cs,
             1,
             clear_or_sum,
-            ZtY,
+            rhs,
             1
         );
     }
@@ -686,24 +687,25 @@ void gramian_elemental_rfp(
 
 void gradient_gramian_elemental_rfp(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
-    const double *b, const double *F, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
-    std::size_t nelements, std::size_t D, std::size_t chunk_size, double *GtG_rfp, double *GtF
+    const double *b, const double *dY, std::size_t nmol, std::size_t max_atoms,
+    std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t chunk_size,
+    double *A_rfp, double *rhs
 ) {
-    if (!X || !dX || !Q || !sizes || !W || !b || !F || !GtG_rfp || !GtF)
+    if (!X || !dX || !Q || !sizes || !W || !b || !dY || !A_rfp || !rhs)
         throw std::invalid_argument("gradient_gramian_elemental_rfp: null pointer");
     if (nmol == 0 || D == 0)
         throw std::invalid_argument("gradient_gramian_elemental_rfp: zero dimension");
     if (chunk_size == 0)
         throw std::invalid_argument("gradient_gramian_elemental_rfp: zero chunk_size");
 
-    // Precompute cumulative atom offsets for F indexing
+    // Precompute cumulative atom offsets for dY indexing
     std::vector<std::size_t> cum_atoms(nmol + 1);
     cum_atoms[0] = 0;
     for (std::size_t i = 0; i < nmol; ++i)
         cum_atoms[i + 1] = cum_atoms[i] + static_cast<std::size_t>(sizes[i]);
 
     // gradient_elemental uses OMP internally → serial outer loop.
-    // Accumulate directly into GtG_rfp/GtF; clear_or_sum avoids memset.
+    // Accumulate directly into A_rfp/rhs; clear_or_sum avoids memset.
     // chunk_idx only incremented when a chunk actually does work (ngrads_chunk > 0).
     std::size_t chunk_idx = 0;
     for (std::size_t cs = 0; cs < nmol; cs += chunk_size) {
@@ -749,7 +751,7 @@ void gradient_gramian_elemental_rfp(
             G,
             static_cast<blas_int>(ngrads_chunk),
             clear_or_sum,
-            GtG_rfp
+            A_rfp
         );
 
         cblas_dgemv(
@@ -760,10 +762,10 @@ void gradient_gramian_elemental_rfp(
             1.0,
             G,
             static_cast<int>(ngrads_chunk),
-            F + 3 * cum_atoms[cs],
+            dY + 3 * cum_atoms[cs],
             1,
             clear_or_sum,
-            GtF,
+            rhs,
             1
         );
 
@@ -773,11 +775,11 @@ void gradient_gramian_elemental_rfp(
 
 void full_gramian_elemental_rfp(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
-    const double *b, const double *Y, const double *F, std::size_t nmol, std::size_t max_atoms,
+    const double *b, const double *Y, const double *dY, std::size_t nmol, std::size_t max_atoms,
     std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t energy_chunk,
-    std::size_t gradient_chunk, double *ZtZ_rfp, double *ZtY
+    std::size_t gradient_chunk, double *A_rfp, double *rhs
 ) {
-    if (!X || !dX || !Q || !sizes || !W || !b || !Y || !F || !ZtZ_rfp || !ZtY)
+    if (!X || !dX || !Q || !sizes || !W || !b || !Y || !dY || !A_rfp || !rhs)
         throw std::invalid_argument("full_gramian_elemental_rfp: null pointer");
     if (nmol == 0 || D == 0)
         throw std::invalid_argument("full_gramian_elemental_rfp: zero dimension");
@@ -785,7 +787,7 @@ void full_gramian_elemental_rfp(
         throw std::invalid_argument("full_gramian_elemental_rfp: zero chunk size");
 
     // ---- Energy loop (serial: features_elemental uses OMP) ----
-    // Accumulate directly into ZtZ_rfp/ZtY; clear_or_sum avoids memset.
+    // Accumulate directly into A_rfp/rhs; clear_or_sum avoids memset.
     {
         std::size_t chunk_idx = 0;
         for (std::size_t cs = 0; cs < nmol; cs += energy_chunk, ++chunk_idx) {
@@ -822,7 +824,7 @@ void full_gramian_elemental_rfp(
                 LZ,
                 static_cast<blas_int>(D),
                 clear_or_sum,
-                ZtZ_rfp
+                A_rfp
             );
 
             cblas_dgemv(
@@ -836,7 +838,7 @@ void full_gramian_elemental_rfp(
                 Y + cs,
                 1,
                 clear_or_sum,
-                ZtY,
+                rhs,
                 1
             );
         }
@@ -887,7 +889,7 @@ void full_gramian_elemental_rfp(
             G,
             static_cast<blas_int>(ngrads_chunk),
             1.0,
-            ZtZ_rfp
+            A_rfp
         );
 
         cblas_dgemv(
@@ -898,10 +900,10 @@ void full_gramian_elemental_rfp(
             1.0,
             G,
             static_cast<int>(ngrads_chunk),
-            F + 3 * cum_atoms[cs],
+            dY + 3 * cum_atoms[cs],
             1,
             1.0,
-            ZtY,
+            rhs,
             1
         );
     }

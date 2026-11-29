@@ -18,8 +18,8 @@
 //       → alpha_desc : (nm, max_atoms, rep) float32 CUDA
 //
 //   kernel_full_matvec(X1,dX1,Z1,N1, X2,Z2,N2, alpha_E,alpha_desc, sigma)
-//       → (E_pred : (n1,) float32 CUDA,
-//          dY_pred : (naq1,) float32 CUDA)
+//       → (E : (n1,) float32 CUDA,
+//          dY : (naq1,) float32 CUDA)
 
 #include "cuda/kernels/local_kernels.hpp"
 
@@ -398,8 +398,8 @@ std::pair<torch::Tensor, torch::Tensor> py_kernel_full_matvec(
     }
 
     auto opts = X1.options();
-    auto E_pred = torch::zeros({n1}, opts);
-    auto F_pred = torch::zeros({naq1}, opts);
+    auto E = torch::zeros({n1}, opts);
+    auto dY = torch::zeros({naq1}, opts);
 
     kf::cuda::local::kernel_full_matvec(
         X1.data_ptr<float>(),
@@ -411,8 +411,8 @@ std::pair<torch::Tensor, torch::Tensor> py_kernel_full_matvec(
         N2.data_ptr<int>(),
         alpha_E.data_ptr<float>(),
         alpha_desc.data_ptr<float>(),
-        E_pred.data_ptr<float>(),
-        F_pred.data_ptr<float>(),
+        E.data_ptr<float>(),
+        dY.data_ptr<float>(),
         (float)sigma,
         n1,
         n2,
@@ -422,7 +422,7 @@ std::pair<torch::Tensor, torch::Tensor> py_kernel_full_matvec(
         naq1
     );
 
-    return {E_pred, F_pred};
+    return {E, dY};
 }
 
 // ---------------------------------------------------------------------------
@@ -542,8 +542,8 @@ std::pair<torch::Tensor, torch::Tensor> py_kernel_full_matvec_cached(
     }
 
     auto opts = X1.options();
-    auto E_pred = torch::zeros({n1}, opts);
-    auto F_pred = torch::zeros({naq1}, opts);
+    auto E = torch::zeros({n1}, opts);
+    auto dY = torch::zeros({naq1}, opts);
     cudaStream_t stream = c10::cuda::getCurrentCUDAStream(Z1.device().index()).stream();
 
     kf::cuda::local::kernel_full_matvec_cached(
@@ -560,8 +560,8 @@ std::pair<torch::Tensor, torch::Tensor> py_kernel_full_matvec_cached(
         S_adF.data_ptr<float>(),
         alpha_E_t.data_ptr<float>(),
         combined_t.data_ptr<float>(),
-        E_pred.data_ptr<float>(),
-        F_pred.data_ptr<float>(),
+        E.data_ptr<float>(),
+        dY.data_ptr<float>(),
         stream,
         (float)sigma,
         n1,
@@ -572,7 +572,7 @@ std::pair<torch::Tensor, torch::Tensor> py_kernel_full_matvec_cached(
         naq1
     );
 
-    return {E_pred, F_pred};
+    return {E, dY};
 }
 
 // ---------------------------------------------------------------------------
@@ -734,10 +734,10 @@ K : torch.Tensor, shape (n1, n2)
         kf::cuda::bindings::entry(&py_compute_alpha_desc),
         py::arg("dX"),
         py::arg("N"),
-        py::arg("alpha"),
+        py::arg("alpha_F"),
         py::call_guard<py::gil_scoped_release>(),
         R"pbdoc(
-Project force weights into descriptor space for ``kernel_full_matvec``.
+Project the derivative-row coefficients into descriptor space for ``kernel_full_matvec``.
 
 All tensors on one CUDA device (float32).
 
@@ -745,7 +745,8 @@ Parameters
 ----------
 dX : torch.Tensor
 N : torch.Tensor, int32
-alpha : torch.Tensor, shape (3 sum(N),)
+alpha_F : torch.Tensor, shape (3 sum(N),)
+    Coefficients of the derivative rows (as in kernel_full).
 
 Returns
 -------
@@ -875,8 +876,8 @@ sigma : float
 
 Returns
 -------
-E_pred : torch.Tensor, shape (n1,), float32, CUDA
-dY_pred : torch.Tensor, shape (naq1,), float32, CUDA
+E : torch.Tensor, shape (n1,), float32, CUDA
+dY : torch.Tensor, shape (naq1,), float32, CUDA
     The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
     kernel_full row order). See *Signs* in docs/conventions.md for the forces.
 )doc",

@@ -1022,8 +1022,8 @@ std::tuple<torch::Tensor, torch::Tensor> gramian_rfp(
     int N = (int)X.size(0);
     int D = (int)b.size(0);
     long long nt = (long long)D * (D + 1) / 2;
-    auto ZtZ_rfp = torch::empty({nt}, X.options());
-    auto ZtY = torch::zeros({D}, X.options());
+    auto A_rfp = torch::empty({nt}, X.options());
+    auto rhs = torch::zeros({D}, X.options());
 
     const float one = 1.0f;
     float beta = 0.0f;
@@ -1048,7 +1048,7 @@ std::tuple<torch::Tensor, torch::Tensor> gramian_rfp(
             Z.data_ptr<float>(),
             D,
             &beta,
-            ZtZ_rfp.data_ptr<float>()
+            A_rfp.data_ptr<float>()
         ));
 
         KF_CUBLAS_CHECK(cublasSgemv(
@@ -1062,7 +1062,7 @@ std::tuple<torch::Tensor, torch::Tensor> gramian_rfp(
             Y.data_ptr<float>() + cs,
             1,
             &beta,
-            ZtY.data_ptr<float>(),
+            rhs.data_ptr<float>(),
             1
         ));
 
@@ -1085,7 +1085,7 @@ std::tuple<torch::Tensor, torch::Tensor> gramian_rfp(
     KF_PROF(cudaEventDestroy(ev_start));
     KF_PROF(cudaEventDestroy(ev_end));
 
-    return {ZtZ_rfp, ZtY};
+    return {A_rfp, rhs};
 }
 
 std::tuple<torch::Tensor, torch::Tensor> full_gramian_rfp(
@@ -1118,8 +1118,8 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_rfp(
     int D = (int)b.size(0);
     int ncoords = (int)dX.size(1);
     long long nt = (long long)D * (D + 1) / 2;
-    auto ZtZ_rfp = torch::empty({nt}, X.options());
-    auto ZtY = torch::zeros({D}, X.options());
+    auto A_rfp = torch::empty({nt}, X.options());
+    auto rhs = torch::zeros({D}, X.options());
 
     const float one = 1.0f;
     float beta = 0.0f;
@@ -1145,7 +1145,7 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_rfp(
             Z.data_ptr<float>(),
             D,
             &beta,
-            ZtZ_rfp.data_ptr<float>()
+            A_rfp.data_ptr<float>()
         ));
 
         KF_CUBLAS_CHECK(cublasSgemv(
@@ -1159,7 +1159,7 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_rfp(
             Y.data_ptr<float>() + cs,
             1,
             &beta,
-            ZtY.data_ptr<float>(),
+            rhs.data_ptr<float>(),
             1
         ));
 
@@ -1184,7 +1184,7 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_rfp(
             G.data_ptr<float>(),
             D,
             &one,
-            ZtZ_rfp.data_ptr<float>()
+            A_rfp.data_ptr<float>()
         ));
 
         KF_CUBLAS_CHECK(cublasSgemv(
@@ -1198,7 +1198,7 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_rfp(
             F.data_ptr<float>() + (long long)cs * ncoords,
             1,
             &one,
-            ZtY.data_ptr<float>(),
+            rhs.data_ptr<float>(),
             1
         ));
     }
@@ -1233,7 +1233,7 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_rfp(
     KF_PROF(cudaEventDestroy(ev_energy));
     KF_PROF(cudaEventDestroy(ev_force));
 
-    return {ZtZ_rfp, ZtY};
+    return {A_rfp, rhs};
 }
 
 torch::Tensor predict_energy(
@@ -1548,8 +1548,8 @@ std::tuple<torch::Tensor, torch::Tensor> gramian_elemental_rfp(
     int nmol = (int)X.size(0);
     int D = (int)b.size(1);
     long long nt = (long long)D * (D + 1) / 2;
-    auto ZtZ_rfp = torch::empty({nt}, X.options());
-    auto ZtY = torch::zeros({D}, X.options());
+    auto A_rfp = torch::empty({nt}, X.options());
+    auto rhs = torch::zeros({D}, X.options());
     const float one = 1.0f;
     float beta = 0.0f;
 
@@ -1572,7 +1572,7 @@ std::tuple<torch::Tensor, torch::Tensor> gramian_elemental_rfp(
             LZ.data_ptr<float>(),
             D,
             &beta,
-            ZtZ_rfp.data_ptr<float>()
+            A_rfp.data_ptr<float>()
         ));
         KF_CUBLAS_CHECK(cublasSgemv(
             kf::cuda::blas_handle(),
@@ -1585,7 +1585,7 @@ std::tuple<torch::Tensor, torch::Tensor> gramian_elemental_rfp(
             Y.data_ptr<float>() + cs,
             1,
             &beta,
-            ZtY.data_ptr<float>(),
+            rhs.data_ptr<float>(),
             1
         ));
         beta = 1.0f;
@@ -1606,7 +1606,7 @@ std::tuple<torch::Tensor, torch::Tensor> gramian_elemental_rfp(
         );
     KF_PROF(cudaEventDestroy(ev_start));
     KF_PROF(cudaEventDestroy(ev_end));
-    return {ZtZ_rfp, ZtY};
+    return {A_rfp, rhs};
 }
 
 torch::Tensor predict_energy_elemental(
@@ -1675,8 +1675,8 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_elemental_rfp(
     auto offsets = make_offsets_cuda(N);
     auto offsets_cpu = offsets.cpu();
     long long nt = (long long)D * (D + 1) / 2;
-    auto ZtZ_rfp = torch::empty({nt}, X.options());
-    auto ZtY = torch::zeros({D}, X.options());
+    auto A_rfp = torch::empty({nt}, X.options());
+    auto rhs = torch::zeros({D}, X.options());
     const float one = 1.0f;
     float beta = 0.0f;
 
@@ -1700,7 +1700,7 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_elemental_rfp(
             LZ.data_ptr<float>(),
             D,
             &beta,
-            ZtZ_rfp.data_ptr<float>()
+            A_rfp.data_ptr<float>()
         ));
         KF_CUBLAS_CHECK(cublasSgemv(
             kf::cuda::blas_handle(),
@@ -1713,7 +1713,7 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_elemental_rfp(
             Y.data_ptr<float>() + cs,
             1,
             &beta,
-            ZtY.data_ptr<float>(),
+            rhs.data_ptr<float>(),
             1
         ));
         beta = 1.0f;
@@ -1736,7 +1736,7 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_elemental_rfp(
             G.data_ptr<float>(),
             D,
             &one,
-            ZtZ_rfp.data_ptr<float>()
+            A_rfp.data_ptr<float>()
         ));
         KF_CUBLAS_CHECK(cublasSgemv(
             kf::cuda::blas_handle(),
@@ -1749,7 +1749,7 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_elemental_rfp(
             F.data_ptr<float>() + offsets_cpu.data_ptr<int>()[cs],
             1,
             &one,
-            ZtY.data_ptr<float>(),
+            rhs.data_ptr<float>(),
             1
         ));
     }
@@ -1783,7 +1783,7 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_elemental_rfp(
     KF_PROF(cudaEventDestroy(ev_start));
     KF_PROF(cudaEventDestroy(ev_energy));
     KF_PROF(cudaEventDestroy(ev_force));
-    return {ZtZ_rfp, ZtY};
+    return {A_rfp, rhs};
 }
 
 torch::Tensor predict_force_elemental(

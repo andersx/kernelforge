@@ -75,7 +75,7 @@ PYBIND11_MODULE(cuda_rff, m) {
         py::arg("weights"),
         py::kw_only(),
         py::arg("chunk_size") = 64,
-        "Forces F = -d(phi . weights)/dR = -G^T weights of the RFF energy model, in chunks on GPU.",
+        "Forces F = -d(Phi . weights)/dR = -G^T weights of the RFF energy model, in chunks on GPU.",
         py::call_guard<py::gil_scoped_release>()
     );
 
@@ -193,7 +193,7 @@ PYBIND11_MODULE(cuda_rff, m) {
         py::arg("weights"),
         py::kw_only(),
         py::arg("chunk_size") = 64,
-        "Forces F = -d(phi . weights)/dR of the elemental RFF energy model, on GPU.",
+        "Forces F = -d(Phi . weights)/dR of the elemental RFF energy model, on GPU.",
         py::call_guard<py::gil_scoped_release>()
     );
 

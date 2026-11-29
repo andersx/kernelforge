@@ -5,7 +5,7 @@ Trains on forces alone using elemental random Fourier features (RFF) with FCHL19
 representations.  The gradient feature matrix G (D_rff, N_train*naq) plays the
 role of the design matrix:
 
-  G^T @ G @ w = -G^T @ F_train_flat   (force-only normal equations; G = dZ/dR, F = -G^T w)
+  G @ G^T @ w = G @ dY_train   (force-only normal equations; dY = -F, G = dPhi/dR, F = -G^T w)
 
 Predictions:
   Forces  : -G(x_test).T @ w  where G = rff.gradient_elemental = dZ/dR (D_rff, N_test*naq)
@@ -13,7 +13,7 @@ Predictions:
 
 RFF functions used
 ------------------
-  Training (normal eqs, RFP): rff.gradient_gramian_elemental_rfp  →  (GtG_rfp, GtF)
+  Training (normal eqs, RFP): rff.gradient_gramian_elemental_rfp  →  (A_rfp, rhs)
   Predict forces             : rff.gradient_elemental               →  G (D_rff, N_test*naq)
   Predict energies           : rff.features_elemental               →  Z (N_test, D_rff)
 
@@ -123,7 +123,7 @@ def main():
     print(f"\n[1] Data loaded in {time.perf_counter() - t0:.2f}s")
     print(f"    rep_size={rep_size}  naq={naq}  nelements={len(ELEMENTS)}")
 
-    F_tr_flat = F_tr.ravel()  # (N_train*naq,) — training labels
+    dY_tr = -F_tr.ravel()  # (N_train*naq,) — training labels dY = dE/dR = -F
 
     # ------------------------------------------------------------------
     # 2. Random Fourier feature weights (one set per element)
@@ -136,21 +136,21 @@ def main():
 
     # ------------------------------------------------------------------
     # 3. Build force-only normal equations  —  RFP packed
-    #    GtG_rfp : 1D array, length D_rff*(D_rff+1)//2
-    #    GtF     : 1D array, length D_rff
+    #    A_rfp : 1D array, length D_rff*(D_rff+1)//2
+    #    rhs     : 1D array, length D_rff
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    GtG_rfp, GtF = gradient_gramian_elemental_rfp(X_tr, dX_tr, Q_tr, W, b, -F_tr_flat)
+    A_rfp, rhs = gradient_gramian_elemental_rfp(X_tr, dX_tr, Q_tr, W, b, dY_tr)
     print(f"\n[2] Normal equations (force, RFP) built in {time.perf_counter() - t0:.3f}s")
-    print(f"    GtG_rfp length={len(GtG_rfp)}  ({len(GtG_rfp) * 8 / 1024**2:.1f} MB)")
-    assert len(GtG_rfp) == D_RFF * (D_RFF + 1) // 2
+    print(f"    A_rfp length={len(A_rfp)}  ({len(A_rfp) * 8 / 1024**2:.1f} MB)")
+    assert len(A_rfp) == D_RFF * (D_RFF + 1) // 2
 
     # ------------------------------------------------------------------
-    # 4. Solve  w = (G G^T + l2*I)^{-1} G F_train_flat
+    # 4. Solve  w = (G G^T + l2*I)^{-1} G dY_train
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    w = linalg.solve_cholesky_rfp(GtG_rfp, GtF, l2=L2)
-    del GtG_rfp
+    w = linalg.solve_cholesky_rfp(A_rfp, rhs, l2=L2)
+    del A_rfp
     print(f"\n[3] Cholesky solve in {time.perf_counter() - t0:.3f}s")
     print(f"    w: shape={w.shape}  ||w||={np.linalg.norm(w):.4f}")
 
@@ -163,7 +163,7 @@ def main():
     print(f"\n[4] Training MAE (force): {train_mae:.6f} kcal/(mol·Å)")
 
     # ------------------------------------------------------------------
-    # 6. Test prediction — forces via G^T @ w
+    # 6. Test prediction — forces via -G^T @ w
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     G_te = gradient_elemental(X_te, dX_te, Q_te, W, b)  # (D_rff, N_test*naq)

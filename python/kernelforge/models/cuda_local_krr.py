@@ -563,7 +563,7 @@ class CudaLocalKRRModel(BaseModel):
             self._rep_size = rep_size
             self._naq_train = naq
 
-            F_flat = forces.ravel()
+            dY = -forces.ravel()  # gradient labels: the Hessian rows are +d2k/dR dR'
             K_rfp = _cpu_lk.kernel_hessian_symm_rfp(
                 X_cpu,
                 dX_cpu,
@@ -571,7 +571,7 @@ class CudaLocalKRRModel(BaseModel):
                 N,
                 sigma=float(self.sigma),
             )
-            alpha_np = linalg.solve_cholesky_rfp(K_rfp, F_flat, l2=float(self.l2))
+            alpha_np = linalg.solve_cholesky_rfp(K_rfp, dY, l2=float(self.l2))
             alpha_desc = _cpu_lk.compute_alpha_desc(dX_cpu, N, alpha_np)
             _t("Step 2  hessian_symm_rfp + cho_solve (CPU)")
 
@@ -583,8 +583,8 @@ class CudaLocalKRRModel(BaseModel):
             self._dX_tr_f64 = dX_cpu
             self._alpha_desc_f64 = alpha_desc
             self._alpha = alpha_np
-            self._y_train = F_flat
-            self._y_pred_train = F_flat - float(self.l2) * alpha_np
+            self._y_train = dY
+            self._y_pred_train = dY - float(self.l2) * alpha_np
             self._X_train_cuda = None
             self._dX_train_cuda = None
             self._Q_train_cuda = None
@@ -717,8 +717,8 @@ class CudaLocalKRRModel(BaseModel):
             _t("Step 3  kernel_full_symm_rfp (GPU, RFP)")
 
             BIG = nm + naq
-            F_neg = -forces
-            rhs_f32 = np.concatenate([energies, F_neg.ravel()]).astype(np.float32)
+            dY = -forces
+            rhs_f32 = np.concatenate([energies, dY.ravel()]).astype(np.float32)
             rhs_gpu = torch.from_numpy(rhs_f32).cuda().unsqueeze(-1)
             _t("Step 4a build RHS + H2D")
 
@@ -734,7 +734,7 @@ class CudaLocalKRRModel(BaseModel):
             alpha_f32_gpu = rhs_gpu.squeeze(-1)
             del rhs_gpu
             alpha_np = alpha_f32_gpu.cpu().numpy().astype(np.float64)
-            rhs_f64 = np.concatenate([energies, F_neg.ravel()]).astype(np.float64)
+            rhs_f64 = np.concatenate([energies, dY.ravel()]).astype(np.float64)
             y_pred_train = rhs_f64 - float(self.l2) * alpha_np
             _t("Step 4b rfp_potrf + rfp_potrs (GPU)")
 
@@ -846,7 +846,7 @@ class CudaLocalKRRModel(BaseModel):
                 if dX_te is None:
                     msg = "dX_te is None in force_only predict — internal error"
                     raise RuntimeError(msg)
-                F_pred = _cpu_lk.kernel_hessian_matvec(
+                F_pred = -_cpu_lk.kernel_hessian_matvec(
                     X_te,
                     dX_te,
                     Q_te,
@@ -858,7 +858,7 @@ class CudaLocalKRRModel(BaseModel):
                     sigma=float(self.sigma),
                 )
             if compute_energy:
-                E_pred = -_cpu_lk.kernel_jacobian_t_matvec(
+                E_pred = _cpu_lk.kernel_jacobian_t_matvec(
                     X_te,
                     Q_te,
                     N_te,
@@ -989,8 +989,8 @@ class CudaLocalKRRModel(BaseModel):
         self,
     ) -> dict[str, tuple[NDArray[np.float64], NDArray[np.float64]]]:
         n = self._n_train
-        if self.training_mode_ == "force_only":
-            return {"force": (self._y_train, self._y_pred_train)}
+        if self.training_mode_ == "force_only":  # y_train = -F
+            return {"force": (-self._y_train, -self._y_pred_train)}
         result: dict[str, tuple[NDArray[np.float64], NDArray[np.float64]]] = {
             "energy": (self._y_train[:n], self._y_pred_train[:n]),
         }

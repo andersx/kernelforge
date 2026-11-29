@@ -225,7 +225,7 @@ void kernel_jacobian_t_matvec(
 //
 // Shapes: x1(nm1,max_atoms1,rep), dx1(nm1,max_atoms1,rep,3*max_atoms1),
 //         x2(nm2,max_atoms2,rep), alpha_E(nm2,), alpha_desc_F(nm2,max_atoms2,rep)
-//         -> E_out(nm1,), F_out(naq1,)
+//         -> E_out(nm1,), dY_out(naq1,)
 void kernel_full_matvec(
     const double *x1,            // (nm1, max_atoms1, rep_size)
     const double *dx1,           // (nm1, max_atoms1, rep_size, 3*max_atoms1)
@@ -240,7 +240,7 @@ void kernel_full_matvec(
     int naq1,  // must equal 3 * sum(n1)
     double sigma,
     double *E_out,  // (nm1,) output energies
-    double *F_out   // (naq1,) output forces
+    double *dY_out  // (naq1,) output derivative rows (+dk/dR)
 );
 
 }  // namespace local

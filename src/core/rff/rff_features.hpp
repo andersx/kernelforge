@@ -49,96 +49,96 @@ void full(
 );
 
 // Chunked symmetric Gramian for energy-only RFF training:
-//   ZtZ = Z^T @ Z,  ZtY = Z^T @ Y
+//   A = Z^T @ Z,  rhs = Z^T @ Y
 //
 // X:          (N, rep_size) row-major
 // W:          (rep_size, D) row-major
 // b:          (D,)
 // Y:          (N,) target energies
 // chunk_size: molecules per chunk
-// ZtZ:        (D, D) output - symmetric Gram matrix
-// ZtY:        (D,) output
+// A:        (D, D) output - symmetric Gram matrix
+// rhs:        (D,) output
 void gramian(
     const double *X, const double *W, const double *b, const double *Y, std::size_t N,
-    std::size_t rep_size, std::size_t D, std::size_t chunk_size, double *ZtZ, double *ZtY
+    std::size_t rep_size, std::size_t D, std::size_t chunk_size, double *A, double *rhs
 );
 
 // Chunked symmetric Gramian for force-only RFF training:
-//   GtG = G @ G^T,  GtF = G @ F
+//   A = G @ G^T,  rhs = G @ dY
 //
 // X:            (N, rep_size) row-major
 // dX_T:         (rep_size, N*ncoords) row-major - transposed feature Jacobians
 // W:            (rep_size, D) row-major
 // b:            (D,)
-// F:            (N*ncoords,) target forces
+// dY:            (N*ncoords,) gradient labels dE/dR (= -forces)
 // ncoords:      coordinates per molecule (same for all)
 // chunk_size:   molecules per chunk
 // dX_T_stride:  leading dimension of dX_T (= N * ncoords)
-// GtG:          (D, D) output - symmetric Gram matrix
-// GtF:          (D,) output
+// A:          (D, D) output - symmetric Gram matrix
+// rhs:          (D,) output
 void gradient_gramian(
-    const double *X, const double *dX_T, const double *W, const double *b, const double *F,
+    const double *X, const double *dX_T, const double *W, const double *b, const double *dY,
     std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords, std::size_t chunk_size,
-    std::size_t dX_T_stride, double *GtG, double *GtF
+    std::size_t dX_T_stride, double *A, double *rhs
 );
 
 // Chunked symmetric Gramian for energy+force RFF training:
-//   ZtZ = Z^T@Z + G@G^T,  ZtY = Z^T@Y + G@F
+//   A = Z^T@Z + G@G^T,  rhs = Z^T@Y + G@dY
 //
 // X:            (N, rep_size) row-major
 // dX_T:         (rep_size, N*ncoords) row-major - transposed feature Jacobians
 // W:            (rep_size, D) row-major
 // b:            (D,)
 // Y:            (N,) target energies
-// F:            (N*ncoords,) target forces
+// dY:            (N*ncoords,) gradient labels dE/dR (= -forces)
 // ncoords:      coordinates per molecule (same for all)
 // energy_chunk: chunk size for energy loop
 // gradient_chunk:  chunk size for the gradient loop
 // dX_T_stride:  leading dimension of dX_T (= N * ncoords)
-// ZtZ:          (D, D) output
-// ZtY:          (D,) output
+// A:          (D, D) output
+// rhs:          (D,) output
 void full_gramian(
     const double *X, const double *dX_T, const double *W, const double *b, const double *Y,
-    const double *F, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
-    std::size_t energy_chunk, std::size_t gradient_chunk, std::size_t dX_T_stride, double *ZtZ,
-    double *ZtY
+    const double *dY, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
+    std::size_t energy_chunk, std::size_t gradient_chunk, std::size_t dX_T_stride, double *A,
+    double *rhs
 );
 
 // Chunked Gramian for energy-only RFF training, RFP-packed output:
-//   ZtZ_rfp = pack_upper(Z^T @ Z),  ZtY = Z^T @ Y
+//   A_rfp = pack_upper(Z^T @ Z),  rhs = Z^T @ Y
 //
-// ZtZ_rfp: 1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
-// ZtY:     (D,) output
+// A_rfp: 1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
+// rhs:     (D,) output
 void gramian_rfp(
     const double *X, const double *W, const double *b, const double *Y, std::size_t N,
-    std::size_t rep_size, std::size_t D, std::size_t chunk_size, double *ZtZ_rfp, double *ZtY
+    std::size_t rep_size, std::size_t D, std::size_t chunk_size, double *A_rfp, double *rhs
 );
 
 // Chunked Gramian for force-only RFF training, RFP-packed output:
-//   GtG_rfp = pack_upper(G @ G^T),  GtF = G @ F
+//   A_rfp = pack_upper(G @ G^T),  rhs = G @ dY
 //
 // dX_T:        (rep_size, N*ncoords) row-major - transposed feature Jacobians
 // dX_T_stride: leading dimension of dX_T (= N * ncoords)
-// GtG_rfp:     1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
-// GtF:         (D,) output
+// A_rfp:     1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
+// rhs:         (D,) output
 void gradient_gramian_rfp(
-    const double *X, const double *dX_T, const double *W, const double *b, const double *F,
+    const double *X, const double *dX_T, const double *W, const double *b, const double *dY,
     std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords, std::size_t chunk_size,
-    std::size_t dX_T_stride, double *GtG_rfp, double *GtF
+    std::size_t dX_T_stride, double *A_rfp, double *rhs
 );
 
 // Chunked Gramian for energy+force RFF training, RFP-packed output:
-//   ZtZ_rfp = pack_upper(Z^T@Z + G@G^T),  ZtY = Z^T@Y + G@F
+//   A_rfp = pack_upper(Z^T@Z + G@G^T),  rhs = Z^T@Y + G@dY
 //
 // dX_T:        (rep_size, N*ncoords) row-major - transposed feature Jacobians
 // dX_T_stride: leading dimension of dX_T (= N * ncoords)
-// ZtZ_rfp:     1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
-// ZtY:         (D,) output
+// A_rfp:     1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
+// rhs:         (D,) output
 void full_gramian_rfp(
     const double *X, const double *dX_T, const double *W, const double *b, const double *Y,
-    const double *F, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
-    std::size_t energy_chunk, std::size_t gradient_chunk, std::size_t dX_T_stride, double *ZtZ_rfp,
-    double *ZtY
+    const double *dY, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
+    std::size_t energy_chunk, std::size_t gradient_chunk, std::size_t dX_T_stride, double *A_rfp,
+    double *rhs
 );
 
 }  // namespace kf::rff

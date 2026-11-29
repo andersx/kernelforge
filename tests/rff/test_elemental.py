@@ -31,7 +31,7 @@ def _data(
     seed: int = 0,
     q: Callable[[np.random.Generator, int, int], np.ndarray] | None = None,
 ) -> dict[str, Any]:
-    """Padded X (nmol, max_atoms, rep), dX (nmol, max_atoms, rep, max_atoms, 3), Q, W, b, Y, F.
+    """Padded X (nmol, max_atoms, rep), dX (nmol, max_atoms, rep, max_atoms, 3), Q, W, b, Y, dY.
 
     Molecule sizes are drawn from ``sizes`` (inclusive); ``q(rng, i, n)`` picks element indices.
     """
@@ -52,7 +52,7 @@ def _data(
         "W": rng.normal(size=(nel, rep_size, D)),
         "b": rng.uniform(0, 2 * np.pi, size=(nel, D)),
         "Y": rng.normal(size=nmol),
-        "F": rng.normal(size=3 * sum(n_atoms)),
+        "dY": rng.normal(size=3 * sum(n_atoms)),
     }
 
 
@@ -142,7 +142,7 @@ def test_full_stacks_features_and_gradient() -> None:
     d = _data(6, (2, 4), 8, 15, 2)
     X, dX, Q, W, b = d["X"], d["dX"], d["Q"], d["W"], d["b"]
     Z_full = full_elemental(X, dX, Q, W, b)
-    assert Z_full.shape == (6 + d["F"].size, 15)
+    assert Z_full.shape == (6 + d["dY"].size, 15)
     np.testing.assert_allclose(Z_full[:6], features_elemental(X, Q, W, b), rtol=1e-12)
     np.testing.assert_allclose(
         Z_full[6:], gradient_elemental(X, dX, Q, W, b).T, rtol=1e-12, atol=1e-12
@@ -155,12 +155,12 @@ def test_full_stacks_features_and_gradient() -> None:
 
 
 def _gramian_calls(d: dict[str, Any], c: int) -> dict[str, Callable[..., Any]]:
-    X, dX, Q, W, b, Y, F = (d[k] for k in ("X", "dX", "Q", "W", "b", "Y", "F"))
+    X, dX, Q, W, b, Y, dY = (d[k] for k in ("X", "dX", "Q", "W", "b", "Y", "dY"))
     return {
         "gramian": lambda fn: fn(X, Q, W, b, Y, chunk_size=c),
-        "gradient_gramian": lambda fn: fn(X, dX, Q, W, b, F, chunk_size=c),
+        "gradient_gramian": lambda fn: fn(X, dX, Q, W, b, dY, chunk_size=c),
         "full_gramian": lambda fn: fn(
-            X, dX, Q, W, b, Y, F, energy_chunk=c, gradient_chunk=max(c // 2, 1)
+            X, dX, Q, W, b, Y, dY, energy_chunk=c, gradient_chunk=max(c // 2, 1)
         ),
     }
 
@@ -179,14 +179,14 @@ RFP = {
 
 @pytest.mark.parametrize("name", list(DENSE))
 def test_gramian_matches_direct(name: str) -> None:
-    """A = Zᵀ Z (+ G Gᵀ), rhs = Zᵀ Y (+ G F) for every chunk size."""
+    """A = Zᵀ Z (+ G Gᵀ), rhs = Zᵀ Y (+ G dY) for every chunk size."""
     d = _data(12, (2, 5), 10, 20, 3)
     Z = features_elemental(d["X"], d["Q"], d["W"], d["b"])
     G = gradient_elemental(d["X"], d["dX"], d["Q"], d["W"], d["b"])
     A_ref, rhs_ref = {
         "gramian": (Z.T @ Z, Z.T @ d["Y"]),
-        "gradient_gramian": (G @ G.T, G @ d["F"]),
-        "full_gramian": (Z.T @ Z + G @ G.T, Z.T @ d["Y"] + G @ d["F"]),
+        "gradient_gramian": (G @ G.T, G @ d["dY"]),
+        "full_gramian": (Z.T @ Z + G @ G.T, Z.T @ d["Y"] + G @ d["dY"]),
     }[name]
     for c in CHUNKS:
         A, rhs = _gramian_calls(d, c)[name](DENSE[name])

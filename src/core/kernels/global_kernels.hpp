@@ -105,14 +105,14 @@ void compute_alpha_desc(
 
 // Efficient force prediction via Hessian kernel matvec using J^T·α trick.
 // Cost: O(N_q·N_t·M + N_q·D·M) vs O(N_q·N_t·D·M) for full matrix.
-// Shapes: X_q(N_q,M), dX_q(N_q,D,M), X_t(N_t,M), alpha_desc(N_t,M) -> F_out(N_q,D)
+// Shapes: X_q(N_q,M), dX_q(N_q,D,M), X_t(N_t,M), alpha_desc(N_t,M) -> dY_out(N_q,D)
 void kernel_hessian_matvec(
     const double *__restrict X_q,         // (N_q, M) query descriptors
     const double *__restrict dX_q,        // (N_q, D, M) query Jacobians
     const double *__restrict X_t,         // (N_t, M) training descriptors
     const double *__restrict alpha_desc,  // (N_t, M) pre-computed J^T·α coefficients
     std::size_t N_q, std::size_t N_t, std::size_t M, std::size_t D, double sigma,
-    double *__restrict F_out  // (N_q, D) output forces
+    double *__restrict dY_out  // (N_q, D) output derivative rows (+dk/dR)
 );
 
 // Efficient energy prediction via Jacobian-T kernel matvec using J^T·α trick.
@@ -129,7 +129,7 @@ void kernel_jacobian_t_matvec(
 // Efficient combined energy+force prediction via full kernel matvec using J^T·α trick.
 // Requires alpha_desc_F = compute_alpha_desc(dX_t, alpha_F) (precomputed).
 // Shapes: X_q(N_q,M), dX_q(N_q,D,M), X_t(N_t,M),
-//         alpha_E(N_t,), alpha_desc_F(N_t,M) -> E_out(N_q,), F_out(N_q,D)
+//         alpha_E(N_t,), alpha_desc_F(N_t,M) -> E_out(N_q,), dY_out(N_q,D)
 void kernel_full_matvec(
     const double *__restrict X_q,           // (N_q, M) query descriptors
     const double *__restrict dX_q,          // (N_q, D, M) query Jacobians
@@ -138,7 +138,7 @@ void kernel_full_matvec(
     const double *__restrict alpha_desc_F,  // (N_t, M) pre-computed J^T·alpha_F coefficients
     std::size_t N_q, std::size_t N_t, std::size_t M, std::size_t D, double sigma,
     double *__restrict E_out,  // (N_q,) output energies
-    double *__restrict F_out   // (N_q, D) output forces
+    double *__restrict dY_out  // (N_q, D) output derivative rows (+dk/dR)
 );
 
 }  // namespace kf::global

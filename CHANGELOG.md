@@ -66,11 +66,18 @@ its replacement (it is generated from the golden-test mapping by
   (`gradient_gramian*`, `full_gramian*`, CPU and CUDA) name their labels `dY` (v1: `F`)
   and their chunk size `gradient_chunk` (v1: `force_chunk`): they are gradient labels
   `∂E/∂R = -F` for an energy model `Φ·w`, not forces. CUDA `rff.predict_force` returns
-  the force `-∂(Φ·w)/∂R` like `predict_force_elemental` (v1: `+∂(Φ·w)/∂R`). See the *Signs* section of
+  the force `-∂(Φ·w)/∂R` like `predict_force_elemental` (v1: `+∂(Φ·w)/∂R`). The RFF
+  Gramians return `(A, rhs)` / `(A_rfp, rhs)`. See the *Signs* section of
   `docs/conventions.md`.
+- **One sign rule for every model.** All models fit energies `E` and gradients
+  `dY = -F`, so the energy is `Kα` / `Φ·w` and the forces are minus the derivative
+  rows in every training mode. Force-only KRR models previously fitted
+  `kernel_hessian_symm @ α = F` (their `α` changes sign; predictions are unchanged).
+  The examples and notebooks follow the same rule.
 - **Flat force vectors everywhere.** The global matvecs take and return flat vectors
-  like the local and FCHL18 ones: `kernels.global_.compute_alpha_desc(dX, alpha)` takes
-  `alpha` of shape `(n D,)` (v1: `(n, D)`), and `kernel_hessian_matvec` /
+  like the local and FCHL18 ones: `kernels.global_.compute_alpha_desc(dX, alpha_F)` takes
+  `alpha_F` of shape `(n D,)` (v1: `alpha`, `(n, D)`; the CPU local function also renames
+  `alpha` → `alpha_F`, as the CUDA one already called it), and `kernel_hessian_matvec` /
   `kernel_full_matvec` (CPU and CUDA) return the derivative rows flat, `(n1 D,)` (v1: `(n1, D)`).
   `CudaGlobalKRRModel` energy+force predictions are flat like every other model's
   (v1: `(n, D)`).
@@ -139,6 +146,13 @@ its replacement (it is generated from the golden-test mapping by
   any of these was wrong. Every model now predicts `F = -∂E/∂R` in every mode
   (tested by finite differences), and `CudaGlobalRFFModel` predicts forces after
   energy-only training too. The example scripts had the same sign errors.
+- `GlobalRFFModel` / `CudaGlobalRFFModel` energy+force training fitted the energies
+  and `+F` in one system, so the energy rows fought the force rows (MD17 ethanol, 300
+  training structures: test energy MAE 0.76 → 0.62 kcal/mol). They now fit
+  `[E; -F]` like the KRR models; `examples/rff/global_energy_and_force.py` had the same
+  bug, `examples/rff/global_force_only.py` predicted negated energies, and
+  `examples/rff/global_energy_only.py` negated forces and fitted raw (uncentred)
+  energies. A new test checks that every model reproduces its training labels.
 - CI downloaded MD17 in unmarked tests; 84 tests silently skipped when data was
   not cached.
 
@@ -149,6 +163,7 @@ its replacement (it is generated from the golden-test mapping by
 - FCHL19 gradients avoid copy loops (≈7× faster).
 
 ### Migration table
+
 
 
 
@@ -187,7 +202,7 @@ its replacement (it is generated from the golden-test mapping by
 
 | v1 | v2 (`kernelforge.` …) | Argument changes / notes |
 |---|---|---|
-| `compute_alpha_desc` | `cuda.kernels.local.compute_alpha_desc` | `alpha_F` → `alpha` |
+| `compute_alpha_desc` | `cuda.kernels.local.compute_alpha_desc` |  |
 | `kernel_gaussian_full_matvec` | `cuda.kernels.local.kernel_full_matvec` | `X_q` → `X1`; `dX_q` → `dX1`; `Q_q` → `Z1`; `N_q` → `N1`; `X_t` → `X2`; `Q_t` → `Z2`; `N_t` → `N2`; `alpha_desc_F` → `alpha_desc` |
 | `kernel_gaussian_full_symm_rfp` | `cuda.kernels.local.kernel_full_symm_rfp` | `Q` → `Z` |
 | `kernel_gaussian_full_symm` | `cuda.kernels.local.kernel_full_symm` | `Q` → `Z` |
@@ -264,7 +279,7 @@ its replacement (it is generated from the golden-test mapping by
 
 | v1 | v2 (`kernelforge.` …) | Argument changes / notes |
 |---|---|---|
-| `kernel_gaussian_compute_alpha_desc` | `kernels.global_.compute_alpha_desc` | alpha is the flat (n D,) vector, like the local function |
+| `kernel_gaussian_compute_alpha_desc` | `kernels.global_.compute_alpha_desc` | `alpha` → `alpha_F`; alpha_F is the flat (n D,) vector, like the local function |
 | `kernel_gaussian_full_matvec` | `kernels.global_.kernel_full_matvec` | `X_q` → `X1`; `dX_q` → `dX1`; `X_t` → `X2`; `alpha_desc_F` → `alpha_desc`; returns the flat (n1 D,) product, like the local and FCHL18 matvecs |
 | `kernel_gaussian_full_symm_rfp` | `kernels.global_.kernel_full_symm_rfp` |  |
 | `kernel_gaussian_full_symm` | `kernels.global_.kernel_full_symm` |  |
@@ -337,7 +352,7 @@ its replacement (it is generated from the golden-test mapping by
 | `kernel_gaussian_hessian` | `kernels.local.kernel_hessian` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
 | `kernel_gaussian_jacobian_t` | `kernels.local.kernel_jacobian` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2`; returns +dK/dR1 like every other derivative kernel (v1: -dK/dR1) |
 | `kernel_gaussian_jacobian` | `kernels.local.kernel_jacobian_t` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
-| `kernel_gaussian_local_compute_alpha_desc` | `kernels.local.compute_alpha_desc` | `dX2` → `dX`; `N2` → `N`; unused Z argument removed |
+| `kernel_gaussian_local_compute_alpha_desc` | `kernels.local.compute_alpha_desc` | `dX2` → `dX`; `N2` → `N`; `alpha` → `alpha_F`; unused Z argument removed |
 | `kernel_gaussian_local_full_matvec` | `kernels.local.kernel_full_matvec` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2`; `alpha_desc_F` → `alpha_desc` |
 | `kernel_gaussian_local_hessian_matvec` | `kernels.local.kernel_hessian_matvec` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
 | `kernel_gaussian_local_jacobian_t_matvec` | `kernels.local.kernel_jacobian_t_matvec` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |

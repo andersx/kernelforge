@@ -17,8 +17,8 @@
 //       alpha_E      : (n2,)      float32 CUDA
 //       alpha_desc : (n2, M)    float32 CUDA  [= Σ_d J_t[m,d,:] * alpha_F[m,d]]
 //       sigma        : float
-//       → (E_pred : (n1,) float32 CUDA,
-//          dY_pred : (n1*D,) float32 CUDA)
+//       → (E : (n1,) float32 CUDA,
+//          dY : (n1*D,) float32 CUDA)
 
 #include "cuda/kernels/global_kernels.hpp"
 
@@ -124,8 +124,8 @@ std::pair<torch::Tensor, torch::Tensor> py_kernel_full_matvec(
 
     // Allocate outputs
     auto opts = X1.options();
-    auto E_pred = torch::empty({n1}, opts);
-    auto F_pred = torch::empty({n1 * D}, opts);  // flat (n1*D,), like kernel_full rows
+    auto E = torch::empty({n1}, opts);
+    auto dY = torch::empty({n1 * D}, opts);  // flat (n1*D,), like kernel_full rows
 
     // Reshape dX1: (n1, D, M) → (n1*D, M)
     auto dXT_q = dX1.reshape({(long long)n1 * D, M});
@@ -136,8 +136,8 @@ std::pair<torch::Tensor, torch::Tensor> py_kernel_full_matvec(
         X2.data_ptr<float>(),
         alpha_E.data_ptr<float>(),
         alpha_desc.data_ptr<float>(),
-        E_pred.data_ptr<float>(),
-        F_pred.data_ptr<float>(),
+        E.data_ptr<float>(),
+        dY.data_ptr<float>(),
         (float)sigma,
         n1,
         n2,
@@ -145,7 +145,7 @@ std::pair<torch::Tensor, torch::Tensor> py_kernel_full_matvec(
         D
     );
 
-    return {E_pred, F_pred};
+    return {E, dY};
 }
 
 // ---------------------------------------------------------------------------

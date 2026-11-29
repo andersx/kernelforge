@@ -1267,10 +1267,10 @@ K_rfp : ndarray, shape (D (D + 1) / 2,), D = n + 3 sum(N)
            py::array_t<int, py::array::c_style | py::array::forcecast>
                n2,
            py::array_t<double, py::array::c_style | py::array::forcecast>
-               alpha) -> py::array_t<double> {
-            if (dx2.ndim() != 4 || n2.ndim() != 1 || alpha.ndim() != 1)
+               alpha_F) -> py::array_t<double> {
+            if (dx2.ndim() != 4 || n2.ndim() != 1 || alpha_F.ndim() != 1)
                 throw std::invalid_argument(
-                    "expected dX (n, max_atoms, rep_size, 3 max_atoms), N (n,), alpha (3 sum(N),)"
+                    "expected dX (n, max_atoms, rep_size, 3 max_atoms), N (n,), alpha_F (3 sum(N),)"
                 );
             const int nm2 = static_cast<int>(dx2.shape(0));
             const int max_atoms2 = static_cast<int>(dx2.shape(1));
@@ -1284,8 +1284,8 @@ K_rfp : ndarray, shape (D (D + 1) / 2,), D = n + 3 sum(N)
                     throw std::invalid_argument("N2 entries must be in [0, max_atoms]");
                 naq2 += 3LL * ni;
             }
-            if (alpha.shape(0) != naq2)
-                throw std::invalid_argument("alpha length must equal 3 * sum(N2)");
+            if (alpha_F.shape(0) != naq2)
+                throw std::invalid_argument("alpha_F length must equal 3 * sum(N2)");
 
             // Allocate output: (nm2, max_atoms2, rep_size)
             const std::size_t output_size = (std::size_t)nm2 * max_atoms2 * rep_size;
@@ -1300,7 +1300,7 @@ K_rfp : ndarray, shape (D (D + 1) / 2,), D = n + 3 sum(N)
                     nm2,
                     max_atoms2,
                     rep_size,
-                    alpha.data(),
+                    alpha_F.data(),
                     alpha_desc_ptr
                 );
             }
@@ -1316,16 +1316,17 @@ K_rfp : ndarray, shape (D (D + 1) / 2,), D = n + 3 sum(N)
         },
         py::arg("dX"),
         py::arg("N"),
-        py::arg("alpha"),
+        py::arg("alpha_F"),
         R"pbdoc(
-Project force weights into descriptor space for the ``*_matvec`` predictors.
+Project the derivative-row coefficients into descriptor space for the ``*_matvec``
+predictors.
 
 Parameters
 ----------
 dX : ndarray, shape (n, max_atoms, rep_size, 3 max_atoms)
 N : ndarray, shape (n,), int32
-alpha : ndarray, shape (3 sum(N),)
-    Force weights.
+alpha_F : ndarray, shape (3 sum(N),)
+    Coefficients of the derivative rows (as in kernel_full).
 
 Returns
 -------

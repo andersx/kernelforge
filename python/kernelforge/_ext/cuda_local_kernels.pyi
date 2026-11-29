@@ -43,8 +43,8 @@ def _kernel_full_matvec_cached(
 
     Returns
     -------
-    E_pred : torch.Tensor, shape (n1,), float32, CUDA
-    dY_pred : torch.Tensor, shape (naq1,), float32, CUDA
+    E : torch.Tensor, shape (n1,), float32, CUDA
+    dY : torch.Tensor, shape (naq1,), float32, CUDA
         The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
         kernel_full row order). See *Signs* in docs/conventions.md for the forces.
     """
@@ -82,8 +82,8 @@ def _precompute_train(
         Precomputed combined matrix alpha_desc + alpha_E_t[t] * X2.
     """
 
-def compute_alpha_desc(dX: torch.Tensor, N: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor:
-    """Project force weights into descriptor space for ``kernel_full_matvec``.
+def compute_alpha_desc(dX: torch.Tensor, N: torch.Tensor, alpha_F: torch.Tensor) -> torch.Tensor:
+    """Project the derivative-row coefficients into descriptor space for ``kernel_full_matvec``.
 
     All tensors on one CUDA device (float32).
 
@@ -91,7 +91,8 @@ def compute_alpha_desc(dX: torch.Tensor, N: torch.Tensor, alpha: torch.Tensor) -
     ----------
     dX : torch.Tensor
     N : torch.Tensor, int32
-    alpha : torch.Tensor, shape (3 sum(N),)
+    alpha_F : torch.Tensor, shape (3 sum(N),)
+        Coefficients of the derivative rows (as in kernel_full).
 
     Returns
     -------

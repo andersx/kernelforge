@@ -4,15 +4,15 @@ RFF regression with force-only training — predict both energies and forces.
 Trains on forces alone using random Fourier features (RFF).  The gradient
 feature matrix G (D_rff, N_train*ncoords) plays the role of the design matrix:
 
-  G^T @ G  @ w = G^T @ F_train_flat   (force-only normal equations)
+  G @ G^T @ w = G @ dY_train   (force-only normal equations, dY = dE/dR = -F)
 
-Predictions:
-  Forces  : G(x_test).T @ w   where G = rff.gradient (D_rff, N_test*ncoords)
-  Energies: z(x_test) @ w     where z = rff.features (N_test, D_rff)
+Predictions (E = Phi w, so F = -dE/dR = -G^T w):
+  Forces  : -G(x_test).T @ w  where G = rff.gradient (D_rff, N_test*ncoords) = +dPhi/dR
+  Energies: Phi(x_test) @ w   where Phi = rff.features (N_test, D_rff)
 
 RFF functions used
 ------------------
-  Training (normal eqs, RFP): rff.gradient_gramian_rfp  ->  (GtG_rfp, GtF)
+  Training (normal eqs, RFP): rff.gradient_gramian_rfp  ->  (A_rfp, rhs)
   Predict forces             : rff.gradient                    ->  G (D_rff, N_test*ncoords)
   Predict energies           : rff.features                    ->  Z (N_test, D_rff)
 
@@ -92,7 +92,7 @@ def main():
     rep_size = X_tr.shape[1]
     print(f"    M={rep_size}  ncoords={ncoords}")
 
-    F_tr_flat = F_tr.ravel()  # (N_train*ncoords,) — training labels
+    dY_tr = -F_tr.ravel()  # (N_train*ncoords,) — training labels dY = dE/dR = -F
 
     # ------------------------------------------------------------------
     # 2. Random Fourier feature weights
@@ -105,29 +105,29 @@ def main():
 
     # ------------------------------------------------------------------
     # 3. Build force-only normal equations  —  RFP packed
-    #    GtG_rfp : 1D array, length D_rff*(D_rff+1)//2
-    #    GtF     : 1D array, length D_rff
+    #    A_rfp : G G^T, 1D array, length D_rff*(D_rff+1)//2
+    #    rhs   : G dY,  1D array, length D_rff
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    GtG_rfp, GtF = gradient_gramian_rfp(X_tr, dX_tr, W, b, F_tr_flat)
+    A_rfp, rhs = gradient_gramian_rfp(X_tr, dX_tr, W, b, dY_tr)
     print(f"\n[2] Normal equations (force, RFP) built in {time.perf_counter() - t0:.3f}s")
-    print(f"    GtG_rfp length={len(GtG_rfp)}  ({len(GtG_rfp) * 8 / 1024**2:.1f} MB)")
-    assert len(GtG_rfp) == D_RFF * (D_RFF + 1) // 2
+    print(f"    A_rfp length={len(A_rfp)}  ({len(A_rfp) * 8 / 1024**2:.1f} MB)")
+    assert len(A_rfp) == D_RFF * (D_RFF + 1) // 2
 
     # ------------------------------------------------------------------
-    # 4. Solve  w = (G G^T + l2*I)^{-1} G F_train_flat
+    # 4. Solve  w = (G G^T + l2*I)^{-1} G dY_train
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    w = linalg.solve_cholesky_rfp(GtG_rfp, GtF, l2=L2)
-    del GtG_rfp
+    w = linalg.solve_cholesky_rfp(A_rfp, rhs, l2=L2)
+    del A_rfp
     print(f"\n[3] Cholesky solve in {time.perf_counter() - t0:.3f}s")
     print(f"    w: shape={w.shape}  ||w||={np.linalg.norm(w):.4f}")
 
     # ------------------------------------------------------------------
-    # 5. Training error  —  recompute G_tr^T @ w
+    # 5. Training error  —  recompute -G_tr^T @ w
     # ------------------------------------------------------------------
     G_tr = gradient(X_tr, dX_tr, W, b)  # (D_rff, N_train*ncoords)
-    F_tr_pred_flat = G_tr.T @ w  # (N_train*ncoords,)
+    F_tr_pred_flat = -(G_tr.T @ w)  # (N_train*ncoords,)
     F_tr_pred = F_tr_pred_flat.reshape(N_TRAIN, ncoords)
     train_mae = np.mean(np.abs(F_tr_pred - F_tr))
     _fit = ModelScore.from_predictions(F_tr, F_tr_pred)
@@ -138,15 +138,15 @@ def main():
     )
 
     # ------------------------------------------------------------------
-    # 6. Test prediction — forces via G^T @ w
+    # 6. Test prediction — forces via -G^T @ w
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     G_te = gradient(X_te, dX_te, W, b)  # (D_rff, N_test*ncoords)
-    F_te_pred = (G_te.T @ w).reshape(N_TEST, ncoords)
+    F_te_pred = -(G_te.T @ w).reshape(N_TEST, ncoords)
     print(f"\n[5] Force prediction in {time.perf_counter() - t0:.4f}s")
 
     # ------------------------------------------------------------------
-    # 7. Test prediction — energies via Z @ w
+    # 7. Test prediction — energies via Phi @ w
     #    The same weights w can predict energies (up to a constant offset)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()

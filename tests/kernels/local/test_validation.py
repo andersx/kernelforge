@@ -88,8 +88,8 @@ def test_shape_mismatch_raises() -> None:
             "full_symm_rfp: dX last dim": lambda: lk.kernel_full_symm_rfp(
                 x1, dx1[..., :-1], q1, n1, sigma=s
             ),
-            # alpha must have length 3 sum(N); a too-long alpha keeps the call memory-safe.
-            "compute_alpha_desc: alpha length": lambda: lk.compute_alpha_desc(
+            # alpha_F must have length 3 sum(N); a too-long alpha_F keeps the call memory-safe.
+            "compute_alpha_desc: alpha_F length": lambda: lk.compute_alpha_desc(
                 dx2, n2, np.ones(NAQ2 + 1)
             ),
             "kernel_matvec: alpha length": lambda: lk.kernel_matvec(

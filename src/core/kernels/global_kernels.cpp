@@ -2141,9 +2141,10 @@ void compute_alpha_desc(
 void kernel_hessian_matvec(
     const double *__restrict X_q, const double *__restrict dX_q, const double *__restrict X_t,
     const double *__restrict alpha_desc, std::size_t N_q, std::size_t N_t, std::size_t M,
-    std::size_t D, double sigma, double *__restrict F_out
+    std::size_t D, double sigma, double *__restrict dY_out
 ) {
-    if (!X_q || !dX_q || !X_t || !alpha_desc || !F_out) throw std::invalid_argument("null pointer");
+    if (!X_q || !dX_q || !X_t || !alpha_desc || !dY_out)
+        throw std::invalid_argument("null pointer");
     if (N_q == 0 || N_t == 0 || M == 0 || D == 0) throw std::invalid_argument("empty dimension");
     if (!(sigma > 0.0)) throw std::invalid_argument("sigma must be > 0");
 
@@ -2305,7 +2306,7 @@ void kernel_hessian_matvec(
     for (std::size_t a = 0; a < N_q; ++a) {
         const double *J_a = dX_q + a * D * M;
         const double *G_a = G_all.data() + a * M;
-        double *F_a = F_out + a * D;
+        double *F_a = dY_out + a * D;
 
         cblas_dgemv(
             CblasRowMajor,
@@ -2489,9 +2490,9 @@ void kernel_full_matvec(
     const double *__restrict alpha_desc_F,  // (N_t, M) pre-computed J^T·alpha_F coefficients
     std::size_t N_q, std::size_t N_t, std::size_t M, std::size_t D, double sigma,
     double *__restrict E_out,  // (N_q,) output energies
-    double *__restrict F_out   // (N_q, D) output forces
+    double *__restrict dY_out  // (N_q, D) output derivative rows (+dk/dR)
 ) {
-    if (!X_q || !dX_q || !X_t || !alpha_E || !alpha_desc_F || !E_out || !F_out)
+    if (!X_q || !dX_q || !X_t || !alpha_E || !alpha_desc_F || !E_out || !dY_out)
         throw std::invalid_argument("null pointer");
     if (N_q == 0 || N_t == 0 || M == 0 || D == 0) throw std::invalid_argument("empty dimension");
     if (!(sigma > 0.0)) throw std::invalid_argument("sigma must be > 0");
@@ -2720,7 +2721,7 @@ void kernel_full_matvec(
     for (std::size_t a = 0; a < N_q; ++a) {
         const double *J_a = dX_q + a * D * M;
         const double *G_a = G_full.data() + a * M;
-        double *F_a = F_out + a * D;
+        double *F_a = dY_out + a * D;
 
         cblas_dgemv(
             CblasRowMajor,

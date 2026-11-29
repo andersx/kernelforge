@@ -36,8 +36,8 @@ def _slow_predict(model: Any, coords: list, z: list) -> tuple:
         assert dX is not None
         train = (model._X_tr, model._dX_tr, model._Q_tr, model._N_tr)
         if model.training_mode_ == "force_only":
-            F = local_kernels.kernel_hessian(X, dX, Q, N, *train, sigma=model.sigma) @ alpha
-            E = -(local_kernels.kernel_jacobian_t(X, Q, N, *train, sigma=model.sigma) @ alpha)
+            F = -(local_kernels.kernel_hessian(X, dX, Q, N, *train, sigma=model.sigma) @ alpha)
+            E = local_kernels.kernel_jacobian_t(X, Q, N, *train, sigma=model.sigma) @ alpha
             return E, F
         y = local_kernels.kernel_full(X, dX, Q, N, *train, sigma=model.sigma) @ alpha
         return y[:n_test], -y[n_test:]
@@ -46,7 +46,7 @@ def _slow_predict(model: Any, coords: list, z: list) -> tuple:
     if model.training_mode_ == "force_only":
         K_hess = global_kernels.kernel_hessian(X, dX, model._X_tr, model._dX_tr, sigma=model.sigma)
         K_jt = global_kernels.kernel_jacobian_t(X, model._X_tr, model._dX_tr, sigma=model.sigma)
-        return -(K_jt @ alpha), (K_hess @ alpha).ravel()
+        return K_jt @ alpha, -(K_hess @ alpha).ravel()
     y = global_kernels.kernel_full(X, dX, model._X_tr, model._dX_tr, sigma=model.sigma) @ alpha
     return y[:n_test], -y[n_test:]
 

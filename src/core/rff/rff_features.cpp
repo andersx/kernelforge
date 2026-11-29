@@ -139,15 +139,15 @@ void gradient(
 
 void gramian(
     const double *X, const double *W, const double *b, const double *Y, std::size_t N,
-    std::size_t rep_size, std::size_t D, std::size_t chunk_size, double *ZtZ, double *ZtY
+    std::size_t rep_size, std::size_t D, std::size_t chunk_size, double *A, double *rhs
 ) {
-    if (!X || !W || !b || !Y || !ZtZ || !ZtY) throw std::invalid_argument("gramian: null pointer");
+    if (!X || !W || !b || !Y || !A || !rhs) throw std::invalid_argument("gramian: null pointer");
     if (N == 0 || rep_size == 0 || D == 0) throw std::invalid_argument("gramian: zero dimension");
     if (chunk_size == 0) throw std::invalid_argument("gramian: zero chunk_size");
 
     const std::size_t nchunks = (N + chunk_size - 1) / chunk_size;
 
-    // Accumulate directly into ZtZ using DSYRK (no thread-local buffers).
+    // Accumulate directly into A using DSYRK (no thread-local buffers).
     // BLAS itself is multi-threaded; large chunks keep utilisation high.
     for (std::size_t ci = 0; ci < nchunks; ++ci) {
         const std::size_t cs = ci * chunk_size;
@@ -162,7 +162,7 @@ void gramian(
 
         features(X + cs * rep_size, W, b, nc, rep_size, D, Z);
 
-        // ZtZ += Z^T @ Z  (upper triangle via DSYRK)
+        // A += Z^T @ Z  (upper triangle via DSYRK)
         cblas_dsyrk(
             CblasRowMajor,
             CblasUpper,
@@ -173,11 +173,11 @@ void gramian(
             Z,
             static_cast<int>(D),
             clear_or_sum,
-            ZtZ,
+            A,
             static_cast<int>(D)
         );
 
-        // ZtY += Z^T @ Y_chunk
+        // rhs += Z^T @ Y_chunk
         cblas_dgemv(
             CblasRowMajor,
             CblasTrans,
@@ -189,7 +189,7 @@ void gramian(
             Y + cs,
             1,
             clear_or_sum,
-            ZtY,
+            rhs,
             1
         );
     }
@@ -198,18 +198,18 @@ void gramian(
 #pragma omp parallel for schedule(static)
     for (std::size_t i = 0; i < D; ++i) {
         for (std::size_t j = i + 1; j < D; ++j) {
-            ZtZ[j * D + i] = ZtZ[i * D + j];
+            A[j * D + i] = A[i * D + j];
         }
     }
 }
 
 void full_gramian(
     const double *X, const double *dX_T, const double *W, const double *b, const double *Y,
-    const double *F, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
-    std::size_t energy_chunk, std::size_t gradient_chunk, std::size_t dX_T_stride, double *ZtZ,
-    double *ZtY
+    const double *dY, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
+    std::size_t energy_chunk, std::size_t gradient_chunk, std::size_t dX_T_stride, double *A,
+    double *rhs
 ) {
-    if (!X || !dX_T || !W || !b || !Y || !F || !ZtZ || !ZtY)
+    if (!X || !dX_T || !W || !b || !Y || !dY || !A || !rhs)
         throw std::invalid_argument("full_gramian: null pointer");
     if (N == 0 || rep_size == 0 || D == 0 || ncoords == 0)
         throw std::invalid_argument("full_gramian: zero dimension");
@@ -217,7 +217,7 @@ void full_gramian(
         throw std::invalid_argument("full_gramian: zero chunk size");
 
     // ---- Energy loop (chunked, sequential) ----
-    // Accumulate directly into ZtZ/ZtY; clear_or_sum avoids memset.
+    // Accumulate directly into A/rhs; clear_or_sum avoids memset.
     {
         const std::size_t nchunks = (N + energy_chunk - 1) / energy_chunk;
 
@@ -234,7 +234,7 @@ void full_gramian(
 
             features(X + cs * rep_size, W, b, nc, rep_size, D, Z);
 
-            // ZtZ += Z^T @ Z  (upper triangle via DSYRK)
+            // A += Z^T @ Z  (upper triangle via DSYRK)
             cblas_dsyrk(
                 CblasRowMajor,
                 CblasUpper,
@@ -245,11 +245,11 @@ void full_gramian(
                 Z,
                 static_cast<int>(D),
                 clear_or_sum,
-                ZtZ,
+                A,
                 static_cast<int>(D)
             );
 
-            // ZtY += Z^T @ Y_chunk
+            // rhs += Z^T @ Y_chunk
             cblas_dgemv(
                 CblasRowMajor,
                 CblasTrans,
@@ -261,7 +261,7 @@ void full_gramian(
                 Y + cs,
                 1,
                 clear_or_sum,
-                ZtY,
+                rhs,
                 1
             );
         }
@@ -291,7 +291,7 @@ void full_gramian(
             G
         );
 
-        // ZtZ += G^T @ G  (upper triangle, G is ngrads_chunk×D)
+        // A += G^T @ G  (upper triangle, G is ngrads_chunk×D)
         cblas_dsyrk(
             CblasRowMajor,
             CblasUpper,
@@ -302,11 +302,11 @@ void full_gramian(
             G,
             static_cast<int>(D),
             1.0,
-            ZtZ,
+            A,
             static_cast<int>(D)
         );
 
-        // ZtY += G^T @ F_chunk
+        // rhs += G^T @ F_chunk
         cblas_dgemv(
             CblasRowMajor,
             CblasTrans,
@@ -315,10 +315,10 @@ void full_gramian(
             1.0,
             G,
             static_cast<int>(D),
-            F + cs * ncoords,
+            dY + cs * ncoords,
             1,
             1.0,
-            ZtY,
+            rhs,
             1
         );
     }
@@ -327,7 +327,7 @@ void full_gramian(
 #pragma omp parallel for schedule(static)
     for (std::size_t i = 0; i < D; ++i) {
         for (std::size_t j = i + 1; j < D; ++j) {
-            ZtZ[j * D + i] = ZtZ[i * D + j];
+            A[j * D + i] = A[i * D + j];
         }
     }
 }
@@ -361,18 +361,18 @@ void full(
 }
 
 void gradient_gramian(
-    const double *X, const double *dX_T, const double *W, const double *b, const double *F,
+    const double *X, const double *dX_T, const double *W, const double *b, const double *dY,
     std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords, std::size_t chunk_size,
-    std::size_t dX_T_stride, double *GtG, double *GtF
+    std::size_t dX_T_stride, double *A, double *rhs
 ) {
-    if (!X || !dX_T || !W || !b || !F || !GtG || !GtF)
+    if (!X || !dX_T || !W || !b || !dY || !A || !rhs)
         throw std::invalid_argument("gradient_gramian: null pointer");
     if (N == 0 || rep_size == 0 || D == 0 || ncoords == 0)
         throw std::invalid_argument("gradient_gramian: zero dimension");
     if (chunk_size == 0) throw std::invalid_argument("gradient_gramian: zero chunk_size");
 
     // gradient now uses full BLAS threading; keep outer loop sequential.
-    // Accumulate directly into GtG/GtF; clear_or_sum avoids memset.
+    // Accumulate directly into A/rhs; clear_or_sum avoids memset.
     std::size_t chunk_idx = 0;
     for (std::size_t cs = 0; cs < N; cs += chunk_size, ++chunk_idx) {
         const std::size_t ce = std::min(cs + chunk_size, N);
@@ -399,7 +399,7 @@ void gradient_gramian(
             G
         );
 
-        // GtG += G^T @ G (upper triangle, G is ngrads_chunk × D)
+        // A += G^T @ G (upper triangle, G is ngrads_chunk × D)
         cblas_dsyrk(
             CblasRowMajor,
             CblasUpper,
@@ -410,11 +410,11 @@ void gradient_gramian(
             G,
             static_cast<int>(D),  // lda = D (row stride of G)
             clear_or_sum,
-            GtG,
+            A,
             static_cast<int>(D)
         );
 
-        // GtF += G^T @ F_chunk
+        // rhs += G^T @ F_chunk
         cblas_dgemv(
             CblasRowMajor,
             CblasTrans,
@@ -423,10 +423,10 @@ void gradient_gramian(
             1.0,
             G,
             static_cast<int>(D),
-            F + cs * ncoords,
+            dY + cs * ncoords,
             1,
             clear_or_sum,
-            GtF,
+            rhs,
             1
         );
     }
@@ -435,16 +435,16 @@ void gradient_gramian(
 #pragma omp parallel for schedule(static)
     for (std::size_t i = 0; i < D; ++i) {
         for (std::size_t j = i + 1; j < D; ++j) {
-            GtG[j * D + i] = GtG[i * D + j];
+            A[j * D + i] = A[i * D + j];
         }
     }
 }
 
 void gramian_rfp(
     const double *X, const double *W, const double *b, const double *Y, std::size_t N,
-    std::size_t rep_size, std::size_t D, std::size_t chunk_size, double *ZtZ_rfp, double *ZtY
+    std::size_t rep_size, std::size_t D, std::size_t chunk_size, double *A_rfp, double *rhs
 ) {
-    if (!X || !W || !b || !Y || !ZtZ_rfp || !ZtY)
+    if (!X || !W || !b || !Y || !A_rfp || !rhs)
         throw std::invalid_argument("gramian_rfp: null pointer");
     if (N == 0 || rep_size == 0 || D == 0)
         throw std::invalid_argument("gramian_rfp: zero dimension");
@@ -466,7 +466,7 @@ void gramian_rfp(
 
         features(X + cs * rep_size, W, b, nc, rep_size, D, Z);
 
-        // ZtZ_rfp += Z_chunk^T @ Z_chunk
+        // A_rfp += Z_chunk^T @ Z_chunk
         kf_dsfrk(
             'N',
             'U',
@@ -477,10 +477,10 @@ void gramian_rfp(
             Z,
             static_cast<blas_int>(D),
             clear_or_sum,
-            ZtZ_rfp
+            A_rfp
         );
 
-        // ZtY += Z_chunk^T @ Y_chunk
+        // rhs += Z_chunk^T @ Y_chunk
         cblas_dgemv(
             CblasRowMajor,
             CblasTrans,
@@ -492,25 +492,25 @@ void gramian_rfp(
             Y + cs,
             1,
             clear_or_sum,
-            ZtY,
+            rhs,
             1
         );
     }
 }
 
 void gradient_gramian_rfp(
-    const double *X, const double *dX_T, const double *W, const double *b, const double *F,
+    const double *X, const double *dX_T, const double *W, const double *b, const double *dY,
     std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords, std::size_t chunk_size,
-    std::size_t dX_T_stride, double *GtG_rfp, double *GtF
+    std::size_t dX_T_stride, double *A_rfp, double *rhs
 ) {
-    if (!X || !dX_T || !W || !b || !F || !GtG_rfp || !GtF)
+    if (!X || !dX_T || !W || !b || !dY || !A_rfp || !rhs)
         throw std::invalid_argument("gradient_gramian_rfp: null pointer");
     if (N == 0 || rep_size == 0 || D == 0 || ncoords == 0)
         throw std::invalid_argument("gradient_gramian_rfp: zero dimension");
     if (chunk_size == 0) throw std::invalid_argument("gradient_gramian_rfp: zero chunk_size");
 
     // gradient uses OMP internally; outer loop is sequential.
-    // Accumulate directly into GtG_rfp/GtF; clear_or_sum avoids memset.
+    // Accumulate directly into A_rfp/rhs; clear_or_sum avoids memset.
     std::size_t chunk_idx = 0;
     for (std::size_t cs = 0; cs < N; cs += chunk_size, ++chunk_idx) {
         const std::size_t ce = std::min(cs + chunk_size, N);
@@ -536,7 +536,7 @@ void gradient_gramian_rfp(
             G
         );
 
-        // GtG_rfp += G^T @ G
+        // A_rfp += G^T @ G
         // G is (ngrads_chunk, D) row-major ≡ (D, ngrads_chunk) col-major with LDA=D.
         // DSFRK TRANS='N': C += A^T*A where A is (D, ngrads_chunk) col-major → D×D ✓
         kf_dsfrk(
@@ -549,10 +549,10 @@ void gradient_gramian_rfp(
             G,
             static_cast<blas_int>(D),
             clear_or_sum,
-            GtG_rfp
+            A_rfp
         );
 
-        // GtF += G^T @ F_chunk
+        // rhs += G^T @ F_chunk
         cblas_dgemv(
             CblasRowMajor,
             CblasTrans,
@@ -561,10 +561,10 @@ void gradient_gramian_rfp(
             1.0,
             G,
             static_cast<int>(D),
-            F + cs * ncoords,
+            dY + cs * ncoords,
             1,
             clear_or_sum,
-            GtF,
+            rhs,
             1
         );
     }
@@ -572,11 +572,11 @@ void gradient_gramian_rfp(
 
 void full_gramian_rfp(
     const double *X, const double *dX_T, const double *W, const double *b, const double *Y,
-    const double *F, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
-    std::size_t energy_chunk, std::size_t gradient_chunk, std::size_t dX_T_stride, double *ZtZ_rfp,
-    double *ZtY
+    const double *dY, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
+    std::size_t energy_chunk, std::size_t gradient_chunk, std::size_t dX_T_stride, double *A_rfp,
+    double *rhs
 ) {
-    if (!X || !dX_T || !W || !b || !Y || !F || !ZtZ_rfp || !ZtY)
+    if (!X || !dX_T || !W || !b || !Y || !dY || !A_rfp || !rhs)
         throw std::invalid_argument("full_gramian_rfp: null pointer");
     if (N == 0 || rep_size == 0 || D == 0 || ncoords == 0)
         throw std::invalid_argument("full_gramian_rfp: zero dimension");
@@ -584,7 +584,7 @@ void full_gramian_rfp(
         throw std::invalid_argument("full_gramian_rfp: zero chunk size");
 
     // ---- Energy loop (chunked, sequential) ----
-    // Accumulate directly into ZtZ_rfp/ZtY; clear_or_sum avoids memset.
+    // Accumulate directly into A_rfp/rhs; clear_or_sum avoids memset.
     {
         const std::size_t nchunks = (N + energy_chunk - 1) / energy_chunk;
 
@@ -601,7 +601,7 @@ void full_gramian_rfp(
 
             features(X + cs * rep_size, W, b, nc, rep_size, D, Z);
 
-            // ZtZ_rfp += Z^T @ Z
+            // A_rfp += Z^T @ Z
             kf_dsfrk(
                 'N',
                 'U',
@@ -612,10 +612,10 @@ void full_gramian_rfp(
                 Z,
                 static_cast<blas_int>(D),
                 clear_or_sum,
-                ZtZ_rfp
+                A_rfp
             );
 
-            // ZtY += Z^T @ Y_chunk
+            // rhs += Z^T @ Y_chunk
             cblas_dgemv(
                 CblasRowMajor,
                 CblasTrans,
@@ -627,7 +627,7 @@ void full_gramian_rfp(
                 Y + cs,
                 1,
                 clear_or_sum,
-                ZtY,
+                rhs,
                 1
             );
         }
@@ -656,7 +656,7 @@ void full_gramian_rfp(
             G
         );
 
-        // ZtZ_rfp += G^T @ G
+        // A_rfp += G^T @ G
         kf_dsfrk(
             'N',
             'U',
@@ -667,10 +667,10 @@ void full_gramian_rfp(
             G,
             static_cast<blas_int>(D),
             1.0,
-            ZtZ_rfp
+            A_rfp
         );
 
-        // ZtY += G^T @ F_chunk
+        // rhs += G^T @ F_chunk
         cblas_dgemv(
             CblasRowMajor,
             CblasTrans,
@@ -679,10 +679,10 @@ void full_gramian_rfp(
             1.0,
             G,
             static_cast<int>(D),
-            F + cs * ncoords,
+            dY + cs * ncoords,
             1,
             1.0,
-            ZtY,
+            rhs,
             1
         );
     }

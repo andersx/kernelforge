@@ -176,7 +176,7 @@ void kernel_hessian_symm_rfp(
 void hess_phase_reset();
 void hess_phase_report(const char *tag);
 
-// Contracted inference: F_out += H @ alpha_F without materialising H.
+// Contracted inference: dY_out += H @ alpha_F without materialising H.
 void kernel_hessian_matvec(
     const std::vector<std::vector<double>> &coords_A_list,
     const std::vector<std::vector<int>> &z_A_list,
@@ -185,11 +185,11 @@ void kernel_hessian_matvec(
     double two_body_scaling, double two_body_width, double two_body_power,
     double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
     double cut_distance, int fourier_order, bool use_atm,
-    double *F_out,  // (D_A,) row-major OUT (accumulated into)
+    double *dY_out,  // (D_A,) row-major OUT (accumulated into)
     bool use_alchemy = false, double alchemy_period_width = 1.6, double alchemy_group_width = 1.6
 );
 
-// F_out += J @ alpha_E where J is (D_A, N_B) Jacobian block.
+// dY_out += J @ alpha_E where J is (D_A, N_B) Jacobian block.
 void kernel_jacobian_matvec(
     const std::vector<std::vector<double>> &coords_A_list,
     const std::vector<std::vector<int>> &z_A_list, const double *x2, const int *n2, const int *nn2,
@@ -197,7 +197,7 @@ void kernel_jacobian_matvec(
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
     int fourier_order, bool use_atm,
-    double *F_out,  // (D_A,) OUT (accumulated into)
+    double *dY_out,  // (D_A,) OUT (accumulated into)
     bool use_alchemy = false, double alchemy_period_width = 1.6, double alchemy_group_width = 1.6
 );
 

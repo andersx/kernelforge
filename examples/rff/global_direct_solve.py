@@ -108,9 +108,9 @@ def main():
     # 6. Reference solve via normal equations + Cholesky (RFP)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
-    ZtZ_rfp, ZtY = gramian_rfp(X_tr, W, b, E_tr)
-    w_cho = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=L2)
-    del ZtZ_rfp
+    A_rfp, rhs = gramian_rfp(X_tr, W, b, E_tr)
+    w_cho = linalg.solve_cholesky_rfp(A_rfp, rhs, l2=L2)
+    del A_rfp
     print(
         f"[5] solve_cholesky_rfp in {time.perf_counter() - t0:.3f}s  ||w||={np.linalg.norm(w_cho):.4f}"
     )

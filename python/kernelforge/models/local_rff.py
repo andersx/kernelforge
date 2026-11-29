@@ -117,9 +117,9 @@ class LocalRFFModel(BaseModel):
             if energies is None:
                 msg = "energies must be provided for energy_only mode"
                 raise ValueError(msg)
-            ZtZ_rfp, ZtY = gramian_elemental_rfp(X, Q_rff, W, b, energies)
+            A_rfp, rhs = gramian_elemental_rfp(X, Q_rff, W, b, energies)
             self._y_train = energies
-            self._weights = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=self.l2)
+            self._weights = linalg.solve_cholesky_rfp(A_rfp, rhs, l2=self.l2)
             # Training predictions: Z_tr @ weights  (O(n·d), cheap vs O(n²) kernel)
             Z_tr = features_elemental(X, Q_rff, W, b)
             self._y_pred_train = Z_tr @ self._weights
@@ -136,9 +136,9 @@ class LocalRFFModel(BaseModel):
             dX_5d: NDArray[np.float64] = dX.reshape(n_mols, n_atoms, rep_size, n_atoms, 3)
             F_flat = forces.ravel()
             # G = dPhi/dR, so E = Phi . w has forces -G^T w: fit G^T w = -F.
-            GtG_rfp, GtF = gradient_gramian_elemental_rfp(X, dX_5d, Q_rff, W, b, -F_flat)
+            A_rfp, rhs = gradient_gramian_elemental_rfp(X, dX_5d, Q_rff, W, b, -F_flat)
             self._y_train = F_flat
-            self._weights = linalg.solve_cholesky_rfp(GtG_rfp, GtF, l2=self.l2)
+            self._weights = linalg.solve_cholesky_rfp(A_rfp, rhs, l2=self.l2)
             G_tr = gradient_elemental(X, dX_5d, Q_rff, W, b)
             self._y_pred_train = -(G_tr.T @ self._weights)
 
@@ -159,9 +159,9 @@ class LocalRFFModel(BaseModel):
             # forces -G^T w: the force labels are -F.
             F_flat = forces.ravel()
             y_tr = np.concatenate([energies, F_flat])
-            ZtZ_rfp, ZtY = full_gramian_elemental_rfp(X, dX_5d, Q_rff, W, b, energies, -F_flat)
+            A_rfp, rhs = full_gramian_elemental_rfp(X, dX_5d, Q_rff, W, b, energies, -F_flat)
             self._y_train = y_tr
-            self._weights = linalg.solve_cholesky_rfp(ZtZ_rfp, ZtY, l2=self.l2)
+            self._weights = linalg.solve_cholesky_rfp(A_rfp, rhs, l2=self.l2)
             Z_full_tr = full_elemental(X, dX_5d, Q_rff, W, b)
             y_fit = Z_full_tr @ self._weights
             y_fit[n_mols:] *= -1.0
