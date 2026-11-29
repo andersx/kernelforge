@@ -3,7 +3,7 @@
 All notable changes to this project are documented here
 (format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)).
 
-## 2.0.0 — unreleased
+## 2.0.0 — 2026-11-29
 
 A clean-break release: one naming and calling convention across CPU and GPU
 (`docs/conventions.md`), a package layout by domain, and fixes for bugs found
