@@ -64,5 +64,7 @@ def test_no_v1_names_outside_the_changelog() -> None:
         rel = path.relative_to(ROOT).as_posix()
         allowed = ALLOWED.get(rel, set())
         for lineno, line in enumerate(path.read_text().splitlines(), 1):
+            if line.lstrip().startswith(("@benchmark(", "def benchmark_")):
+                continue  # kernelbench IDs are benchmark names (rff_features, ...), not API
             hits += [f"{rel}:{lineno}: {m}" for m in pattern.findall(line) if m not in allowed]
     assert not hits, "v1 names (see CHANGELOG migration table):\n" + "\n".join(hits)
