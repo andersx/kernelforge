@@ -120,6 +120,12 @@ if(NOT KF_CUDA_ONLY)
   kf_add_cpp_module(linalg
     SOURCES  src/core/linalg/linalg.cpp
     BINDINGS src/bindings/cpu/linalg.cpp)
+  # LAPACK wrappers gain nothing from -ffast-math, and condition_number returns inf and
+  # checks rcond for NaN, which fast-math lets clang drop (macOS returned cond 3e-5 for a
+  # singular matrix). The later flag wins.
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|IntelLLVM")
+    target_compile_options(kf_linalg PRIVATE -fno-fast-math)
+  endif()
 endif()
 
 # ---- CUDA + Torch modules ----------------------------------------------------

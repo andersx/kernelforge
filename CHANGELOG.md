@@ -138,9 +138,13 @@ its replacement (it is generated from the golden-test mapping by
   the buffer when it was too short; it now raises `ValueError`.
 - `linalg.condition_number` returned the infinity-norm condition number; it now returns
   the documented 1-norm one.
-- `linalg.condition_number` of an exactly singular matrix could return a meaningless value
-  below 1 with Accelerate (`3e-5` for `diag(1, 0, 2)` on macOS); a failed estimate now
-  returns `inf`.
+- `linalg.condition_number` of an exactly singular matrix returned a meaningless value
+  below 1 on macOS (`3e-5` for `diag(1, 0, 2)`): the LAPACK wrappers were compiled with
+  `-ffast-math`, which let clang drop the `inf` / NaN handling. They are now compiled
+  without it, and a failed estimate returns `inf`.
+- `kernelforge-cuda` 1.2.0 wheels were compiled against torch 2.15 but accepted any
+  `torch>=2.2` (CI installed torch 2.14 next to an isolated build that fetched 2.15).
+  2.0.0 builds against the torch it pins, and the release workflow checks the two match.
 - Models predicted the wrong sign for their indirectly learned quantity:
   forces of energy-only `GlobalKRRModel` / `CudaGlobalKRRModel`, and energies of
   force-only `GlobalRFFModel`, `CudaGlobalRFFModel`, `FCHL18KRRModel` and

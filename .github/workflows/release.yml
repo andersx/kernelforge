@@ -160,6 +160,9 @@ jobs:
           CIBW_BUILD: "cp311-manylinux_x86_64 cp312-manylinux_x86_64 cp313-manylinux_x86_64 cp314-manylinux_x86_64 cp315-manylinux_x86_64"
           CIBW_SKIP: "pp* *-musllinux_* *i686* cp31?t-*"
           CIBW_ARCHS_LINUX: x86_64
+          # An isolated build would fetch its own (newest) torch from build-system.requires,
+          # which need not match the torch pin_torch.py pins the wheel to.
+          CIBW_BUILD_FRONTEND: "build; args: --no-isolation"
           # Companion has no in-tree tests; skip GPU pytest on hosted runners.
           CIBW_TEST_SKIP: "*"
           CIBW_BEFORE_ALL_LINUX: |
@@ -188,11 +191,11 @@ jobs:
               || yum -y --disablerepo='cuda*' --disablerepo='nvidia*' localinstall ./*.rpm
           CIBW_BEFORE_BUILD_LINUX: |
             python -m pip install --upgrade pip
-            # Prefer cu130 (matches manylinux_cuda 13.x). Fall back to PyPI
-            # torch 2.15 (CUDA) when the index lacks a build (e.g. some 3.15).
-            python -m pip install torch --index-url https://download.pytorch.org/whl/cu130 \
-              || python -m pip install 'torch==2.15.0'
-            # The wheel only works with the torch minor it was built against.
+            # The build is not isolated (CIBW_BUILD_FRONTEND), so this torch is the one the
+            # extensions compile against, and pin_torch.py pins the wheel to it. PyPI's torch
+            # (CUDA 13.x) is what a plain `pip install torch` gives users.
+            python -m pip install 'torch==2.15.*' 'scikit-build-core>=0.9' 'setuptools-scm>=8.0' \
+              pybind11 'cmake>=3.26' ninja
             python {package}/pin_torch.py {package}/pyproject.toml
           CIBW_ENVIRONMENT_LINUX: >
             OMP_NUM_THREADS=1
@@ -235,6 +238,23 @@ jobs:
             --exclude libtorch_python.so
             --exclude libgomp.so.1
         run: python -m cibuildwheel packaging/kernelforge-cuda --output-dir wheelhouse-cuda
+
+      # Install a companion with the torch its own metadata pins and check that the
+      # extensions were compiled against that torch (no GPU needed to import them).
+      - name: Check the companion's torch pin matches its build
+        run: |
+          python -m venv /tmp/pin-check
+          /tmp/pin-check/bin/pip install -q wheelhouse-cuda/kernelforge_cuda-*-cp314-*.whl
+          cd /tmp && /tmp/pin-check/bin/python - <<'PY'
+          import importlib
+          import torch
+          have = torch.__version__.split("+")[0].split(".")[:2]
+          for name in ["fchl18_kernel", "fchl18_repr", "fchl19_repr", "global_kernels",
+                       "invdist_repr", "linalg", "local_kernels", "rff"]:
+              built = importlib.import_module(f"kernelforge._ext.cuda_{name}").__torch_build_version__
+              assert built.split(".")[:2] == have, f"cuda_{name}: built {built}, installed {torch.__version__}"
+          print(f"companion built against and pinned to torch {'.'.join(have)}")
+          PY
 
       - name: Upload CUDA artifacts
         uses: actions/upload-artifact@v7

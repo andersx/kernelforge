@@ -351,9 +351,9 @@ double condition_number_ge(const double *A, blas_int n) {
     dgecon_(&norm, &n, A_copy.data(), &n, &anorm, &rcond, work_con.data(), iwork_con.data(), &info);
     kf::check_lapack(info, "DGECON", "condition number estimate failed");
 
-    // rcond lies in [0, 1] up to rounding. OpenBLAS and Accelerate do not report an exactly
-    // zero pivot, and Accelerate's estimate for such a matrix is sometimes NaN or > 1
-    // (cond 3e-5 for diag(1, 0, 2)); report that as singular rather than a cond below 1.
+    // rcond lies in [0, 1] up to rounding; NaN or a value well above 1 is a failed estimate,
+    // so report the matrix as singular rather than a cond below 1. (This file is built
+    // without -ffast-math, which would let the compiler drop the inf / NaN handling.)
     if (!(rcond > 0.0) || rcond > 1.0 + 1e-8) return std::numeric_limits<double>::infinity();
 
     return 1.0 / rcond;
