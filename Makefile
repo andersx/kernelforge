@@ -108,16 +108,17 @@ wheel-cuda:
 	cd packaging/kernelforge-cuda && \
 	TORCH_CUDA_ARCH_LIST="$(TORCH_ARCH_PROBE)" CMAKE_BUILD_PARALLEL_LEVEL="$(NPROC)" \
 	CMAKE_ARGS="$(CMAKE_ARGS_BASE) $(CUDA_CMAKE_ARGS) -DKF_CUDA_ONLY=ON" \
-	uv build --wheel --no-build-isolation -o ../../dist
+	uv build --wheel --no-build-isolation --python $(CURDIR)/.venv/bin/python -o ../../dist
 
 # Fresh-venv smoke: CPU wheel + companion wheel -> import every CUDA module.
-DEMO_PYTHON ?=
+DEMO_PYTHON ?= $(PYTHON_VERSION)
 DEMO_VENV ?= /tmp/kf-cuda-demo-venv
 demo-cuda-wheels: wheel-cpu wheel-cuda
 	rm -rf $(DEMO_VENV)
 	uv venv $(DEMO_VENV) $(if $(DEMO_PYTHON),--python $(DEMO_PYTHON),)
 	uv pip install --python $(DEMO_VENV) $$(ls -1 dist/kernelforge-*.whl | grep -v kernelforge_cuda | tail -1)
-	uv pip install --python $(DEMO_VENV) --find-links dist 'kernelforge-cuda'
+	# By path: a name lookup skips local dev versions and picks an older PyPI release.
+	uv pip install --python $(DEMO_VENV) $$(ls -1 dist/kernelforge_cuda-*.whl | tail -1)
 	$(DEMO_VENV)/bin/python packaging/kernelforge-cuda/smoke_imports.py
 
 # ---- Tests ----------------------------------------------------------------------
