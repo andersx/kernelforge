@@ -22,6 +22,7 @@ import pytest
 
 from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
+from tests._fd import fd_jacobian, fd_mixed
 
 
 class _KernelArgs(TypedDict):
@@ -116,52 +117,15 @@ def _analytical_hessian(coords_A_list, z_A_list, coords_B_list, z_B_list, kernel
 
 
 def _numerical_hessian(coords_A, z_A, coords_B, z_B, kernel_args, sigma, eps=5e-3):
-    """Double central-difference numerical Hessian for a single (A, B) pair.
-
-    H_num[alpha*3+mu, beta*3+nu]
-      = (K(A+,B+) - K(A+,B-) - K(A-,B+) + K(A-,B-)) / (4*eps^2)
-    """
-    na = coords_A.shape[0]
-    nb = coords_B.shape[0]
-    D_A = na * 3
-    D_B = nb * 3
-    H_num = np.zeros((D_A, D_B), dtype=np.float64)
-
+    """Double central-difference Hessian d^2 K(A, B) / (dR_A dR_B), shape (3 n_A, 3 n_B)."""
     cut = kernel_args["cut_distance"]
 
-    for amu in range(D_A):
-        alpha, mu = divmod(amu, 3)
-        A_p = coords_A.copy()
-        A_p[alpha, mu] += eps
-        A_m = coords_A.copy()
-        A_m[alpha, mu] -= eps
+    def K(ca, cb):
+        xa, na_arr, nna = _make_repr([ca], [z_A], cut_distance=cut)
+        xb, nb_arr, nnb = _make_repr([cb], [z_B], cut_distance=cut)
+        return kernel_mod.kernel(xa, na_arr, nna, xb, nb_arr, nnb, sigma=sigma, **kernel_args)[0, 0]
 
-        for bnu in range(D_B):
-            beta, nu = divmod(bnu, 3)
-            B_p = coords_B.copy()
-            B_p[beta, nu] += eps
-            B_m = coords_B.copy()
-            B_m[beta, nu] -= eps
-
-            def K(ca, cb):
-                xa, na_arr, nna = _make_repr([ca], [z_A], cut_distance=cut)
-                xb, nb_arr, nnb = _make_repr([cb], [z_B], cut_distance=cut)
-                return kernel_mod.kernel(
-                    xa,
-                    na_arr,
-                    nna,
-                    xb,
-                    nb_arr,
-                    nnb,
-                    sigma=sigma,
-                    **kernel_args,
-                )[0, 0]
-
-            H_num[amu, bnu] = (K(A_p, B_p) - K(A_p, B_m) - K(A_m, B_p) + K(A_m, B_m)) / (
-                4.0 * eps * eps
-            )
-
-    return H_num
+    return fd_mixed(K, coords_A, coords_B, eps)
 
 
 def _check_hessian(
@@ -450,58 +414,20 @@ def test_hessian_transpose_symmetry_use_atm():
 
 
 def _numerical_hessian_from_jacobian(coords_A, z_A, coords_B, z_B, kernel_args, sigma, eps=5e-3):
-    """Central-difference Hessian by differentiating kernel_gaussian_gradient wrt R_B.
+    """Hessian by central differences of the analytical gradient wrt R_B, shape (3 n_A, 3 n_B).
 
-    H_num[alpha*3+mu, beta*3+nu]
-      = (grad_A(B+eps)[alpha,mu] - grad_A(B-eps)[alpha,mu]) / (2*eps)
-
-    where grad_A(B) = kernel_gaussian_gradient(coords_A, z_A, x_B, n_B, nn_B)
-                    shape (n_atoms_A, 3, 1)  -- derivative wrt coords_A.
+    ``kernel_gradient(coords_A, z_A, x_B, ...)`` is dK(A, B)/dR_A, shape (n_A, 3, 1).
     """
-    na = coords_A.shape[0]
-    nb = coords_B.shape[0]
-    D_A = na * 3
-    D_B = nb * 3
-    H_num = np.zeros((D_A, D_B), dtype=np.float64)
-
     cut = kernel_args["cut_distance"]
 
-    for bnu in range(D_B):
-        beta, nu = divmod(bnu, 3)
-        B_p = coords_B.copy()
-        B_p[beta, nu] += eps
-        B_m = coords_B.copy()
-        B_m[beta, nu] -= eps
+    def grad_A(cb):
+        x_B, n_B, nn_B = _make_repr([cb], [z_B], cut_distance=cut)
+        g = kernel_mod.kernel_gradient(
+            coords_A, z_A, x_B, n_B, nn_B, sigma=sigma, **kernel_args
+        )  # (n_A, 3, 1)
+        return g[:, :, 0].ravel()
 
-        x_Bp, n_Bp, nn_Bp = _make_repr([B_p], [z_B], cut_distance=cut)
-        x_Bm, n_Bm, nn_Bm = _make_repr([B_m], [z_B], cut_distance=cut)
-
-        # kernel_gaussian_gradient(coords_A, z_A, x_B, n_B, nn_B, ...)
-        # returns dK[A_query, B_training]/dR_A, shape (n_atoms_A, 3, nm_B=1)
-        grad_p = kernel_mod.kernel_gradient(
-            coords_A,
-            z_A,
-            x_Bp,
-            n_Bp,
-            nn_Bp,
-            sigma=sigma,
-            **kernel_args,
-        )  # (n_atoms_A, 3, 1)
-        grad_m = kernel_mod.kernel_gradient(
-            coords_A,
-            z_A,
-            x_Bm,
-            n_Bm,
-            nn_Bm,
-            sigma=sigma,
-            **kernel_args,
-        )  # (n_atoms_A, 3, 1)
-
-        # d(grad_A)/d(R_B[beta,nu]) ~ (grad_p - grad_m) / (2*eps)
-        # flatten (n_atoms_A, 3) -> (D_A,)
-        H_num[:, bnu] = ((grad_p[:, :, 0] - grad_m[:, :, 0]) / (2.0 * eps)).reshape(D_A)
-
-    return H_num
+    return fd_jacobian(grad_A, coords_B, eps).T
 
 
 def _check_hessian_vs_jacobian(

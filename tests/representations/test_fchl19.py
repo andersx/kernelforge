@@ -5,6 +5,7 @@ from numpy.typing import NDArray
 
 from kernelforge.representations import fchl19 as _fchl
 from kernelforge.representations.fchl19 import generate, generate_with_gradients
+from tests._fd import fd_jacobian
 
 
 class FCHL19Params(TypedDict, total=False):
@@ -274,23 +275,10 @@ def test_analytic_grad_matches_finite_difference() -> None:
         "three_body_weight": 2.5,
     }
 
-    rep, grad = generate_with_gradients(coords, Z, **kw)
-    n, rep_size = rep.shape
+    _, grad = generate_with_gradients(coords, Z, **kw)
 
-    # central finite-difference using the rep-only function
-    h = 1e-6
-    fd_grad = np.zeros((n, rep_size, n * 3), dtype=np.float64)
-
-    # loop is tiny (n=3, rep_size small), but keep it simple & explicit
-    for a in range(n):
-        for d in range(3):
-            cp = coords.copy()
-            cm = coords.copy()
-            cp[a, d] += h
-            cm[a, d] -= h
-            rep_p = generate(cp, Z, **kw)
-            rep_m = generate(cm, Z, **kw)
-            fd_grad[:, :, a * 3 + d] = (rep_p - rep_m) / (2.0 * h)
+    # grad[:, :, c] is d rep / d coords.ravel()[c]
+    fd_grad = np.moveaxis(fd_jacobian(lambda c: generate(c, Z, **kw), coords, 1e-6), 0, -1)
 
     # Compare analytic vs FD. Use slightly looser tolerances than for exact equality.
     # With smooth functions and h=1e-6, these tolerances are typically comfortable.

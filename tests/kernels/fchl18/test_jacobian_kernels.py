@@ -13,6 +13,7 @@ import numpy as np
 
 from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
+from tests._fd import fd_jacobian
 
 
 class _KernelArgs(TypedDict):
@@ -88,48 +89,17 @@ def _numerical_jacobian(coords_A_list, z_A_list, x2, n2, nn2, kernel_args, sigma
 
     Returns array of shape (D_A, N_B) where D_A = sum_i n_atoms_i * 3.
     """
-    N_B = x2.shape[0]
-    D_A = sum(c.shape[0] * 3 for c in coords_A_list)
-    J_num = np.zeros((D_A, N_B), dtype=np.float64)
 
-    row = 0
-    for coords_A, z_A in zip(coords_A_list, z_A_list, strict=False):
-        na = coords_A.shape[0]
-        for alpha in range(na):
-            for mu in range(3):
-                cp = coords_A.copy()
-                cm = coords_A.copy()
-                cp[alpha, mu] += eps
-                cm[alpha, mu] -= eps
+    def k_row(coords, z):
+        x, n, nn = _make_repr([coords], [z])
+        return kernel_mod.kernel(x, n, nn, x2, n2, nn2, sigma=sigma, **kernel_args)[0]
 
-                xp, np_, nnp = _make_repr([cp], [z_A])
-                xm, nm_, nnm = _make_repr([cm], [z_A])
-
-                Kp = kernel_mod.kernel(
-                    xp,
-                    np_,
-                    nnp,
-                    x2,
-                    n2,
-                    nn2,
-                    sigma=sigma,
-                    **kernel_args,
-                )  # (1, N_B)
-                Km = kernel_mod.kernel(
-                    xm,
-                    nm_,
-                    nnm,
-                    x2,
-                    n2,
-                    nn2,
-                    sigma=sigma,
-                    **kernel_args,
-                )
-
-                J_num[row, :] = (Kp[0] - Km[0]) / (2.0 * eps)
-                row += 1
-
-    return J_num
+    return np.concatenate(
+        [
+            fd_jacobian(lambda c, z=z: k_row(c, z), coords, eps)
+            for coords, z in zip(coords_A_list, z_A_list, strict=True)
+        ]
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -281,49 +251,19 @@ def _numerical_jacobian_t(
 
     Returns array of shape (N_test, D_train) where D_train = sum_i n_atoms_i * 3.
     """
-    N_test = x_test.shape[0]
-    D_train = sum(c.shape[0] * 3 for c in coords_train_list)
-    Jt_num = np.zeros((N_test, D_train), dtype=np.float64)
 
-    col = 0
-    for coords_i, z_i in zip(coords_train_list, z_train_list, strict=False):
-        na = coords_i.shape[0]
-        for alpha in range(na):
-            for mu in range(3):
-                cp = coords_i.copy()
-                cm = coords_i.copy()
-                cp[alpha, mu] += eps
-                cm[alpha, mu] -= eps
+    def k_col(coords, z):
+        x, n, nn = _make_repr([coords], [z])
+        return kernel_mod.kernel(x_test, n_test, nn_test, x, n, nn, sigma=sigma, **kernel_args)[
+            :, 0
+        ]
 
-                xp, np_, nnp = _make_repr([cp], [z_i])
-                xm, nm_, nnm = _make_repr([cm], [z_i])
-
-                # K(test, train_i_perturbed): shape (N_test, 1)
-                Kp = kernel_mod.kernel(
-                    x_test,
-                    n_test,
-                    nn_test,
-                    xp,
-                    np_,
-                    nnp,
-                    sigma=sigma,
-                    **kernel_args,
-                )
-                Km = kernel_mod.kernel(
-                    x_test,
-                    n_test,
-                    nn_test,
-                    xm,
-                    nm_,
-                    nnm,
-                    sigma=sigma,
-                    **kernel_args,
-                )
-
-                Jt_num[:, col] = (Kp[:, 0] - Km[:, 0]) / (2.0 * eps)
-                col += 1
-
-    return Jt_num
+    return np.concatenate(
+        [
+            fd_jacobian(lambda c, z=z: k_col(c, z), coords, eps)
+            for coords, z in zip(coords_train_list, z_train_list, strict=True)
+        ]
+    ).T
 
 
 def test_jacobian_t_numerical_single():

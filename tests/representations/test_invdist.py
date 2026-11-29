@@ -4,6 +4,7 @@ import pytest
 # adjust import to however you expose the module;
 # below assumes you installed as kernelforge.invdist per your CMake
 from kernelforge.representations import invdist
+from tests._fd import fd_jacobian
 
 
 def _strict_upper_pairs(N: int) -> list[tuple[int, int]]:
@@ -51,27 +52,8 @@ def test_jacobian_central_difference(N: int) -> None:
     assert x.shape == (M,)
     assert J.shape == (3 * N, M)
 
-    # Central finite-difference check
-    h = 1e-6
-    atol = 5e-6
-    rtol = 2e-4
-
-    # Flatten coord index mapping: row c -> atom k = c//3, axis a = c%3
-    for c in range(3 * N):
-        k, a = divmod(c, 3)
-        R_plus = R.copy()
-        R_minus = R.copy()
-        R_plus[k, a] += h
-        R_minus[k, a] -= h
-
-        x_plus = invdist.generate(R_plus)
-        x_minus = invdist.generate(R_minus)
-        # numerical derivative row c
-        num_row = (x_plus - x_minus) / (2.0 * h)
-        ana_row = J[c, :]
-
-        # Compare robustly across all M features
-        np.testing.assert_allclose(ana_row, num_row, rtol=rtol, atol=atol)
+    # Row c of J is d x / d R.ravel()[c]
+    np.testing.assert_allclose(J, fd_jacobian(invdist.generate, R, 1e-6), rtol=2e-4, atol=5e-6)
 
 
 def test_eps_stability_no_nan_inf() -> None:

@@ -84,8 +84,9 @@ class TestLocalRFFModelEnergyOnly:
         E2, F2 = model2.predict(te, zte)
         # Same seed → numerically identical up to floating-point non-determinism
         # (MKL BLAS may reorder FP ops across runs); rtol=1e-6 is tight enough.
-        np.testing.assert_allclose(E1, E2, rtol=1e-6, atol=0)
-        np.testing.assert_allclose(F1, F2, rtol=1e-6, atol=0)
+        # atol scaled to the data: forces near zero differ by ~1e-9 between runs.
+        np.testing.assert_allclose(E1, E2, rtol=1e-6, atol=1e-9 * np.abs(E1).max())
+        np.testing.assert_allclose(F1, F2, rtol=1e-6, atol=1e-9 * np.abs(F1).max())
 
 
 # ---------------------------------------------------------------------------

@@ -12,6 +12,7 @@ import numpy as np
 
 from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
+from tests._fd import fd_jacobian
 
 # ---------------------------------------------------------------------------
 # Small molecule definitions
@@ -74,30 +75,12 @@ def _numerical_gradient(coords_A, z_A, x2, n2, nn2, kernel_args, eps=1e-4):
 
     Returns array of shape (n_atoms_A, 3, nm2).
     """
-    n_atoms_A = coords_A.shape[0]
-    nm2 = x2.shape[0]
-    max_size = coords_A.shape[0]  # same as n_atoms for the single query molecule
 
-    grad_num = np.zeros((n_atoms_A, 3, nm2), dtype=np.float64)
+    def k_row(coords):
+        x, n, nn = _make_repr([coords], [z_A])
+        return kernel_mod.kernel(x, n, nn, x2, n2, nn2, **kernel_args)[0]
 
-    for alpha in range(n_atoms_A):
-        for mu in range(3):
-            coords_p = coords_A.copy()
-            coords_m = coords_A.copy()
-            coords_p[alpha, mu] += eps
-            coords_m[alpha, mu] -= eps
-
-            # Build representations for perturbed A
-            x_p, n_p, nn_p = _make_repr([coords_p], [z_A])
-            x_m, n_m, nn_m = _make_repr([coords_m], [z_A])
-
-            # K[A_perturbed, B]
-            Kp = kernel_mod.kernel(x_p, n_p, nn_p, x2, n2, nn2, **kernel_args)  # (1, nm2)
-            Km = kernel_mod.kernel(x_m, n_m, nn_m, x2, n2, nn2, **kernel_args)  # (1, nm2)
-
-            grad_num[alpha, mu, :] = (Kp[0] - Km[0]) / (2.0 * eps)
-
-    return grad_num
+    return fd_jacobian(k_row, coords_A, eps).reshape(coords_A.shape[0], 3, x2.shape[0])
 
 
 def _analytical_gradient(coords_A, z_A, x2, n2, nn2, kernel_args):
