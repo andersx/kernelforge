@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
 
 import pytest
+
+import kernelforge
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "packaging" / "pin_cuda_extra.py"
@@ -23,15 +26,28 @@ def _load() -> ModuleType:
     return mod
 
 
+_PINNED = re.compile(r'"kernelforge-cuda==([^;"]+)')
+
+
+def _unpinned_pyproject() -> str:
+    """pyproject.toml as committed. Release builds pin the extra before running the tests."""
+    return _PINNED.sub('"kernelforge-cuda', (ROOT / "pyproject.toml").read_text())
+
+
 def test_source_tree_is_unpinned() -> None:
-    """The lock must resolve before the companion is on PyPI, so the tree stays unpinned."""
+    """The lock must resolve before the companion is on PyPI, so the committed tree stays
+    unpinned; only a release build pins it, to exactly the version being built."""
     text = (ROOT / "pyproject.toml").read_text()
-    assert '"kernelforge-cuda; ' in text
+    pins = _PINNED.findall(text)
+    if pins:
+        assert pins == [kernelforge.__version__]
+    else:
+        assert '"kernelforge-cuda; ' in text
 
 
 def test_pins_real_pyproject(tmp_path: Path) -> None:
     target = tmp_path / "pyproject.toml"
-    target.write_text((ROOT / "pyproject.toml").read_text())
+    target.write_text(_unpinned_pyproject())
     subprocess.run([sys.executable, str(SCRIPT), str(target), "2.0.0"], check=True)  # noqa: S603
     text = target.read_text()
     assert "\"kernelforge-cuda==2.0.0; sys_platform == 'linux'" in text
