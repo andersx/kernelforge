@@ -298,8 +298,7 @@ machine epsilon).
         &condition_number,
         py::arg("A"),
         "1-norm condition number of a square matrix (LU based). An exactly singular matrix gives "
-        "inf where LAPACK reports the zero pivot (MKL); OpenBLAS and Accelerate return a very "
-        "large finite value instead."
+        "inf on every BLAS backend."
     );
 
     m.def("blas_info", &blas_info, "BLAS backend and integer width, e.g. 'Intel MKL ILP64'.");
