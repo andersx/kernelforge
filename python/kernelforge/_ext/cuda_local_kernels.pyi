@@ -44,7 +44,9 @@ def _kernel_full_matvec_cached(
     Returns
     -------
     E_pred : torch.Tensor, shape (n1,), float32, CUDA
-    F_pred : torch.Tensor, shape (naq1,), float32, CUDA  (flat Cartesian forces)
+    dY_pred : torch.Tensor, shape (naq1,), float32, CUDA
+        The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+        kernel_full row order). See *Signs* in docs/conventions.md for the forces.
     """
 
 def _precompute_train(
@@ -158,7 +160,9 @@ def kernel_full_matvec(
     Returns
     -------
     E : torch.Tensor, shape (n1,)
-    F : torch.Tensor, shape (3 sum(N1),)
+    dY : torch.Tensor, shape (3 sum(N1),)
+        The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+        kernel_full row order). See *Signs* in docs/conventions.md for the forces.
     """
 
 def kernel_full_symm(

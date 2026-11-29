@@ -196,12 +196,12 @@ def gradient_gramian_elemental(
     Z: ZLike,
     W: F64,
     b: F64,
-    F: F64,
+    dY: F64,
     *,
     elements: Sequence[int],
     chunk_size: int | None = None,
 ) -> tuple[F64, F64]:
-    """Normal equations for forces.
+    """Normal equations for gradient labels ``dY = dE/dR``.
 
     Parameters
     ----------
@@ -213,8 +213,9 @@ def gradient_gramian_elemental(
     W : ndarray, shape (n_elements, rep_size, D)
     b : ndarray, shape (n_elements, D)
         Per-element random weights; axis 0 follows ``elements``.
-    F : ndarray, shape (3 sum(n_atoms),)
-        Forces (flattened).
+    dY : ndarray, shape (3 sum(n_atoms),)
+        Gradient labels dE/dR (flattened); for the energy model ``Phi . w``
+        these are minus the forces.
     elements : sequence of int
         Atomic numbers indexing the first axis of ``W`` / ``b``.
     chunk_size : int, optional
@@ -226,7 +227,7 @@ def gradient_gramian_elemental(
     rhs : ndarray, shape (D,)
     """
     kw = {k: v for k, v in (("chunk_size", chunk_size),) if v is not None}
-    return _ext.gradient_gramian_elemental(X, dX, element_indices(Z, elements), W, b, F, **kw)
+    return _ext.gradient_gramian_elemental(X, dX, element_indices(Z, elements), W, b, dY, **kw)
 
 
 def full_gramian_elemental(
@@ -236,11 +237,11 @@ def full_gramian_elemental(
     W: F64,
     b: F64,
     Y: F64,
-    F: F64,
+    dY: F64,
     *,
     elements: Sequence[int],
     energy_chunk: int | None = None,
-    force_chunk: int | None = None,
+    gradient_chunk: int | None = None,
 ) -> tuple[F64, F64]:
     """Normal equations for joint energy + force training.
 
@@ -256,13 +257,14 @@ def full_gramian_elemental(
         Per-element random weights; axis 0 follows ``elements``.
     Y : ndarray, shape (n_mol,)
         Energies.
-    F : ndarray, shape (3 sum(n_atoms),)
-        Forces (flattened).
+    dY : ndarray, shape (3 sum(n_atoms),)
+        Gradient labels dE/dR (flattened); for the energy model ``Phi . w``
+        these are minus the forces.
     elements : sequence of int
         Atomic numbers indexing the first axis of ``W`` / ``b``.
     energy_chunk : int, optional
         Rows per GEMM chunk (default: library choice).
-    force_chunk : int, optional
+    gradient_chunk : int, optional
         Rows per GEMM chunk (default: library choice).
 
     Returns
@@ -274,11 +276,11 @@ def full_gramian_elemental(
         k: v
         for k, v in (
             ("energy_chunk", energy_chunk),
-            ("force_chunk", force_chunk),
+            ("gradient_chunk", gradient_chunk),
         )
         if v is not None
     }
-    return _ext.full_gramian_elemental(X, dX, element_indices(Z, elements), W, b, Y, F, **kw)
+    return _ext.full_gramian_elemental(X, dX, element_indices(Z, elements), W, b, Y, dY, **kw)
 
 
 def gramian_elemental_rfp(
@@ -324,12 +326,12 @@ def gradient_gramian_elemental_rfp(
     Z: ZLike,
     W: F64,
     b: F64,
-    F: F64,
+    dY: F64,
     *,
     elements: Sequence[int],
     chunk_size: int | None = None,
 ) -> tuple[F64, F64]:
-    """Normal equations for forces, matrix in RFP storage.
+    """Normal equations for gradient labels ``dY = dE/dR``, matrix in RFP storage.
 
     Parameters
     ----------
@@ -341,8 +343,9 @@ def gradient_gramian_elemental_rfp(
     W : ndarray, shape (n_elements, rep_size, D)
     b : ndarray, shape (n_elements, D)
         Per-element random weights; axis 0 follows ``elements``.
-    F : ndarray, shape (3 sum(n_atoms),)
-        Forces (flattened).
+    dY : ndarray, shape (3 sum(n_atoms),)
+        Gradient labels dE/dR (flattened); for the energy model ``Phi . w``
+        these are minus the forces.
     elements : sequence of int
         Atomic numbers indexing the first axis of ``W`` / ``b``.
     chunk_size : int, optional
@@ -354,7 +357,7 @@ def gradient_gramian_elemental_rfp(
     rhs : ndarray, shape (D,)
     """
     kw = {k: v for k, v in (("chunk_size", chunk_size),) if v is not None}
-    return _ext.gradient_gramian_elemental_rfp(X, dX, element_indices(Z, elements), W, b, F, **kw)
+    return _ext.gradient_gramian_elemental_rfp(X, dX, element_indices(Z, elements), W, b, dY, **kw)
 
 
 def full_gramian_elemental_rfp(
@@ -364,11 +367,11 @@ def full_gramian_elemental_rfp(
     W: F64,
     b: F64,
     Y: F64,
-    F: F64,
+    dY: F64,
     *,
     elements: Sequence[int],
     energy_chunk: int | None = None,
-    force_chunk: int | None = None,
+    gradient_chunk: int | None = None,
 ) -> tuple[F64, F64]:
     """Normal equations for energy + force training, matrix in RFP storage.
 
@@ -384,13 +387,14 @@ def full_gramian_elemental_rfp(
         Per-element random weights; axis 0 follows ``elements``.
     Y : ndarray, shape (n_mol,)
         Energies.
-    F : ndarray, shape (3 sum(n_atoms),)
-        Forces (flattened).
+    dY : ndarray, shape (3 sum(n_atoms),)
+        Gradient labels dE/dR (flattened); for the energy model ``Phi . w``
+        these are minus the forces.
     elements : sequence of int
         Atomic numbers indexing the first axis of ``W`` / ``b``.
     energy_chunk : int, optional
         Rows per GEMM chunk (default: library choice).
-    force_chunk : int, optional
+    gradient_chunk : int, optional
         Rows per GEMM chunk (default: library choice).
 
     Returns
@@ -402,8 +406,8 @@ def full_gramian_elemental_rfp(
         k: v
         for k, v in (
             ("energy_chunk", energy_chunk),
-            ("force_chunk", force_chunk),
+            ("gradient_chunk", gradient_chunk),
         )
         if v is not None
     }
-    return _ext.full_gramian_elemental_rfp(X, dX, element_indices(Z, elements), W, b, Y, F, **kw)
+    return _ext.full_gramian_elemental_rfp(X, dX, element_indices(Z, elements), W, b, Y, dY, **kw)

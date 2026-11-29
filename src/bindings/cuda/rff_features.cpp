@@ -44,10 +44,10 @@ PYBIND11_MODULE(cuda_rff, m) {
         py::arg("W"),
         py::arg("b"),
         py::arg("Y"),
-        py::arg("F"),
+        py::arg("dY"),
         py::kw_only(),
         py::arg("energy_chunk") = 256,
-        py::arg("force_chunk") = 64,
+        py::arg("gradient_chunk") = 64,
         "Compute RFP-packed full energy+force normal equations for global RFF training.",
         py::call_guard<py::gil_scoped_release>()
     );
@@ -173,10 +173,10 @@ PYBIND11_MODULE(cuda_rff, m) {
         py::arg("W"),
         py::arg("b"),
         py::arg("Y"),
-        py::arg("F"),
+        py::arg("dY"),
         py::kw_only(),
         py::arg("energy_chunk") = 256,
-        py::arg("force_chunk") = 64,
+        py::arg("gradient_chunk") = 64,
         "Compute RFP-packed local elemental RFF energy+force normal equations.",
         py::call_guard<py::gil_scoped_release>()
     );

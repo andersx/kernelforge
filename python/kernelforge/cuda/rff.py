@@ -69,16 +69,16 @@ def full_gramian_elemental_rfp(
     W: T,
     b: T,
     Y: T,
-    F: T,
+    dY: T,
     *,
     elements: Sequence[int],
     energy_chunk: int = 256,
-    force_chunk: int = 64,
+    gradient_chunk: int = 64,
 ) -> tuple[T, T]:
     """Energy + force normal equations ``(A_rfp, rhs)`` with ``A`` in RFP storage."""
     return _m.full_gramian_elemental_rfp(
-        X, dX, element_indices(Z, elements), N, W, b, Y, F,
-        energy_chunk=energy_chunk, force_chunk=force_chunk,
+        X, dX, element_indices(Z, elements), N, W, b, Y, dY,
+        energy_chunk=energy_chunk, gradient_chunk=gradient_chunk,
     )  # fmt: skip
 
 
@@ -103,7 +103,7 @@ def predict_force_elemental(
     elements: Sequence[int],
     chunk_size: int = 64,
 ) -> T:
-    """Forces ``G @ weights``, shape (3 sum(N),)."""
+    """Forces ``-G^T weights = -d(Phi . weights)/dR``, shape (3 sum(N),)."""
     return _m.predict_force_elemental(
         X, dX, element_indices(Z, elements), N, W, b, weights, chunk_size=chunk_size
     )

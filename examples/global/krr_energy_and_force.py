@@ -19,7 +19,7 @@ Kernel usage
 
 The prediction kernel applied to alpha gives:
   y_pred[:N_test]    = predicted energies
-  y_pred[N_test:]    = predicted forces (flattened)
+  y_pred[N_test:]    = minus the predicted forces (dE/dR, flattened)
 
 Dataset: ethanol MD17, inverse-distance representation (M=36, ncoords=27).
 """

@@ -27,8 +27,9 @@ def kernel_full_matvec(
     Returns
     -------
     E : torch.Tensor, shape (n1,)
-    F : torch.Tensor, shape (n1 D,)
-        Same layout as the force rows of kernel_full.
+    dY : torch.Tensor, shape (n1 D,)
+        The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+        kernel_full row order). See *Signs* in docs/conventions.md for the forces.
     """
 
 def kernel_full_symm(X: torch.Tensor, dX: torch.Tensor, *, sigma: float) -> torch.Tensor:

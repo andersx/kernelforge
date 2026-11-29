@@ -1426,7 +1426,7 @@ alpha_desc : ndarray, shape (n, max_atoms, rep_size)
         py::kw_only(),
         py::arg("sigma"),
         R"pbdoc(
-Forces ``H(set1, set2) @ alpha_F`` without forming the Hessian kernel.
+``H(set1, set2) @ alpha_F`` without forming the Hessian kernel.
 
 Atoms are compared only with atoms of the same element (``Z``); padding atoms beyond
 ``N[i]`` are ignored. ``k(x, y) = exp(-||x - y||^2 / (2 sigma^2))`` summed over atom pairs.
@@ -1450,7 +1450,9 @@ sigma : float
 
 Returns
 -------
-F : ndarray, shape (3 sum(N1),)
+dY : ndarray, shape (3 sum(N1),)
+    The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+    kernel_full row order). See *Signs* in docs/conventions.md for the forces.
 )pbdoc"
     );
 
@@ -1767,7 +1769,9 @@ sigma : float
 Returns
 -------
 E : ndarray, shape (n1,)
-F : ndarray, shape (3 sum(N1),)
+dY : ndarray, shape (3 sum(N1),)
+    The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+    kernel_full row order). See *Signs* in docs/conventions.md for the forces.
 )pbdoc"
     );
 }

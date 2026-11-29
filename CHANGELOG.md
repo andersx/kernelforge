@@ -62,14 +62,16 @@ its replacement (it is generated from the golden-test mapping by
   `kernel_full` product like the CPU function (v1 CUDA returned its negative
   forces). The elemental RFF gradients (`rff.gradient_elemental` and the gradient
   rows / right-hand sides of `full_elemental` and the elemental Gramians, CPU and CUDA)
-  return `+∂Φ/∂R` like the global ones (v1: `-∂Φ/∂R`); pass `-F` to the force Gramians
-  for an energy model `Φ·w`. CUDA `rff.predict_force` returns the force `-∂(Φ·w)/∂R`
-  like `predict_force_elemental` (v1: `+∂(Φ·w)/∂R`). See the *Signs* section of
+  return `+∂Φ/∂R` like the global ones (v1: `-∂Φ/∂R`). The RFF Gramians
+  (`gradient_gramian*`, `full_gramian*`, CPU and CUDA) name their labels `dY` (v1: `F`)
+  and their chunk size `gradient_chunk` (v1: `force_chunk`): they are gradient labels
+  `∂E/∂R = -F` for an energy model `Φ·w`, not forces. CUDA `rff.predict_force` returns
+  the force `-∂(Φ·w)/∂R` like `predict_force_elemental` (v1: `+∂(Φ·w)/∂R`). See the *Signs* section of
   `docs/conventions.md`.
 - **Flat force vectors everywhere.** The global matvecs take and return flat vectors
   like the local and FCHL18 ones: `kernels.global_.compute_alpha_desc(dX, alpha)` takes
   `alpha` of shape `(n D,)` (v1: `(n, D)`), and `kernel_hessian_matvec` /
-  `kernel_full_matvec` (CPU and CUDA) return forces of shape `(n1 D,)` (v1: `(n1, D)`).
+  `kernel_full_matvec` (CPU and CUDA) return the derivative rows flat, `(n1 D,)` (v1: `(n1, D)`).
   `CudaGlobalKRRModel` energy+force predictions are flat like every other model's
   (v1: `(n, D)`).
 - **`kernelbench`.** Benchmark names follow the 2.0 function names
@@ -148,6 +150,9 @@ its replacement (it is generated from the golden-test mapping by
 
 ### Migration table
 
+
+
+
 #### `kernelforge.cuda_fchl18_kernel`
 
 | v1 | v2 (`kernelforge.` …) | Argument changes / notes |
@@ -173,7 +178,7 @@ its replacement (it is generated from the golden-test mapping by
 
 | v1 | v2 (`kernelforge.` …) | Argument changes / notes |
 |---|---|---|
-| `kernel_gaussian_full_matvec` | `cuda.kernels.global_.kernel_full_matvec` | `X_q` → `X1`; `dX_q` → `dX1`; `X_t` → `X2`; `alpha_desc_F` → `alpha_desc` |
+| `kernel_gaussian_full_matvec` | `cuda.kernels.global_.kernel_full_matvec` | `X_q` → `X1`; `dX_q` → `dX1`; `X_t` → `X2`; `alpha_desc_F` → `alpha_desc`; flat kernel_full derivative rows (+dk/dR) as on CPU (v1 CUDA: negated, (n1, D)) |
 | `kernel_gaussian_full_symm_rfp` | `cuda.kernels.global_.kernel_full_symm_rfp` |  |
 | `kernel_gaussian_full_symm` | `cuda.kernels.global_.kernel_full_symm` |  |
 | `kernel_gaussian_symm_rfp` | `cuda.kernels.global_.kernel_symm_rfp` |  |
@@ -196,13 +201,13 @@ its replacement (it is generated from the golden-test mapping by
 |---|---|---|
 | `rff_features_elemental` | `rff.features_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
 | `rff_features` | `cuda.rff.features` |  |
-| `rff_full_gramian_elemental_rfp` | `rff.full_gramian_elemental_rfp` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
-| `rff_full_gramian_symm_rfp` | `cuda.rff.full_gramian_rfp` |  |
-| `rff_gradient_elemental` | `rff.gradient_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
+| `rff_full_gramian_elemental_rfp` | `rff.full_gramian_elemental_rfp` | `F` → `dY`; `force_chunk` → `gradient_chunk`; `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices); +dPhi/dR like the global gradient (v1 returned -dPhi/dR) |
+| `rff_full_gramian_symm_rfp` | `cuda.rff.full_gramian_rfp` | `F` → `dY`; `force_chunk` → `gradient_chunk` |
+| `rff_gradient_elemental` | `rff.gradient_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices); +dPhi/dR like the global gradient (v1 returned -dPhi/dR) |
 | `rff_gramian_elemental_rfp` | `rff.gramian_elemental_rfp` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
 | `rff_gramian_symm_rfp` | `cuda.rff.gramian_rfp` |  |
 | `rff_predict_energy` | `cuda.rff.predict_energy` |  |
-| `rff_predict_force` | `cuda.rff.predict_force` |  |
+| `rff_predict_force` | `cuda.rff.predict_force` | returns the force -d(phi . w)/dR like predict_force_elemental (v1: +d(phi . w)/dR) |
 
 #### `kernelforge.cuda_solvers`
 
@@ -259,12 +264,12 @@ its replacement (it is generated from the golden-test mapping by
 
 | v1 | v2 (`kernelforge.` …) | Argument changes / notes |
 |---|---|---|
-| `kernel_gaussian_compute_alpha_desc` | `kernels.global_.compute_alpha_desc` |  |
-| `kernel_gaussian_full_matvec` | `kernels.global_.kernel_full_matvec` | `X_q` → `X1`; `dX_q` → `dX1`; `X_t` → `X2`; `alpha_desc_F` → `alpha_desc` |
+| `kernel_gaussian_compute_alpha_desc` | `kernels.global_.compute_alpha_desc` | alpha is the flat (n D,) vector, like the local function |
+| `kernel_gaussian_full_matvec` | `kernels.global_.kernel_full_matvec` | `X_q` → `X1`; `dX_q` → `dX1`; `X_t` → `X2`; `alpha_desc_F` → `alpha_desc`; returns the flat (n1 D,) product, like the local and FCHL18 matvecs |
 | `kernel_gaussian_full_symm_rfp` | `kernels.global_.kernel_full_symm_rfp` |  |
 | `kernel_gaussian_full_symm` | `kernels.global_.kernel_full_symm` |  |
 | `kernel_gaussian_full` | `kernels.global_.kernel_full` |  |
-| `kernel_gaussian_hessian_matvec` | `kernels.global_.kernel_hessian_matvec` | `X_q` → `X1`; `dX_q` → `dX1`; `X_t` → `X2` |
+| `kernel_gaussian_hessian_matvec` | `kernels.global_.kernel_hessian_matvec` | `X_q` → `X1`; `dX_q` → `dX1`; `X_t` → `X2`; returns the flat (n1 D,) product, like the local and FCHL18 matvecs |
 | `kernel_gaussian_hessian_symm_rfp` | `kernels.global_.kernel_hessian_symm_rfp` |  |
 | `kernel_gaussian_hessian_symm` | `kernels.global_.kernel_hessian_symm` |  |
 | `kernel_gaussian_hessian` | `kernels.global_.kernel_hessian` |  |
@@ -289,7 +294,7 @@ its replacement (it is generated from the golden-test mapping by
 | v1 | v2 (`kernelforge.` …) | Argument changes / notes |
 |---|---|---|
 | `cho_solve_rfp` | `linalg.solve_cholesky_rfp` | no longer overwrites K_rfp (overwrite_K) |
-| `condition_number_ge` | `linalg.condition_number` |  |
+| `condition_number_ge` | `linalg.condition_number` | 1-norm condition number as documented (v1 returned the inf-norm one) |
 | `full_to_rfp` | `linalg.full_to_rfp` | uplo is a LAPACK flag |
 | `get_blas_info` | `linalg.blas_info` |  |
 | `rfp_to_full` | `linalg.rfp_to_full` | `ARF` → `A_rfp`; uplo is a LAPACK flag |
@@ -303,17 +308,17 @@ its replacement (it is generated from the golden-test mapping by
 |---|---|---|
 | `rff_features_elemental` | `rff.features_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
 | `rff_features` | `rff.features` |  |
-| `rff_full_elemental` | `rff.full_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
-| `rff_full_gramian_elemental_rfp` | `rff.full_gramian_elemental_rfp` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
-| `rff_full_gramian_elemental` | `rff.full_gramian_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
-| `rff_full_gramian_symm_rfp` | `rff.full_gramian_rfp` |  |
-| `rff_full_gramian_symm` | `rff.full_gramian` |  |
+| `rff_full_elemental` | `rff.full_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices); +dPhi/dR like the global gradient (v1 returned -dPhi/dR) |
+| `rff_full_gramian_elemental_rfp` | `rff.full_gramian_elemental_rfp` | `F` → `dY`; `force_chunk` → `gradient_chunk`; `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices); +dPhi/dR like the global gradient (v1 returned -dPhi/dR) |
+| `rff_full_gramian_elemental` | `rff.full_gramian_elemental` | `F` → `dY`; `force_chunk` → `gradient_chunk`; `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices); +dPhi/dR like the global gradient (v1 returned -dPhi/dR) |
+| `rff_full_gramian_symm_rfp` | `rff.full_gramian_rfp` | `F` → `dY`; `force_chunk` → `gradient_chunk` |
+| `rff_full_gramian_symm` | `rff.full_gramian` | `F` → `dY`; `force_chunk` → `gradient_chunk` |
 | `rff_full` | `rff.full` |  |
-| `rff_gradient_elemental` | `rff.gradient_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
-| `rff_gradient_gramian_elemental_rfp` | `rff.gradient_gramian_elemental_rfp` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
-| `rff_gradient_gramian_elemental` | `rff.gradient_gramian_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
-| `rff_gradient_gramian_symm_rfp` | `rff.gradient_gramian_rfp` |  |
-| `rff_gradient_gramian_symm` | `rff.gradient_gramian` |  |
+| `rff_gradient_elemental` | `rff.gradient_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices); +dPhi/dR like the global gradient (v1 returned -dPhi/dR) |
+| `rff_gradient_gramian_elemental_rfp` | `rff.gradient_gramian_elemental_rfp` | `F` → `dY`; `force_chunk` → `gradient_chunk`; `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices); +dPhi/dR like the global gradient (v1 returned -dPhi/dR) |
+| `rff_gradient_gramian_elemental` | `rff.gradient_gramian_elemental` | `F` → `dY`; `force_chunk` → `gradient_chunk`; `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices); +dPhi/dR like the global gradient (v1 returned -dPhi/dR) |
+| `rff_gradient_gramian_symm_rfp` | `rff.gradient_gramian_rfp` | `F` → `dY`; `force_chunk` → `gradient_chunk` |
+| `rff_gradient_gramian_symm` | `rff.gradient_gramian` | `F` → `dY`; `force_chunk` → `gradient_chunk` |
 | `rff_gradient` | `rff.gradient` |  |
 | `rff_gramian_elemental_rfp` | `rff.gramian_elemental_rfp` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
 | `rff_gramian_elemental` | `rff.gramian_elemental` | `Q` → `element_idx`; public version takes atomic numbers `Z` + `elements` (not indices) |
@@ -330,7 +335,7 @@ its replacement (it is generated from the golden-test mapping by
 | `kernel_gaussian_hessian_symm_rfp` | `kernels.local.kernel_hessian_symm_rfp` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
 | `kernel_gaussian_hessian_symm` | `kernels.local.kernel_hessian_symm` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
 | `kernel_gaussian_hessian` | `kernels.local.kernel_hessian` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
-| `kernel_gaussian_jacobian_t` | `kernels.local.kernel_jacobian` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
+| `kernel_gaussian_jacobian_t` | `kernels.local.kernel_jacobian` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2`; returns +dK/dR1 like every other derivative kernel (v1: -dK/dR1) |
 | `kernel_gaussian_jacobian` | `kernels.local.kernel_jacobian_t` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2` |
 | `kernel_gaussian_local_compute_alpha_desc` | `kernels.local.compute_alpha_desc` | `dX2` → `dX`; `N2` → `N`; unused Z argument removed |
 | `kernel_gaussian_local_full_matvec` | `kernels.local.kernel_full_matvec` | `Q` → `Z`; `Q1` → `Z1`; `Q2` → `Z2`; `alpha_desc_F` → `alpha_desc` |

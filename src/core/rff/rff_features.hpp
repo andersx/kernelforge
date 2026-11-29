@@ -93,14 +93,14 @@ void gradient_gramian(
 // F:            (N*ncoords,) target forces
 // ncoords:      coordinates per molecule (same for all)
 // energy_chunk: chunk size for energy loop
-// force_chunk:  chunk size for force loop
+// gradient_chunk:  chunk size for the gradient loop
 // dX_T_stride:  leading dimension of dX_T (= N * ncoords)
 // ZtZ:          (D, D) output
 // ZtY:          (D,) output
 void full_gramian(
     const double *X, const double *dX_T, const double *W, const double *b, const double *Y,
     const double *F, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
-    std::size_t energy_chunk, std::size_t force_chunk, std::size_t dX_T_stride, double *ZtZ,
+    std::size_t energy_chunk, std::size_t gradient_chunk, std::size_t dX_T_stride, double *ZtZ,
     double *ZtY
 );
 
@@ -137,7 +137,7 @@ void gradient_gramian_rfp(
 void full_gramian_rfp(
     const double *X, const double *dX_T, const double *W, const double *b, const double *Y,
     const double *F, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
-    std::size_t energy_chunk, std::size_t force_chunk, std::size_t dX_T_stride, double *ZtZ_rfp,
+    std::size_t energy_chunk, std::size_t gradient_chunk, std::size_t dX_T_stride, double *ZtZ_rfp,
     double *ZtY
 );
 

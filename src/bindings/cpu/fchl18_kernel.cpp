@@ -1279,7 +1279,9 @@ use_alchemy, alchemy_period_width, alchemy_group_width
 Returns
 -------
 E : ndarray, shape (n1,)
-F : ndarray, shape (3 sum(n_atoms1),)
+dY : ndarray, shape (3 sum(n_atoms1),)
+    The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+    kernel_full row order). See *Signs* in docs/conventions.md for the forces.
 )pbdoc"
     );
 
@@ -1307,7 +1309,7 @@ F : ndarray, shape (3 sum(n_atoms1),)
         py::arg("alchemy_period_width") = kf::fchl18::kDefaultParams.alchemy_period_width,
         py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
         R"pbdoc(
-Forces ``H(set1, set2) @ alpha_F`` without forming the Hessian kernel.
+``H(set1, set2) @ alpha_F`` without forming the Hessian kernel.
 
 Parameters
 ----------
@@ -1332,7 +1334,9 @@ use_alchemy, alchemy_period_width, alchemy_group_width
 
 Returns
 -------
-F : ndarray, shape (3 sum(n_atoms1),)
+dY : ndarray, shape (3 sum(n_atoms1),)
+    The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+    kernel_full row order). See *Signs* in docs/conventions.md for the forces.
 )pbdoc"
     );
 

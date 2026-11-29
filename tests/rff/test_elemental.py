@@ -160,7 +160,7 @@ def _gramian_calls(d: dict[str, Any], c: int) -> dict[str, Callable[..., Any]]:
         "gramian": lambda fn: fn(X, Q, W, b, Y, chunk_size=c),
         "gradient_gramian": lambda fn: fn(X, dX, Q, W, b, F, chunk_size=c),
         "full_gramian": lambda fn: fn(
-            X, dX, Q, W, b, Y, F, energy_chunk=c, force_chunk=max(c // 2, 1)
+            X, dX, Q, W, b, Y, F, energy_chunk=c, gradient_chunk=max(c // 2, 1)
         ),
     }
 

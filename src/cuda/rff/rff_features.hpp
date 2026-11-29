@@ -13,7 +13,7 @@ std::tuple<torch::Tensor, torch::Tensor> gramian_rfp(
 
 std::tuple<torch::Tensor, torch::Tensor> full_gramian_rfp(
     const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &W, const torch::Tensor &b,
-    const torch::Tensor &Y, const torch::Tensor &F, int energy_chunk, int force_chunk
+    const torch::Tensor &Y, const torch::Tensor &F, int energy_chunk, int gradient_chunk
 );
 
 torch::Tensor predict_energy(
@@ -61,7 +61,7 @@ torch::Tensor predict_energy_elemental(
 std::tuple<torch::Tensor, torch::Tensor> full_gramian_elemental_rfp(
     const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &Q, const torch::Tensor &N,
     const torch::Tensor &W, const torch::Tensor &b, const torch::Tensor &Y, const torch::Tensor &F,
-    int energy_chunk, int force_chunk
+    int energy_chunk, int gradient_chunk
 );
 
 torch::Tensor predict_force_elemental(

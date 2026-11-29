@@ -53,10 +53,13 @@ def _forces_2d_negated(f: Callable[..., Any], kw: dict[str, Any]) -> Any:
     return (E, -F)
 
 
+_RFF_DY = {"F": "dY", "force_chunk": "gradient_chunk"}  # force labels -> dE/dR labels
+
+
 def _neg_F_input(kw: dict[str, Any]) -> dict[str, Any]:
     """2.0 elemental RFF gradients are +dPhi/dR (v1: -dPhi/dR); the Gram matrix is
-    sign-invariant and v1's right-hand side equals 2.0's with -F."""
-    return {**kw, "F": -kw["F"]}
+    sign-invariant and v1's right-hand side equals 2.0's with dY = -F."""
+    return {**kw, "dY": -kw["dY"]}
 
 
 def _full_elemental_v1(f: Callable[..., Any], kw: dict[str, Any]) -> Any:
@@ -351,7 +354,7 @@ V2_MAP: dict[str, V2] = {
         "kernelforge.kernels.global_.kernel_hessian_matvec",
         {"X_q": "X1", "dX_q": "dX1", "X_t": "X2"},
         call=_forces_2d,
-        note="returns flat (n1 D,) forces, like the local and FCHL18 matvecs",
+        note="returns the flat (n1 D,) product, like the local and FCHL18 matvecs",
     ),
     "global_kernels.kernel_gaussian_jacobian_t_matvec": V2(
         "kernelforge.kernels.global_.kernel_jacobian_t_matvec", {"X_q": "X1", "X_t": "X2"}
@@ -360,7 +363,7 @@ V2_MAP: dict[str, V2] = {
         "kernelforge.kernels.global_.kernel_full_matvec",
         {"X_q": "X1", "dX_q": "dX1", "X_t": "X2", "alpha_desc_F": "alpha_desc"},
         call=_forces_2d,
-        note="returns flat (n1 D,) forces, like the local and FCHL18 matvecs",
+        note="returns the flat (n1 D,) product, like the local and FCHL18 matvecs",
     ),
     # --- local kernels (args grouped per set; local jacobian/jacobian_t names swapped) ---
     "local_kernels.kernel_gaussian_symm": V2(
@@ -484,13 +487,13 @@ V2_MAP: dict[str, V2] = {
     "kitchen_sinks.rff_gradient": V2("kernelforge._ext.rff.gradient", {}),
     "kitchen_sinks.rff_full": V2("kernelforge._ext.rff.full", {}),
     "kitchen_sinks.rff_gramian_symm": V2("kernelforge._ext.rff.gramian", {}),
-    "kitchen_sinks.rff_gradient_gramian_symm": V2("kernelforge._ext.rff.gradient_gramian", {}),
-    "kitchen_sinks.rff_full_gramian_symm": V2("kernelforge._ext.rff.full_gramian", {}),
+    "kitchen_sinks.rff_gradient_gramian_symm": V2("kernelforge._ext.rff.gradient_gramian", _RFF_DY),
+    "kitchen_sinks.rff_full_gramian_symm": V2("kernelforge._ext.rff.full_gramian", _RFF_DY),
     "kitchen_sinks.rff_gramian_symm_rfp": V2("kernelforge._ext.rff.gramian_rfp", {}),
     "kitchen_sinks.rff_gradient_gramian_symm_rfp": V2(
-        "kernelforge._ext.rff.gradient_gramian_rfp", {}
+        "kernelforge._ext.rff.gradient_gramian_rfp", _RFF_DY
     ),
-    "kitchen_sinks.rff_full_gramian_symm_rfp": V2("kernelforge._ext.rff.full_gramian_rfp", {}),
+    "kitchen_sinks.rff_full_gramian_symm_rfp": V2("kernelforge._ext.rff.full_gramian_rfp", _RFF_DY),
     "kitchen_sinks.rff_features_elemental": V2(
         "kernelforge._ext.rff.features_elemental", {"Q": "element_idx"}
     ),
@@ -511,13 +514,13 @@ V2_MAP: dict[str, V2] = {
     ),
     "kitchen_sinks.rff_gradient_gramian_elemental": V2(
         "kernelforge._ext.rff.gradient_gramian_elemental",
-        {"Q": "element_idx"},
+        {**_RFF_DY, "Q": "element_idx"},
         kw=_neg_F_input,
         note="+dPhi/dR like the global gradient (v1 returned -dPhi/dR)",
     ),
     "kitchen_sinks.rff_full_gramian_elemental": V2(
         "kernelforge._ext.rff.full_gramian_elemental",
-        {"Q": "element_idx"},
+        {**_RFF_DY, "Q": "element_idx"},
         kw=_neg_F_input,
         note="+dPhi/dR like the global gradient (v1 returned -dPhi/dR)",
     ),
@@ -526,13 +529,13 @@ V2_MAP: dict[str, V2] = {
     ),
     "kitchen_sinks.rff_gradient_gramian_elemental_rfp": V2(
         "kernelforge._ext.rff.gradient_gramian_elemental_rfp",
-        {"Q": "element_idx"},
+        {**_RFF_DY, "Q": "element_idx"},
         kw=_neg_F_input,
         note="+dPhi/dR like the global gradient (v1 returned -dPhi/dR)",
     ),
     "kitchen_sinks.rff_full_gramian_elemental_rfp": V2(
         "kernelforge._ext.rff.full_gramian_elemental_rfp",
-        {"Q": "element_idx"},
+        {**_RFF_DY, "Q": "element_idx"},
         kw=_neg_F_input,
         note="+dPhi/dR like the global gradient (v1 returned -dPhi/dR)",
     ),
@@ -620,7 +623,7 @@ V2_MAP: dict[str, V2] = {
         "kernelforge._ext.cuda_global_kernels.kernel_full_matvec",
         {"X_q": "X1", "dX_q": "dX1", "X_t": "X2", "alpha_desc_F": "alpha_desc"},
         call=_forces_2d_negated,
-        note="flat kernel_full force product (+dk/dR) as on CPU (v1 CUDA: negated, (n1, D))",
+        note="flat kernel_full derivative rows (+dk/dR) as on CPU (v1 CUDA: negated, (n1, D))",
     ),
     "cuda_global_kernels.kernel_gaussian_symm_rfp": V2(
         "kernelforge._ext.cuda_global_kernels.kernel_symm_rfp", out=_rfp_u_to_l
@@ -687,7 +690,7 @@ V2_MAP: dict[str, V2] = {
         "kernelforge._ext.cuda_rff.gramian_rfp", out=_rfp_u_to_l
     ),
     "cuda_rff_features.rff_full_gramian_symm_rfp": V2(
-        "kernelforge._ext.cuda_rff.full_gramian_rfp", out=_rfp_u_to_l
+        "kernelforge._ext.cuda_rff.full_gramian_rfp", _RFF_DY, out=_rfp_u_to_l
     ),
     "cuda_rff_features.rff_predict_energy": V2("kernelforge._ext.cuda_rff.predict_energy"),
     "cuda_rff_features.rff_predict_force": V2(
@@ -721,7 +724,7 @@ V2_MAP: dict[str, V2] = {
     ),
     "cuda_rff_features.rff_full_gramian_elemental_rfp": V2(
         "kernelforge._ext.cuda_rff.full_gramian_elemental_rfp",
-        {"Q": "element_idx"},
+        {**_RFF_DY, "Q": "element_idx"},
         out=_rfp_u_to_l,
         kw=_neg_F_input,
         note="+dPhi/dR like the global gradient (v1 returned -dPhi/dR)",

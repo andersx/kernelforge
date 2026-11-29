@@ -19,7 +19,7 @@
 //
 //   kernel_full_matvec(X1,dX1,Z1,N1, X2,Z2,N2, alpha_E,alpha_desc, sigma)
 //       → (E_pred : (n1,) float32 CUDA,
-//          F_pred : (naq1,) float32 CUDA)
+//          dY_pred : (naq1,) float32 CUDA)
 
 #include "cuda/kernels/local_kernels.hpp"
 
@@ -789,7 +789,9 @@ sigma : float
 Returns
 -------
 E : torch.Tensor, shape (n1,)
-F : torch.Tensor, shape (3 sum(N1),)
+dY : torch.Tensor, shape (3 sum(N1),)
+    The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+    kernel_full row order). See *Signs* in docs/conventions.md for the forces.
 )pbdoc"
     );
 
@@ -874,7 +876,9 @@ sigma : float
 Returns
 -------
 E_pred : torch.Tensor, shape (n1,), float32, CUDA
-F_pred : torch.Tensor, shape (naq1,), float32, CUDA  (flat Cartesian forces)
+dY_pred : torch.Tensor, shape (naq1,), float32, CUDA
+    The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+    kernel_full row order). See *Signs* in docs/conventions.md for the forces.
 )doc",
         py::call_guard<py::gil_scoped_release>()
     );

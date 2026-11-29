@@ -101,14 +101,14 @@ void gradient_gramian_elemental(
 // dX:           (nmol, max_atoms, rep_size, max_atoms, 3) row-major
 // F:            (ngrads_total,) force targets, ngrads_total = 3 * sum(sizes)
 // energy_chunk: chunk size for energy loop
-// force_chunk:  chunk size for force loop
+// gradient_chunk:  chunk size for the gradient loop
 // ZtZ:        (D, D) row-major output
 // ZtY:         (D,) output
 void full_gramian_elemental(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, const double *Y, const double *F, std::size_t nmol, std::size_t max_atoms,
     std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t energy_chunk,
-    std::size_t force_chunk, double *ZtZ, double *ZtY
+    std::size_t gradient_chunk, double *ZtZ, double *ZtY
 );
 
 // Chunked Gramian for energy-only elemental RFF training, RFP-packed output:
@@ -139,7 +139,7 @@ void full_gramian_elemental_rfp(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, const double *Y, const double *F, std::size_t nmol, std::size_t max_atoms,
     std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t energy_chunk,
-    std::size_t force_chunk, double *ZtZ_rfp, double *ZtY
+    std::size_t gradient_chunk, double *ZtZ_rfp, double *ZtY
 );
 
 }  // namespace kf::rff

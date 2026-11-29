@@ -206,14 +206,14 @@ void gramian(
 void full_gramian(
     const double *X, const double *dX_T, const double *W, const double *b, const double *Y,
     const double *F, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
-    std::size_t energy_chunk, std::size_t force_chunk, std::size_t dX_T_stride, double *ZtZ,
+    std::size_t energy_chunk, std::size_t gradient_chunk, std::size_t dX_T_stride, double *ZtZ,
     double *ZtY
 ) {
     if (!X || !dX_T || !W || !b || !Y || !F || !ZtZ || !ZtY)
         throw std::invalid_argument("full_gramian: null pointer");
     if (N == 0 || rep_size == 0 || D == 0 || ncoords == 0)
         throw std::invalid_argument("full_gramian: zero dimension");
-    if (energy_chunk == 0 || force_chunk == 0)
+    if (energy_chunk == 0 || gradient_chunk == 0)
         throw std::invalid_argument("full_gramian: zero chunk size");
 
     // ---- Energy loop (chunked, sequential) ----
@@ -270,8 +270,8 @@ void full_gramian(
     // ---- Force loop (chunked, sequential outer loop) ----
     // gradient uses OpenMP internally; keep this loop sequential
     // to avoid nested parallelism. Energy loop already ran so beta=1.0 always.
-    for (std::size_t cs = 0; cs < N; cs += force_chunk) {
-        const std::size_t ce = std::min(cs + force_chunk, N);
+    for (std::size_t cs = 0; cs < N; cs += gradient_chunk) {
+        const std::size_t ce = std::min(cs + gradient_chunk, N);
         const std::size_t nc = ce - cs;
         const std::size_t ngrads_chunk = nc * ncoords;
 
@@ -573,14 +573,14 @@ void gradient_gramian_rfp(
 void full_gramian_rfp(
     const double *X, const double *dX_T, const double *W, const double *b, const double *Y,
     const double *F, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
-    std::size_t energy_chunk, std::size_t force_chunk, std::size_t dX_T_stride, double *ZtZ_rfp,
+    std::size_t energy_chunk, std::size_t gradient_chunk, std::size_t dX_T_stride, double *ZtZ_rfp,
     double *ZtY
 ) {
     if (!X || !dX_T || !W || !b || !Y || !F || !ZtZ_rfp || !ZtY)
         throw std::invalid_argument("full_gramian_rfp: null pointer");
     if (N == 0 || rep_size == 0 || D == 0 || ncoords == 0)
         throw std::invalid_argument("full_gramian_rfp: zero dimension");
-    if (energy_chunk == 0 || force_chunk == 0)
+    if (energy_chunk == 0 || gradient_chunk == 0)
         throw std::invalid_argument("full_gramian_rfp: zero chunk size");
 
     // ---- Energy loop (chunked, sequential) ----
@@ -635,8 +635,8 @@ void full_gramian_rfp(
 
     // ---- Force loop (gradient uses OMP internally → sequential outer loop) ----
     // Energy loop already ran so beta=1.0 always.
-    for (std::size_t cs = 0; cs < N; cs += force_chunk) {
-        const std::size_t ce = std::min(cs + force_chunk, N);
+    for (std::size_t cs = 0; cs < N; cs += gradient_chunk) {
+        const std::size_t ce = std::min(cs + gradient_chunk, N);
         const std::size_t nc = ce - cs;
         const std::size_t ngrads_chunk = nc * ncoords;
 

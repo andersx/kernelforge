@@ -2598,7 +2598,9 @@ use_alchemy, alchemy_period_width, alchemy_group_width
 Returns
 -------
 E : torch.Tensor, shape (n1,)
-F : torch.Tensor, shape (3 sum(N1),)
+dY : torch.Tensor, shape (3 sum(N1),)
+    The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+    kernel_full row order). See *Signs* in docs/conventions.md for the forces.
 )pbdoc"
     );
 
@@ -2633,7 +2635,7 @@ F : torch.Tensor, shape (3 sum(N1),)
         py::arg("alchemy_group_width") = kf::fchl18::kDefaultParams.alchemy_group_width,
         py::call_guard<py::gil_scoped_release>(),
         R"pbdoc(
-Forces ``H(set1, set2) @ alpha_F`` without forming the Hessian kernel.
+``H(set1, set2) @ alpha_F`` without forming the Hessian kernel.
 
 All tensors on one CUDA device; float32 or float64 (one dtype throughout).
 
@@ -2654,7 +2656,9 @@ use_alchemy, alchemy_period_width, alchemy_group_width
 
 Returns
 -------
-F : torch.Tensor, shape (3 sum(N1),)
+dY : torch.Tensor, shape (3 sum(N1),)
+    The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+    kernel_full row order). See *Signs* in docs/conventions.md for the forces.
 )pbdoc"
     );
 

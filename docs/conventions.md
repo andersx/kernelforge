@@ -76,11 +76,19 @@ for global, local and FCHL18 kernels alike. Physical forces are `F = -∂E/∂R`
 
 The same holds for random Fourier features, global and elemental, CPU and CUDA:
 `gradient` / `gradient_elemental` and the gradient rows of `full` / `full_elemental` are
-`+∂Φ/∂R`, so for `E = Φ·w` the forces are `-Gᵀw`, and the force Gramians
-(`gradient_gramian*`, `full_gramian*`) take `-F` as the force labels of that energy
-model. The CUDA `predict_force` / `predict_force_elemental` return the force itself,
+`+∂Φ/∂R`, so for `E = Φ·w` the forces are `-Gᵀw`, and the Gramians
+(`gradient_gramian*`, `full_gramian*`) take gradient labels `dY = ∂E/∂R = -F` (and a
+`gradient_chunk` size), not forces. The CUDA `predict_force` / `predict_force_elemental` return the force itself,
 `-∂(Φ·w)/∂R`. Every model is tested to predict `F = -∂E/∂R` exactly
 (`tests/models/test_forces_are_energy_gradients.py`).
+
+### Force or gradient?
+
+"Force" in a name means the physical force `-∂E/∂R`: models' `fit(forces=...)` and
+`predict`, `training_mode="force_only"`, CUDA `rff.predict_force*`. Kernel and RFF
+functions work with derivatives (`+∂/∂R`): their derivative-row inputs and outputs are
+named `dY` (RFF Gramian labels, matvec results), and `alpha_F` is just the block of
+coefficients that multiplies the derivative rows.
 
 ### Layout of force vectors
 

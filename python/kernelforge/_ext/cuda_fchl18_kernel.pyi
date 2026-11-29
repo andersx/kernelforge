@@ -163,7 +163,9 @@ def kernel_full_matvec(
     Returns
     -------
     E : torch.Tensor, shape (n1,)
-    F : torch.Tensor, shape (3 sum(N1),)
+    dY : torch.Tensor, shape (3 sum(N1),)
+        The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+        kernel_full row order). See *Signs* in docs/conventions.md for the forces.
     """
 
 def kernel_full_symm(
@@ -372,7 +374,7 @@ def kernel_hessian_matvec(
     alchemy_period_width: float = 1.6,
     alchemy_group_width: float = 1.6,
 ) -> torch.Tensor:
-    """Forces ``H(set1, set2) @ alpha_F`` without forming the Hessian kernel.
+    """``H(set1, set2) @ alpha_F`` without forming the Hessian kernel.
 
     All tensors on one CUDA device; float32 or float64 (one dtype throughout).
 
@@ -393,7 +395,9 @@ def kernel_hessian_matvec(
 
     Returns
     -------
-    F : torch.Tensor, shape (3 sum(N1),)
+    dY : torch.Tensor, shape (3 sum(N1),)
+        The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+        kernel_full row order). See *Signs* in docs/conventions.md for the forces.
     """
 
 def kernel_hessian_symm(

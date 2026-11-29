@@ -357,7 +357,7 @@ static py::tuple py_full_gramian(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &b_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &Y_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &F_arr,
-    std::size_t energy_chunk, std::size_t force_chunk
+    std::size_t energy_chunk, std::size_t gradient_chunk
 ) {
     if (X_arr.ndim() != 2) throw std::invalid_argument("X must be 2D (N, rep_size)");
     if (dX_arr.ndim() != 3) throw std::invalid_argument("dX must be 3D (N, ncoords, rep_size)");
@@ -409,7 +409,7 @@ static py::tuple py_full_gramian(
             D,
             ncoords,
             energy_chunk,
-            force_chunk,
+            gradient_chunk,
             total_grads,  // dX_T_stride = N * ncoords
             ZtZ_ptr,
             ZtY_ptr
@@ -590,7 +590,7 @@ static py::tuple py_full_gramian_rfp(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &b_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &Y_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &F_arr,
-    std::size_t energy_chunk, std::size_t force_chunk
+    std::size_t energy_chunk, std::size_t gradient_chunk
 ) {
     if (X_arr.ndim() != 2) throw std::invalid_argument("X must be 2D (N, rep_size)");
     if (dX_arr.ndim() != 3) throw std::invalid_argument("dX must be 3D (N, ncoords, rep_size)");
@@ -643,7 +643,7 @@ static py::tuple py_full_gramian_rfp(
             D,
             ncoords,
             energy_chunk,
-            force_chunk,
+            gradient_chunk,
             total_grads,  // dX_T_stride = N * ncoords
             ZtZ_rfp_ptr,
             ZtY_ptr
@@ -777,11 +777,11 @@ ZtY : ndarray, shape (D,)
         py::arg("dX"),
         py::arg("W"),
         py::arg("b"),
-        py::arg("F"),
+        py::arg("dY"),
         py::kw_only(),
         py::arg("chunk_size") = 256,
         R"pbdoc(
-Normal equations from the feature Jacobians (forces).
+Normal equations from the feature Jacobians and gradient labels dY.
 
 Parameters
 ----------
@@ -789,15 +789,15 @@ X : ndarray, shape (n, rep_size)
 W : ndarray, shape (rep_size, D)
 b : ndarray, shape (D,)
 dX : ndarray, shape (n, n_coords, rep_size)
-F : ndarray, shape (n n_coords,)
-    Forces (flattened).
+dY : ndarray, shape (n n_coords,)
+    Gradient labels dE/dR (flattened); for the energy model Z . w these are minus the forces.
 chunk_size : int
     Rows per GEMM chunk (memory/speed trade-off).
 
 Returns
 -------
 GtG : ndarray, shape (D, D)
-GtF : ndarray, shape (D,)
+GtdY : ndarray, shape (D,)
 )pbdoc"
     );
 
@@ -809,10 +809,10 @@ GtF : ndarray, shape (D,)
         py::arg("W"),
         py::arg("b"),
         py::arg("Y"),
-        py::arg("F"),
+        py::arg("dY"),
         py::kw_only(),
         py::arg("energy_chunk") = 8192,
-        py::arg("force_chunk") = 256,
+        py::arg("gradient_chunk") = 256,
         R"pbdoc(
 Normal equations for joint energy + force training.
 
@@ -824,10 +824,10 @@ b : ndarray, shape (D,)
 dX : ndarray, shape (n, n_coords, rep_size)
 Y : ndarray, shape (n,)
     Energies.
-F : ndarray, shape (n n_coords,)
-    Forces (flattened).
-energy_chunk, force_chunk : int
-    Rows per GEMM chunk for the energy / force parts.
+dY : ndarray, shape (n n_coords,)
+    Gradient labels dE/dR (flattened); for the energy model Z . w these are minus the forces.
+energy_chunk, gradient_chunk : int
+    Rows per GEMM chunk for the energy / gradient parts.
 
 Returns
 -------
@@ -872,7 +872,7 @@ ZtY : ndarray, shape (D,)
         py::arg("dX"),
         py::arg("W"),
         py::arg("b"),
-        py::arg("F"),
+        py::arg("dY"),
         py::kw_only(),
         py::arg("chunk_size") = 256,
         R"pbdoc(
@@ -884,15 +884,15 @@ X : ndarray, shape (n, rep_size)
 W : ndarray, shape (rep_size, D)
 b : ndarray, shape (D,)
 dX : ndarray, shape (n, n_coords, rep_size)
-F : ndarray, shape (n n_coords,)
-    Forces (flattened).
+dY : ndarray, shape (n n_coords,)
+    Gradient labels dE/dR (flattened); for the energy model Z . w these are minus the forces.
 chunk_size : int
     Rows per GEMM chunk (memory/speed trade-off).
 
 Returns
 -------
 GtG_rfp : ndarray, shape (D (D + 1) / 2,)
-GtF : ndarray, shape (D,)
+GtdY : ndarray, shape (D,)
 )pbdoc"
     );
 
@@ -904,10 +904,10 @@ GtF : ndarray, shape (D,)
         py::arg("W"),
         py::arg("b"),
         py::arg("Y"),
-        py::arg("F"),
+        py::arg("dY"),
         py::kw_only(),
         py::arg("energy_chunk") = 8192,
-        py::arg("force_chunk") = 256,
+        py::arg("gradient_chunk") = 256,
         R"pbdoc(
 ``full_gramian`` with the matrix in RFP packed storage.
 
@@ -919,10 +919,10 @@ b : ndarray, shape (D,)
 dX : ndarray, shape (n, n_coords, rep_size)
 Y : ndarray, shape (n,)
     Energies.
-F : ndarray, shape (n n_coords,)
-    Forces (flattened).
-energy_chunk, force_chunk : int
-    Rows per GEMM chunk for the energy / force parts.
+dY : ndarray, shape (n n_coords,)
+    Gradient labels dE/dR (flattened); for the energy model Z . w these are minus the forces.
+energy_chunk, gradient_chunk : int
+    Rows per GEMM chunk for the energy / gradient parts.
 
 Returns
 -------

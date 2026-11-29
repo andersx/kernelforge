@@ -1093,7 +1093,7 @@ alpha_desc : ndarray, shape (n, M)
         py::kw_only(),
         py::arg("sigma"),
         R"pbdoc(
-Forces ``H(X1, X2) @ alpha_F`` without forming the Hessian kernel.
+``H(X1, X2) @ alpha_F`` without forming the Hessian kernel.
 
 Parameters
 ----------
@@ -1106,8 +1106,9 @@ sigma : float
 
 Returns
 -------
-F : ndarray, shape (n1 D,)
-    Same layout as the force rows of kernel_full.
+dY : ndarray, shape (n1 D,)
+    The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+    kernel_full row order). See *Signs* in docs/conventions.md for the forces.
 )pbdoc"
     );
     m.def(
@@ -1159,8 +1160,9 @@ sigma : float
 Returns
 -------
 E : ndarray, shape (n1,)
-F : ndarray, shape (n1 D,)
-    Same layout as the force rows of kernel_full.
+dY : ndarray, shape (n1 D,)
+    The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+    kernel_full row order). See *Signs* in docs/conventions.md for the forces.
 )pbdoc"
     );
 }

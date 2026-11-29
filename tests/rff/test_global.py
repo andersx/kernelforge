@@ -126,7 +126,7 @@ def _gramian_calls(d: dict[str, np.ndarray], c: int) -> dict[str, Callable[..., 
         "gramian": lambda fn: fn(X, W, b, Y, chunk_size=c),
         "gradient_gramian": lambda fn: fn(X, dX, W, b, F, chunk_size=c),
         "full_gramian": lambda fn: fn(
-            X, dX, W, b, Y, F, energy_chunk=c, force_chunk=max(c // 2, 1)
+            X, dX, W, b, Y, F, energy_chunk=c, gradient_chunk=max(c // 2, 1)
         ),
     }
 

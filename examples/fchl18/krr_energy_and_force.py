@@ -18,7 +18,7 @@ Kernel usage
 
 The prediction kernel applied to alpha gives:
   y_pred[:N_test]    = predicted energies
-  y_pred[N_test:]    = predicted forces (flattened)
+  y_pred[N_test:]    = minus the predicted forces (dE/dR, flattened)
 
 Restrictions on the hessian / full kernel
 ------------------------------------------
@@ -90,11 +90,11 @@ def load_data(n_train: int, n_test: int, seed: int = 42):
 
     R_tr = [data["R"][i].astype(np.float64) for i in idx_tr]  # list of (9,3)
     E_tr = data["E"][idx_tr].ravel().astype(np.float64)  # (n_train,)
-    F_tr = [-data["F"][i].astype(np.float64) for i in idx_tr]  # list of (9,3)
+    F_tr = [data["F"][i].astype(np.float64) for i in idx_tr]  # forces, list of (9,3)
 
     R_te = [data["R"][i].astype(np.float64) for i in idx_te]  # list of (9,3)
     E_te = data["E"][idx_te].ravel().astype(np.float64)  # (n_test,)
-    F_te = [-data["F"][i].astype(np.float64) for i in idx_te]  # list of (9,3)
+    F_te = [data["F"][i].astype(np.float64) for i in idx_te]  # forces, list of (9,3)
 
     z_list = [z] * n_total
 
@@ -137,7 +137,8 @@ def main():
 
     # Combined training labels: energies concatenated with flattened forces
     F_tr_flat = np.concatenate([f.ravel() for f in F_tr])  # (N_train*D,)
-    y_tr = np.concatenate([E_tr, F_tr_flat])  # (N_train*(1+D),)
+    # Labels [E; -F]: kernel_full's force rows are +dk/dR, and F = -dE/dR.
+    y_tr = np.concatenate([E_tr, -F_tr_flat])  # (N_train*(1+D),)
 
     # ------------------------------------------------------------------
     # 2. Build training kernel  — full combined, symmetric, RFP packed
@@ -165,7 +166,7 @@ def main():
     # ------------------------------------------------------------------
     y_tr_pred = y_tr - L2 * alpha
     train_mae_E = np.mean(np.abs(y_tr_pred[:N_TRAIN] - E_tr))
-    train_mae_F = np.mean(np.abs(y_tr_pred[N_TRAIN:] - F_tr_flat))
+    train_mae_F = np.mean(np.abs(-y_tr_pred[N_TRAIN:] - F_tr_flat))
     print("\n[4] Training MAE (regularised)")
     print(f"    Energy : {train_mae_E:.6f} kcal/mol")
     print(f"    Force  : {train_mae_F:.6f} kcal/(mol*A)")
@@ -193,7 +194,7 @@ def main():
     # 6. Evaluation
     # ------------------------------------------------------------------
     E_te_pred = y_te_pred[:N_TEST]
-    F_te_pred = y_te_pred[N_TEST:].reshape(N_TEST, D)
+    F_te_pred = -y_te_pred[N_TEST:].reshape(N_TEST, D)
     F_te_true = np.stack([f.ravel() for f in F_te])
 
     # Energy is determined up to a constant when the training data has

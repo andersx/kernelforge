@@ -20,7 +20,7 @@ Kernel usage
 
 The prediction kernel applied to alpha gives:
   y_pred[:N_test]    = predicted energies
-  y_pred[N_test:]    = predicted forces (flattened)
+  y_pred[N_test:]    = minus the predicted forces (dE/dR, flattened)
 
 Dataset: ethanol MD17, FCHL19 representation.
 """
@@ -56,7 +56,7 @@ def load_data(n_train: int, n_test: int):
 
     R = data["R"][:n_total]  # (n_total, 9, 3)
     E = data["E"][:n_total].ravel()  # (n_total,)
-    F = -data["F"][:n_total].reshape(n_total, -1)  # (n_total, naq=27)
+    F = data["F"][:n_total].reshape(n_total, -1)  # forces, (n_total, naq=27)
 
     X_list, dX_list = [], []
     for r in R:
@@ -70,9 +70,9 @@ def load_data(n_train: int, n_test: int):
     N = np.full(n_total, n_atoms, dtype=np.int32)  # (n_total,)
     naq = n_atoms * 3  # number of atomic coordinates = 27 for ethanol
 
-    # Combined labels: energies concatenated with flattened forces
-    y_tr = np.concatenate([E[:n_train], F[:n_train].ravel()])  # (N_train*(1+naq),)
-    y_te = np.concatenate([E[n_train:], F[n_train:].ravel()])  # (N_test *(1+naq),)
+    # Labels [E; -F]: kernel_full's force rows are +dk/dR, and F = -dE/dR.
+    y_tr = np.concatenate([E[:n_train], -F[:n_train].ravel()])  # (N_train*(1+naq),)
+    y_te = np.concatenate([E[n_train:], -F[n_train:].ravel()])  # (N_test *(1+naq),)
 
     return (
         X[:n_train],
@@ -155,7 +155,7 @@ def main():
     # ------------------------------------------------------------------
     y_tr_pred = y_tr - L2 * alpha
     E_tr_pred = y_tr_pred[:N_TRAIN]
-    F_tr_pred = y_tr_pred[N_TRAIN:].reshape(N_TRAIN, naq)
+    F_tr_pred = -y_tr_pred[N_TRAIN:].reshape(N_TRAIN, naq)
 
     train_mae_E = np.mean(np.abs(E_tr_pred - E_tr))
     train_mae_F = np.mean(np.abs(F_tr_pred - F_tr))
@@ -196,7 +196,7 @@ def main():
     # 6. Evaluation
     # ------------------------------------------------------------------
     E_te_pred = y_te_pred[:N_TEST]
-    F_te_pred = y_te_pred[N_TEST:].reshape(N_TEST, naq)
+    F_te_pred = -y_te_pred[N_TEST:].reshape(N_TEST, naq)
 
     test_mae_E = np.mean(np.abs(E_te_pred - E_te))
     test_mae_F = np.mean(np.abs(F_te_pred - F_te))

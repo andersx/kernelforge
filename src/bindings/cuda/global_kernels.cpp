@@ -18,7 +18,7 @@
 //       alpha_desc : (n2, M)    float32 CUDA  [= Σ_d J_t[m,d,:] * alpha_F[m,d]]
 //       sigma        : float
 //       → (E_pred : (n1,) float32 CUDA,
-//          F_pred : (n1*D,) float32 CUDA)
+//          dY_pred : (n1*D,) float32 CUDA)
 
 #include "cuda/kernels/global_kernels.hpp"
 
@@ -416,8 +416,9 @@ sigma : float
 Returns
 -------
 E : torch.Tensor, shape (n1,)
-F : torch.Tensor, shape (n1 D,)
-    Same layout as the force rows of kernel_full.
+dY : torch.Tensor, shape (n1 D,)
+    The derivative rows of ``kernel_full`` applied to the coefficients (+d/dR1, flat,
+    kernel_full row order). See *Signs* in docs/conventions.md for the forces.
 )pbdoc"
     );
 

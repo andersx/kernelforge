@@ -1090,7 +1090,7 @@ std::tuple<torch::Tensor, torch::Tensor> gramian_rfp(
 
 std::tuple<torch::Tensor, torch::Tensor> full_gramian_rfp(
     const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &W, const torch::Tensor &b,
-    const torch::Tensor &Y, const torch::Tensor &F, int energy_chunk, int force_chunk
+    const torch::Tensor &Y, const torch::Tensor &F, int energy_chunk, int gradient_chunk
 ) {
     check_cuda_float32(X, "X");
     check_cuda_float32(dX, "dX");
@@ -1110,7 +1110,7 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_rfp(
     TORCH_CHECK_VALUE(W.size(1) == b.size(0), "W.shape[1] must equal b.shape[0]");
     TORCH_CHECK_VALUE(Y.size(0) == X.size(0), "Y.shape[0] must equal X.shape[0]");
     TORCH_CHECK_VALUE(F.size(0) == X.size(0) * dX.size(1), "F.shape[0] must equal N*ncoords");
-    TORCH_CHECK_VALUE(energy_chunk > 0 && force_chunk > 0, "chunk sizes must be positive");
+    TORCH_CHECK_VALUE(energy_chunk > 0 && gradient_chunk > 0, "chunk sizes must be positive");
 
     ensure_curfp();
 
@@ -1168,8 +1168,8 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_rfp(
 
     KF_PROF(cudaEventRecord(ev_energy, kf::cuda::current_stream()));
 
-    for (int cs = 0; cs < N; cs += force_chunk) {
-        int nc = std::min(force_chunk, N - cs);
+    for (int cs = 0; cs < N; cs += gradient_chunk) {
+        int nc = std::min(gradient_chunk, N - cs);
         int ngrads = nc * ncoords;
         auto G = rff_gradient_chunk(X, dX, W, b, cs, nc);
 
@@ -1221,13 +1221,13 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_rfp(
         std::fprintf(
             stderr,
             "  [rff_full_gramian_symm_rfp]   N=%d  ncoords=%d  M=%d  D=%d  "
-            "energy_chunk=%d  force_chunk=%d\n",
+            "energy_chunk=%d  gradient_chunk=%d\n",
             N,
             ncoords,
             (int)X.size(1),
             D,
             energy_chunk,
-            force_chunk
+            gradient_chunk
         );
     KF_PROF(cudaEventDestroy(ev_start));
     KF_PROF(cudaEventDestroy(ev_energy));
@@ -1654,7 +1654,7 @@ torch::Tensor predict_energy_elemental(
 std::tuple<torch::Tensor, torch::Tensor> full_gramian_elemental_rfp(
     const torch::Tensor &X, const torch::Tensor &dX, const torch::Tensor &Q, const torch::Tensor &N,
     const torch::Tensor &W, const torch::Tensor &b, const torch::Tensor &Y, const torch::Tensor &F,
-    int energy_chunk, int force_chunk
+    int energy_chunk, int gradient_chunk
 ) {
     check_cuda_float32(X, "X");
     check_cuda_float32(dX, "dX");
@@ -1667,7 +1667,7 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_elemental_rfp(
     TORCH_CHECK_VALUE(dX.dim() == 5, "dX must be 5D (nmol, max_atoms, rep_size, max_atoms, 3)");
     TORCH_CHECK_VALUE(Y.dim() == 1 && Y.size(0) == X.size(0), "Y must be 1D (nmol,)");
     TORCH_CHECK_VALUE(F.dim() == 1, "F must be 1D");
-    TORCH_CHECK_VALUE(energy_chunk > 0 && force_chunk > 0, "chunk sizes must be positive");
+    TORCH_CHECK_VALUE(energy_chunk > 0 && gradient_chunk > 0, "chunk sizes must be positive");
     ensure_curfp();
 
     int nmol = (int)X.size(0);
@@ -1721,8 +1721,8 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_elemental_rfp(
 
     KF_PROF(cudaEventRecord(ev_energy, kf::cuda::current_stream()));
 
-    for (int cs = 0; cs < nmol; cs += force_chunk) {
-        int nc = std::min(force_chunk, nmol - cs);
+    for (int cs = 0; cs < nmol; cs += gradient_chunk) {
+        int nc = std::min(gradient_chunk, nmol - cs);
         auto G = rff_gradient_elemental_chunk(X, dX, Q, N, W, b, cs, nc);
         int ngrads = (int)G.size(0);
         KF_CURFP_CHECK(curfpSsfrk(
@@ -1772,13 +1772,13 @@ std::tuple<torch::Tensor, torch::Tensor> full_gramian_elemental_rfp(
         std::fprintf(
             stderr,
             "  [rff_full_gramian_elemental_rfp] nmol=%d  max_atoms=%d  rep=%d  D=%d  "
-            "energy_chunk=%d  force_chunk=%d\n",
+            "energy_chunk=%d  gradient_chunk=%d\n",
             nmol,
             (int)X.size(1),
             (int)X.size(2),
             D,
             energy_chunk,
-            force_chunk
+            gradient_chunk
         );
     KF_PROF(cudaEventDestroy(ev_start));
     KF_PROF(cudaEventDestroy(ev_energy));

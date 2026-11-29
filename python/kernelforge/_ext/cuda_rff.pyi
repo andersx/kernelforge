@@ -55,10 +55,10 @@ def full_gramian_elemental_rfp(
     W: torch.Tensor,
     b: torch.Tensor,
     Y: torch.Tensor,
-    F: torch.Tensor,
+    dY: torch.Tensor,
     *,
     energy_chunk: int = 256,
-    force_chunk: int = 64,
+    gradient_chunk: int = 64,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Compute RFP-packed local elemental RFF energy+force normal equations."""
 
@@ -68,10 +68,10 @@ def full_gramian_rfp(
     W: torch.Tensor,
     b: torch.Tensor,
     Y: torch.Tensor,
-    F: torch.Tensor,
+    dY: torch.Tensor,
     *,
     energy_chunk: int = 256,
-    force_chunk: int = 64,
+    gradient_chunk: int = 64,
 ) -> tuple[torch.Tensor, torch.Tensor]:
     """Compute RFP-packed full energy+force normal equations for global RFF training."""
 

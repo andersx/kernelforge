@@ -232,7 +232,7 @@ class CudaGlobalRFFModel(BaseModel):
                 Y_cuda,
                 F_cuda,
                 energy_chunk=int(self.chunk_size),
-                force_chunk=int(self.chunk_size),
+                gradient_chunk=int(self.chunk_size),
             )
             _t("Step 3  full_gramian_rfp (GPU, RFP)")
             rhs = ZtY.unsqueeze(-1)

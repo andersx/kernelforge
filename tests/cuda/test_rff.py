@@ -104,8 +104,8 @@ def test_rff_predict_energy_vs_cpu() -> None:
     )
 
 
-@pytest.mark.parametrize(("energy_chunk", "force_chunk"), [(4, 3)])
-def test_rff_full_gramian_symm_rfp_vs_cpu(energy_chunk: int, force_chunk: int) -> None:
+@pytest.mark.parametrize(("energy_chunk", "gradient_chunk"), [(4, 3)])
+def test_rff_full_gramian_symm_rfp_vs_cpu(energy_chunk: int, gradient_chunk: int) -> None:
     rng = np.random.default_rng(3)
     N, M, D, ncoords = 7, 5, 10, 6
     X = rng.normal(size=(N, M)).astype(np.float64)
@@ -115,7 +115,7 @@ def test_rff_full_gramian_symm_rfp_vs_cpu(energy_chunk: int, force_chunk: int) -
     Y = rng.normal(size=(N,)).astype(np.float64)
     F = rng.normal(size=(N * ncoords,)).astype(np.float64)
 
-    gram_ref, proj_ref = rff_full_gramian_symm(X, dX, W, b, Y, F, energy_chunk=3, force_chunk=2)
+    gram_ref, proj_ref = rff_full_gramian_symm(X, dX, W, b, Y, F, energy_chunk=3, gradient_chunk=2)
     gram_rfp, proj = cuda_rff_features.full_gramian_rfp(
         _to_cuda(X),
         _to_cuda(dX),
@@ -124,7 +124,7 @@ def test_rff_full_gramian_symm_rfp_vs_cpu(energy_chunk: int, force_chunk: int) -
         _to_cuda(Y),
         _to_cuda(F),
         energy_chunk=energy_chunk,
-        force_chunk=force_chunk,
+        gradient_chunk=gradient_chunk,
     )
     gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), D)
 
@@ -240,8 +240,8 @@ def test_rff_predict_energy_elemental_vs_cpu() -> None:
     np.testing.assert_allclose(got.cpu().numpy().astype(np.float64), ref, rtol=5e-5, atol=5e-5)
 
 
-@pytest.mark.parametrize(("energy_chunk", "force_chunk"), [(3, 2)])
-def test_rff_full_gramian_elemental_rfp_vs_cpu(energy_chunk: int, force_chunk: int) -> None:
+@pytest.mark.parametrize(("energy_chunk", "gradient_chunk"), [(3, 2)])
+def test_rff_full_gramian_elemental_rfp_vs_cpu(energy_chunk: int, gradient_chunk: int) -> None:
     rng = np.random.default_rng(8)
     nmol, max_atoms, rep_size, nel, D = 6, 3, 5, 2, 8
     N = np.array([3, 3, 2, 1, 3, 2], dtype=np.int32)
@@ -262,7 +262,7 @@ def test_rff_full_gramian_elemental_rfp_vs_cpu(energy_chunk: int, force_chunk: i
     F = _compact_forces(F_full, N)
 
     gram_ref, proj_ref = rff_full_gramian_elemental(
-        X, dX, _q_list_from_padded(Q, N), W, b, Y, F, energy_chunk=2, force_chunk=2
+        X, dX, _q_list_from_padded(Q, N), W, b, Y, F, energy_chunk=2, gradient_chunk=2
     )
     gram_rfp, proj = cuda_rff_features.full_gramian_elemental_rfp(
         _to_cuda(X),
@@ -274,7 +274,7 @@ def test_rff_full_gramian_elemental_rfp_vs_cpu(energy_chunk: int, force_chunk: i
         _to_cuda(Y),
         _to_cuda(F),
         energy_chunk=energy_chunk,
-        force_chunk=force_chunk,
+        gradient_chunk=gradient_chunk,
     )
     gram = linalg.rfp_to_full(gram_rfp.cpu().numpy().astype(np.float64), D)
     np.testing.assert_allclose(gram, gram_ref, rtol=5e-4, atol=5e-4)

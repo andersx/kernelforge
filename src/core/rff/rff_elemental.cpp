@@ -212,7 +212,7 @@ void full_gramian_elemental(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, const double *Y, const double *F, std::size_t nmol, std::size_t max_atoms,
     std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t energy_chunk,
-    std::size_t force_chunk, double *ZtZ, double *ZtY
+    std::size_t gradient_chunk, double *ZtZ, double *ZtY
 ) {
     if (!X || !dX || !Q || !sizes || !W || !b || !Y || !F || !ZtZ || !ZtY)
         throw std::invalid_argument("full_gramian_elemental: null pointer");
@@ -285,8 +285,8 @@ void full_gramian_elemental(
     for (std::size_t i = 0; i < nmol; ++i)
         cum_atoms[i + 1] = cum_atoms[i] + static_cast<std::size_t>(sizes[i]);
 
-    for (std::size_t cs = 0; cs < nmol; cs += force_chunk) {
-        const std::size_t ce = std::min(cs + force_chunk, nmol);
+    for (std::size_t cs = 0; cs < nmol; cs += gradient_chunk) {
+        const std::size_t ce = std::min(cs + gradient_chunk, nmol);
         const std::size_t nc = ce - cs;
 
         std::size_t ngrads_chunk = 0;
@@ -775,13 +775,13 @@ void full_gramian_elemental_rfp(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, const double *Y, const double *F, std::size_t nmol, std::size_t max_atoms,
     std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t energy_chunk,
-    std::size_t force_chunk, double *ZtZ_rfp, double *ZtY
+    std::size_t gradient_chunk, double *ZtZ_rfp, double *ZtY
 ) {
     if (!X || !dX || !Q || !sizes || !W || !b || !Y || !F || !ZtZ_rfp || !ZtY)
         throw std::invalid_argument("full_gramian_elemental_rfp: null pointer");
     if (nmol == 0 || D == 0)
         throw std::invalid_argument("full_gramian_elemental_rfp: zero dimension");
-    if (energy_chunk == 0 || force_chunk == 0)
+    if (energy_chunk == 0 || gradient_chunk == 0)
         throw std::invalid_argument("full_gramian_elemental_rfp: zero chunk size");
 
     // ---- Energy loop (serial: features_elemental uses OMP) ----
@@ -849,8 +849,8 @@ void full_gramian_elemental_rfp(
     for (std::size_t i = 0; i < nmol; ++i)
         cum_atoms[i + 1] = cum_atoms[i] + static_cast<std::size_t>(sizes[i]);
 
-    for (std::size_t cs = 0; cs < nmol; cs += force_chunk) {
-        const std::size_t ce = std::min(cs + force_chunk, nmol);
+    for (std::size_t cs = 0; cs < nmol; cs += gradient_chunk) {
+        const std::size_t ce = std::min(cs + gradient_chunk, nmol);
         const std::size_t nc = ce - cs;
 
         std::size_t ngrads_chunk = 0;
