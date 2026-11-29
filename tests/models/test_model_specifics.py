@@ -52,6 +52,9 @@ def _slow_predict(model: Any, coords: list, z: list) -> tuple:
 def test_fast_path_matches_full_kernel(name: str, mode: str, tmp_path: Path) -> None:
     """The alpha_desc (J^T alpha) fast path equals K @ alpha, and survives save/load."""
     kw, kind = CASES[name]
+    # Well-conditioned l2: with 1e-8 the coefficients are huge and BLAS summation order
+    # (OpenBLAS / Accelerate vs MKL) shows up at 1e-7 of the result.
+    kw = {**kw, "l2": 1e-3}
     tr, te = _var() if kind == "var" else _fixed()
     model: Any = get_model_class(name)(**kw)
     model.fit(
@@ -72,7 +75,7 @@ def test_fast_path_matches_full_kernel(name: str, mode: str, tmp_path: Path) -> 
 
 def test_unfitted_and_unlabelled_raise() -> None:
     tr, _ = _var()
-    model = LocalKRRModel(**CASES["LocalKRRModel"][0])
+    model = LocalKRRModel(**{**CASES["LocalKRRModel"][0], "l2": 1e-3})
     with pytest.raises(RuntimeError, match="not fitted"):
         model.predict(tr.coords, tr.z)
     with pytest.raises(ValueError, match=r"energies.*forces"):
@@ -87,7 +90,7 @@ def test_force_layouts_equivalent() -> None:
     layouts = [tr.forces, stacked, stacked.reshape(len(stacked), -1)]
     preds = []
     for forces in layouts:
-        model = LocalKRRModel(**CASES["LocalKRRModel"][0])
+        model = LocalKRRModel(**{**CASES["LocalKRRModel"][0], "l2": 1e-3})
         model.fit(tr.coords, tr.z, energies=tr.energies, forces=forces)
         preds.append(model.predict(te.coords, te.z))
     for E, F in preds[1:]:  # equal up to OpenMP reduction order
