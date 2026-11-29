@@ -95,7 +95,7 @@ class LocalRFFModel(BaseModel):
             coords_list,
             z_list,
             self.elements,
-            with_gradients=True,
+            with_gradients=mode != "energy_only",  # energy-only never reads dX_tr
             repr_params=self.repr_params,
         )
 
