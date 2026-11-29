@@ -159,8 +159,8 @@ from kernelforge.kernels import global_
 from kernelforge.linalg import solve_cholesky
 from kernelforge.representations import invdist
 
-X = invdist.generate(R)                  # R: (n_mol, n_atoms, 3) -> X: (n_mol, n_pairs)
-K = global_.kernel_symm(X, sigma=2.0)    # (n_mol, n_mol)
+X = invdist.generate(R)  # R: (n_mol, n_atoms, 3) -> X: (n_mol, n_pairs)
+K = global_.kernel_symm(X, sigma=2.0)  # (n_mol, n_mol)
 alpha = solve_cholesky(K, y, l2=1e-8)
 y_pred = global_.kernel(X_test, X, sigma=2.0) @ alpha
 ```

@@ -155,6 +155,9 @@ ignore = [
 "tools/*" = [
     "T201",   # developer scripts print their output
 ]
+"packaging/**" = [
+    "T201",   # build-time scripts print what they did
+]
 "python/kernelforge/cli/*" = [
     "T201",   # command-line tools print their reports
 ]

@@ -35,7 +35,7 @@ NPROC := $(shell nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || p
 
 CPP_SOURCES = $(shell find src \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \) -print)
 CUDA_SOURCES = $(shell find src \( -name '*.cu' -o -name '*.cuh' \) -print)
-PY_PATHS = python/ tests/ examples/
+PY_PATHS = python/ tests/ examples/ tools/ packaging/
 
 # ---- CMake arguments derived from the variables above -------------------------
 CMAKE_ARGS_BASE :=

@@ -38,14 +38,14 @@ def pin(text: str, version: str) -> str:
 
 
 def main() -> None:
-    if len(sys.argv) != 3:  # noqa: PLR2004
+    if len(sys.argv) != 3:
         sys.exit("usage: pin_cuda_extra.py <pyproject.toml> <version>")
     path, version = Path(sys.argv[1]), sys.argv[2]
     try:
         path.write_text(pin(path.read_text(), version))
     except ValueError as exc:
         sys.exit(f"{path}: {exc}")
-    print(f"pinned kernelforge-cuda=={version} in {path}")  # noqa: T201
+    print(f"pinned kernelforge-cuda=={version} in {path}")
 
 
 if __name__ == "__main__":
