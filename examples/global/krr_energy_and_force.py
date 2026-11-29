@@ -65,8 +65,9 @@ def load_data(n_train: int, n_test: int):
     D = dX.shape[1]  # ncoords (Cartesian degrees of freedom)
 
     # Combined labels: energies concatenated with flattened forces
-    y_tr = np.concatenate([E[:n_train], F[:n_train].ravel()])  # (N_train*(1+ncoords),)
-    y_te = np.concatenate([E[n_train:], F[n_train:].ravel()])  # (N_test *(1+ncoords),)
+    # Labels [E; -F]: kernel_full's force rows are +dk/dR, and F = -dE/dR.
+    y_tr = np.concatenate([E[:n_train], -F[:n_train].ravel()])  # (N_train*(1+ncoords),)
+    y_te = np.concatenate([E[n_train:], -F[n_train:].ravel()])  # (N_test *(1+ncoords),)
 
     return (
         X[:n_train],
@@ -126,7 +127,7 @@ def main():
     # ------------------------------------------------------------------
     y_tr_pred = y_tr - L2 * alpha  # K @ alpha = y - l2*alpha
     E_tr_pred = y_tr_pred[:N_TRAIN]
-    F_tr_pred = y_tr_pred[N_TRAIN:].reshape(N_TRAIN, D)
+    F_tr_pred = -y_tr_pred[N_TRAIN:].reshape(N_TRAIN, D)
     train_mae_E = np.mean(np.abs(E_tr_pred - E_tr))
     train_mae_F = np.mean(np.abs(F_tr_pred - F_tr))
     _fit = ModelScore.from_predictions(E_tr, E_tr_pred)
@@ -155,7 +156,7 @@ def main():
     # 6. Evaluation
     # ------------------------------------------------------------------
     E_te_pred = y_te_pred[:N_TEST]
-    F_te_pred = y_te_pred[N_TEST:].reshape(N_TEST, D)
+    F_te_pred = -y_te_pred[N_TEST:].reshape(N_TEST, D)
 
     E_te_pred_c = E_te_pred - E_te_pred.mean()
     E_te_c = E_te - E_te.mean()
