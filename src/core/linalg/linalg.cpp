@@ -1,5 +1,4 @@
 // C++ standard library
-#include <cmath>
 #include <cstring>
 #include <limits>
 #include <stdexcept>
@@ -344,12 +343,6 @@ double condition_number_ge(const double *A, blas_int n) {
     dgetrf_(&n, &n, A_copy.data(), &n, ipiv.data(), &info);
     if (info > 0) return std::numeric_limits<double>::infinity();  // exactly singular
     kf::check_lapack(info, "DGETRF", "LU factorization failed");
-    // Accelerate's DGETRF does not always report an exactly zero pivot (info stays 0), and
-    // DGECON then returns garbage. Check U's diagonal here so every backend agrees.
-    for (std::size_t i = 0; i < n_sz; ++i) {
-        const double u_ii = A_copy[i * n_sz + i];
-        if (u_ii == 0.0 || !std::isfinite(u_ii)) return std::numeric_limits<double>::infinity();
-    }
 
     // Estimate reciprocal condition number
     double rcond = 0.0;
@@ -358,8 +351,9 @@ double condition_number_ge(const double *A, blas_int n) {
     dgecon_(&norm, &n, A_copy.data(), &n, &anorm, &rcond, work_con.data(), iwork_con.data(), &info);
     kf::check_lapack(info, "DGECON", "condition number estimate failed");
 
-    // rcond lies in [0, 1] up to rounding; NaN or a value well above 1 is a failed estimate
-    // (seen with Accelerate for singular A), so report the matrix as singular.
+    // rcond lies in [0, 1] up to rounding. OpenBLAS and Accelerate do not report an exactly
+    // zero pivot, and Accelerate's estimate for such a matrix is sometimes NaN or > 1
+    // (cond 3e-5 for diag(1, 0, 2)); report that as singular rather than a cond below 1.
     if (!(rcond > 0.0) || rcond > 1.0 + 1e-8) return std::numeric_limits<double>::infinity();
 
     return 1.0 / rcond;

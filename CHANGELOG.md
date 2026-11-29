@@ -138,9 +138,9 @@ its replacement (it is generated from the golden-test mapping by
   the buffer when it was too short; it now raises `ValueError`.
 - `linalg.condition_number` returned the infinity-norm condition number; it now returns
   the documented 1-norm one.
-- `linalg.condition_number` of an exactly singular matrix returned a finite, sometimes
-  meaningless value with OpenBLAS and Accelerate (e.g. `3e-5` for `diag(1, 0, 2)` on macOS),
-  whose LU does not always report the zero pivot. It now returns `inf` on every backend.
+- `linalg.condition_number` of an exactly singular matrix could return a meaningless value
+  below 1 with Accelerate (`3e-5` for `diag(1, 0, 2)` on macOS); a failed estimate now
+  returns `inf`.
 - Models predicted the wrong sign for their indirectly learned quantity:
   forces of energy-only `GlobalKRRModel` / `CudaGlobalKRRModel`, and energies of
   force-only `GlobalRFFModel`, `CudaGlobalRFFModel`, `FCHL18KRRModel` and
