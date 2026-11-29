@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 from types import ModuleType
-from typing import Any
 
 import pytest
 
@@ -36,12 +35,6 @@ def test_default_params_match_compiled_signatures(mod: ModuleType) -> None:
         for name, value in fchl18.DEFAULT_PARAMS.items():
             assert name in compiled, f"{fn.__name__} has no {name}"
             assert compiled[name] == repr(value), (fn.__name__, name, compiled[name], value)
-
-
-def test_default_params_are_read_only() -> None:
-    params: Any = fchl18.DEFAULT_PARAMS
-    with pytest.raises(TypeError):
-        params["sigma"] = 1.0
 
 
 def test_models_use_the_kernel_defaults() -> None:

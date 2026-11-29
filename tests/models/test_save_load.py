@@ -140,11 +140,17 @@ def test_score_forces_for_energy_only_model() -> None:
     model, te = _fit("GlobalKRRModel", "energy_only")
     scores = model.score(te.coords, te.z, energies=te.energies, forces=te.forces)
     assert set(scores) == {"energy", "force"}
+    E, F = model.predict(te.coords, te.z)
+    assert te.energies is not None
+    assert te.forces is not None
+    F_ref = np.concatenate([np.ravel(f) for f in te.forces])
+    assert scores["energy"].mae == pytest.approx(np.mean(np.abs(E - te.energies)), rel=1e-10)
+    assert scores["force"].mae == pytest.approx(np.mean(np.abs(F - F_ref)), rel=1e-10)
 
 
 def test_load_overrides_parameters(tmp_path: Path) -> None:
     model, _ = _fit("GlobalKRRModel", "energy_only")
-    model.save(tmp_path / "m.npz")
+    model.save(tmp_path / "m")  # save() adds the .npz extension
     assert load_model(tmp_path / "m.npz", eps=1e-10).get_params()["eps"] == 1e-10
     with pytest.raises(ValueError, match="no parameter"):
         load_model(tmp_path / "m.npz", devise="cuda:0")

@@ -58,7 +58,7 @@ KERNEL_ARGS: _KernelArgs = {
 @pytest.mark.slow
 @pytest.mark.integration
 def test_krr_fchl18_qm7b():
-    """KRR on QM7b energies with FCHL18: MAE should be below 1.0 kcal/mol (1500 molecules)."""
+    """KRR on QM7b energies with FCHL18: test MAE below 1.5 kcal/mol (200 molecules)."""
 
     n_points = 200
     max_size = 23  # largest QM7b molecule has 23 atoms
@@ -121,10 +121,6 @@ def test_krr_fchl18_qm7b():
     # ------------------------------------------------------------------
     # Build symmetric kernel (train x train)
     # ------------------------------------------------------------------
-    # import timer
-    import time
-
-    t_start = time.time()
     K_sym = kernel_mod.kernel_symm(
         x_train,
         n_train_arr,
@@ -132,15 +128,12 @@ def test_krr_fchl18_qm7b():
         sigma=sigma,
         **KERNEL_ARGS,
     )
-    t_end = time.time()
-    print(f"Symmetric kernel computed in {t_end - t_start:.2f} seconds")
     assert K_sym.shape == (n_train, n_train)
     assert not np.any(np.isnan(K_sym)), "Symmetric kernel contains NaN"
 
     # ------------------------------------------------------------------
     # Verify symmetric kernel matches asymmetric self-kernel
     # ------------------------------------------------------------------
-    t_start = time.time()
     K_asym = kernel_mod.kernel(
         x_train,
         n_train_arr,
@@ -151,8 +144,6 @@ def test_krr_fchl18_qm7b():
         sigma=sigma,
         **KERNEL_ARGS,
     )
-    t_end = time.time()
-    print(f"Asymmetric self-kernel computed in {t_end - t_start:.2f} seconds")
     assert K_asym.shape == (n_train, n_train)
     assert not np.any(np.isnan(K_asym)), "Asymmetric kernel contains NaN"
     np.testing.assert_allclose(
@@ -186,29 +177,13 @@ def test_krr_fchl18_qm7b():
     assert K_test.shape == (n_test, n_train)
     assert not np.any(np.isnan(K_test)), "Test kernel contains NaN"
 
-    print(f"K_train shape: {K_sym.shape}, K_asym shape: {K_asym.shape}")
-    print(f"K_test shape: {K_test.shape}, alpha shape: {alpha.shape}")
-    print(f"K_test sample:\n{K_test[:5, :5]}")
-    print(f"alpha sample:\n{alpha[:5]}")
-
     y_pred = K_test @ alpha
-
-    print(f"y_test sample:\n{y_test[:5]}")
-    print(f"y_pred sample:\n{y_pred[:5]}")
 
     # ------------------------------------------------------------------
     # Check MAE (same criterion as old_code/test_fchl_scalar.py)
     # ------------------------------------------------------------------
     mae = np.mean(np.abs(y_test - y_pred))
 
-    print(f"FCHL18 KRR MAE on QM7b ({n_points} molecules): {mae:.3f} kcal/mol")
-
     assert mae < 1.5, (
         f"FCHL18 KRR MAE = {mae:.3f} kcal/mol — expected < 1.5 kcal/mol with 200 molecules"
     )
-
-
-if __name__ == "__main__":
-    # Run the test directly (without pytest) for quick debugging
-    test_krr_fchl18_qm7b()
-    print("Test passed!")

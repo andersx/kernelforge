@@ -13,12 +13,9 @@ from kernelforge import datasets
 from kernelforge.datasets import _download
 
 
-def test_small_mols_mini_full() -> None:
+def test_small_mols_mini() -> None:
     train, test = datasets.load_small_mols_mini()
     assert (len(train), len(test)) == (1000, 595)
-
-
-def test_small_mols_mini_sliced_dtypes() -> None:
     train, test = datasets.load_small_mols_mini(n_train=5, n_test=3)
     assert (len(train), len(test)) == (5, 3)
     assert train.energies is not None

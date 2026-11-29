@@ -9,6 +9,7 @@ gradient computed directly from kernel_gaussian.
 """
 
 import numpy as np
+import pytest
 
 from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
@@ -153,111 +154,38 @@ KERNEL_ARGS_TUNED = {
 }
 
 
-def test_gradient_water_vs_water_default():
-    """Water query vs. water+ammonia training, default hyperparams (use_atm=True)."""
-    _check_gradient(
-        WATER_COORDS,
-        WATER_Z,
-        [WATER_COORDS, AMMONIA_COORDS],
-        [WATER_Z, AMMONIA_Z],
+KERNEL_ARGS_ACTIVE_CUTOFF = {
+    **KERNEL_ARGS_TUNED,
+    "cut_start": 0.5,
+    "cut_distance": 2.0,  # smooth cutoff region 1.0-2.0 Å spans the intramolecular distances
+}
+
+FD_CASES = {
+    # query, training set, hyperparameters
+    "water-default": (
+        (WATER_COORDS, WATER_Z),
+        ([WATER_COORDS, AMMONIA_COORDS], [WATER_Z, AMMONIA_Z]),
         KERNEL_ARGS_DEFAULT,
-    )
-
-
-def test_gradient_water_vs_water_tuned():
-    """Water query vs. water+ammonia training, tuned hyperparams (use_atm=False)."""
-    _check_gradient(
-        WATER_COORDS,
-        WATER_Z,
-        [WATER_COORDS, AMMONIA_COORDS],
-        [WATER_Z, AMMONIA_Z],
+    ),
+    "ammonia-tuned": (
+        (AMMONIA_COORDS, AMMONIA_Z),
+        ([WATER_COORDS, METHANE_COORDS, AMMONIA_COORDS], [WATER_Z, METHANE_Z, AMMONIA_Z]),
         KERNEL_ARGS_TUNED,
-    )
+    ),
+    "hf-fourier1-atm": (
+        (H2_COORDS, H2_Z),
+        ([H2_COORDS, WATER_COORDS], [H2_Z, WATER_Z]),
+        {**KERNEL_ARGS_DEFAULT, "fourier_order": 1},
+    ),
+    "water-active-cutoff": (
+        (WATER_COORDS, WATER_Z),
+        ([WATER_COORDS, AMMONIA_COORDS], [WATER_Z, AMMONIA_Z]),
+        KERNEL_ARGS_ACTIVE_CUTOFF,
+    ),
+}
 
 
-def test_gradient_ammonia_query_default():
-    """Ammonia query vs. water+methane+ammonia training, default hyperparams."""
-    _check_gradient(
-        AMMONIA_COORDS,
-        AMMONIA_Z,
-        [WATER_COORDS, METHANE_COORDS, AMMONIA_COORDS],
-        [WATER_Z, METHANE_Z, AMMONIA_Z],
-        KERNEL_ARGS_DEFAULT,
-    )
-
-
-def test_gradient_ammonia_query_tuned():
-    """Ammonia query vs. water+methane+ammonia training, tuned hyperparams."""
-    _check_gradient(
-        AMMONIA_COORDS,
-        AMMONIA_Z,
-        [WATER_COORDS, METHANE_COORDS, AMMONIA_COORDS],
-        [WATER_Z, METHANE_Z, AMMONIA_Z],
-        KERNEL_ARGS_TUNED,
-    )
-
-
-def test_gradient_h2_query():
-    """HF query vs. HF+water training: asymmetric diatomic, two-body + ATM."""
-    _check_gradient(
-        H2_COORDS,
-        H2_Z,
-        [H2_COORDS, WATER_COORDS],
-        [H2_Z, WATER_Z],
-        KERNEL_ARGS_DEFAULT,
-    )
-
-
-def test_gradient_fourier_order_1_atm_true():
-    """fourier_order=1 with use_atm=True: combined path."""
-    args = dict(KERNEL_ARGS_DEFAULT)
-    args["fourier_order"] = 1
-    args["use_atm"] = True
-    _check_gradient(
-        WATER_COORDS,
-        WATER_Z,
-        [WATER_COORDS, AMMONIA_COORDS],
-        [WATER_Z, AMMONIA_Z],
-        args,
-    )
-
-
-def test_gradient_output_shape():
-    """Verify output shape is (n_atoms_A, 3, nm2)."""
-    x2, n2, nn2 = _make_repr(
-        [WATER_COORDS, METHANE_COORDS], [WATER_Z, METHANE_Z], max_size=5, cut_distance=1e6
-    )
-
-    G = kernel_mod.kernel_gradient(
-        WATER_COORDS,
-        WATER_Z,
-        x2,
-        n2,
-        nn2,
-        sigma=2.5,
-        cut_distance=1e6,
-    )
-
-    assert G.shape == (3, 3, 2), f"Expected (3, 3, 2), got {G.shape}"
-    assert G.dtype == np.float64
-
-
-def test_gradient_antisymmetry_at_equilibrium():
-    """For a symmetric displacement, gradient should be antisymmetric.
-
-    Displace one H of water by +delta and verify dK/d(that H) has the
-    opposite sign to what we get for -delta (just a sanity check that
-    the numerical and analytical agree in sign).
-    """
-    x2, n2, nn2 = _make_repr([WATER_COORDS], [WATER_Z], max_size=3, cut_distance=1e6)
-    G = kernel_mod.kernel_gradient(
-        WATER_COORDS,
-        WATER_Z,
-        x2,
-        n2,
-        nn2,
-        sigma=2.5,
-        cut_distance=1e6,
-    )
-    # The gradient should be finite (not NaN/Inf)
-    assert np.all(np.isfinite(G)), "Gradient contains NaN or Inf"
+@pytest.mark.parametrize("case", list(FD_CASES))
+def test_gradient_matches_finite_differences(case: str) -> None:
+    (coords_A, z_A), (training_coords, training_z), kernel_args = FD_CASES[case]
+    _check_gradient(coords_A, z_A, training_coords, training_z, kernel_args)

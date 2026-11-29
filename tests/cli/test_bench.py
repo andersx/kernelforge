@@ -14,10 +14,6 @@ def test_every_suite_is_populated() -> None:
     assert len(bench.SUITES["all"]) == len(set(bench.SUITES["all"]))
 
 
-def test_registered_functions_are_callable() -> None:
-    assert all(callable(fn) for fn in bench.BENCHMARKS.values())
-
-
 def test_decorator_rejects_unknown_suite_and_duplicates() -> None:
     with pytest.raises(ValueError, match="unknown suite"):
         bench.benchmark("x", "no-such-suite")

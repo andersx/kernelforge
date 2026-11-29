@@ -43,12 +43,12 @@ def _check(name: str) -> None:
     assert len(exported) == len(set(exported)), f"{name}.__all__ has duplicates"
 
 
-@pytest.mark.parametrize("name", PUBLIC)
-def test_all_resolves(name: str) -> None:
-    _check(name)
+def test_all_resolves() -> None:
+    for name in PUBLIC:
+        _check(name)
 
 
 @pytest.mark.cuda
-@pytest.mark.parametrize("name", CUDA)
-def test_cuda_all_resolves(name: str) -> None:
-    _check(name)
+def test_cuda_all_resolves() -> None:
+    for name in CUDA:
+        _check(name)

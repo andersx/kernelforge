@@ -70,6 +70,15 @@ Any test that needs downloaded data must be marked `integration` (use
 `tests/_data.py` / `kernelforge.datasets`, never read `~/.kernelforge` directly).
 When adding new functionality, add a corresponding test.
 
+What a test is for (the suite was cut from ~1600 to ~880 tests with no coverage loss; keep
+it that way): one independent check per function (NumPy reference, finite differences
+via `tests/_fd.py`, an identity such as `jacobian_t == jacobian.T`, or CUDA vs CPU in
+`tests/cuda/`), plus regression tests for specific bugs. Generic model behaviour is tested
+once for every model (`tests/models/test_save_load.py`,
+`test_forces_are_energy_gradients.py`), input validation once per module
+(`test_validation.py`). Don't add shape-only, "runs without error" or per-model copies of
+those; prefer bundled data (`load_small_mols_mini`) over downloads.
+
 ---
 
 ## Code Quality

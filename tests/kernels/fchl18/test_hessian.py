@@ -4,7 +4,8 @@ kernel_gaussian_hessian returns the contracted block matrix
   H[row, col] = d²K[A,B] / dR_A[flat_row] dR_B[flat_col]
 where flat_row = atom_alpha*3 + mu,  flat_col = atom_beta*3 + nu.
 
-All tests use use_atm=False and cut_distance=1e6 (cutoff inactive).
+The base hyperparameters use use_atm=False and cut_distance=1e6 (cutoff inactive);
+the parametrized cases switch on ATM and/or an active cutoff.
 Numerical Hessians are computed via double central differences on
 kernel_gaussian with eps=5e-3 (found to be reliable in practice).
 
@@ -14,8 +15,7 @@ i.e. the analytic Hessian matches central differences of
 kernel_gaussian_gradient with respect to B-side coordinates.
 """
 
-import copy
-from typing import TypedDict
+from typing import Any
 
 import numpy as np
 import pytest
@@ -23,20 +23,6 @@ import pytest
 from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
 from tests._fd import fd_jacobian, fd_mixed
-
-
-class _KernelArgs(TypedDict):
-    two_body_width: float
-    two_body_scaling: float
-    two_body_power: float
-    three_body_width: float
-    three_body_scaling: float
-    three_body_power: float
-    cut_start: float
-    cut_distance: float
-    fourier_order: int
-    use_atm: bool
-
 
 # ---------------------------------------------------------------------------
 # Small molecule definitions (same as in test_fchl18_gradient.py)
@@ -79,7 +65,7 @@ HF_COORDS = np.array(
 HF_Z = np.array([1, 9], dtype=np.int32)
 
 # Kernel hyperparameters
-KERNEL_ARGS: _KernelArgs = {
+KERNEL_ARGS: dict[str, Any] = {
     "two_body_width": 0.1,
     "two_body_scaling": 2.5,
     "two_body_power": 4.5,
@@ -151,266 +137,17 @@ def _check_hessian(
     )
 
 
-# ---------------------------------------------------------------------------
-# Tests
-# ---------------------------------------------------------------------------
+ACTIVE_CUTOFF = {"cut_start": 0.5, "cut_distance": 2.0}  # transition 1.0-2.0 Å
 
 
-def test_hessian_shape_water_ammonia():
-    """Output shape is (D_A, D_B) = (n_atoms_A*3, n_atoms_B*3)."""
-    H = _analytical_hessian(
-        [WATER_COORDS],
-        [WATER_Z],
-        [AMMONIA_COORDS],
-        [AMMONIA_Z],
-        KERNEL_ARGS,
-        SIGMA,
-    )
-    assert H.shape == (3 * 3, 4 * 3), f"Expected (9, 12), got {H.shape}"
-
-
-def test_hessian_shape_batch():
-    """Batch: (nm_A=2, nm_B=3) gives correct contracted shape."""
-    coords_A = [WATER_COORDS, AMMONIA_COORDS]
-    z_A = [WATER_Z, AMMONIA_Z]
-    coords_B = [HF_COORDS, WATER_COORDS, METHANE_COORDS]
-    z_B = [HF_Z, WATER_Z, METHANE_Z]
-
-    D_A = (3 + 4) * 3  # water(3) + ammonia(4) atoms, * 3 coords
-    D_B = (2 + 3 + 5) * 3  # HF(2) + water(3) + methane(5) atoms
-
-    H = _analytical_hessian(coords_A, z_A, coords_B, z_B, KERNEL_ARGS, SIGMA)
-    assert H.shape == (D_A, D_B), f"Expected ({D_A}, {D_B}), got {H.shape}"
-
-
-def test_hessian_water_vs_water():
-    """Water vs water: same-species, non-trivial Hessian."""
-    _check_hessian(WATER_COORDS, WATER_Z, WATER_COORDS, WATER_Z, KERNEL_ARGS, SIGMA)
-
-
-def test_hessian_water_vs_ammonia():
-    """Water vs ammonia: different sizes and element sets."""
-    _check_hessian(WATER_COORDS, WATER_Z, AMMONIA_COORDS, AMMONIA_Z, KERNEL_ARGS, SIGMA)
-
-
-def test_hessian_ammonia_vs_ammonia():
-    """Ammonia vs ammonia.
-
-    Uses a smaller eps than the default because certain directions (e.g. the
-    y-coordinate of N at the C3v symmetry axis) exhibit high-order curvature
-    that makes the double-central-difference inaccurate at eps=5e-3.  The
-    analytical Hessian is correct; eps=1e-4 verifies it numerically.
-    """
-    _check_hessian(
-        AMMONIA_COORDS, AMMONIA_Z, AMMONIA_COORDS, AMMONIA_Z, KERNEL_ARGS, SIGMA, eps=1e-4
-    )
-
-
-@pytest.mark.slow
-def test_hessian_ammonia_vs_methane():
-    """Ammonia vs methane: different heavy elements (N vs C)."""
-    _check_hessian(AMMONIA_COORDS, AMMONIA_Z, METHANE_COORDS, METHANE_Z, KERNEL_ARGS, SIGMA)
-
-
-def test_hessian_hf_vs_water():
-    """HF (diatomic) vs water: small system."""
-    _check_hessian(HF_COORDS, HF_Z, WATER_COORDS, WATER_Z, KERNEL_ARGS, SIGMA)
-
-
-def test_hessian_symmetry():
-    """H[A,B] == H[B,A]^T  (by symmetry of the kernel)."""
-    H_AB = _analytical_hessian(
-        [AMMONIA_COORDS],
-        [AMMONIA_Z],
-        [WATER_COORDS],
-        [WATER_Z],
-        KERNEL_ARGS,
-        SIGMA,
-    )
-    H_BA = _analytical_hessian(
-        [WATER_COORDS],
-        [WATER_Z],
-        [AMMONIA_COORDS],
-        [AMMONIA_Z],
-        KERNEL_ARGS,
-        SIGMA,
-    )
-    np.testing.assert_allclose(
-        H_AB,
-        H_BA.T,
-        rtol=1e-10,
-        atol=1e-12,
-        err_msg="H[A,B] != H[B,A]^T — symmetry violated",
-    )
-
-
-@pytest.mark.slow
-def test_hessian_use_atm_water_vs_water():
-    """use_atm=True: analytical Hessian matches double-central-difference of scalar kernel."""
-    args = copy.copy(KERNEL_ARGS)
-    args["use_atm"] = True
-    _check_hessian(WATER_COORDS, WATER_Z, WATER_COORDS, WATER_Z, args, SIGMA, eps=1e-4)
-
-
-@pytest.mark.slow
-def test_hessian_use_atm_water_vs_ammonia():
-    """use_atm=True, mixed pair: analytical Hessian matches numerical."""
-    args = copy.copy(KERNEL_ARGS)
-    args["use_atm"] = True
-    _check_hessian(WATER_COORDS, WATER_Z, AMMONIA_COORDS, AMMONIA_Z, args, SIGMA, eps=1e-4)
-
-
-def test_hessian_use_atm_differs_from_no_atm():
-    """use_atm=True gives a different result than use_atm=False (ATM is actually active)."""
-    args_atm = copy.copy(KERNEL_ARGS)
-    args_atm["use_atm"] = True
-    args_no = copy.copy(KERNEL_ARGS)
-    args_no["use_atm"] = False
-    H_atm = _analytical_hessian(
-        [WATER_COORDS], [WATER_Z], [AMMONIA_COORDS], [AMMONIA_Z], args_atm, SIGMA
-    )
-    H_no = _analytical_hessian(
-        [WATER_COORDS], [WATER_Z], [AMMONIA_COORDS], [AMMONIA_Z], args_no, SIGMA
-    )
-    assert not np.allclose(H_atm, H_no, rtol=1e-6, atol=1e-8), (
-        "use_atm=True and use_atm=False produced identical Hessians — ATM has no effect"
-    )
-
-
-@pytest.mark.slow
-def test_hessian_active_cutoff_matches_numerical():
-    """Active cutoff (cut_start=0.5, cut_distance=2.0): analytical Hessian matches numerical.
-
-    cut_start=0.5, cut_distance=2.0 puts the smooth transition region from 1.0 to 2.0 Å,
-    which spans the H-H and N-H intra-molecular distances, so the cutoff derivatives
-    are non-trivial.
-    """
-    args = copy.copy(KERNEL_ARGS)
-    args["cut_start"] = 0.5
-    args["cut_distance"] = 2.0
-    _check_hessian(WATER_COORDS, WATER_Z, AMMONIA_COORDS, AMMONIA_Z, args, SIGMA, eps=1e-4)
-
-
-def test_hessian_active_cutoff_differs_from_no_cutoff():
-    """Active cutoff gives a different result than the infinite-cutoff baseline."""
-    args_cut = copy.copy(KERNEL_ARGS)
-    args_cut["cut_start"] = 0.5
-    args_cut["cut_distance"] = 2.0
-    args_no_cut = copy.copy(KERNEL_ARGS)
-    args_no_cut["cut_start"] = 0.5
-    args_no_cut["cut_distance"] = 1e6
-    H_cut = _analytical_hessian(
-        [WATER_COORDS], [WATER_Z], [AMMONIA_COORDS], [AMMONIA_Z], args_cut, SIGMA
-    )
-    H_no_cut = _analytical_hessian(
-        [WATER_COORDS], [WATER_Z], [AMMONIA_COORDS], [AMMONIA_Z], args_no_cut, SIGMA
-    )
-    assert not np.allclose(H_cut, H_no_cut, rtol=1e-6, atol=1e-8), (
-        "Active cutoff and infinite cutoff produced identical Hessians — cutoff has no effect"
-    )
-
-
-@pytest.mark.slow
-def test_hessian_use_atm_and_cutoff_matches_numerical():
-    """Combination of use_atm=True and active cutoff: analytical Hessian matches numerical."""
-    args = copy.copy(KERNEL_ARGS)
-    args["use_atm"] = True
-    args["cut_start"] = 0.5
-    args["cut_distance"] = 2.0
-    _check_hessian(WATER_COORDS, WATER_Z, WATER_COORDS, WATER_Z, args, SIGMA, eps=1e-4)
-
-
-def test_hessian_transpose_symmetry_water_ammonia():
-    """H(A, B) == H(B, A).T  (asymmetric hessian transpose identity)."""
-    H_AB = kernel_mod.kernel_hessian(
-        [WATER_COORDS],
-        [WATER_Z],
-        [AMMONIA_COORDS],
-        [AMMONIA_Z],
-        sigma=SIGMA,
-        **KERNEL_ARGS,
-    )
-    H_BA = kernel_mod.kernel_hessian(
-        [AMMONIA_COORDS],
-        [AMMONIA_Z],
-        [WATER_COORDS],
-        [WATER_Z],
-        sigma=SIGMA,
-        **KERNEL_ARGS,
-    )
-    np.testing.assert_allclose(
-        H_AB,
-        H_BA.T,
-        rtol=1e-10,
-        atol=1e-12,
-        err_msg=f"H(A,B) != H(B,A).T: max abs diff = {np.max(np.abs(H_AB - H_BA.T)):.3e}",
-    )
-
-
-def test_hessian_transpose_symmetry_batch():
-    """H(A, B) == H(B, A).T for batch of two molecules on each side."""
-    coords_A = [WATER_COORDS, HF_COORDS]
-    z_A = [WATER_Z, HF_Z]
-    coords_B = [AMMONIA_COORDS, METHANE_COORDS]
-    z_B = [AMMONIA_Z, METHANE_Z]
-
-    H_AB = kernel_mod.kernel_hessian(
-        coords_A,
-        z_A,
-        coords_B,
-        z_B,
-        sigma=SIGMA,
-        **KERNEL_ARGS,
-    )
-    H_BA = kernel_mod.kernel_hessian(
-        coords_B,
-        z_B,
-        coords_A,
-        z_A,
-        sigma=SIGMA,
-        **KERNEL_ARGS,
-    )
-    np.testing.assert_allclose(
-        H_AB,
-        H_BA.T,
-        rtol=1e-10,
-        atol=1e-12,
-        err_msg=f"batch H(A,B) != H(B,A).T: max abs diff = {np.max(np.abs(H_AB - H_BA.T)):.3e}",
-    )
-
-
-def test_hessian_transpose_symmetry_use_atm():
-    """H(A, B) == H(B, A).T holds with use_atm=True."""
-    args = copy.copy(KERNEL_ARGS)
-    args["use_atm"] = True
-    H_AB = kernel_mod.kernel_hessian(
-        [WATER_COORDS],
-        [WATER_Z],
-        [AMMONIA_COORDS],
-        [AMMONIA_Z],
-        sigma=SIGMA,
-        **args,
-    )
-    H_BA = kernel_mod.kernel_hessian(
-        [AMMONIA_COORDS],
-        [AMMONIA_Z],
-        [WATER_COORDS],
-        [WATER_Z],
-        sigma=SIGMA,
-        **args,
-    )
-    np.testing.assert_allclose(
-        H_AB,
-        H_BA.T,
-        rtol=1e-10,
-        atol=1e-12,
-        err_msg=f"use_atm H(A,B) != H(B,A).T: max abs diff = {np.max(np.abs(H_AB - H_BA.T)):.3e}",
-    )
-
-
-# ---------------------------------------------------------------------------
-# Hessian = d/dR_B(Jacobian) tests
-# ---------------------------------------------------------------------------
+def _assert_switch_is_active(coords_A, z_A, coords_B, z_B, overrides: dict[str, Any]) -> None:
+    """The non-default hyperparameters must actually change the Hessian."""
+    if not overrides:
+        return
+    args = {**KERNEL_ARGS, **overrides}
+    H = _analytical_hessian([coords_A], [z_A], [coords_B], [z_B], args, SIGMA)
+    H_base = _analytical_hessian([coords_A], [z_A], [coords_B], [z_B], KERNEL_ARGS, SIGMA)
+    assert not np.allclose(H, H_base, rtol=1e-6, atol=1e-8)
 
 
 def _numerical_hessian_from_jacobian(coords_A, z_A, coords_B, z_B, kernel_args, sigma, eps=5e-3):
@@ -457,35 +194,91 @@ def _check_hessian_vs_jacobian(
     )
 
 
-@pytest.mark.slow
-def test_hessian_equals_jacobian_derivative_water_vs_water():
-    """H[A,B] = d/dR_B(Jacobian): water vs water."""
-    _check_hessian_vs_jacobian(WATER_COORDS, WATER_Z, WATER_COORDS, WATER_Z, KERNEL_ARGS, SIGMA)
+# ---------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------
+
+# Double central differences of the scalar kernel: fully independent of the gradient code.
+DOUBLE_FD_CASES = {
+    "water-ammonia": (WATER_COORDS, WATER_Z, AMMONIA_COORDS, AMMONIA_Z, {}, 5e-3),
+    "water-ammonia-active-cutoff": (
+        WATER_COORDS,
+        WATER_Z,
+        AMMONIA_COORDS,
+        AMMONIA_Z,
+        ACTIVE_CUTOFF,
+        1e-4,
+    ),
+}
 
 
-@pytest.mark.slow
-def test_hessian_equals_jacobian_derivative_water_vs_ammonia():
-    """H[A,B] = d/dR_B(Jacobian): water vs ammonia (different sizes).
+@pytest.mark.parametrize("case", list(DOUBLE_FD_CASES))
+def test_hessian_matches_double_fd(case: str) -> None:
+    coords_A, z_A, coords_B, z_B, overrides, eps = DOUBLE_FD_CASES[case]
+    _assert_switch_is_active(coords_A, z_A, coords_B, z_B, overrides)
+    _check_hessian(coords_A, z_A, coords_B, z_B, {**KERNEL_ARGS, **overrides}, SIGMA, eps=eps)
 
-    Uses eps=1e-4 because the y-coordinate of N in ammonia has high curvature
-    near the C3v symmetry axis, requiring a smaller finite-difference step.
-    """
+
+# Central differences of the analytic gradient w.r.t. R_B (the gradient is FD-checked in
+# test_gradient.py): cheap enough to cover the ATM and combined cases.
+JACOBIAN_FD_CASES = {
+    "hf-water": (HF_COORDS, HF_Z, WATER_COORDS, WATER_Z, {}, 5e-3),
+    # small eps: the y-coordinate of N in ammonia has high curvature near the C3v axis
+    "water-ammonia-use-atm": (
+        WATER_COORDS,
+        WATER_Z,
+        AMMONIA_COORDS,
+        AMMONIA_Z,
+        {"use_atm": True},
+        1e-4,
+    ),
+    "water-water-use-atm-active-cutoff": (
+        WATER_COORDS,
+        WATER_Z,
+        WATER_COORDS,
+        WATER_Z,
+        {"use_atm": True, **ACTIVE_CUTOFF},
+        1e-4,
+    ),
+}
+
+
+@pytest.mark.parametrize("case", list(JACOBIAN_FD_CASES))
+def test_hessian_equals_jacobian_derivative(case: str) -> None:
+    coords_A, z_A, coords_B, z_B, overrides, eps = JACOBIAN_FD_CASES[case]
+    _assert_switch_is_active(coords_A, z_A, coords_B, z_B, overrides)
     _check_hessian_vs_jacobian(
-        WATER_COORDS, WATER_Z, AMMONIA_COORDS, AMMONIA_Z, KERNEL_ARGS, SIGMA, eps=1e-4
+        coords_A, z_A, coords_B, z_B, {**KERNEL_ARGS, **overrides}, SIGMA, eps=eps
     )
 
 
-@pytest.mark.slow
-def test_hessian_equals_jacobian_derivative_hf_vs_water():
-    """H[A,B] = d/dR_B(Jacobian): HF (diatomic) vs water."""
-    _check_hessian_vs_jacobian(HF_COORDS, HF_Z, WATER_COORDS, WATER_Z, KERNEL_ARGS, SIGMA)
+def test_hessian_transpose_symmetry_batch():
+    """H(A, B) == H(B, A).T for batch of two molecules on each side."""
+    coords_A = [WATER_COORDS, HF_COORDS]
+    z_A = [WATER_Z, HF_Z]
+    coords_B = [AMMONIA_COORDS, METHANE_COORDS]
+    z_B = [AMMONIA_Z, METHANE_Z]
 
-
-@pytest.mark.slow
-def test_hessian_equals_jacobian_derivative_use_atm():
-    """H[A,B] = d/dR_B(Jacobian): use_atm=True, water vs ammonia."""
-    args = copy.copy(KERNEL_ARGS)
-    args["use_atm"] = True
-    _check_hessian_vs_jacobian(
-        WATER_COORDS, WATER_Z, AMMONIA_COORDS, AMMONIA_Z, args, SIGMA, eps=1e-4
+    H_AB = kernel_mod.kernel_hessian(
+        coords_A,
+        z_A,
+        coords_B,
+        z_B,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
+    )
+    H_BA = kernel_mod.kernel_hessian(
+        coords_B,
+        z_B,
+        coords_A,
+        z_A,
+        sigma=SIGMA,
+        **KERNEL_ARGS,
+    )
+    np.testing.assert_allclose(
+        H_AB,
+        H_BA.T,
+        rtol=1e-10,
+        atol=1e-12,
+        err_msg=f"batch H(A,B) != H(B,A).T: max abs diff = {np.max(np.abs(H_AB - H_BA.T)):.3e}",
     )

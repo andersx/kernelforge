@@ -1,8 +1,5 @@
 import numpy as np
-import pytest
 
-# adjust import to however you expose the module;
-# below assumes you installed as kernelforge.invdist per your CMake
 from kernelforge.representations import invdist
 from tests._fd import fd_jacobian
 
@@ -39,8 +36,8 @@ def test_shapes_and_ordering_and_sparsity() -> None:
         assert np.allclose(col.sum(axis=0), 0.0, atol=1e-12)
 
 
-@pytest.mark.parametrize("N", [4, 5])
-def test_jacobian_central_difference(N: int) -> None:
+def test_jacobian_central_difference() -> None:
+    N = 5
     rng = np.random.default_rng(123)
     # Spread atoms to avoid small r; linear ramp helps conditioning
     base = np.arange(N)[:, None] * np.array([1.5, 0.7, -0.6])

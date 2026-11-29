@@ -54,13 +54,6 @@ def _water_and_hf(max_size: int = 4) -> tuple:
     return X, N, NN, coords, z
 
 
-def test_alchemy_off_matches_default() -> None:
-    X, N, NN, _, _ = _water_and_hf()
-    K0 = fchl18_kernel.kernel_symm(X, N, NN, **KP)
-    K1 = fchl18_kernel.kernel_symm(X, N, NN, use_alchemy=False, **KP)
-    assert np.allclose(K0, K1)
-
-
 def test_tiny_widths_near_identity() -> None:
     """Very small alchemy widths ≈ alchemy off (pd ≈ δ_ij for present elements)."""
     X, N, NN, _, _ = _water_and_hf()

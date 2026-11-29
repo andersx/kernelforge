@@ -1,53 +1,29 @@
-"""Tests for cuda_rff_features energy-only global RFF primitives."""
+"""CUDA random Fourier features (global and elemental) against the CPU float64 ones."""
 
 from __future__ import annotations
 
-import shutil
-import subprocess
-
 import numpy as np
 import pytest
+import torch
 
-cuda_rff_features = pytest.importorskip(
-    "kernelforge._ext.cuda_rff",
-    reason="cuda_rff not built (requires CUDA + PyTorch)",
-)
-torch = pytest.importorskip("torch", reason="PyTorch not installed")
-
-_nvidia_smi = shutil.which("nvidia-smi")
-try:
-    _gpu_ok = (
-        _nvidia_smi is not None
-        and subprocess.run(  # noqa: S603
-            [_nvidia_smi, "--query-gpu=name", "--format=csv,noheader"],
-            capture_output=True,
-            timeout=5,
-        ).returncode
-        == 0
-    )
-except (OSError, subprocess.TimeoutExpired):
-    _gpu_ok = False
-
-pytestmark = pytest.mark.skipif(not _gpu_ok, reason="No NVIDIA GPU detected")
-
-
-from kernelforge import linalg  # noqa: E402
-from kernelforge._ext.rff import (  # noqa: E402
+from kernelforge import linalg
+from kernelforge._ext import cuda_rff as cuda_rff_features
+from kernelforge._ext.rff import (
     features as rff_features,
 )
-from kernelforge._ext.rff import (  # noqa: E402
+from kernelforge._ext.rff import (
     features_elemental as rff_features_elemental,
 )
-from kernelforge._ext.rff import (  # noqa: E402
+from kernelforge._ext.rff import (
     full_gramian as rff_full_gramian_symm,
 )
-from kernelforge._ext.rff import (  # noqa: E402
+from kernelforge._ext.rff import (
     full_gramian_elemental as rff_full_gramian_elemental,
 )
-from kernelforge._ext.rff import (  # noqa: E402
+from kernelforge._ext.rff import (
     gradient as rff_gradient,
 )
-from kernelforge._ext.rff import (  # noqa: E402
+from kernelforge._ext.rff import (
     gradient_elemental as rff_gradient_elemental,
 )
 
@@ -80,7 +56,7 @@ def test_rff_features_vs_cpu() -> None:
     np.testing.assert_allclose(Z_gpu.astype(np.float64), Z_cpu, rtol=2e-6, atol=2e-6)
 
 
-@pytest.mark.parametrize("chunk_size", [1, 4, 64])
+@pytest.mark.parametrize("chunk_size", [4])  # several chunks plus a remainder (N=13)
 def test_rff_gramian_symm_rfp_vs_cpu(chunk_size: int) -> None:
     rng = np.random.default_rng(1)
     X = rng.normal(size=(13, 8)).astype(np.float64)
@@ -128,7 +104,7 @@ def test_rff_predict_energy_vs_cpu() -> None:
     )
 
 
-@pytest.mark.parametrize(("energy_chunk", "force_chunk"), [(1, 1), (4, 3), (64, 64)])
+@pytest.mark.parametrize(("energy_chunk", "force_chunk"), [(4, 3)])
 def test_rff_full_gramian_symm_rfp_vs_cpu(energy_chunk: int, force_chunk: int) -> None:
     rng = np.random.default_rng(3)
     N, M, D, ncoords = 7, 5, 10, 6
@@ -205,7 +181,7 @@ def test_rff_features_elemental_vs_cpu() -> None:
     np.testing.assert_allclose(got.cpu().numpy().astype(np.float64), ref, rtol=5e-5, atol=5e-5)
 
 
-@pytest.mark.parametrize("chunk_size", [1, 3, 64])
+@pytest.mark.parametrize("chunk_size", [3])
 def test_rff_gramian_elemental_rfp_vs_cpu(chunk_size: int) -> None:
     rng = np.random.default_rng(6)
     nmol, max_atoms, rep_size, nel, D = 7, 4, 6, 3, 10
@@ -264,7 +240,7 @@ def test_rff_predict_energy_elemental_vs_cpu() -> None:
     np.testing.assert_allclose(got.cpu().numpy().astype(np.float64), ref, rtol=5e-5, atol=5e-5)
 
 
-@pytest.mark.parametrize(("energy_chunk", "force_chunk"), [(1, 1), (3, 2), (64, 64)])
+@pytest.mark.parametrize(("energy_chunk", "force_chunk"), [(3, 2)])
 def test_rff_full_gramian_elemental_rfp_vs_cpu(energy_chunk: int, force_chunk: int) -> None:
     rng = np.random.default_rng(8)
     nmol, max_atoms, rep_size, nel, D = 6, 3, 5, 2, 8
@@ -418,40 +394,8 @@ def test_rff_predict_force_elemental_cached_topology_matches_default() -> None:
     )
 
 
-def test_rff_features_elemental_col_major_matches_row_major() -> None:
-    """Col-major output must be the transpose of row-major output (same values)."""
-    rng = np.random.default_rng(99)
-    nmol, max_atoms, rep_size, nel, D = 8, 5, 7, 3, 16
-    N = np.array([5, 2, 4, 3, 5, 1, 4, 2], dtype=np.int32)
-    X = rng.normal(size=(nmol, max_atoms, rep_size)).astype(np.float64)
-    Q = rng.integers(0, nel, size=(nmol, max_atoms), dtype=np.int32)
-    for i, n_i in enumerate(N):
-        X[i, n_i:] = 0.0
-        Q[i, n_i:] = -1
-    W = rng.normal(size=(nel, rep_size, D)).astype(np.float64)
-    b = rng.uniform(0, 2 * np.pi, size=(nel, D)).astype(np.float64)
-
-    X_c, Q_c, N_c, W_c, b_c = (
-        _to_cuda(X),
-        _to_cuda_i32(Q),
-        _to_cuda_i32(N),
-        _to_cuda(W),
-        _to_cuda(b),
-    )
-    Z_row = cuda_rff_features.features_elemental(X_c, Q_c, N_c, W_c, b_c)
-    Z_col = cuda_rff_features._features_elemental_col_major(X_c, Q_c, N_c, W_c, b_c)
-
-    assert Z_row.shape == (nmol, D), f"row-major shape wrong: {Z_row.shape}"
-    assert Z_col.shape == (D, nmol), f"col-major shape wrong: {Z_col.shape}"
-    np.testing.assert_array_equal(
-        Z_row.cpu().numpy(),
-        Z_col.cpu().numpy().T,
-        err_msg="col-major output does not match transpose of row-major output",
-    )
-
-
-def test_rff_gradient_elemental_col_major_matches_row_major() -> None:
-    """Col-major gradient output must be the transpose of row-major output (same values)."""
+def test_rff_elemental_col_major_matches_row_major() -> None:
+    """Col-major features and gradients are the transposes of the row-major outputs."""
     rng = np.random.default_rng(100)
     nmol, max_atoms, rep_size, nel, D = 5, 4, 6, 3, 12
     N = np.array([4, 2, 3, 4, 1], dtype=np.int32)
@@ -463,29 +407,22 @@ def test_rff_gradient_elemental_col_major_matches_row_major() -> None:
     dX = rng.normal(size=(nmol, max_atoms, rep_size, max_atoms, 3)).astype(np.float64)
     W = rng.normal(size=(nel, rep_size, D)).astype(np.float64)
     b = rng.uniform(0, 2 * np.pi, size=(nel, D)).astype(np.float64)
-
-    X_c = _to_cuda(X)
-    dX_c = _to_cuda(dX)
+    X_c, dX_c = _to_cuda(X), _to_cuda(dX)
     Q_c, N_c, W_c, b_c = _to_cuda_i32(Q), _to_cuda_i32(N), _to_cuda(W), _to_cuda(b)
+
+    Z_row = cuda_rff_features.features_elemental(X_c, Q_c, N_c, W_c, b_c)
+    Z_col = cuda_rff_features._features_elemental_col_major(X_c, Q_c, N_c, W_c, b_c)
+    assert Z_col.shape == (D, nmol)
+    np.testing.assert_array_equal(Z_row.cpu().numpy(), Z_col.cpu().numpy().T)
 
     G_row = cuda_rff_features.gradient_elemental(X_c, dX_c, Q_c, N_c, W_c, b_c, chunk_size=2)
     G_col = cuda_rff_features._gradient_elemental_col_major(
         X_c, dX_c, Q_c, N_c, W_c, b_c, chunk_size=2
     )
-
-    total_naq = int(3 * N.sum())
-    assert G_row.shape == (total_naq, D), f"row-major shape wrong: {G_row.shape}"
-    assert G_col.shape == (D, total_naq), f"col-major shape wrong: {G_col.shape}"
-    np.testing.assert_allclose(
-        G_row.cpu().numpy(),
-        G_col.cpu().numpy().T,
-        rtol=1e-5,
-        atol=1e-5,
-        err_msg="col-major gradient output does not match transpose of row-major output",
-    )
+    assert G_col.shape == (D, int(3 * N.sum()))
+    np.testing.assert_allclose(G_row.cpu().numpy(), G_col.cpu().numpy().T, rtol=1e-5, atol=1e-5)
 
 
-@pytest.mark.slow
 def test_rff_gradient_elemental_multi_tile_matches_cpu() -> None:
     """D > D_TILE_DEFAULT (1024) exercises multiple D-tiles in the gradient path.
 

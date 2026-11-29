@@ -1,10 +1,10 @@
-"""Tests for kernel_gaussian_jacobian.
+"""Tests for kernel_jacobian and kernel_jacobian_t.
 
-kernel_gaussian_jacobian returns J[row, b] = dK(A_i, B_b)/dR_{A_i}[flat_coord]
+kernel_jacobian returns J[row, b] = dK(A_i, B_b)/dR_{A_i}[flat_coord]
 where row = sum_{k<i} n_atoms_k*3 + atom_alpha*3 + mu.
 
-Verified numerically using central differences on kernel_gaussian.
-Also verified that J == kernel_gaussian_jacobian_t.T (by symmetry of K).
+Both kernel_jacobian and kernel_jacobian_t are verified by central differences of
+kernel; J == kernel_jacobian_t.T is checked to tight tolerance.
 """
 
 from typing import TypedDict
@@ -107,55 +107,6 @@ def _numerical_jacobian(coords_A_list, z_A_list, x2, n2, nn2, kernel_args, sigma
 # ---------------------------------------------------------------------------
 
 
-def test_jacobian_shape_single():
-    """Shape is (n_atoms_A * 3, N_B) for single query molecule."""
-    x2, n2, nn2 = _make_repr([WATER_COORDS, AMMONIA_COORDS], [WATER_Z, AMMONIA_Z])
-    J = kernel_mod.kernel_jacobian(
-        [WATER_COORDS],
-        [WATER_Z],
-        x2,
-        n2,
-        nn2,
-        sigma=SIGMA,
-        **KERNEL_ARGS,
-    )
-    assert J.shape == (3 * 3, 2), f"Expected (9, 2), got {J.shape}"
-    assert J.dtype == np.float64
-
-
-def test_jacobian_shape_batch():
-    """Shape is (D_A_total, N_B) for batch query molecules."""
-    coords_A = [WATER_COORDS, HF_COORDS]
-    z_A = [WATER_Z, HF_Z]
-    D_A = 3 * 3 + 2 * 3  # 9 + 6
-
-    x2, n2, nn2 = _make_repr([AMMONIA_COORDS, METHANE_COORDS], [AMMONIA_Z, METHANE_Z])
-    J = kernel_mod.kernel_jacobian(coords_A, z_A, x2, n2, nn2, sigma=SIGMA, **KERNEL_ARGS)
-    assert J.shape == (D_A, 2), f"Expected ({D_A}, 2), got {J.shape}"
-
-
-def test_jacobian_numerical_water_vs_water():
-    """Analytical Jacobian matches numerical for water query."""
-    x2, n2, nn2 = _make_repr([WATER_COORDS, AMMONIA_COORDS], [WATER_Z, AMMONIA_Z])
-    J_ana = kernel_mod.kernel_jacobian(
-        [WATER_COORDS],
-        [WATER_Z],
-        x2,
-        n2,
-        nn2,
-        sigma=SIGMA,
-        **KERNEL_ARGS,
-    )
-    J_num = _numerical_jacobian([WATER_COORDS], [WATER_Z], x2, n2, nn2, KERNEL_ARGS, SIGMA)
-    np.testing.assert_allclose(
-        J_ana,
-        J_num,
-        rtol=1e-4,
-        atol=1e-6,
-        err_msg=f"Jacobian mismatch: max abs = {np.max(np.abs(J_ana - J_num)):.3e}",
-    )
-
-
 def test_jacobian_numerical_batch():
     """Analytical Jacobian matches numerical for 2 query molecules."""
     coords_A = [WATER_COORDS, HF_COORDS]
@@ -178,42 +129,6 @@ def test_jacobian_numerical_batch():
         rtol=1e-4,
         atol=1e-6,
         err_msg=f"Batch Jacobian mismatch: max abs = {np.max(np.abs(J_ana - J_num)):.3e}",
-    )
-
-
-def test_jacobian_vs_gradient():
-    """kernel_gaussian_jacobian[0, :] == kernel_gaussian_gradient.reshape(-1, N_B)[row, :]."""
-    x2, n2, nn2 = _make_repr([WATER_COORDS, AMMONIA_COORDS], [WATER_Z, AMMONIA_Z])
-
-    # Jacobian for single query
-    J = kernel_mod.kernel_jacobian(
-        [WATER_COORDS],
-        [WATER_Z],
-        x2,
-        n2,
-        nn2,
-        sigma=SIGMA,
-        **KERNEL_ARGS,
-    )
-    # Gradient: shape (n_atoms_A, 3, N_B)
-    G = kernel_mod.kernel_gradient(
-        WATER_COORDS,
-        WATER_Z,
-        x2,
-        n2,
-        nn2,
-        sigma=SIGMA,
-        **KERNEL_ARGS,
-    )
-    # Reshape G to (D_A, N_B)
-    G_flat = G.reshape(-1, x2.shape[0])  # (n_atoms*3, N_B)
-
-    np.testing.assert_allclose(
-        J,
-        G_flat,
-        rtol=1e-12,
-        atol=1e-14,
-        err_msg="kernel_gaussian_jacobian should equal kernel_gaussian_gradient reshaped",
     )
 
 
@@ -264,33 +179,6 @@ def _numerical_jacobian_t(
             for coords, z in zip(coords_train_list, z_train_list, strict=True)
         ]
     ).T
-
-
-def test_jacobian_t_numerical_single():
-    """Analytical kernel_gaussian_jacobian_t matches numerical for single train molecule."""
-    coords_train = [WATER_COORDS]
-    z_train = [WATER_Z]
-    x_test, n_test, nn_test = _make_repr([AMMONIA_COORDS, METHANE_COORDS], [AMMONIA_Z, METHANE_Z])
-
-    Jt_ana = kernel_mod.kernel_jacobian_t(
-        x_test,
-        n_test,
-        nn_test,
-        coords_train,
-        z_train,
-        sigma=SIGMA,
-        **KERNEL_ARGS,
-    )
-    Jt_num = _numerical_jacobian_t(
-        coords_train, z_train, x_test, n_test, nn_test, KERNEL_ARGS, SIGMA
-    )
-    np.testing.assert_allclose(
-        Jt_ana,
-        Jt_num,
-        rtol=1e-4,
-        atol=1e-6,
-        err_msg=f"jacobian_t single mismatch: max abs = {np.max(np.abs(Jt_ana - Jt_num)):.3e}",
-    )
 
 
 def test_jacobian_t_numerical_batch():

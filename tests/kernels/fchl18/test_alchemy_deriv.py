@@ -8,6 +8,7 @@ import numpy as np
 
 from kernelforge.kernels import fchl18 as fchl18_kernel
 from kernelforge.representations import fchl18 as fchl18_repr
+from tests._fd import fd_jacobian
 
 
 class _KernelParams(TypedDict):
@@ -65,65 +66,19 @@ def _hf_repr() -> tuple:
     return _repr([HF], [HF_Z])
 
 
-def test_gradient_alchemy_off_matches_default() -> None:
-    x2, n2, nn2 = _hf_repr()
-    g0 = fchl18_kernel.kernel_gradient(WATER, WATER_Z, x2, n2, nn2, **KP)
-    g1 = fchl18_kernel.kernel_gradient(
-        WATER,
-        WATER_Z,
-        x2,
-        n2,
-        nn2,
-        use_alchemy=False,
-        **KP,
-    )
-    assert np.array_equal(g0, g1)
-
-
-def test_gradient_tiny_widths_near_off() -> None:
-    x2, n2, nn2 = _hf_repr()
-    g_off = fchl18_kernel.kernel_gradient(WATER, WATER_Z, x2, n2, nn2, **KP)
-    g_tiny = fchl18_kernel.kernel_gradient(
-        WATER,
-        WATER_Z,
-        x2,
-        n2,
-        nn2,
-        use_alchemy=True,
-        alchemy_period_width=1e-4,
-        alchemy_group_width=1e-4,
-        **KP,
-    )
-    np.testing.assert_allclose(g_tiny, g_off, rtol=1e-5, atol=1e-8)
-
-
-def test_gradient_alchemy_changes_result() -> None:
-    x2, n2, nn2 = _hf_repr()
-    g_off = fchl18_kernel.kernel_gradient(WATER, WATER_Z, x2, n2, nn2, **KP)
-    g_on = fchl18_kernel.kernel_gradient(WATER, WATER_Z, x2, n2, nn2, **KP, **ALCH)
-    assert g_on.shape == g_off.shape
-    assert not np.allclose(g_on, g_off)
-
-
 def test_gradient_alchemy_fd_vs_symm() -> None:
     """Central FD of K_symm([water(R), HF])[0, 1] (alchemy on) vs analytical gradient."""
     x2, n2, nn2 = _hf_repr()
     g = fchl18_kernel.kernel_gradient(WATER, WATER_Z, x2, n2, nn2, **KP, **ALCH)
+    g_off = fchl18_kernel.kernel_gradient(WATER, WATER_Z, x2, n2, nn2, **KP)
     assert g.shape == (3, 3, 1)
+    assert not np.allclose(g, g_off)  # alchemy reaches the gradient path
 
-    eps = 1e-4
-    g_fd = np.zeros_like(g)
-    for a in range(3):
-        for mu in range(3):
-            vals = []
-            for sign in (+1.0, -1.0):
-                w = WATER.copy()
-                w[a, mu] += sign * eps
-                X, N, NN = _repr([w, HF], [WATER_Z, HF_Z])
-                K = fchl18_kernel.kernel_symm(X, N, NN, **KP, **ALCH)
-                vals.append(K[0, 1])
-            g_fd[a, mu, 0] = (vals[0] - vals[1]) / (2.0 * eps)
+    def k01(w: np.ndarray) -> float:
+        X, N, NN = _repr([w, HF], [WATER_Z, HF_Z])
+        return fchl18_kernel.kernel_symm(X, N, NN, **KP, **ALCH)[0, 1]
 
+    g_fd = fd_jacobian(k01, WATER, 1e-4).reshape(3, 3, 1)
     np.testing.assert_allclose(g, g_fd, rtol=1e-4, atol=1e-7)
 
 
@@ -134,76 +89,18 @@ def test_jacobian_alchemy_matches_gradient() -> None:
     np.testing.assert_allclose(J, g.reshape(9, 1), rtol=1e-10, atol=1e-12)
 
 
-def test_jacobian_alchemy_off_matches_default() -> None:
-    x2, n2, nn2 = _hf_repr()
-    J0 = fchl18_kernel.kernel_jacobian([WATER], [WATER_Z], x2, n2, nn2, **KP)
-    J1 = fchl18_kernel.kernel_jacobian(
-        [WATER],
-        [WATER_Z],
-        x2,
-        n2,
-        nn2,
-        use_alchemy=False,
-        **KP,
-    )
-    assert np.array_equal(J0, J1)
-
-
 def test_hessian_alchemy_fd_of_jacobian() -> None:
     """FD (w.r.t. HF coords) of the alchemy Jacobian vs alchemy Hessian, water vs HF."""
     H = fchl18_kernel.kernel_hessian([WATER], [WATER_Z], [HF], [HF_Z], **KP, **ALCH)
+    H_off = fchl18_kernel.kernel_hessian([WATER], [WATER_Z], [HF], [HF_Z], **KP)
     assert H.shape == (9, 6)
+    assert not np.allclose(H, H_off)  # alchemy reaches the hessian path
 
-    eps = 1e-4
-    H_fd = np.zeros_like(H)
-    for b in range(2):
-        for nu in range(3):
-            cols = []
-            for sign in (+1.0, -1.0):
-                hf = HF.copy()
-                hf[b, nu] += sign * eps
-                x2, n2, nn2 = _repr([hf], [HF_Z])
-                J = fchl18_kernel.kernel_jacobian(
-                    [WATER],
-                    [WATER_Z],
-                    x2,
-                    n2,
-                    nn2,
-                    **KP,
-                    **ALCH,
-                )
-                cols.append(J[:, 0])
-            H_fd[:, b * 3 + nu] = (cols[0] - cols[1]) / (2.0 * eps)
+    def jac_col(hf: np.ndarray) -> np.ndarray:
+        x2, n2, nn2 = _repr([hf], [HF_Z])
+        return fchl18_kernel.kernel_jacobian([WATER], [WATER_Z], x2, n2, nn2, **KP, **ALCH)[:, 0]
 
-    np.testing.assert_allclose(H, H_fd, rtol=1e-3, atol=1e-6)
-
-
-def test_hessian_alchemy_off_matches_default_and_changes_when_on() -> None:
-    H0 = fchl18_kernel.kernel_hessian([WATER], [WATER_Z], [HF], [HF_Z], **KP)
-    H1 = fchl18_kernel.kernel_hessian(
-        [WATER],
-        [WATER_Z],
-        [HF],
-        [HF_Z],
-        use_alchemy=False,
-        **KP,
-    )
-    H_on = fchl18_kernel.kernel_hessian([WATER], [WATER_Z], [HF], [HF_Z], **KP, **ALCH)
-    assert np.array_equal(H0, H1)
-    assert not np.allclose(H0, H_on)
-
-
-def test_full_kernel_alchemy_blocks_consistent() -> None:
-    """kernel_gaussian_full(alchemy) blocks match the individual alchemy kernels."""
-    x_a, n_a, nn_a = _repr([WATER], [WATER_Z])
-    x_b, n_b, nn_b = _hf_repr()
-    K = fchl18_kernel.kernel_full([WATER], [WATER_Z], [HF], [HF_Z], **KP, **ALCH)
-    K_s = fchl18_kernel.kernel(x_a, n_a, nn_a, x_b, n_b, nn_b, **KP, **ALCH)
-    J = fchl18_kernel.kernel_jacobian([WATER], [WATER_Z], x_b, n_b, nn_b, **KP, **ALCH)
-    H = fchl18_kernel.kernel_hessian([WATER], [WATER_Z], [HF], [HF_Z], **KP, **ALCH)
-    np.testing.assert_allclose(K[0:1, 0:1], K_s, rtol=1e-10)
-    np.testing.assert_allclose(K[1:, 0:1], J, rtol=1e-10, atol=1e-12)
-    np.testing.assert_allclose(K[1:, 1:], H, rtol=1e-10, atol=1e-12)
+    np.testing.assert_allclose(H, fd_jacobian(jac_col, HF, 1e-4).T, rtol=1e-3, atol=1e-6)
 
 
 def test_jacobian_t_alchemy_is_transpose_of_jacobian() -> None:

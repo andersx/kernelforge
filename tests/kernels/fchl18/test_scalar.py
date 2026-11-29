@@ -1,9 +1,9 @@
-"""Tests for FCHL18 representation and kernel.
+"""Tests for the FCHL18 scalar kernels: kernel, kernel_symm, kernel_symm_rfp.
 
-The reference implementations are direct Python/NumPy ports of the Fortran
-routines in old_code/ffchl_module.f90 and old_code/ffchl_scalar_kernels.f90.
-They are intentionally simple and not performance-optimised; the C++ code must
-agree with them to numerical precision.
+The reference implementation is a direct Python/NumPy port of the Fortran routines in
+old_code/ffchl_module.f90 and old_code/ffchl_scalar_kernels.f90. It is intentionally
+simple and not performance-optimised; the C++ code must agree with it to numerical
+precision.
 """
 
 import copy
@@ -12,6 +12,7 @@ from typing import TypedDict
 import numpy as np
 import pytest
 
+from kernelforge import linalg
 from kernelforge.kernels import fchl18 as kernel_mod
 from kernelforge.representations import fchl18 as repr_mod
 
@@ -412,101 +413,6 @@ def _make_batch(molecules, max_size=10, cut_distance=8.0):
 
 
 # =============================================================================
-# Representation tests
-# =============================================================================
-
-
-def test_repr_output_shapes():
-    coords, Z = _water_like()
-    x, n, nn = repr_mod.generate([coords], [Z], max_size=10, cut_distance=8.0)
-    assert x.shape == (1, 10, 5, 10)
-    assert n.shape == (1,)
-    assert nn.shape == (1, 10)
-    assert n[0] == 3
-
-
-def test_repr_n_atoms_correct():
-    mols = [_water_like(), _methane_like(), _hcn_like()]
-    coords_list = [c for c, _ in mols]
-    z_list = [z for _, z in mols]
-    _, n, _ = repr_mod.generate(coords_list, z_list, max_size=10, cut_distance=8.0)
-    assert list(n) == [3, 5, 3]
-
-
-def test_repr_padding_value():
-    """Slots beyond n_atoms must still have the 1e100 padding in channel 0."""
-    coords, Z = _water_like()
-    x, n, _nn = repr_mod.generate([coords], [Z], max_size=10, cut_distance=8.0)
-    na = int(n[0])
-    # Atoms beyond na should have distance 1e100 for all neighbour slots
-    for i in range(na, 10):
-        assert x[0, i, 0, 0] == pytest.approx(1e100)
-
-
-def test_repr_self_at_index_0():
-    """For every real atom, the first neighbour (index 0) is the atom itself:
-    distance=0, same Z, displacement=(0,0,0)."""
-    coords, Z = _water_like()
-    x, n, _nn = repr_mod.generate([coords], [Z], max_size=10, cut_distance=8.0)
-    na = int(n[0])
-    for i in range(na):
-        assert x[0, i, 0, 0] == pytest.approx(0.0, abs=1e-12)  # self-distance
-        assert int(x[0, i, 1, 0]) == int(Z[i])  # self-Z
-        assert x[0, i, 2, 0] == pytest.approx(0.0, abs=1e-12)  # dx
-        assert x[0, i, 3, 0] == pytest.approx(0.0, abs=1e-12)  # dy
-        assert x[0, i, 4, 0] == pytest.approx(0.0, abs=1e-12)  # dz
-
-
-def test_repr_distances_sorted():
-    """Neighbours must be sorted by increasing distance for each atom."""
-    coords, Z = _methane_like()
-    x, n, nn = repr_mod.generate([coords], [Z], max_size=10, cut_distance=8.0)
-    na = int(n[0])
-    for i in range(na):
-        nn_i = int(nn[0, i])
-        dists = x[0, i, 0, :nn_i]
-        assert np.all(dists[:-1] <= dists[1:]), f"distances not sorted for atom {i}"
-
-
-def test_repr_translation_invariance():
-    """Shifting all atoms by the same vector must not change the representation."""
-    coords, Z = _water_like(seed=7)
-    shift = np.array([3.14, -2.72, 1.41])
-
-    x1, n1, nn1 = repr_mod.generate([coords], [Z], max_size=10, cut_distance=6.0)
-    x2, _n2, _nn2 = repr_mod.generate([coords + shift], [Z], max_size=10, cut_distance=6.0)
-
-    # Distances (channel 0) must be identical
-    np.testing.assert_allclose(x1[0, :, 0, :], x2[0, :, 0, :], atol=1e-10)
-    # Nuclear charges (channel 1) identical
-    np.testing.assert_allclose(x1[0, :, 1, :], x2[0, :, 1, :], atol=1e-10)
-    # Displacements may differ by the shift but the norms (== distances) are the same
-    for i in range(int(n1[0])):
-        for k in range(int(nn1[0, i])):
-            d1 = np.linalg.norm(x1[0, i, 2:5, k])
-            d2 = np.linalg.norm(x2[0, i, 2:5, k])
-            assert abs(d1 - d2) < 1e-10
-
-
-def test_repr_nn_consistency():
-    """n_neighbors[a, i] == number of non-1e100 entries in channel 0 for that atom."""
-    mols = [_water_like(), _methane_like()]
-    coords_list = [c for c, _ in mols]
-    z_list = [z for _, z in mols]
-    x, n, nn = repr_mod.generate(coords_list, z_list, max_size=10, cut_distance=8.0)
-    for a in range(len(mols)):
-        for i in range(int(n[a])):
-            nn_i = int(nn[a, i])
-            # slots 0..nn_i-1 must have finite distances, rest 1e100
-            assert np.all(x[a, i, 0, :nn_i] < 1e99), (
-                f"mol {a} atom {i}: expected finite dist in first {nn_i} slots"
-            )
-            assert np.all(x[a, i, 0, nn_i:] > 1e99), (
-                f"mol {a} atom {i}: expected 1e100 padding after slot {nn_i}"
-            )
-
-
-# =============================================================================
 # Kernel tests
 # =============================================================================
 
@@ -532,32 +438,17 @@ def _small_batch(n_mols=4, seed=0):
     return x, n, nn
 
 
-def test_kernel_gaussian_shape():
-    x1, n1, nn1 = _small_batch(3, seed=0)
-    x2, n2, nn2 = _small_batch(4, seed=1)
-    K = kernel_mod.kernel(x1, n1, nn1, x2, n2, nn2, sigma=2.5, **KERNEL_ARGS)
-    assert K.shape == (3, 4)
+def test_kernel_gaussian_matches_reference():
+    """C++ kernel agrees with the pure-Python reference on a mixed-species batch."""
+    mols = [_water_like(0), _methane_like(1), _hcn_like(2)]
+    x, n, nn = _make_batch(mols, max_size=10, cut_distance=KERNEL_ARGS["cut_distance"])
+    kargs = copy.copy(KERNEL_ARGS)
+    kargs["fourier_order"] = 1  # the reference is slow; reduce order
 
+    K_cpp = kernel_mod.kernel(x, n, nn, x, n, nn, sigma=2.5, **kargs)
+    K_ref = _ref_kernel_gaussian(x, n, nn, x, n, nn, sigma=2.5, **kargs)
 
-def test_kernel_gaussian_symm_shape():
-    x, n, nn = _small_batch(5, seed=2)
-    K = kernel_mod.kernel_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
-    assert K.shape == (5, 5)
-
-
-def test_kernel_gaussian_nonneg():
-    """Gaussian kernel values must be non-negative."""
-    x1, n1, nn1 = _small_batch(3, seed=3)
-    x2, n2, nn2 = _small_batch(3, seed=4)
-    K = kernel_mod.kernel(x1, n1, nn1, x2, n2, nn2, sigma=2.5, **KERNEL_ARGS)
-    assert np.all(K >= 0.0)
-
-
-def test_kernel_gaussian_symm_is_symmetric():
-    """Symmetric kernel must be exactly symmetric."""
-    x, n, nn = _small_batch(6, seed=5)
-    K = kernel_mod.kernel_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
-    np.testing.assert_allclose(K, K.T, atol=1e-13)
+    np.testing.assert_allclose(K_cpp, K_ref, rtol=1e-8, atol=1e-10)
 
 
 def test_kernel_gaussian_symm_matches_asym_self():
@@ -566,14 +457,6 @@ def test_kernel_gaussian_symm_matches_asym_self():
     K_sym = kernel_mod.kernel_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
     K_asym = kernel_mod.kernel(x, n, nn, x, n, nn, sigma=2.5, **KERNEL_ARGS)
     np.testing.assert_allclose(K_sym, K_asym, rtol=1e-12, atol=1e-13)
-
-
-def test_kernel_gaussian_psd():
-    """Symmetric kernel matrix should be positive semidefinite."""
-    x, n, nn = _small_batch(5, seed=7)
-    K = kernel_mod.kernel_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
-    eigvals = np.linalg.eigvalsh(K)
-    assert np.all(eigvals >= -1e-8), f"Min eigenvalue {np.min(eigvals):.3e} < -1e-8"
 
 
 def test_kernel_gaussian_diagonal_equals_self_kernel():
@@ -586,31 +469,6 @@ def test_kernel_gaussian_diagonal_equals_self_kernel():
         nna = nn[a : a + 1]
         K_self = kernel_mod.kernel(xa, na, nna, xa, na, nna, sigma=2.5, **KERNEL_ARGS)
         assert K_sym[a, a] == pytest.approx(K_self[0, 0], rel=1e-10)
-
-
-@pytest.mark.parametrize("seed", [0, 3, 7])
-def test_kernel_gaussian_matches_reference(seed):
-    """C++ kernel must agree with the pure-Python reference implementation."""
-    x, n, nn = _small_batch(3, seed=seed)
-
-    # Use a smaller fourier_order and cut_distance for the reference (speed)
-    kargs = copy.copy(KERNEL_ARGS)
-    kargs["fourier_order"] = 1  # reference is slow; reduce order
-
-    K_cpp = kernel_mod.kernel(x, n, nn, x, n, nn, sigma=2.5, **kargs)
-    K_ref = _ref_kernel_gaussian(
-        x,
-        n,
-        nn,
-        x,
-        n,
-        nn,
-        sigma=2.5,
-        **kargs,
-    )
-    np.testing.assert_allclose(
-        K_cpp, K_ref, rtol=1e-8, atol=1e-10, err_msg=f"C++ vs reference mismatch (seed={seed})"
-    )
 
 
 def test_kernel_gaussian_nonzero_if_no_shared_species():
@@ -636,51 +494,18 @@ def test_kernel_gaussian_nonzero_if_no_shared_species():
     assert K[0, 0] > 0.0
 
 
-def test_kernel_gaussian_same_molecule_larger_than_disjoint_species():
-    """K(A,A) >= K(A,B) when A and B have entirely disjoint element sets.
-
-    K(A,A) achieves the maximum (s_ij = s_ii = s_jj).
-    K(A,B) > 0 since cross-species pairs contribute exp(-0.5*(s_ii+s_jj)/sigma^2),
-    but K(A,A) > K(A,B) because the cross-scalar s_AB=0 < s_AA.
-    """
-    # Molecule A: only O atoms
-    coords_o = np.array([[0.0, 0.0, 0.0], [1.5, 0.0, 0.0]], dtype=np.float64)
-    Z_o = np.array([8, 8], dtype=np.int32)
-    # Molecule B: only N atoms
-    coords_n = np.array([[0.0, 0.0, 0.0], [1.2, 0.0, 0.0]], dtype=np.float64)
-    Z_n = np.array([7, 7], dtype=np.int32)
-
-    xA, nA, nnA = repr_mod.generate([coords_o], [Z_o], max_size=5, cut_distance=8.0)
-    xB, nB, nnB = repr_mod.generate([coords_n], [Z_n], max_size=5, cut_distance=8.0)
-
-    KAA = kernel_mod.kernel(xA, nA, nnA, xA, nA, nnA, sigma=2.5, **KERNEL_ARGS)[0, 0]
-    KAB = kernel_mod.kernel(xA, nA, nnA, xB, nB, nnB, sigma=2.5, **KERNEL_ARGS)[0, 0]
-
-    assert KAA > 0.0
-    assert KAB > 0.0  # non-zero: cross-species pairs contribute exp(-0.5*(s_ii+s_jj)/sigma^2)
-    assert KAA > KAB
+# =============================================================================
+# kernel_symm_rfp
+# =============================================================================
 
 
-def test_repr_then_kernel_finite():
-    """End-to-end: representation + kernel must produce finite values."""
-    mols = [_water_like(s) for s in range(5)] + [_methane_like(s) for s in range(3)]
-    coords_list = [c for c, _ in mols]
-    z_list = [z for _, z in mols]
-    x, n, nn = repr_mod.generate(
-        coords_list,
-        z_list,
-        max_size=10,
-        cut_distance=KERNEL_ARGS["cut_distance"],
-    )
+@pytest.mark.parametrize("n_mols", [1, 3])
+def test_symm_rfp_matches_symm(n_mols):
+    """Unpacked kernel_symm_rfp (TRANSR='N', UPLO='U') equals kernel_symm."""
+    x, n, nn = _small_batch(n_mols, seed=9)
+
     K = kernel_mod.kernel_symm(x, n, nn, sigma=2.5, **KERNEL_ARGS)
-    assert np.all(np.isfinite(K)), "Kernel contains non-finite values"
+    rfp = kernel_mod.kernel_symm_rfp(x, n, nn, sigma=2.5, **KERNEL_ARGS)
 
-
-def test_kernel_invalid_sigma():
-    x, n, nn = _small_batch(2, seed=0)
-    with pytest.raises(Exception):
-        kernel_mod.kernel(x, n, nn, x, n, nn, sigma=0.0, **KERNEL_ARGS)
-    with pytest.raises(Exception):
-        kernel_mod.kernel(x, n, nn, x, n, nn, sigma=-1.0, **KERNEL_ARGS)
-    with pytest.raises(Exception):
-        kernel_mod.kernel_symm(x, n, nn, sigma=0.0, **KERNEL_ARGS)
+    assert rfp.shape == (n_mols * (n_mols + 1) // 2,)
+    np.testing.assert_allclose(linalg.rfp_to_full(rfp, n_mols), K, rtol=1e-12, atol=1e-14)

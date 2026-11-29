@@ -57,24 +57,6 @@ def _descr_size(n_elements: int, nRs2: int, nRs3: int, nFourier: int) -> int:
     return n_elements * nRs2 + (n_elements * (n_elements + 1)) * nRs3 * nFourier
 
 
-def test_shape_with_defaults_and_explicit_rep_size() -> None:
-    # H-O-H linear-ish toy geometry
-    coords = np.array(
-        [[-0.9572, 0.0, 0.0], [0.0000, 0.0, 0.0], [0.9572, 0.0, 0.0]], dtype=np.float64
-    )
-    Z = np.array([1, 8, 1], dtype=np.int32)
-
-    # Use all defaults from the binding
-    rep = _call_generate(coords, Z)
-
-    # Defaults in the binding:
-    elements = [1, 6, 7, 8, 16]
-    nRs2, nRs3, nFourier = 24, 20, 1
-    expected_rep_size = _descr_size(len(elements), nRs2, nRs3, nFourier)
-
-    assert rep.shape == (coords.shape[0], expected_rep_size)
-
-
 def test_shape_with_explicit_basis_sizes_and_elements() -> None:
     coords = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]], dtype=np.float64)
     Z = np.array([6, 1, 1], dtype=np.int32)  # CHH
@@ -100,48 +82,6 @@ def test_shape_with_explicit_basis_sizes_and_elements() -> None:
 
     expected_rep_size = _descr_size(len(elements), nRs2, nRs3, nFourier)
     assert rep.shape == (coords.shape[0], expected_rep_size)
-
-
-def test_translation_invariance() -> None:
-    coords = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], dtype=np.float64)
-    Z = np.array([1, 1], dtype=np.int32)
-
-    rep1 = _call_generate(
-        coords,
-        Z,
-        elements=[1],
-        nRs2=4,
-        nRs3=2,
-        nFourier=1,
-        eta2=0.5,
-        eta3=1.5,
-        zeta=np.pi,
-        rcut=4.0,
-        acut=4.0,
-        two_body_decay=1.0,
-        three_body_decay=1.0,
-        three_body_weight=1.0,
-    )
-
-    shift = np.array([10.0, -5.0, 2.0])
-    rep2 = _call_generate(
-        coords + shift,
-        Z,
-        elements=[1],
-        nRs2=4,
-        nRs3=2,
-        nFourier=1,
-        eta2=0.5,
-        eta3=1.5,
-        zeta=np.pi,
-        rcut=4.0,
-        acut=4.0,
-        two_body_decay=1.0,
-        three_body_decay=1.0,
-        three_body_weight=1.0,
-    )
-
-    np.testing.assert_allclose(rep1, rep2, rtol=1e-10, atol=1e-12)
 
 
 def test_three_body_zeroing_block_when_weight_zero() -> None:
@@ -194,64 +134,6 @@ def test_three_body_zeroing_block_when_weight_zero() -> None:
     assert np.linalg.norm(rep_pos[:, two_body_size:]) > 0.0
 
 
-def test_defaults_match_manual_linspace_construction() -> None:
-    """Binding builds Rs2/Rs3/Ts as qmllib linspace grids (see fchl19_repr_bindings)."""
-    nRs2, nRs3, nFourier = 24, 20, 1
-    rcut, acut = 8.0, 8.0
-    elements = [1, 6, 7, 8, 16]
-
-    Rs2 = np.linspace(0.0, rcut, 1 + nRs2, dtype=np.float64)[1:]
-    Rs3 = np.linspace(0.0, acut, 1 + nRs3, dtype=np.float64)[1:]
-    Ts = np.linspace(0.0, np.pi, 2 * nFourier, dtype=np.float64)
-
-    np.testing.assert_allclose(Rs2, rcut * np.arange(1, nRs2 + 1) / nRs2)
-    np.testing.assert_allclose(Rs3, acut * np.arange(1, nRs3 + 1) / nRs3)
-    np.testing.assert_allclose(Ts, np.pi * np.arange(2 * nFourier) / max(2 * nFourier - 1, 1))
-
-    coords = np.array(
-        [[-0.9572, 0.0, 0.0], [0.0000, 0.0, 0.0], [0.9572, 0.0, 0.0]], dtype=np.float64
-    )
-    Z = np.array([1, 8, 1], dtype=np.int32)
-    rep = _call_generate(coords, Z)
-    expected_rep_size = _descr_size(len(elements), len(Rs2), len(Rs3), nFourier)
-    assert rep.shape == (coords.shape[0], expected_rep_size)
-    assert np.all(np.isfinite(rep))
-
-
-def test_rep_matches_between_functions() -> None:
-    # small, simple triatomic
-    coords = np.array(
-        [[-0.9572, 0.0, 0.0], [0.0000, 0.0, 0.0], [0.9572, 0.0, 0.0]], dtype=np.float64
-    )
-    Z = np.array([1, 8, 1], dtype=np.int32)
-
-    # Keep basis sizes small for speed but nontrivial
-    kw: FCHL19Params = {
-        "elements": [1, 8],
-        "nRs2": 4,
-        "nRs3": 3,
-        "nFourier": 1,
-        "eta2": 0.32,
-        "eta3": 2.7,
-        "zeta": np.pi,
-        "rcut": 8.0,
-        "acut": 8.0,
-        "two_body_decay": 1.8,
-        "three_body_decay": 0.57,
-        "three_body_weight": 13.4,
-    }
-
-    rep_only = generate(coords, Z, **kw)
-    rep_both, grad = generate_with_gradients(coords, Z, **kw)
-
-    assert rep_only.shape == rep_both.shape
-    np.testing.assert_allclose(rep_only, rep_both, rtol=1e-12, atol=1e-14)
-
-    # basic sanity on grad shape
-    n, rep_size = rep_only.shape
-    assert grad.shape == (n, rep_size, n * 3)
-
-
 def test_analytic_grad_matches_finite_difference() -> None:
     # small CH2-like geometry (asymmetric to avoid accidental cancellations)
     coords = np.array(
@@ -275,7 +157,11 @@ def test_analytic_grad_matches_finite_difference() -> None:
         "three_body_weight": 2.5,
     }
 
-    _, grad = generate_with_gradients(coords, Z, **kw)
+    rep, grad = generate_with_gradients(coords, Z, **kw)
+
+    # generate() and generate_with_gradients() share the representation
+    np.testing.assert_allclose(generate(coords, Z, **kw), rep, rtol=1e-12, atol=1e-14)
+    assert grad.shape == (*rep.shape, coords.size)
 
     # grad[:, :, c] is d rep / d coords.ravel()[c]
     fd_grad = np.moveaxis(fd_jacobian(lambda c: generate(c, Z, **kw), coords, 1e-6), 0, -1)

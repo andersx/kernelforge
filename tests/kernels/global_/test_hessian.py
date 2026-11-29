@@ -82,8 +82,8 @@ def test_shapes_and_values(N1: int, N2: int, M: int, D1: int, D2: int) -> None:
     np.testing.assert_allclose(H, H_ref, rtol=1e-12, atol=1e-12)
 
 
-@pytest.mark.parametrize("tile_B", [1, 2, 4, 7, 0])  # 0 => auto
-def test_various_tile_sizes(tile_B: int) -> None:
+@pytest.mark.parametrize("tile_B", [2, 7, None])  # partial last tile, tile > N2, auto
+def test_various_tile_sizes(tile_B: int | None) -> None:
     rng = np.random.default_rng(1)
     N1, N2, M, D1, D2 = 2, 5, 8, 3, 4
     X1 = rng.normal(size=(N1, M))
@@ -92,48 +92,22 @@ def test_various_tile_sizes(tile_B: int) -> None:
     dX2 = rng.normal(size=(N2, D2, M))
     sigma = 0.9
 
-    # Call with explicit tile size (or None)
-    if tile_B == 0:
-        H = _kernels.kernel_hessian(X1, dX1, X2, dX2, sigma=sigma, tile_B=None)
-    else:
-        H = _kernels.kernel_hessian(X1, dX1, X2, dX2, sigma=sigma, tile_B=tile_B)
+    H = _kernels.kernel_hessian(X1, dX1, X2, dX2, sigma=sigma, tile_B=tile_B)
 
     H_ref = assemble_ref_full(X1, dX1, X2, dX2, sigma)
     np.testing.assert_allclose(H, H_ref, rtol=1e-12, atol=1e-12)
 
 
-def test_bad_sigma_raises() -> None:
-    rng = np.random.default_rng(2)
-    X1 = rng.normal(size=(1, 3))
-    X2 = rng.normal(size=(1, 3))
-    dX1 = rng.normal(size=(1, 3, 2))
-    dX2 = rng.normal(size=(1, 3, 2))
+def test_hessian_symm_matches_reference() -> None:
+    """kernel_hessian_symm fills the lower triangle of the reference H(X, X)."""
+    rng = np.random.default_rng(4)
+    N, M, D = 4, 6, 5
+    X = rng.normal(size=(N, M))
+    dX = rng.normal(size=(N, D, M))
+    sigma = 1.3
 
-    with pytest.raises(Exception, match=r".*"):
-        _ = _kernels.kernel_hessian(X1, dX1, X2, dX2, sigma=0.0)
-    with pytest.raises(Exception, match=r".*"):
-        _ = _kernels.kernel_hessian(X1, dX1, X2, dX2, sigma=-1.0)
+    H = _kernels.kernel_hessian_symm(X, dX, sigma=sigma)
 
-
-def test_shape_mismatch_raises() -> None:
-    rng = np.random.default_rng(3)
-    X1 = rng.normal(size=(2, 4))
-    X2 = rng.normal(size=(3, 4))
-    dX1 = rng.normal(size=(2, 4, 3))
-    dX2 = rng.normal(size=(3, 4, 5))
-
-    # X2 second dim must match X1 second dim
-    with pytest.raises(Exception, match=r".*"):
-        _ = _kernels.kernel_hessian(X1, dX1, X2[:, :3], dX2, sigma=0.8)
-
-    # dX1 first/second dims must match X1
-    with pytest.raises(Exception, match=r".*"):
-        _ = _kernels.kernel_hessian(X1[1:], dX1, X2, dX2, sigma=0.8)
-    with pytest.raises(Exception, match=r".*"):
-        _ = _kernels.kernel_hessian(X1, dX1[:, :-1, :], X2, dX2, sigma=0.8)
-
-    # dX2 first/second dims must match X2
-    with pytest.raises(Exception, match=r".*"):
-        _ = _kernels.kernel_hessian(X1, dX1, X2, dX2[:-1], sigma=0.8)
-    with pytest.raises(Exception, match=r".*"):
-        _ = _kernels.kernel_hessian(X1, dX1, X2, dX2[:, :-1, :], sigma=0.8)
+    rows, cols = np.tril_indices(N * D)
+    H_ref = assemble_ref_full(X, dX, X, dX, sigma)
+    np.testing.assert_allclose(H[rows, cols], H_ref[rows, cols], rtol=1e-12, atol=1e-12)

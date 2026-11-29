@@ -44,13 +44,18 @@ def test_forces_are_minus_energy_gradient(name: str, mode: str) -> None:
         pytest.skip(f"{name} does not predict forces in {mode} mode")
 
     R, Z = te.coords[0], te.z[0]
-    _, F = model.predict([R], [Z])
+    E_full, F = model.predict([R], [Z])
 
     def energy(r: np.ndarray) -> float:
         E, _ = model.predict([r], [Z], compute_forces=False)
         return float(E[0])
 
     cuda = name.startswith("Cuda")  # float32 kernels: coarser step, looser tolerance
+    # The energy-only predict path (compute_forces=False) gives the same energy as the full
+    # energy+force path. CUDA: float32 solves at l2=1e-3 differ between paths by ~1e-3.
+    np.testing.assert_allclose(
+        energy(R), E_full[0], rtol=0, atol=(2e-2 if cuda else 1e-8) * max(abs(E_full[0]), 1)
+    )
     dE = fd_jacobian(energy, R, eps=1e-2 if cuda else 1e-4)
     scale = max(np.abs(dE).max(), 1e-8)
     np.testing.assert_allclose(

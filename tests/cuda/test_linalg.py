@@ -1,510 +1,120 @@
-# tests/test_cuda_solvers.py — correctness tests for the CUDA least-squares solvers
-# (solve_svd, solve_svdr, solve_qr, solve_gels).
-#
-# Compares each solver against numpy.linalg.lstsq for various problem sizes,
-# rank-deficient matrices, and rcond values.
+"""CUDA least-squares solvers (cuSOLVER) and RFP Cholesky (cuRFP) against NumPy / CPU."""
+
+from __future__ import annotations
 
 import numpy as np
 import pytest
+import torch
 
-torch = pytest.importorskip("torch", reason="PyTorch not installed")
+from kernelforge import linalg
+from kernelforge.cuda import linalg as cuda_linalg
 
-# Skip all tests if CUDA is not available
-pytestmark = pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA not available")
 
+def _lstsq(Z: np.ndarray, y: np.ndarray, rcond: float | None = None) -> np.ndarray:
+    return np.linalg.lstsq(Z.astype(np.float64), y.astype(np.float64), rcond=rcond)[0]
 
-def _import_solver():
-    try:
-        from kernelforge._ext import cuda_linalg as cuda_solvers
 
-        return cuda_solvers
-    except ImportError:
-        pytest.skip("cuda_solvers module not built")
+def _problem(m: int, n: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
+    rng = np.random.default_rng(seed)
+    return rng.standard_normal((m, n)).astype(np.float32), rng.standard_normal(m).astype(np.float32)
 
 
-def _solve_np(Z: np.ndarray, y: np.ndarray, rcond: float) -> np.ndarray:
-    """Reference: numpy lstsq with explicit rcond."""
-    x, _, _, _ = np.linalg.lstsq(Z, y, rcond=rcond if rcond > 0 else None)
-    return x.astype(np.float32)
+def _low_rank(m: int, n: int, r: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
+    rng = np.random.default_rng(seed)
+    Z = rng.standard_normal((m, r)) @ rng.standard_normal((r, n))
+    return Z.astype(np.float32), rng.standard_normal(m).astype(np.float32)
 
 
-def _solve_cuda(Z: np.ndarray, y: np.ndarray, rcond: float) -> np.ndarray:
-    cs = _import_solver()
-    Z_t = torch.from_numpy(Z.astype(np.float32)).clone()
-    y_t = torch.from_numpy(y.astype(np.float32))
-    w = cs.solve_svd(Z_t, y_t, rcond=rcond)
-    return w.numpy()
+SOLVERS = {
+    "svd": lambda Z, y: cuda_linalg.solve_svd(Z, y, rcond=0.0),
+    "qr": cuda_linalg.solve_qr,
+    "gels": cuda_linalg.solve_gels,
+}
 
 
-# ---------------------------------------------------------------------------
-# Basic overdetermined full-rank
-# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("device", ["cpu", "cuda"])
+@pytest.mark.parametrize("solver", list(SOLVERS))
+def test_solver_matches_numpy(solver: str, device: str) -> None:
+    """Full-rank overdetermined system; host and device tensor inputs."""
+    Z, y = _problem(500, 100, seed=42)
+    w = SOLVERS[solver](torch.from_numpy(Z).to(device), torch.from_numpy(y).to(device))
+    np.testing.assert_allclose(w.cpu().numpy(), _lstsq(Z, y), rtol=1e-3, atol=1e-4)
 
 
-class TestFullRankOverdetermined:
-    @pytest.mark.parametrize(("m", "n"), [(200, 50), (500, 100), (1000, 64)])
-    def test_solution_matches_numpy(self, m: int, n: int) -> None:
-        rng = np.random.default_rng(42)
-        Z = rng.standard_normal((m, n)).astype(np.float32)
-        y = rng.standard_normal(m).astype(np.float32)
+def test_svd_rank_deficient_rcond() -> None:
+    Z, y = _low_rank(300, 100, 20, seed=13)
+    w = cuda_linalg.solve_svd(torch.from_numpy(Z), torch.from_numpy(y), rcond=1e-3)
+    np.testing.assert_allclose(w.numpy(), _lstsq(Z, y, rcond=1e-3), rtol=1e-2, atol=1e-3)
 
-        w_ref = _solve_np(Z.copy(), y.copy(), rcond=-1)
-        w_gpu = _solve_cuda(Z.copy(), y.copy(), rcond=0.0)
 
-        np.testing.assert_allclose(w_gpu, w_ref, rtol=1e-3, atol=1e-4)
+@pytest.mark.parametrize("solver", ["gels", "svdr"])
+def test_col_major_matches_row_major(solver: str) -> None:
+    """``col_major=True`` takes Z as its (n, m) transpose and must give the same weights."""
+    Z, y = _problem(300, 60, seed=31)
+    kw = {"rcond": 0.0, "k": 40, "p": 10, "niters": 2} if solver == "svdr" else {}
+    fn = getattr(cuda_linalg, f"solve_{solver}")
+    w_row = fn(torch.from_numpy(Z), torch.from_numpy(y), col_major=False, **kw)
+    w_col = fn(torch.from_numpy(Z.T.copy()), torch.from_numpy(y), col_major=True, **kw)
+    np.testing.assert_allclose(w_col.numpy(), w_row.numpy(), rtol=1e-4, atol=1e-5)
 
-    def test_residual_small(self) -> None:
-        rng = np.random.default_rng(7)
-        m, n = 300, 40
-        Z = rng.standard_normal((m, n)).astype(np.float32)
-        y = rng.standard_normal(m).astype(np.float32)
 
-        w_gpu = _solve_cuda(Z.copy(), y.copy(), rcond=0.0)
-        residual = np.linalg.norm(Z @ w_gpu - y)
-        # Should be close to the optimal residual (numpy)
-        w_ref = _solve_np(Z.copy(), y.copy(), rcond=-1)
-        residual_ref = np.linalg.norm(Z @ w_ref - y)
+def test_svdr_low_rank_exact_recovery() -> None:
+    """Rank-15 matrix: k=30 (+ p=10 oversampling) recovers the truncated-SVD solution."""
+    Z, y = _low_rank(500, 100, 15, seed=42)
+    w = cuda_linalg.solve_svdr(
+        torch.from_numpy(Z), torch.from_numpy(y), rcond=1e-3, k=30, p=10, niters=2
+    )
+    np.testing.assert_allclose(w.numpy(), _lstsq(Z, y, rcond=1e-3), rtol=5e-2, atol=1e-2)
 
-        assert residual < residual_ref * 1.01 + 1e-3
 
+def test_svdr_residual_competitive() -> None:
+    Z, y = _problem(500, 80, seed=7)
+    w = cuda_linalg.solve_svdr(
+        torch.from_numpy(Z), torch.from_numpy(y), rcond=0.0, k=60, p=10, niters=2
+    ).numpy()
+    residual_ref = np.linalg.norm(Z @ _lstsq(Z, y) - y)
+    assert np.linalg.norm(Z @ w - y) < residual_ref * 1.05 + 0.1
 
-# ---------------------------------------------------------------------------
-# Rank-deficient matrix — tests rcond truncation
-# ---------------------------------------------------------------------------
 
+def test_svdr_invalid_k() -> None:
+    Z, y = (torch.from_numpy(a) for a in _problem(200, 50, seed=0))
+    with pytest.raises(Exception):
+        cuda_linalg.solve_svdr(Z, y, rcond=0.0, k=51, p=0, niters=0)  # k > n
+    with pytest.raises(Exception):
+        cuda_linalg.solve_svdr(Z, y, rcond=0.0, k=45, p=10, niters=0)  # k + p > n
 
-class TestRankDeficient:
-    def test_rank_deficient_rcond(self) -> None:
-        """Low-rank Z: solution should be in row-space of Z."""
-        rng = np.random.default_rng(13)
-        m, n, r = 300, 100, 20  # rank r << n
-        A = rng.standard_normal((m, r)).astype(np.float32)
-        B = rng.standard_normal((r, n)).astype(np.float32)
-        Z = (A @ B).astype(np.float32)
-        y = rng.standard_normal(m).astype(np.float32)
 
-        rcond = 1e-3
-        w_ref = _solve_np(Z.copy(), y.copy(), rcond=rcond)
-        w_gpu = _solve_cuda(Z.copy(), y.copy(), rcond=rcond)
+def _spd(n: int, seed: int = 0) -> np.ndarray:
+    A = np.random.default_rng(seed).standard_normal((n, n))
+    return A @ A.T + n * np.eye(n)
 
-        np.testing.assert_allclose(w_gpu, w_ref, rtol=1e-2, atol=1e-3)
 
-    @pytest.mark.parametrize("rcond", [1e-4, 1e-3, 1e-2, 0.1])
-    def test_various_rcond(self, rcond: float) -> None:
-        rng = np.random.default_rng(99)
-        m, n = 200, 60
-        # Construct matrix with known condition number spread
-        U, _, Vt = np.linalg.svd(rng.standard_normal((m, n)), full_matrices=False)
-        S = np.linspace(1.0, 1e-5, n).astype(np.float32)
-        Z = (U * S) @ Vt
-        y = rng.standard_normal(m).astype(np.float32)
+@pytest.mark.parametrize("dtype", [np.float32, np.float64], ids=["fp32", "fp64"])
+@pytest.mark.parametrize("uplo", ["L", "U"])
+@pytest.mark.parametrize("n", [7, 8])  # the RFP layout differs for odd and even n
+def test_rfp_potrf_potrs_matches_numpy(n: int, uplo: str, dtype: type) -> None:
+    """Pack with the same LAPACK ``uplo`` flag used to factor; solve a 2-column RHS
+    (``nrhs > 1`` must respect the column-major layout)."""
+    K = _spd(n)
+    B = np.random.default_rng(11).standard_normal((n, 2))
+    ref = np.linalg.solve(K + 1e-3 * np.eye(n), B)
 
-        w_ref = _solve_np(Z.copy(), y.copy(), rcond=rcond)
-        w_gpu = _solve_cuda(Z.copy(), y.copy(), rcond=rcond)
-
-        np.testing.assert_allclose(w_gpu, w_ref, rtol=5e-3, atol=1e-3)
-
-
-# ---------------------------------------------------------------------------
-# Exact solution (Z is square and full rank)
-# ---------------------------------------------------------------------------
-
-
-class TestSquareSystem:
-    def test_square_full_rank(self) -> None:
-        rng = np.random.default_rng(5)
-        n = 128
-        Z = rng.standard_normal((n, n)).astype(np.float32)
-        w_true = rng.standard_normal(n).astype(np.float32)
-        y = (Z @ w_true).astype(np.float32)
-
-        w_gpu = _solve_cuda(Z.copy(), y.copy(), rcond=0.0)
-        np.testing.assert_allclose(w_gpu, w_true, rtol=1e-3, atol=1e-3)
-
-
-# ---------------------------------------------------------------------------
-# Torch tensor inputs (GPU tensor)
-# ---------------------------------------------------------------------------
-
-
-class TestTorchTensorInput:
-    def test_gpu_tensor_input(self) -> None:
-        cs = _import_solver()
-        rng = np.random.default_rng(17)
-        m, n = 200, 50
-        Z_np = rng.standard_normal((m, n)).astype(np.float32)
-        y_np = rng.standard_normal(m).astype(np.float32)
-
-        # Pass tensors already on GPU
-        Z_t = torch.from_numpy(Z_np.copy()).cuda()
-        y_t = torch.from_numpy(y_np.copy()).cuda()
-        w_gpu = cs.solve_svd(Z_t, y_t, rcond=0.0).numpy()
-
-        w_ref = _solve_np(Z_np.copy(), y_np.copy(), rcond=-1)
-        np.testing.assert_allclose(w_gpu, w_ref, rtol=1e-3, atol=1e-4)
-
-    def test_cpu_tensor_input(self) -> None:
-        cs = _import_solver()
-        rng = np.random.default_rng(23)
-        m, n = 150, 40
-        Z_np = rng.standard_normal((m, n)).astype(np.float32)
-        y_np = rng.standard_normal(m).astype(np.float32)
-
-        # Pass CPU tensors — should be moved to GPU internally
-        Z_t = torch.from_numpy(Z_np.copy())
-        y_t = torch.from_numpy(y_np.copy())
-        w_gpu = cs.solve_svd(Z_t, y_t, rcond=0.0).numpy()
-
-        w_ref = _solve_np(Z_np.copy(), y_np.copy(), rcond=-1)
-        np.testing.assert_allclose(w_gpu, w_ref, rtol=1e-3, atol=1e-4)
-
-
-# ---------------------------------------------------------------------------
-# Large problem — azobenzene-like sizes (smoke test)
-# ---------------------------------------------------------------------------
-
-
-class TestLargeSize:
-    @pytest.mark.slow
-    def test_azo_energy_size(self) -> None:
-        """m=4096, n=1024 overdetermined smoke test (SVD)."""
-        cs = _import_solver()
-        rng = np.random.default_rng(101)
-        m, n = 4096, 1024
-        Z_np = (rng.standard_normal((m, n)) / np.sqrt(n)).astype(np.float32)
-        y_np = rng.standard_normal(m).astype(np.float32)
-
-        Z_t = torch.from_numpy(Z_np.copy())
-        y_t = torch.from_numpy(y_np.copy())
-        w_gpu = cs.solve_svd(Z_t, y_t, rcond=1e-6).numpy()
-
-        # Just check shape and no NaNs
-        assert w_gpu.shape == (n,)
-        assert not np.any(np.isnan(w_gpu))
-        # Residual should be reasonable
-        residual = float(np.linalg.norm(Z_np @ w_gpu - y_np))
-        assert residual < float(np.linalg.norm(y_np))  # better than zero solution
-
-
-# ---------------------------------------------------------------------------
-# cuda_solve_qr tests
-# ---------------------------------------------------------------------------
-
-
-def _solve_cuda_qr(Z: np.ndarray, y: np.ndarray) -> np.ndarray:
-    cs = _import_solver()
-    Z_t = torch.from_numpy(Z.astype(np.float32)).clone()
-    y_t = torch.from_numpy(y.astype(np.float32))
-    w = cs.solve_qr(Z_t, y_t)
-    return w.numpy()
-
-
-class TestQRSolver:
-    @pytest.mark.parametrize(("m", "n"), [(200, 50), (500, 100), (1000, 64)])
-    def test_solution_matches_numpy(self, m: int, n: int) -> None:
-        rng = np.random.default_rng(42)
-        Z = rng.standard_normal((m, n)).astype(np.float32)
-        y = rng.standard_normal(m).astype(np.float32)
-
-        w_ref = _solve_np(Z.copy(), y.copy(), rcond=-1)
-        w_gpu = _solve_cuda_qr(Z.copy(), y.copy())
-
-        np.testing.assert_allclose(w_gpu, w_ref, rtol=1e-3, atol=1e-4)
-
-    def test_residual_small(self) -> None:
-        rng = np.random.default_rng(7)
-        m, n = 300, 40
-        Z = rng.standard_normal((m, n)).astype(np.float32)
-        y = rng.standard_normal(m).astype(np.float32)
-
-        w_gpu = _solve_cuda_qr(Z.copy(), y.copy())
-        residual = np.linalg.norm(Z @ w_gpu - y)
-        w_ref = _solve_np(Z.copy(), y.copy(), rcond=-1)
-        residual_ref = np.linalg.norm(Z @ w_ref - y)
-
-        assert residual < residual_ref * 1.01 + 1e-3
-
-    def test_square_full_rank(self) -> None:
-        rng = np.random.default_rng(5)
-        n = 128
-        Z = rng.standard_normal((n, n)).astype(np.float32)
-        w_true = rng.standard_normal(n).astype(np.float32)
-        y = (Z @ w_true).astype(np.float32)
-
-        w_gpu = _solve_cuda_qr(Z.copy(), y.copy())
-        np.testing.assert_allclose(w_gpu, w_true, rtol=1e-3, atol=1e-3)
-
-    def test_gpu_tensor_input(self) -> None:
-        cs = _import_solver()
-        rng = np.random.default_rng(17)
-        m, n = 200, 50
-        Z_np = rng.standard_normal((m, n)).astype(np.float32)
-        y_np = rng.standard_normal(m).astype(np.float32)
-
-        Z_t = torch.from_numpy(Z_np.copy()).cuda()
-        y_t = torch.from_numpy(y_np.copy()).cuda()
-        w_gpu = cs.solve_qr(Z_t, y_t).numpy()
-
-        w_ref = _solve_np(Z_np.copy(), y_np.copy(), rcond=-1)
-        np.testing.assert_allclose(w_gpu, w_ref, rtol=1e-3, atol=1e-4)
-
-    @pytest.mark.slow
-    def test_azo_energy_size(self) -> None:
-        """m=4096, n=1024 overdetermined smoke test (QR)."""
-        cs = _import_solver()
-        rng = np.random.default_rng(101)
-        m, n = 4096, 1024
-        Z_np = (rng.standard_normal((m, n)) / np.sqrt(n)).astype(np.float32)
-        y_np = rng.standard_normal(m).astype(np.float32)
-
-        Z_t = torch.from_numpy(Z_np.copy())
-        y_t = torch.from_numpy(y_np.copy())
-        w_gpu = cs.solve_qr(Z_t, y_t).numpy()
-
-        assert w_gpu.shape == (n,)
-        assert not np.any(np.isnan(w_gpu))
-        residual = float(np.linalg.norm(Z_np @ w_gpu - y_np))
-        assert residual < float(np.linalg.norm(y_np))
-
-
-# ---------------------------------------------------------------------------
-# cuda_solve_gels tests
-# ---------------------------------------------------------------------------
-
-
-def _solve_cuda_gels(Z: np.ndarray, y: np.ndarray) -> np.ndarray:
-    cs = _import_solver()
-    Z_t = torch.from_numpy(Z.astype(np.float32)).clone()
-    y_t = torch.from_numpy(y.astype(np.float32))
-    w = cs.solve_gels(Z_t, y_t)
-    return w.numpy()
-
-
-class TestGelsSolver:
-    @pytest.mark.parametrize(("m", "n"), [(200, 50), (500, 100), (1000, 64)])
-    def test_solution_matches_numpy(self, m: int, n: int) -> None:
-        rng = np.random.default_rng(42)
-        Z = rng.standard_normal((m, n)).astype(np.float32)
-        y = rng.standard_normal(m).astype(np.float32)
-
-        w_ref = _solve_np(Z.copy(), y.copy(), rcond=-1)
-        w_gpu = _solve_cuda_gels(Z.copy(), y.copy())
-
-        np.testing.assert_allclose(w_gpu, w_ref, rtol=1e-3, atol=1e-4)
-
-    def test_residual_small(self) -> None:
-        rng = np.random.default_rng(7)
-        m, n = 300, 40
-        Z = rng.standard_normal((m, n)).astype(np.float32)
-        y = rng.standard_normal(m).astype(np.float32)
-
-        w_gpu = _solve_cuda_gels(Z.copy(), y.copy())
-        residual = np.linalg.norm(Z @ w_gpu - y)
-        w_ref = _solve_np(Z.copy(), y.copy(), rcond=-1)
-        residual_ref = np.linalg.norm(Z @ w_ref - y)
-
-        assert residual < residual_ref * 1.01 + 1e-3
-
-    def test_square_full_rank(self) -> None:
-        rng = np.random.default_rng(5)
-        n = 128
-        Z = rng.standard_normal((n, n)).astype(np.float32)
-        w_true = rng.standard_normal(n).astype(np.float32)
-        y = (Z @ w_true).astype(np.float32)
-
-        w_gpu = _solve_cuda_gels(Z.copy(), y.copy())
-        np.testing.assert_allclose(w_gpu, w_true, rtol=1e-3, atol=1e-3)
-
-    def test_gpu_tensor_input(self) -> None:
-        cs = _import_solver()
-        rng = np.random.default_rng(17)
-        m, n = 200, 50
-        Z_np = rng.standard_normal((m, n)).astype(np.float32)
-        y_np = rng.standard_normal(m).astype(np.float32)
-
-        Z_t = torch.from_numpy(Z_np.copy()).cuda()
-        y_t = torch.from_numpy(y_np.copy()).cuda()
-        w_gpu = cs.solve_gels(Z_t, y_t).numpy()
-
-        w_ref = _solve_np(Z_np.copy(), y_np.copy(), rcond=-1)
-        np.testing.assert_allclose(w_gpu, w_ref, rtol=1e-3, atol=1e-4)
-
-    def test_col_major_input(self) -> None:
-        """z_col_major=True path: Z passed as (n, m) col-major tensor."""
-        cs = _import_solver()
-        rng = np.random.default_rng(31)
-        m, n = 250, 60
-        Z_np = rng.standard_normal((m, n)).astype(np.float32)
-        y_np = rng.standard_normal(m).astype(np.float32)
-
-        # Simulate col-major layout: transpose to (n, m) and pass z_col_major=True.
-        Z_col = torch.from_numpy(Z_np.T.copy())
-        y_t = torch.from_numpy(y_np.copy())
-        w_gpu = cs.solve_gels(Z_col, y_t, col_major=True).numpy()
-
-        w_ref = _solve_np(Z_np.copy(), y_np.copy(), rcond=-1)
-        np.testing.assert_allclose(w_gpu, w_ref, rtol=1e-3, atol=1e-4)
-
-    @pytest.mark.slow
-    def test_azo_energy_size(self) -> None:
-        """m=4096, n=1024 overdetermined smoke test (gels)."""
-        cs = _import_solver()
-        rng = np.random.default_rng(101)
-        m, n = 4096, 1024
-        Z_np = (rng.standard_normal((m, n)) / np.sqrt(n)).astype(np.float32)
-        y_np = rng.standard_normal(m).astype(np.float32)
-
-        Z_t = torch.from_numpy(Z_np.copy())
-        y_t = torch.from_numpy(y_np.copy())
-        w_gpu = cs.solve_gels(Z_t, y_t).numpy()
-
-        assert w_gpu.shape == (n,)
-        assert not np.any(np.isnan(w_gpu))
-        residual = float(np.linalg.norm(Z_np @ w_gpu - y_np))
-        assert residual < float(np.linalg.norm(y_np))
-
-
-# ---------------------------------------------------------------------------
-# cuda_solve_svdr tests
-# ---------------------------------------------------------------------------
-
-
-def _solve_cuda_svdr(
-    Z: np.ndarray, y: np.ndarray, rcond: float, k: int, p: int = 10, niters: int = 2
-) -> np.ndarray:
-    cs = _import_solver()
-    Z_t = torch.from_numpy(Z.astype(np.float32)).clone()
-    y_t = torch.from_numpy(y.astype(np.float32))
-    w = cs.solve_svdr(Z_t, y_t, rcond=rcond, k=k, p=p, niters=niters)
-    return w.numpy()
-
-
-class TestSvdrSolver:
-    def test_low_rank_exact_recovery(self) -> None:
-        """Rank-r matrix: svdr with k=r+oversampling should recover the solution."""
-        rng = np.random.default_rng(42)
-        m, n, r = 500, 100, 15
-        A = rng.standard_normal((m, r)).astype(np.float32)
-        B = rng.standard_normal((r, n)).astype(np.float32)
-        Z = (A @ B).astype(np.float32)
-        y = rng.standard_normal(m).astype(np.float32)
-
-        rcond = 1e-3
-        # k=30 >> r=15; with p=10 we have k+p=40 <= n=100.
-        w_gpu = _solve_cuda_svdr(Z.copy(), y.copy(), rcond=rcond, k=30, p=10, niters=2)
-        w_ref = _solve_np(Z.copy(), y.copy(), rcond=rcond)
-
-        np.testing.assert_allclose(w_gpu, w_ref, rtol=5e-2, atol=1e-2)
-
-    @pytest.mark.parametrize(("m", "n", "k"), [(500, 80, 60), (300, 50, 35)])
-    def test_residual_competitive(self, m: int, n: int, k: int) -> None:
-        """svdr residual should be reasonably close to full SVD for large enough k."""
-        rng = np.random.default_rng(7)
-        Z = rng.standard_normal((m, n)).astype(np.float32)
-        y = rng.standard_normal(m).astype(np.float32)
-
-        # p=10; k+p must be <= n
-        p = 10
-        assert k + p <= n
-        w_gpu = _solve_cuda_svdr(Z.copy(), y.copy(), rcond=0.0, k=k, p=p, niters=2)
-        w_ref = _solve_np(Z.copy(), y.copy(), rcond=-1)
-
-        residual_gpu = np.linalg.norm(Z @ w_gpu - y)
-        residual_ref = np.linalg.norm(Z @ w_ref - y)
-        # svdr residual should be within 5% of optimal for k close to n
-        assert residual_gpu < residual_ref * 1.05 + 0.1
-
-    def test_col_major_input(self) -> None:
-        """z_col_major=True path gives same result as row-major."""
-        cs = _import_solver()
-        rng = np.random.default_rng(31)
-        m, n = 300, 60
-        Z_np = rng.standard_normal((m, n)).astype(np.float32)
-        y_np = rng.standard_normal(m).astype(np.float32)
-
-        k, p = 40, 10
-
-        w_row = cs.solve_svdr(
-            torch.from_numpy(Z_np.copy()),
-            torch.from_numpy(y_np.copy()),
-            rcond=0.0,
-            k=k,
-            p=p,
-            niters=2,
-            col_major=False,
-        ).numpy()
-
-        Z_col = torch.from_numpy(Z_np.T.copy())
-        w_col = cs.solve_svdr(
-            Z_col, torch.from_numpy(y_np.copy()), rcond=0.0, k=k, p=p, niters=2, col_major=True
-        ).numpy()
-
-        np.testing.assert_allclose(w_row, w_col, rtol=1e-5, atol=1e-5)
-
-    def test_rcond_truncation(self) -> None:
-        """Strict rcond should zero out small singular values."""
-        rng = np.random.default_rng(13)
-        m, n = 400, 80
-        U, _, Vt = np.linalg.svd(
-            rng.standard_normal((m, n)).astype(np.float32), full_matrices=False
-        )
-        S = np.linspace(1.0, 1e-4, n).astype(np.float32)
-        Z = (U * S) @ Vt
-        y = rng.standard_normal(m).astype(np.float32)
-
-        k, p, rcond = 60, 10, 0.1
-        w_gpu = _solve_cuda_svdr(Z.copy(), y.copy(), rcond=rcond, k=k, p=p, niters=2)
-        # With rcond=0.1, many singular values are zeroed; solution norm should be small.
-        assert not np.any(np.isnan(w_gpu))
-        assert float(np.linalg.norm(w_gpu)) < 1e4
-
-    def test_invalid_k_too_large(self) -> None:
-        """k > n should raise."""
-        cs = _import_solver()
-        rng = np.random.default_rng(0)
-        m, n = 200, 50
-        Z_t = torch.from_numpy(rng.standard_normal((m, n)).astype(np.float32))
-        y_t = torch.from_numpy(rng.standard_normal(m).astype(np.float32))
-        with pytest.raises(Exception):
-            cs.solve_svdr(Z_t, y_t, rcond=0.0, k=n + 1, p=0, niters=0)
-
-    def test_invalid_k_plus_p(self) -> None:
-        """k+p > n should raise."""
-        cs = _import_solver()
-        rng = np.random.default_rng(0)
-        m, n = 200, 50
-        Z_t = torch.from_numpy(rng.standard_normal((m, n)).astype(np.float32))
-        y_t = torch.from_numpy(rng.standard_normal(m).astype(np.float32))
-        with pytest.raises(Exception):
-            cs.solve_svdr(Z_t, y_t, rcond=0.0, k=45, p=10, niters=0)  # 45+10=55 > 50
-
-    def test_output_shape(self) -> None:
-        """Output shape must be (n,)."""
-        rng = np.random.default_rng(55)
-        m, n, k = 300, 60, 40
-        w = _solve_cuda_svdr(
-            rng.standard_normal((m, n)).astype(np.float32),
-            rng.standard_normal(m).astype(np.float32),
-            rcond=0.0,
-            k=k,
-            p=10,
-            niters=2,
-        )
-        assert w.shape == (n,)
-        assert not np.any(np.isnan(w))
-
-    @pytest.mark.slow
-    def test_large_energy_only_size(self) -> None:
-        """nm=2000, D=1024, k=256 — verifies no crash and finite result."""
-        cs = _import_solver()
-        rng = np.random.default_rng(101)
-        m, n, k, p = 2000, 1024, 256, 10
-        Z_np = (rng.standard_normal((m, n)) / np.sqrt(n)).astype(np.float32)
-        y_np = rng.standard_normal(m).astype(np.float32)
-
-        Z_t = torch.from_numpy(Z_np.copy())
-        y_t = torch.from_numpy(y_np.copy())
-        w = cs.solve_svdr(Z_t, y_t, rcond=0.0, k=k, p=p, niters=2).numpy()
-
-        assert w.shape == (n,)
-        assert not np.any(np.isnan(w))
+    K_cuda = torch.from_numpy(linalg.full_to_rfp(K, uplo=uplo).astype(dtype)).cuda()
+    rhs = torch.from_numpy(B.astype(dtype)).cuda().contiguous()
+    assert cuda_linalg.rfp_potrf(K_cuda, n, l2=1e-3, uplo=uplo) == 0
+    cuda_linalg.rfp_potrs(K_cuda, rhs, uplo=uplo)
+    tol = 3e-3 if dtype == np.float32 else 1e-10
+    np.testing.assert_allclose(rhs.cpu().numpy(), ref, rtol=tol, atol=tol)
+
+
+def test_rfp_potrf_fp64_matches_cpu_cho_solve_rfp() -> None:
+    n, l2 = 64, 1e-6
+    K_rfp = linalg.full_to_rfp(_spd(n))
+    y = np.arange(1, n + 1, dtype=np.float64)
+    ref = linalg.solve_cholesky_rfp(K_rfp.copy(), y, l2=l2)
+
+    K_cuda = torch.from_numpy(np.ascontiguousarray(K_rfp)).cuda()
+    rhs = torch.from_numpy(y.copy()).cuda().unsqueeze(-1).contiguous()
+    assert cuda_linalg.rfp_potrf(K_cuda, n, l2=l2, uplo="U") == 0
+    cuda_linalg.rfp_potrs(K_cuda, rhs, uplo="U")
+    np.testing.assert_allclose(rhs.squeeze(-1).cpu().numpy(), ref, rtol=1e-12, atol=1e-12)

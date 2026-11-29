@@ -1,52 +1,51 @@
 import numpy as np
 import pytest
 
-from kernelforge import linalg
+from kernelforge import LinAlgError, linalg
 
 
-def test_small_system() -> None:
-    K = np.array([[4.0, 2.0, 0.6], [2.0, 5.0, 1.5], [0.6, 1.5, 3.0]], dtype=np.float64)
-    y = np.array([1.0, 2.0, 3.0], dtype=np.float64)
-
-    alpha = linalg.solve_cholesky(K, y, l2=0.0)
-
-    # Verify K_original @ alpha ≈ y
-    K_original = np.array([[4.0, 2.0, 0.6], [2.0, 5.0, 1.5], [0.6, 1.5, 3.0]], dtype=np.float64)
-    np.testing.assert_allclose(K_original @ alpha, y, rtol=1e-12, atol=1e-14)
-
-    # y must be preserved
-    np.testing.assert_allclose(y, [1.0, 2.0, 3.0])
+def _spd(n: int, seed: int) -> np.ndarray:
+    A = np.random.default_rng(seed).standard_normal((n, n))
+    return A.T @ A + 1e-6 * np.eye(n)
 
 
-def test_identity_matrix() -> None:
-    n = 5
-    K = np.eye(n, dtype=np.float64)
-    y = np.arange(1, n + 1, dtype=np.float64)
+@pytest.mark.parametrize("l2", [0.0, 0.5])
+def test_solve_cholesky_residual(l2: float) -> None:
+    """(K + l2 I) alpha = y, without modifying K or y."""
+    K = _spd(6, 42)
+    y = np.random.default_rng(1).standard_normal(6)
+    K0, y0 = K.copy(), y.copy()
 
-    alpha = linalg.solve_cholesky(K, y)
-    np.testing.assert_allclose(alpha, y)
+    alpha = linalg.solve_cholesky(K, y, l2=l2)
+
+    np.testing.assert_allclose((K0 + l2 * np.eye(6)) @ alpha, y0, rtol=1e-10, atol=1e-12)
+    np.testing.assert_array_equal(K, K0)
+    np.testing.assert_array_equal(y, y0)
 
 
-def test_random_pd_matrix() -> None:
+@pytest.mark.parametrize("l2", [0.0, 1e-6])
+def test_solve_cholesky_rfp_residual(l2: float) -> None:
+    """solve_cholesky_rfp on a kernel_symm_rfp kernel solves (K + l2 I) alpha = y."""
+    from kernelforge.kernels.global_ import kernel_symm_rfp
+
+    n = 20
     rng = np.random.default_rng(42)
-    A = rng.standard_normal((6, 6))
-    K = A.T @ A + np.eye(6) * 1e-6  # make SPD
-    y = rng.standard_normal(6)
+    X = rng.standard_normal((n, 5))
+    y = rng.standard_normal(n)
+    K_rfp = kernel_symm_rfp(X, sigma=1.0)
+    K = linalg.rfp_to_full(K_rfp, n)
 
-    alpha = linalg.solve_cholesky(K, y, l2=0.0)
+    alpha = linalg.solve_cholesky_rfp(K_rfp, y, l2=l2)
 
-    np.testing.assert_allclose((A.T @ A + np.eye(6) * 1e-6) @ alpha, y, rtol=1e-10, atol=1e-12)
+    assert alpha.shape == (n,)
+    np.testing.assert_allclose((K + l2 * np.eye(n)) @ alpha, y, rtol=1e-6, atol=1e-8)
 
 
-def test_non_square_matrix() -> None:
-    K = np.ones((3, 2), dtype=np.float64)
-    y = np.ones(3, dtype=np.float64)
-    with pytest.raises(ValueError, match=r".*"):
+def test_not_positive_definite_raises_linalg_error() -> None:
+    K = np.diag([1.0, -1.0, 2.0])
+    y = np.ones(3)
+
+    with pytest.raises(LinAlgError):
         linalg.solve_cholesky(K, y)
-
-
-def test_mismatched_size() -> None:
-    K = np.eye(3, dtype=np.float64)
-    y = np.ones(4, dtype=np.float64)
-    with pytest.raises(ValueError, match=r".*"):
-        linalg.solve_cholesky(K, y)
+    with pytest.raises(LinAlgError):
+        linalg.solve_cholesky_rfp(linalg.full_to_rfp(K), y)
