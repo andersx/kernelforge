@@ -5,8 +5,8 @@
 // host-device transfers.
 //
 // Naming follows global_kernels.hpp:
-//   kernel_gaussian_full_symm_cu  — symmetric K_full for training
-//   kernel_gaussian_full_matvec_cu — contracted inference (J^T·α trick)
+//   kernel_full_symm  — symmetric K_full for training
+//   kernel_full_matvec — contracted inference (J^T·α trick)
 //
 // Memory layout convention (cuBLAS column-major throughout):
 //   A numpy/torch (N, M) C-contiguous array has the same byte layout as a
@@ -17,7 +17,7 @@
 namespace kf::cuda::global {
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_symm_cu
+// kernel_full_symm
 //
 // Build the symmetric energy+force kernel matrix K_full for training.
 // Fills both triangles (lower via assemble_row_kernel, upper mirrored).
@@ -29,12 +29,12 @@ namespace kf::cuda::global {
 //   sigma  : Gaussian length-scale
 //   N, M, D: dimensions
 // ---------------------------------------------------------------------------
-void kernel_gaussian_full_symm_cu(
+void kernel_full_symm(
     const float *d_X, const float *d_dXT, float *d_K_full, float sigma, int N, int M, int D
 );
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_matvec_cu
+// kernel_full_matvec
 //
 // Contracted inference pass: compute E and F predictions without ever
 // materialising the full test-train kernel matrix.  Uses the J^T·α trick:
@@ -50,14 +50,14 @@ void kernel_gaussian_full_symm_cu(
 //   d_F_pred      : (N_q*D,)   — force predictions (N_q, D) row-major (output)
 //   sigma, N_q, N_t, M, D: dimensions
 // ---------------------------------------------------------------------------
-void kernel_gaussian_full_matvec_cu(
+void kernel_full_matvec(
     const float *d_X_q, const float *d_dXT_q, const float *d_X_t, const float *d_alpha_E,
     const float *d_alpha_desc_F, float *d_E_pred, float *d_F_pred, float sigma, int N_q, int N_t,
     int M, int D
 );
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_symm_rfp_cu
+// kernel_full_symm_rfp
 //
 // Build the symmetric energy+force kernel matrix K_full for training,
 // stored directly in RFP packed format (TRANSR=N, UPLO=U).
@@ -70,12 +70,12 @@ void kernel_gaussian_full_matvec_cu(
 //   d_K_rfp  : (BIG*(BIG+1)/2,)   — output RFP buffer, BIG = N*(1+D)
 //   sigma, N, M, D: dimensions
 // ---------------------------------------------------------------------------
-void kernel_gaussian_full_symm_rfp_cu(
+void kernel_full_symm_rfp(
     const float *d_X, const float *d_dXT, float *d_K_rfp, float sigma, int N, int M, int D
 );
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_symm_rfp_cu
+// kernel_symm_rfp
 //
 // Build the energy-only N×N Gaussian kernel matrix in RFP packed format.
 // Convention: TRANSR=N, UPLO=U.
@@ -86,10 +86,10 @@ void kernel_gaussian_full_symm_rfp_cu(
 //   sigma  : Gaussian length-scale
 //   N, M   : dimensions
 // ---------------------------------------------------------------------------
-void kernel_gaussian_symm_rfp_cu(const float *d_X, float *d_K_rfp, float sigma, int N, int M);
+void kernel_symm_rfp(const float *d_X, float *d_K_rfp, float sigma, int N, int M);
 
 // ---------------------------------------------------------------------------
-// rfp_potrf_cu
+// rfp_potrf
 //
 // Adds l2 to the diagonal of a RFP matrix, then Cholesky-factorises in-place.
 // On exit d_K_rfp holds the Cholesky factor in the same RFP packing.
@@ -97,18 +97,18 @@ void kernel_gaussian_symm_rfp_cu(const float *d_X, float *d_K_rfp, float sigma, 
 // Convention: TRANSR=N; uplo_upper=false → UPLO=L, true → UPLO=U.
 // Overloads for float32 (curfpSpftrf) and float64 (curfpDpftrf).
 // ---------------------------------------------------------------------------
-void rfp_potrf_cu(float *d_K_rfp, int N, float l2, int *info, bool uplo_upper = false);
-void rfp_potrf_cu(double *d_K_rfp, int N, double l2, int *info, bool uplo_upper = false);
+void rfp_potrf(float *d_K_rfp, int N, float l2, int *info, bool uplo_upper = false);
+void rfp_potrf(double *d_K_rfp, int N, double l2, int *info, bool uplo_upper = false);
 
 // ---------------------------------------------------------------------------
-// rfp_potrs_cu
+// rfp_potrs
 //
-// Triangular solve with Cholesky factor from rfp_potrf_cu.
+// Triangular solve with Cholesky factor from rfp_potrf.
 // UPLO=L: solves (L * L^T) * X = B; UPLO=U: solves (U^T * U) * X = B.
 // Overwrites d_B in-place. d_B is (N, nrhs) col-major with leading dimension N.
 // Convention: TRANSR=N; uplo_upper must match the factorisation.
 // ---------------------------------------------------------------------------
-void rfp_potrs_cu(const float *d_L_rfp, float *d_B, int N, int nrhs, bool uplo_upper = false);
-void rfp_potrs_cu(const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo_upper = false);
+void rfp_potrs(const float *d_L_rfp, float *d_B, int N, int nrhs, bool uplo_upper = false);
+void rfp_potrs(const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo_upper = false);
 
 }  // namespace kf::cuda::global

@@ -116,7 +116,7 @@ __global__ void generate_fchl18_kernel(
 }
 
 template <typename T>
-std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda_impl(
+std::tuple<torch::Tensor, torch::Tensor> generate_impl(
     const torch::Tensor &coords, const torch::Tensor &z, const torch::Tensor &n, double cut_distance
 ) {
     const int nm = static_cast<int>(coords.size(0));
@@ -151,7 +151,7 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda_impl(
 
 }  // namespace
 
-std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda(
+std::tuple<torch::Tensor, torch::Tensor> generate(
     const torch::Tensor &coords, const torch::Tensor &z, const torch::Tensor &n, double cut_distance
 ) {
     TORCH_CHECK_VALUE(coords.is_cuda() && coords.is_contiguous(), "coords must be contiguous CUDA");
@@ -173,9 +173,9 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda(
     TORCH_CHECK_VALUE(n.size(0) == coords.size(0), "n size mismatch");
 
     if (coords.scalar_type() == torch::kFloat32) {
-        return generate_fchl18_cuda_impl<float>(coords, z, n, cut_distance);
+        return generate_impl<float>(coords, z, n, cut_distance);
     }
-    return generate_fchl18_cuda_impl<double>(coords, z, n, cut_distance);
+    return generate_impl<double>(coords, z, n, cut_distance);
 }
 
 }  // namespace fchl18

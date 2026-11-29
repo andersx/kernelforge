@@ -677,9 +677,9 @@ static void hessian_pair_from_sides(
 }
 
 // =============================================================================
-// Public API: kernel_gaussian_hessian
+// Public API: kernel_hessian
 // =============================================================================
-void kernel_gaussian_hessian(
+void kernel_hessian(
     const double *coords_A, const int *z_A, const double *coords_B, const int *z_B, int n_atoms_A,
     int n_atoms_B, double sigma, double two_body_scaling, double two_body_width,
     double two_body_power, double three_body_scaling, double three_body_width,
@@ -736,14 +736,14 @@ void kernel_gaussian_hessian(
 }
 
 // =============================================================================
-// Public API: kernel_gaussian_hessian_rect
+// Public API: kernel_hessian_rect
 //
 // Batch Hessian over many A × B molecule pairs.
 // H_out layout (D_A, D_B) with molecule blocks:
 //   rows [atom_offset_A[i], atom_offset_A[i+1]) × cols [atom_offset_B[j], ...)
 // Hoists per-molecule AtomDataGrad / self-scalars once.
 // =============================================================================
-void kernel_gaussian_hessian_rect(
+void kernel_hessian_rect(
     const std::vector<std::vector<double>> &coords_A_list,
     const std::vector<std::vector<int>> &z_A_list,
     const std::vector<std::vector<double>> &coords_B_list,
@@ -859,12 +859,12 @@ void kernel_gaussian_hessian_rect(
 }
 
 // =============================================================================
-// Public API: kernel_gaussian_hessian_symm_blocks
+// Public API: kernel_hessian_symm_blocks
 //
 // Symmetric batch: fills (D, D) using lower-triangle pairs + mirror.
 // Diagonal blocks are symmetrised.
 // =============================================================================
-void kernel_gaussian_hessian_symm_blocks(
+void kernel_hessian_symm_blocks(
     const std::vector<std::vector<double>> &coords_list,
     const std::vector<std::vector<int>> &z_list, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
@@ -970,12 +970,12 @@ void kernel_gaussian_hessian_symm_blocks(
 }
 
 // =============================================================================
-// Public API: kernel_gaussian_hessian_symm_rfp_blocks
+// Public API: kernel_hessian_symm_rfp
 //
 // Same work as hessian_symm_blocks, but writes the upper triangle straight into
 // RFP-packed storage (no dense D×D temporary).
 // =============================================================================
-void kernel_gaussian_hessian_symm_rfp_blocks(
+void kernel_hessian_symm_rfp(
     const std::vector<std::vector<double>> &coords_list,
     const std::vector<std::vector<int>> &z_list, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
@@ -1094,7 +1094,7 @@ void kernel_gaussian_hessian_symm_rfp_blocks(
 // Contracted inference matvec kernels (no full H/J matrix materialisation)
 // =============================================================================
 
-void kernel_gaussian_hessian_matvec(
+void kernel_hessian_matvec(
     const std::vector<std::vector<double>> &coords_A_list,
     const std::vector<std::vector<int>> &z_A_list,
     const std::vector<std::vector<double>> &coords_B_list,
@@ -1212,7 +1212,7 @@ void kernel_gaussian_hessian_matvec(
     }
 }
 
-void kernel_gaussian_jacobian_matvec(
+void kernel_jacobian_matvec(
     const std::vector<std::vector<double>> &coords_A_list,
     const std::vector<std::vector<int>> &z_A_list, const double *x2, const int *n2, const int *nn2,
     int nm2, int max_size2, const double *alpha_E, double sigma, double two_body_scaling,
@@ -1318,7 +1318,7 @@ void kernel_gaussian_jacobian_matvec(
     }
 }
 
-void kernel_gaussian_jacobian_t_matvec(
+void kernel_jacobian_t_matvec(
     const std::vector<std::vector<double>> &coords_B_list,
     const std::vector<std::vector<int>> &z_B_list, const double *x_A, const int *n_A,
     const int *nn_A, int nm_A, int max_size_A, const double *alpha_F, double sigma,
@@ -1348,7 +1348,7 @@ void kernel_gaussian_jacobian_t_matvec(
         const int c0 = off_B[static_cast<std::size_t>(j)];
         std::vector<double> grad(static_cast<std::size_t>(nb) * 3 * nm_A, 0.0);
 
-        kernel_gaussian_gradient(
+        kernel_gradient(
             coords_B_list[static_cast<std::size_t>(j)].data(),
             z_B_list[static_cast<std::size_t>(j)].data(),
             x_A,

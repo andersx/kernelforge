@@ -1,7 +1,5 @@
 """CUDA Gaussian kernels for local descriptors (private; use kernelforge.cuda.kernels.local)."""
 
-from collections.abc import Sequence
-
 import torch
 
 def _kernel_full_matvec_cached(
@@ -47,60 +45,6 @@ def _kernel_full_matvec_cached(
     -------
     E_pred : torch.Tensor, shape (n1,), float32, CUDA
     F_pred : torch.Tensor, shape (naq1,), float32, CUDA  (flat Cartesian forces)
-    """
-
-def _kernel_full_matvec_cached_graph(
-    X1: torch.Tensor,
-    dX1: torch.Tensor,
-    Z1: torch.Tensor,
-    N1: torch.Tensor,
-    X2: torch.Tensor,
-    Z2: torch.Tensor,
-    N2: torch.Tensor,
-    alpha_E: torch.Tensor,
-    alpha_desc: torch.Tensor,
-    norms_t: torch.Tensor,
-    S_adF: torch.Tensor,
-    alpha_E_t: torch.Tensor,
-    combined_t: torch.Tensor,
-    query_indices_by_group: Sequence[torch.Tensor],
-    query_counts_by_group: Sequence[int],
-    E_pred: torch.Tensor,
-    F_pred: torch.Tensor,
-    sigma: float,
-) -> None:
-    """Graph-capture-friendly cached matvec variant.
-
-    This variant reuses caller-provided output tensors and precomputed per-element
-    query index tensors, avoiding internal device-to-host synchronization so it can
-    be captured inside a CUDA graph for repeated fixed-shape inference.
-    """
-
-def _kernel_full_matvec_cached_graph_with_offsets(
-    X1: torch.Tensor,
-    dX1: torch.Tensor,
-    Z1: torch.Tensor,
-    N1: torch.Tensor,
-    offs_q: torch.Tensor,
-    X2: torch.Tensor,
-    Z2: torch.Tensor,
-    N2: torch.Tensor,
-    alpha_E: torch.Tensor,
-    alpha_desc: torch.Tensor,
-    norms_t: torch.Tensor,
-    S_adF: torch.Tensor,
-    alpha_E_t: torch.Tensor,
-    combined_t: torch.Tensor,
-    query_indices_by_group: Sequence[torch.Tensor],
-    query_counts_by_group: Sequence[int],
-    E_pred: torch.Tensor,
-    F_pred: torch.Tensor,
-    sigma: float,
-) -> None:
-    """Graph-capture-friendly cached matvec variant with caller-provided query offsets.
-
-    This avoids the remaining internal query-offset host synchronization so the
-    full cached inference path can be captured and replayed safely.
     """
 
 def _precompute_train(

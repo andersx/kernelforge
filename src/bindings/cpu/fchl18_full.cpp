@@ -1,9 +1,9 @@
 // FCHL18 full combined energy+force kernels.
 //
 // Three variants:
-//   kernel_gaussian_full          — asymmetric (N_A*(1+D_A), N_B*(1+D_B))
-//   kernel_gaussian_full_symm     — symmetric  (N*(1+D), N*(1+D)), full matrix
-//   kernel_gaussian_full_symm_rfp — symmetric  RFP packed, length N*(1+D)*(N*(1+D)+1)/2
+//   kernel_full          — asymmetric (N_A*(1+D_A), N_B*(1+D_B))
+//   kernel_full_symm     — symmetric  (N*(1+D), N*(1+D)), full matrix
+//   kernel_full_symm_rfp — symmetric  RFP packed, length N*(1+D)*(N*(1+D)+1)/2
 //
 // Block layout for the full kernel:
 //   [0:N_A,   0:N_B ]  scalar   K[a,b]
@@ -40,7 +40,7 @@ namespace py = pybind11;
 
 // ---------------------------------------------------------------------------
 // Internal helper: build stacked repr for a list of molecules.
-// Returns x_all, n_all, nn_all ready for kernel_gaussian_symm / kernel_gaussian.
+// Returns x_all, n_all, nn_all ready for kernel_symm / kernel.
 // ---------------------------------------------------------------------------
 static void build_repr(
     const std::vector<kf::fchl18::MolData> &mols, int nm, double cut_distance, int &max_size_out,
@@ -79,7 +79,7 @@ static void build_repr(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full (asymmetric)
+// kernel_full (asymmetric)
 //
 // coords_A_list, z_A_list : N_A molecules
 // coords_B_list, z_B_list : N_B molecules
@@ -88,7 +88,7 @@ static void build_repr(
 //   D_A_total = sum_i n_atoms_i_A * 3
 //   D_B_total = sum_j n_atoms_j_B * 3
 // ---------------------------------------------------------------------------
-py::array_t<double> kernel_gaussian_full_py(
+py::array_t<double> py_kernel_full(
     const py::list &coords_A_list, const py::list &z_A_list, const py::list &coords_B_list,
     const py::list &z_B_list, double sigma, double two_body_scaling, double two_body_width,
     double two_body_power, double three_body_scaling, double three_body_width,
@@ -139,10 +139,10 @@ py::array_t<double> kernel_gaussian_full_py(
         py::gil_scoped_release release;
 
         // ---- Scalar block: K[0:N_A, 0:N_B] ----
-        // kernel_gaussian writes (N_A, N_B) with stride N_B, but our output has stride
+        // kernel writes (N_A, N_B) with stride N_B, but our output has stride
         // full_cols. Write into a temp buffer then scatter.
         std::vector<double> K_scalar(N_A * N_B, 0.0);
-        kf::fchl18::kernel_gaussian(
+        kf::fchl18::kernel(
             x_A.data(),
             x_B.data(),
             n_A_v.data(),
@@ -189,7 +189,7 @@ py::array_t<double> kernel_gaussian_full_py(
                 z_A_vecs[static_cast<std::size_t>(i)] = mols_A[static_cast<std::size_t>(i)].z;
             }
             std::vector<double> J(static_cast<std::size_t>(D_A) * N_B, 0.0);
-            kf::fchl18::kernel_gaussian_jacobian(
+            kf::fchl18::kernel_jacobian(
                 coords_A_vecs,
                 z_A_vecs,
                 x_B.data(),
@@ -233,7 +233,7 @@ py::array_t<double> kernel_gaussian_full_py(
                 z_B_vecs[static_cast<std::size_t>(j)] = mols_B[static_cast<std::size_t>(j)].z;
             }
             std::vector<double> Jt(static_cast<std::size_t>(N_A) * D_B, 0.0);
-            kf::fchl18::kernel_gaussian_jacobian_t(
+            kf::fchl18::kernel_jacobian_t(
                 coords_B_vecs,
                 z_B_vecs,
                 x_A.data(),
@@ -283,7 +283,7 @@ py::array_t<double> kernel_gaussian_full_py(
                 z_B_vecs[static_cast<std::size_t>(j)] = mols_B[static_cast<std::size_t>(j)].z;
             }
             std::vector<double> H(static_cast<std::size_t>(D_A) * D_B, 0.0);
-            kf::fchl18::kernel_gaussian_hessian_rect(
+            kf::fchl18::kernel_hessian_rect(
                 coords_A_vecs,
                 z_A_vecs,
                 coords_B_vecs,
@@ -317,14 +317,14 @@ py::array_t<double> kernel_gaussian_full_py(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_symm (symmetric training set)
+// kernel_full_symm (symmetric training set)
 //
 // coords_list, z_list : N molecules (training set)
 //
 // Output shape: (N + D, N + D) where D = sum_i n_atoms_i * 3.
 // Full matrix filled (lower triangle computed, upper mirrored).
 // ---------------------------------------------------------------------------
-py::array_t<double> kernel_gaussian_full_symm_py(
+py::array_t<double> py_kernel_full_symm(
     const py::list &coords_list, const py::list &z_list, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
@@ -360,7 +360,7 @@ py::array_t<double> kernel_gaussian_full_symm_py(
 
         // ---- Scalar block (symmetric): K[0:nm, 0:nm] ----
         std::vector<double> K_scalar(nm * nm, 0.0);
-        kf::fchl18::kernel_gaussian_symm(
+        kf::fchl18::kernel_symm(
             x_all.data(),
             n_all.data(),
             nn_all.data(),
@@ -400,7 +400,7 @@ py::array_t<double> kernel_gaussian_full_symm_py(
                 z_vecs[static_cast<std::size_t>(i)] = mols[static_cast<std::size_t>(i)].z;
             }
             std::vector<double> J(static_cast<std::size_t>(D) * nm, 0.0);
-            kf::fchl18::kernel_gaussian_jacobian(
+            kf::fchl18::kernel_jacobian(
                 coords_vecs,
                 z_vecs,
                 x_all.data(),
@@ -443,7 +443,7 @@ py::array_t<double> kernel_gaussian_full_symm_py(
                 z_vecs[static_cast<std::size_t>(a)] = mols[static_cast<std::size_t>(a)].z;
             }
             std::vector<double> H(static_cast<std::size_t>(D) * D, 0.0);
-            kf::fchl18::kernel_gaussian_hessian_symm_blocks(
+            kf::fchl18::kernel_hessian_symm_blocks(
                 coords_vecs,
                 z_vecs,
                 sigma,
@@ -475,12 +475,12 @@ py::array_t<double> kernel_gaussian_full_symm_py(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_symm_rfp (symmetric, RFP packed)
+// kernel_full_symm_rfp (symmetric, RFP packed)
 //
-// Same as kernel_gaussian_full_symm but packs into RFP format.
+// Same as kernel_full_symm but packs into RFP format.
 // Output length = BIG*(BIG+1)/2 where BIG = N + D.
 // ---------------------------------------------------------------------------
-py::array_t<double> kernel_gaussian_full_symm_rfp_py(
+py::array_t<double> py_kernel_full_symm_rfp(
     const py::list &coords_list, const py::list &z_list, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
@@ -519,7 +519,7 @@ py::array_t<double> kernel_gaussian_full_symm_rfp_py(
         // ---- Scalar block: K[a, b] with a >= b (lower triangle, col <= row) ----
         // Only upper triangle RFP: kf::rfp_index_upper(BIG, col=b, row=a) with b <= a.
         std::vector<double> K_scalar(nm * nm, 0.0);
-        kf::fchl18::kernel_gaussian_symm(
+        kf::fchl18::kernel_symm(
             x_all.data(),
             n_all.data(),
             nn_all.data(),
@@ -558,7 +558,7 @@ py::array_t<double> kernel_gaussian_full_symm_rfp_py(
                 z_vecs[static_cast<std::size_t>(i)] = mols[static_cast<std::size_t>(i)].z;
             }
             std::vector<double> J(static_cast<std::size_t>(D) * nm, 0.0);
-            kf::fchl18::kernel_gaussian_jacobian(
+            kf::fchl18::kernel_jacobian(
                 coords_vecs,
                 z_vecs,
                 x_all.data(),
@@ -601,7 +601,7 @@ py::array_t<double> kernel_gaussian_full_symm_rfp_py(
                 z_vecs[static_cast<std::size_t>(a)] = mols[static_cast<std::size_t>(a)].z;
             }
             std::vector<double> H(static_cast<std::size_t>(D) * D, 0.0);
-            kf::fchl18::kernel_gaussian_hessian_symm_blocks(
+            kf::fchl18::kernel_hessian_symm_blocks(
                 coords_vecs,
                 z_vecs,
                 sigma,
@@ -637,9 +637,9 @@ py::array_t<double> kernel_gaussian_full_symm_rfp_py(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_matvec: contracted EF inference
+// kernel_full_matvec: contracted EF inference
 // ---------------------------------------------------------------------------
-py::tuple kernel_gaussian_full_matvec_py(
+py::tuple py_kernel_full_matvec(
     const py::list &coords_A_list, const py::list &z_A_list, const py::list &coords_B_list,
     const py::list &z_B_list, const py::array_t<double> &alpha_E,
     const py::array_t<double> &alpha_F, double sigma, double two_body_scaling,
@@ -701,7 +701,7 @@ py::tuple kernel_gaussian_full_matvec_py(
 
         if (compute_energy) {
             std::vector<double> K_scalar(static_cast<std::size_t>(N_A) * N_B, 0.0);
-            kf::fchl18::kernel_gaussian(
+            kf::fchl18::kernel(
                 x_A.data(),
                 x_B.data(),
                 n_A_v.data(),
@@ -737,7 +737,7 @@ py::tuple kernel_gaussian_full_matvec_py(
                 E_ptr[a] += acc;
             }
 
-            kf::fchl18::kernel_gaussian_jacobian_t_matvec(
+            kf::fchl18::kernel_jacobian_t_matvec(
                 coords_B_vecs,
                 z_B_vecs,
                 x_A.data(),
@@ -764,7 +764,7 @@ py::tuple kernel_gaussian_full_matvec_py(
             );
         }
 
-        kf::fchl18::kernel_gaussian_jacobian_matvec(
+        kf::fchl18::kernel_jacobian_matvec(
             coords_A_vecs,
             z_A_vecs,
             x_B.data(),
@@ -790,7 +790,7 @@ py::tuple kernel_gaussian_full_matvec_py(
             alchemy_group_width
         );
 
-        kf::fchl18::kernel_gaussian_hessian_matvec(
+        kf::fchl18::kernel_hessian_matvec(
             coords_A_vecs,
             z_A_vecs,
             coords_B_vecs,

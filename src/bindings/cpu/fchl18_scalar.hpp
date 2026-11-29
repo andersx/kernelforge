@@ -8,7 +8,7 @@
 namespace py = pybind11;
 
 // Implementation in fchl18_scalar.cpp
-py::array_t<double> kernel_gaussian_symm_rfp_py(
+py::array_t<double> py_kernel_symm_rfp(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &x,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &n,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &nn, double sigma,

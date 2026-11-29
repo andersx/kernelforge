@@ -32,9 +32,9 @@ static double *transpose_dX(
     return dX_T;
 }
 
-// ---- rff_features binding ---------------------------------------------------
+// ---- features binding ---------------------------------------------------
 
-static py::array_t<double> py_rff_features(
+static py::array_t<double> py_features(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &b_arr
@@ -57,7 +57,7 @@ static py::array_t<double> py_rff_features(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_features(X_arr.data(), W_arr.data(), b_arr.data(), N, rep_size, D, Zptr);
+        kf::rff::features(X_arr.data(), W_arr.data(), b_arr.data(), N, rep_size, D, Zptr);
     }
 
     return py::array_t<double>(
@@ -68,9 +68,9 @@ static py::array_t<double> py_rff_features(
     );
 }
 
-// ---- rff_gradient binding ---------------------------------------------------
+// ---- gradient binding ---------------------------------------------------
 
-static py::array_t<double> py_rff_gradient(
+static py::array_t<double> py_gradient(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &dX_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
@@ -103,7 +103,7 @@ static py::array_t<double> py_rff_gradient(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_gradient(
+        kf::rff::gradient(
             X_arr.data(),
             dX_T,
             W_arr.data(),
@@ -143,9 +143,9 @@ static py::array_t<double> py_rff_gradient(
     );
 }
 
-// ---- rff_full binding -------------------------------------------------------
+// ---- full binding -------------------------------------------------------
 
-static py::array_t<double> py_rff_full(
+static py::array_t<double> py_full(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &dX_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
@@ -180,7 +180,7 @@ static py::array_t<double> py_rff_full(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_full(
+        kf::rff::full(
             X_arr.data(),
             dX_T,
             W_arr.data(),
@@ -204,9 +204,9 @@ static py::array_t<double> py_rff_full(
     );
 }
 
-// ---- rff_gramian_symm binding -----------------------------------------------
+// ---- gramian binding -----------------------------------------------
 
-static py::tuple py_rff_gramian_symm(
+static py::tuple py_gramian(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &b_arr,
@@ -236,7 +236,7 @@ static py::tuple py_rff_gramian_symm(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_gramian_symm(
+        kf::rff::gramian(
             X_arr.data(),
             W_arr.data(),
             b_arr.data(),
@@ -267,9 +267,9 @@ static py::tuple py_rff_gramian_symm(
     return py::make_tuple(ZtZ_out, ZtY_out);
 }
 
-// ---- rff_gradient_gramian_symm binding --------------------------------------
+// ---- gradient_gramian binding --------------------------------------
 
-static py::tuple py_rff_gradient_gramian_symm(
+static py::tuple py_gradient_gramian(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &dX_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
@@ -312,7 +312,7 @@ static py::tuple py_rff_gradient_gramian_symm(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_gradient_gramian_symm(
+        kf::rff::gradient_gramian(
             X_arr.data(),
             dX_T,
             W_arr.data(),
@@ -348,9 +348,9 @@ static py::tuple py_rff_gradient_gramian_symm(
     return py::make_tuple(GtG_out, GtF_out);
 }
 
-// ---- rff_full_gramian_symm binding ------------------------------------------
+// ---- full_gramian binding ------------------------------------------
 
-static py::tuple py_rff_full_gramian_symm(
+static py::tuple py_full_gramian(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &dX_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
@@ -397,7 +397,7 @@ static py::tuple py_rff_full_gramian_symm(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_full_gramian_symm(
+        kf::rff::full_gramian(
             X_arr.data(),
             dX_T,
             W_arr.data(),
@@ -435,9 +435,9 @@ static py::tuple py_rff_full_gramian_symm(
     return py::make_tuple(ZtZ_out, ZtY_out);
 }
 
-// ---- rff_gramian_symm_rfp binding -------------------------------------------
+// ---- gramian_rfp binding -------------------------------------------
 
-static py::tuple py_rff_gramian_symm_rfp(
+static py::tuple py_gramian_rfp(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &b_arr,
@@ -468,7 +468,7 @@ static py::tuple py_rff_gramian_symm_rfp(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_gramian_symm_rfp(
+        kf::rff::gramian_rfp(
             X_arr.data(),
             W_arr.data(),
             b_arr.data(),
@@ -499,9 +499,9 @@ static py::tuple py_rff_gramian_symm_rfp(
     return py::make_tuple(ZtZ_rfp_out, ZtY_out);
 }
 
-// ---- rff_gradient_gramian_symm_rfp binding ----------------------------------
+// ---- gradient_gramian_rfp binding ----------------------------------
 
-static py::tuple py_rff_gradient_gramian_symm_rfp(
+static py::tuple py_gradient_gramian_rfp(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &dX_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
@@ -545,7 +545,7 @@ static py::tuple py_rff_gradient_gramian_symm_rfp(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_gradient_gramian_symm_rfp(
+        kf::rff::gradient_gramian_rfp(
             X_arr.data(),
             dX_T,
             W_arr.data(),
@@ -581,9 +581,9 @@ static py::tuple py_rff_gradient_gramian_symm_rfp(
     return py::make_tuple(GtG_rfp_out, GtF_out);
 }
 
-// ---- rff_full_gramian_symm_rfp binding --------------------------------------
+// ---- full_gramian_rfp binding --------------------------------------
 
-static py::tuple py_rff_full_gramian_symm_rfp(
+static py::tuple py_full_gramian_rfp(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &dX_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
@@ -631,7 +631,7 @@ static py::tuple py_rff_full_gramian_symm_rfp(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_full_gramian_symm_rfp(
+        kf::rff::full_gramian_rfp(
             X_arr.data(),
             dX_T,
             W_arr.data(),
@@ -676,7 +676,7 @@ PYBIND11_MODULE(rff, m) {
 
     m.def(
         "features",
-        &py_rff_features,
+        &py_features,
         py::arg("X"),
         py::arg("W"),
         py::arg("b"),
@@ -697,7 +697,7 @@ Phi : ndarray, shape (n, D)
 
     m.def(
         "gradient",
-        &py_rff_gradient,
+        &py_gradient,
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
@@ -720,7 +720,7 @@ G : ndarray, shape (D, n n_coords)
 
     m.def(
         "full",
-        &py_rff_full,
+        &py_full,
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
@@ -743,7 +743,7 @@ Phi_full : ndarray, shape (n (1 + n_coords), D)
 
     m.def(
         "gramian",
-        &py_rff_gramian_symm,
+        &py_gramian,
         py::arg("X"),
         py::arg("W"),
         py::arg("b"),
@@ -772,7 +772,7 @@ ZtY : ndarray, shape (D,)
 
     m.def(
         "gradient_gramian",
-        &py_rff_gradient_gramian_symm,
+        &py_gradient_gramian,
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
@@ -803,7 +803,7 @@ GtF : ndarray, shape (D,)
 
     m.def(
         "full_gramian",
-        &py_rff_full_gramian_symm,
+        &py_full_gramian,
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
@@ -838,7 +838,7 @@ rhs : ndarray, shape (D,)
 
     m.def(
         "gramian_rfp",
-        &py_rff_gramian_symm_rfp,
+        &py_gramian_rfp,
         py::arg("X"),
         py::arg("W"),
         py::arg("b"),
@@ -867,7 +867,7 @@ ZtY : ndarray, shape (D,)
 
     m.def(
         "gradient_gramian_rfp",
-        &py_rff_gradient_gramian_symm_rfp,
+        &py_gradient_gramian_rfp,
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
@@ -898,7 +898,7 @@ GtF : ndarray, shape (D,)
 
     m.def(
         "full_gramian_rfp",
-        &py_rff_full_gramian_symm_rfp,
+        &py_full_gramian_rfp,
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),

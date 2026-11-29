@@ -7,10 +7,10 @@
 
 namespace py = pybind11;
 
-// kernel_gaussian_jacobian:
+// kernel_jacobian:
 //   Shape (N_A*D_A, N_B) where D_A = n_atoms_A * 3.
 //   Takes raw coords+charges for query molecules A, pre-computed repr for training B.
-py::array_t<double> kernel_gaussian_jacobian_py(
+py::array_t<double> py_kernel_jacobian(
     const py::list &coords_A_list, const py::list &z_A_list,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &x2,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &n2,

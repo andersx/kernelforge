@@ -14,7 +14,7 @@ PYBIND11_MODULE(cuda_linalg, m) {
 
     m.def(
         "solve_svd",
-        kf::cuda::bindings::entry(&kf::cuda::linalg::cuda_solve_svd),
+        kf::cuda::bindings::entry(&kf::cuda::linalg::solve_svd),
         py::arg("A"),
         py::arg("y"),
         py::kw_only(),
@@ -31,7 +31,7 @@ PYBIND11_MODULE(cuda_linalg, m) {
 
     m.def(
         "solve_svdr",
-        kf::cuda::bindings::entry(&kf::cuda::linalg::cuda_solve_svdr),
+        kf::cuda::bindings::entry(&kf::cuda::linalg::solve_svdr),
         py::arg("A"),
         py::arg("y"),
         py::kw_only(),
@@ -54,7 +54,7 @@ PYBIND11_MODULE(cuda_linalg, m) {
 
     m.def(
         "solve_qr",
-        kf::cuda::bindings::entry(&kf::cuda::linalg::cuda_solve_qr),
+        kf::cuda::bindings::entry(&kf::cuda::linalg::solve_qr),
         py::arg("A"),
         py::arg("y"),
         py::kw_only(),
@@ -68,7 +68,7 @@ PYBIND11_MODULE(cuda_linalg, m) {
 
     m.def(
         "solve_gels",
-        kf::cuda::bindings::entry(&kf::cuda::linalg::cuda_solve_gels),
+        kf::cuda::bindings::entry(&kf::cuda::linalg::solve_gels),
         py::arg("A"),
         py::arg("y"),
         py::kw_only(),

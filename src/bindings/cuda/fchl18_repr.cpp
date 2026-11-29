@@ -12,7 +12,7 @@ PYBIND11_MODULE(cuda_fchl18_repr, m) {
 
     m.def(
         "generate",
-        kf::cuda::bindings::entry(&kf::cuda::fchl18::generate_fchl18_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::fchl18::generate),
         py::arg("R"),
         py::arg("Z"),
         py::arg("N"),

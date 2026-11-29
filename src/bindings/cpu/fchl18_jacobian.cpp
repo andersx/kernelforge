@@ -1,10 +1,10 @@
 // FCHL18 Jacobian kernel — dK/dR_A
 //
-// kernel_gaussian_jacobian:
+// kernel_jacobian:
 //   Shape (D_A, N_B) where D_A = sum_i n_atoms_i * 3.
 //
 //   Takes raw coords+charges for query molecules A + pre-computed repr for B.
-//   Delegates to kf::fchl18::kernel_gaussian_jacobian which hoists B-side
+//   Delegates to kf::fchl18::kernel_jacobian which hoists B-side
 //   precompute across all A molecules.
 
 #include "bindings/cpu/fchl18_common.hpp"
@@ -29,7 +29,7 @@ static inline const int *i32_data(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_jacobian:
+// kernel_jacobian:
 //
 // coords_A_list : list of N_A arrays, each (n_atoms_i, 3), float64
 // z_A_list      : list of N_A arrays, each (n_atoms_i,),   int32
@@ -42,7 +42,7 @@ static inline const int *i32_data(
 //   J[row, b] = dK(A_i, B_b) / dR_{A_i}[flat_coord]
 //   where row = row_offset[i] + atom_alpha * 3 + mu
 // ---------------------------------------------------------------------------
-py::array_t<double> kernel_gaussian_jacobian_py(
+py::array_t<double> py_kernel_jacobian(
     const py::list &coords_A_list, const py::list &z_A_list,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &x2,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &n2,
@@ -78,7 +78,7 @@ py::array_t<double> kernel_gaussian_jacobian_py(
 
     {
         py::gil_scoped_release release;
-        kf::fchl18::kernel_gaussian_jacobian(
+        kf::fchl18::kernel_jacobian(
             coords_A,
             z_A,
             x2.data(),

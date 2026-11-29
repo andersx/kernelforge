@@ -144,7 +144,7 @@ __global__ void invdist_jacobian_kernel(
 // Host drivers
 // ---------------------------------------------------------------------------
 
-torch::Tensor inverse_distance_upper_cuda(const torch::Tensor &coords, int n_atoms, float eps) {
+torch::Tensor generate(const torch::Tensor &coords, int n_atoms, float eps) {
     TORCH_CHECK_VALUE(coords.is_cuda(), "coords must be a CUDA tensor");
     TORCH_CHECK_VALUE(coords.dtype() == torch::kFloat32, "coords must be float32");
     TORCH_CHECK_VALUE(
@@ -172,7 +172,7 @@ torch::Tensor inverse_distance_upper_cuda(const torch::Tensor &coords, int n_ato
     return X;
 }
 
-std::tuple<torch::Tensor, torch::Tensor> inverse_distance_upper_and_jacobian_cuda(
+std::tuple<torch::Tensor, torch::Tensor> generate_with_gradients(
     const torch::Tensor &coords, int n_atoms, float eps
 ) {
     TORCH_CHECK_VALUE(coords.is_cuda(), "coords must be a CUDA tensor");

@@ -586,13 +586,6 @@ V2_MAP: dict[str, V2] = {
     "cuda_local_kernels.kernel_gaussian_full_matvec_cached": V2(
         "kernelforge._ext.cuda_local_kernels._kernel_full_matvec_cached", _CUDA_LOCAL_ARGS
     ),
-    "cuda_local_kernels.kernel_gaussian_full_matvec_cached_graph": V2(
-        "kernelforge._ext.cuda_local_kernels._kernel_full_matvec_cached_graph", _CUDA_LOCAL_ARGS
-    ),
-    "cuda_local_kernels.kernel_gaussian_full_matvec_cached_graph_with_offsets": V2(
-        "kernelforge._ext.cuda_local_kernels._kernel_full_matvec_cached_graph_with_offsets",
-        _CUDA_LOCAL_ARGS,
-    ),
     "cuda_fchl18_repr.generate": V2("kernelforge._ext.cuda_fchl18_repr.generate", {"coords": "R"}),
     "cuda_fchl19_repr.generate_fchl_acsf": V2(
         "kernelforge._ext.cuda_fchl19_repr.generate",

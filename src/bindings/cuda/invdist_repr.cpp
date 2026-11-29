@@ -15,7 +15,7 @@ PYBIND11_MODULE(cuda_invdist_repr, m) {
 
     m.def(
         "generate",
-        kf::cuda::bindings::entry(&kf::cuda::invdist::inverse_distance_upper_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::invdist::generate),
         py::arg("R"),
         py::arg("n_atoms"),
         py::kw_only(),
@@ -38,7 +38,7 @@ PYBIND11_MODULE(cuda_invdist_repr, m) {
 
     m.def(
         "generate_with_gradients",
-        kf::cuda::bindings::entry(&kf::cuda::invdist::inverse_distance_upper_and_jacobian_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::invdist::generate_with_gradients),
         py::arg("R"),
         py::arg("n_atoms"),
         py::kw_only(),

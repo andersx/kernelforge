@@ -7,7 +7,7 @@ namespace fchl18 {
 // =============================================================================
 // Gradient of the FCHL18 kernel w.r.t. Cartesian coordinates of molecule A.
 //
-// kernel_gaussian_gradient computes:
+// kernel_gradient computes:
 //
 //   G[alpha, mu, b] = dK[A,b] / dR_A[alpha, mu]
 //
@@ -908,7 +908,7 @@ static double scalar_noalchemy_and_grad(
             // To be safe, we recompute d(ri)/dR from dksi by dividing out — but that's unstable.
             //
             // Better: pass d(ri)/dR separately. We add a new array dri_dR alongside dksi.
-            // (See revised calling convention in kernel_gaussian_gradient below.)
+            // (See revised calling convention in kernel_gradient below.)
             //
             // For now, the gradient of the Gaussian radial factor via dri_dR is handled
             // by the caller who passes it in; we use a separate parameter here.
@@ -983,7 +983,7 @@ static double scalar_noalchemy_and_grad(
 // Adds dri1 alongside dksi in the AtomDataGrad.
 // We extend AtomDataGrad to hold dri.
 // Since modifying the struct is inconvenient at this stage, we compute dri
-// as an auxiliary in kernel_gaussian_gradient directly from the geometry.
+// as an auxiliary in kernel_gradient directly from the geometry.
 // =============================================================================
 
 // =============================================================================
@@ -1344,7 +1344,7 @@ void gradient_one_A_against_B(
 }
 
 // =============================================================================
-// Public API: kernel_gaussian_gradient
+// Public API: kernel_gradient
 //
 // Computes G[alpha, mu, b] = dK[A,b] / dR_A[alpha, mu]
 // for one query molecule A (given as raw coordinates) against a training set B
@@ -1352,7 +1352,7 @@ void gradient_one_A_against_B(
 //
 // Output grad_out: (n_atoms_A, 3, nm2) row-major.
 // =============================================================================
-void kernel_gaussian_gradient(
+void kernel_gradient(
     const double *coords_A,  // (n_atoms_A * 3) row-major
     const int *z_A,          // (n_atoms_A)
     const double *x2, const int *n2, const int *nn2, int n_atoms_A, int nm2, int max_size2,
@@ -1419,14 +1419,14 @@ void kernel_gaussian_gradient(
 }
 
 // =============================================================================
-// Public API: kernel_gaussian_jacobian
+// Public API: kernel_jacobian
 //
-// Batch form of kernel_gaussian_gradient over many query molecules A.
+// Batch form of kernel_gradient over many query molecules A.
 // Hoists B-side precompute (element map, AtomData, self-scalars) once.
 // =============================================================================
 enum class JacStoreLayout { RowsAreCoords, ColsAreCoords };
 
-static void kernel_gaussian_jacobian_impl(
+static void kernel_jacobian_impl(
     const std::vector<std::vector<double>> &coords_A_list,
     const std::vector<std::vector<int>> &z_A_list, const double *x2, const int *n2, const int *nn2,
     int nm2, int max_size2, double sigma, double two_body_scaling, double two_body_width,
@@ -1551,7 +1551,7 @@ static void kernel_gaussian_jacobian_impl(
     }
 }
 
-void kernel_gaussian_jacobian(
+void kernel_jacobian(
     const std::vector<std::vector<double>> &coords_A_list,
     const std::vector<std::vector<int>> &z_A_list, const double *x2, const int *n2, const int *nn2,
     int nm2, int max_size2, double sigma, double two_body_scaling, double two_body_width,
@@ -1559,7 +1559,7 @@ void kernel_gaussian_jacobian(
     double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
     double *J_out, bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_jacobian_impl(
+    kernel_jacobian_impl(
         coords_A_list,
         z_A_list,
         x2,
@@ -1586,7 +1586,7 @@ void kernel_gaussian_jacobian(
     );
 }
 
-void kernel_gaussian_jacobian_t(
+void kernel_jacobian_t(
     const std::vector<std::vector<double>> &coords_A_list,
     const std::vector<std::vector<int>> &z_A_list, const double *x2, const int *n2, const int *nn2,
     int nm2, int max_size2, double sigma, double two_body_scaling, double two_body_width,
@@ -1594,7 +1594,7 @@ void kernel_gaussian_jacobian_t(
     double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
     double *K_jt_out, bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_jacobian_impl(
+    kernel_jacobian_impl(
         coords_A_list,
         z_A_list,
         x2,

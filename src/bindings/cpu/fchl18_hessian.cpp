@@ -1,6 +1,6 @@
 // FCHL18 Hessian kernel — symmetric full matrix variant
 //
-// kernel_gaussian_hessian_symm:
+// kernel_hessian_symm:
 //   Computes d²K[a,b]/dR_a dR_b for all pairs (a,b) in the training set,
 //   exploiting symmetry (only lower triangle b <= a computed, then mirrored).
 //   Returns shape (D, D) where D = sum_i n_atoms_i * 3.
@@ -19,7 +19,7 @@
 namespace py = pybind11;
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_hessian_symm
+// kernel_hessian_symm
 //
 // coords_list : list of N arrays, each (n_atoms_i, 3), float64
 // z_list      : list of N arrays, each (n_atoms_i,),   int32
@@ -29,7 +29,7 @@ namespace py = pybind11;
 //
 // Symmetry: H[row, col] == H[col, row].
 // ---------------------------------------------------------------------------
-py::array_t<double> kernel_gaussian_hessian_symm_py(
+py::array_t<double> py_kernel_hessian_symm(
     const py::list &coords_list, const py::list &z_list, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
@@ -60,7 +60,7 @@ py::array_t<double> kernel_gaussian_hessian_symm_py(
 
     {
         py::gil_scoped_release release;
-        kf::fchl18::kernel_gaussian_hessian_symm_blocks(
+        kf::fchl18::kernel_hessian_symm_blocks(
             coords_vecs,
             z_vecs,
             sigma,

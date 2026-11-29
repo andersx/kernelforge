@@ -24,21 +24,21 @@ namespace fchl19 {
 // Returns              : (nm, max_atoms, rep_size) float32, CUDA
 //   Padded atom slots (i >= N[m]) are zeroed.
 
-torch::Tensor generate_fchl_acsf_cuda(
+torch::Tensor generate(
     const torch::Tensor &coords, const torch::Tensor &Q, const torch::Tensor &N, int nelements,
     int nRs2, int nRs3, int nFourier, float eta2, float eta3, float zeta, float rcut, float acut,
     float two_body_decay, float three_body_decay, float three_body_weight_norm,
     bool deterministic = false
 );
 
-std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_cuda(
+std::tuple<torch::Tensor, torch::Tensor> generate_with_gradients(
     const torch::Tensor &coords, const torch::Tensor &Q, const torch::Tensor &N, int nelements,
     int nRs2, int nRs3, int nFourier, float eta2, float eta3, float zeta, float rcut, float acut,
     float two_body_decay, float three_body_decay, float three_body_weight_norm,
     bool deterministic = false
 );
 
-std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_md_single_cuda(
+std::tuple<torch::Tensor, torch::Tensor> generate_with_gradients_md_single(
     const torch::Tensor &coords, const torch::Tensor &Q, const torch::Tensor &N, int nelements,
     int nRs2, int nRs3, int nFourier, float eta2, float eta3, float zeta, float rcut, float acut,
     float two_body_decay, float three_body_decay, float three_body_weight_norm,

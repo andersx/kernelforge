@@ -1,6 +1,6 @@
 // CUDA FCHL18 Jacobian kernel — J[row, b] = dK(A_a, B_b) / dR_{A_a}[alpha, mu]
 //
-// Port of kf::fchl18::kernel_gaussian_jacobian (src/fchl18_kernel.cpp). The CPU
+// Port of kf::fchl18::kernel_jacobian (src/fchl18_kernel.cpp). The CPU
 // entry point takes raw coordinates for the query molecules and generates their
 // representation internally; this one takes a precomputed representation x1
 // (like the CUDA scalar kernel) plus coords1/z1, which are needed to map
@@ -2098,7 +2098,7 @@ JacWorkspace<T> &jac_workspace() {
 }
 
 template <typename T>
-void kernel_gaussian_jacobian_cu_impl(
+void kernel_jacobian_impl(
     const T *d_x1, const T *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const T *d_coords1, const int *d_z1, T *d_jac_out, const T *d_alpha, T sigma,
     int nm1, int nm2, int max_size1, int max_size2, int d_a_rows, T two_body_scaling,
@@ -2737,7 +2737,7 @@ void kernel_gaussian_jacobian_cu_impl(
 // One-shot EF full_matvec: shared element map + single query-side A precompute,
 // then Jt / J / H hot launches (train-side caches unchanged).
 template <typename T>
-void kernel_gaussian_full_matvec_fused_cu_impl(
+void kernel_full_matvec_fused_impl(
     const T *d_x_q, const T *d_x_tr, const int *d_n_q, const int *d_n_tr, const int *d_nn_q,
     const int *d_nn_tr, const T *d_coords_q, const int *d_z_q, const T *d_coords_tr,
     const int *d_z_tr, const T *d_alpha_E, const T *d_alpha_F, T *d_E, T *d_F, T sigma, int nm_q,
@@ -3441,7 +3441,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
     );
     KF_CUDA_LAUNCH_CHECK();
 
-    kernel_gaussian_hessian_matvec_fused_cu(
+    kernel_hessian_matvec_fused(
         d_x_q,
         d_x_tr,
         d_n_q,
@@ -3490,7 +3490,7 @@ void kernel_gaussian_full_matvec_fused_cu_impl(
 
 }  // namespace
 
-void kernel_gaussian_full_matvec_fused_cu(
+void kernel_full_matvec_fused(
     const float *d_x_q, const float *d_x_tr, const int *d_n_q, const int *d_n_tr, const int *d_nn_q,
     const int *d_nn_tr, const float *d_coords_q, const int *d_z_q, const float *d_coords_tr,
     const int *d_z_tr, const float *d_alpha_E, const float *d_alpha_F, float *d_E, float *d_F,
@@ -3500,7 +3500,7 @@ void kernel_gaussian_full_matvec_fused_cu(
     int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width, bool compute_energy
 ) {
-    kernel_gaussian_full_matvec_fused_cu_impl(
+    kernel_full_matvec_fused_impl(
         d_x_q,
         d_x_tr,
         d_n_q,
@@ -3539,7 +3539,7 @@ void kernel_gaussian_full_matvec_fused_cu(
     );
 }
 
-void kernel_gaussian_full_matvec_fused_cu(
+void kernel_full_matvec_fused(
     const double *d_x_q, const double *d_x_tr, const int *d_n_q, const int *d_n_tr,
     const int *d_nn_q, const int *d_nn_tr, const double *d_coords_q, const int *d_z_q,
     const double *d_coords_tr, const int *d_z_tr, const double *d_alpha_E, const double *d_alpha_F,
@@ -3549,7 +3549,7 @@ void kernel_gaussian_full_matvec_fused_cu(
     double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
     bool use_alchemy, double alchemy_period_width, double alchemy_group_width, bool compute_energy
 ) {
-    kernel_gaussian_full_matvec_fused_cu_impl(
+    kernel_full_matvec_fused_impl(
         d_x_q,
         d_x_tr,
         d_n_q,
@@ -3588,7 +3588,7 @@ void kernel_gaussian_full_matvec_fused_cu(
     );
 }
 
-void kernel_gaussian_jacobian_cu(
+void kernel_jacobian(
     const float *d_x1, const float *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const float *d_coords1, const int *d_z1, float *d_jac_out, float sigma,
     int nm1, int nm2, int max_size1, int max_size2, int d_a_rows, float two_body_scaling,
@@ -3596,7 +3596,7 @@ void kernel_gaussian_jacobian_cu(
     float three_body_power, float cut_start, float cut_distance, int fourier_order, bool use_atm,
     bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_jacobian_cu_impl(
+    kernel_jacobian_impl(
         d_x1,
         d_x2,
         d_n1,
@@ -3631,7 +3631,7 @@ void kernel_gaussian_jacobian_cu(
     );
 }
 
-void kernel_gaussian_jacobian_cu(
+void kernel_jacobian(
     const double *d_x1, const double *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const double *d_coords1, const int *d_z1, double *d_jac_out, double sigma,
     int nm1, int nm2, int max_size1, int max_size2, int d_a_rows, double two_body_scaling,
@@ -3640,7 +3640,7 @@ void kernel_gaussian_jacobian_cu(
     int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
-    kernel_gaussian_jacobian_cu_impl(
+    kernel_jacobian_impl(
         d_x1,
         d_x2,
         d_n1,
@@ -3675,7 +3675,7 @@ void kernel_gaussian_jacobian_cu(
     );
 }
 
-void kernel_gaussian_jacobian_t_cu(
+void kernel_jacobian_t(
     const float *d_x1, const float *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const float *d_coords1, const int *d_z1, float *d_jac_out, float sigma,
     int nm1, int nm2, int max_size1, int max_size2, int d_a_rows, float two_body_scaling,
@@ -3683,7 +3683,7 @@ void kernel_gaussian_jacobian_t_cu(
     float three_body_power, float cut_start, float cut_distance, int fourier_order, bool use_atm,
     bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_jacobian_cu_impl(
+    kernel_jacobian_impl(
         d_x1,
         d_x2,
         d_n1,
@@ -3718,7 +3718,7 @@ void kernel_gaussian_jacobian_t_cu(
     );
 }
 
-void kernel_gaussian_jacobian_t_cu(
+void kernel_jacobian_t(
     const double *d_x1, const double *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const double *d_coords1, const int *d_z1, double *d_jac_out, double sigma,
     int nm1, int nm2, int max_size1, int max_size2, int d_a_rows, double two_body_scaling,
@@ -3727,7 +3727,7 @@ void kernel_gaussian_jacobian_t_cu(
     int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
-    kernel_gaussian_jacobian_cu_impl(
+    kernel_jacobian_impl(
         d_x1,
         d_x2,
         d_n1,
@@ -3762,7 +3762,7 @@ void kernel_gaussian_jacobian_t_cu(
     );
 }
 
-void kernel_gaussian_jacobian_matvec_cu(
+void kernel_jacobian_matvec(
     const float *d_x1, const float *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const float *d_coords1, const int *d_z1, const float *d_alpha_E,
     float *d_F_out, float *d_E_out, float sigma, int nm1, int nm2, int max_size1, int max_size2,
@@ -3771,7 +3771,7 @@ void kernel_gaussian_jacobian_matvec_cu(
     float cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
     double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_jacobian_cu_impl(
+    kernel_jacobian_impl(
         d_x1,
         d_x2,
         d_n1,
@@ -3807,7 +3807,7 @@ void kernel_gaussian_jacobian_matvec_cu(
     );
 }
 
-void kernel_gaussian_jacobian_matvec_cu(
+void kernel_jacobian_matvec(
     const double *d_x1, const double *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const double *d_coords1, const int *d_z1, const double *d_alpha_E,
     double *d_F_out, double *d_E_out, double sigma, int nm1, int nm2, int max_size1, int max_size2,
@@ -3816,7 +3816,7 @@ void kernel_gaussian_jacobian_matvec_cu(
     double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
     double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_jacobian_cu_impl(
+    kernel_jacobian_impl(
         d_x1,
         d_x2,
         d_n1,
@@ -3852,7 +3852,7 @@ void kernel_gaussian_jacobian_matvec_cu(
     );
 }
 
-void kernel_gaussian_jacobian_t_matvec_cu(
+void kernel_jacobian_t_matvec(
     const float *d_x1, const float *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const float *d_coords1, const int *d_z1, const float *d_alpha_F,
     float *d_E_out, float sigma, int nm1, int nm2, int max_size1, int max_size2, int d_a_rows,
@@ -3861,7 +3861,7 @@ void kernel_gaussian_jacobian_t_matvec_cu(
     int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
-    kernel_gaussian_jacobian_cu_impl(
+    kernel_jacobian_impl(
         d_x1,
         d_x2,
         d_n1,
@@ -3896,7 +3896,7 @@ void kernel_gaussian_jacobian_t_matvec_cu(
     );
 }
 
-void kernel_gaussian_jacobian_t_matvec_cu(
+void kernel_jacobian_t_matvec(
     const double *d_x1, const double *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const double *d_coords1, const int *d_z1, const double *d_alpha_F,
     double *d_E_out, double sigma, int nm1, int nm2, int max_size1, int max_size2, int d_a_rows,
@@ -3905,7 +3905,7 @@ void kernel_gaussian_jacobian_t_matvec_cu(
     double cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
     double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_jacobian_cu_impl(
+    kernel_jacobian_impl(
         d_x1,
         d_x2,
         d_n1,

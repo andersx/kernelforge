@@ -26,7 +26,7 @@ void check_cuda_floating(const torch::Tensor &t, const char *name) {
     TORCH_CHECK_VALUE(t.is_contiguous(), name, " must be contiguous");
 }
 
-torch::Tensor kernel_gaussian(
+torch::Tensor py_kernel(
     torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor x2, torch::Tensor n2,
     torch::Tensor nn2, double sigma, double two_body_scaling, double two_body_width,
     double two_body_power, double three_body_scaling, double three_body_width,
@@ -66,7 +66,7 @@ torch::Tensor kernel_gaussian(
 
     auto K = torch::empty({nm1, nm2}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
-        kf::cuda::fchl18::kernel_gaussian_rect_cu(
+        kf::cuda::fchl18::kernel(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -94,7 +94,7 @@ torch::Tensor kernel_gaussian(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_rect_cu(
+        kf::cuda::fchl18::kernel(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -125,7 +125,7 @@ torch::Tensor kernel_gaussian(
     return K;
 }
 
-torch::Tensor kernel_gaussian_matvec(
+torch::Tensor py_kernel_matvec(
     torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor x2, torch::Tensor n2,
     torch::Tensor nn2, torch::Tensor alpha, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
@@ -170,7 +170,7 @@ torch::Tensor kernel_gaussian_matvec(
 
     auto E = torch::empty({nm1}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
-        kf::cuda::fchl18::kernel_gaussian_rect_matvec_cu(
+        kf::cuda::fchl18::kernel_matvec(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -199,7 +199,7 @@ torch::Tensor kernel_gaussian_matvec(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_rect_matvec_cu(
+        kf::cuda::fchl18::kernel_matvec(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -231,7 +231,7 @@ torch::Tensor kernel_gaussian_matvec(
     return E;
 }
 
-torch::Tensor kernel_gaussian_symm(
+torch::Tensor py_kernel_symm(
     torch::Tensor x, torch::Tensor n, torch::Tensor nn, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
@@ -258,7 +258,7 @@ torch::Tensor kernel_gaussian_symm(
 
     auto K = torch::empty({nm, nm}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
-        kf::cuda::fchl18::kernel_gaussian_symm_cu(
+        kf::cuda::fchl18::kernel_symm(
             x.data_ptr<float>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -281,7 +281,7 @@ torch::Tensor kernel_gaussian_symm(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_symm_cu(
+        kf::cuda::fchl18::kernel_symm(
             x.data_ptr<double>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -307,7 +307,7 @@ torch::Tensor kernel_gaussian_symm(
     return K;
 }
 
-torch::Tensor kernel_gaussian_symm_rfp(
+torch::Tensor py_kernel_symm_rfp(
     torch::Tensor x, torch::Tensor n, torch::Tensor nn, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
@@ -335,7 +335,7 @@ torch::Tensor kernel_gaussian_symm_rfp(
 
     auto K_rfp = torch::empty({n_rfp}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
-        kf::cuda::fchl18::kernel_gaussian_symm_rfp_cu(
+        kf::cuda::fchl18::kernel_symm_rfp(
             x.data_ptr<float>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -358,7 +358,7 @@ torch::Tensor kernel_gaussian_symm_rfp(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_symm_rfp_cu(
+        kf::cuda::fchl18::kernel_symm_rfp(
             x.data_ptr<double>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -384,7 +384,7 @@ torch::Tensor kernel_gaussian_symm_rfp(
     return K_rfp;
 }
 
-torch::Tensor kernel_gaussian_jacobian(
+torch::Tensor py_kernel_jacobian(
     torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor coords1, torch::Tensor z1,
     torch::Tensor x2, torch::Tensor n2, torch::Tensor nn2, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
@@ -450,7 +450,7 @@ torch::Tensor kernel_gaussian_jacobian(
 
     auto J = torch::empty({d_a_rows, nm2}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
-        kf::cuda::fchl18::kernel_gaussian_jacobian_cu(
+        kf::cuda::fchl18::kernel_jacobian(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -481,7 +481,7 @@ torch::Tensor kernel_gaussian_jacobian(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_jacobian_cu(
+        kf::cuda::fchl18::kernel_jacobian(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -515,7 +515,7 @@ torch::Tensor kernel_gaussian_jacobian(
     return J;
 }
 
-torch::Tensor kernel_gaussian_jacobian_t(
+torch::Tensor py_kernel_jacobian_t(
     torch::Tensor x2, torch::Tensor n2, torch::Tensor nn2, torch::Tensor x1, torch::Tensor n1,
     torch::Tensor nn1, torch::Tensor coords1, torch::Tensor z1, double sigma,
     double two_body_scaling, double two_body_width, double two_body_power,
@@ -581,7 +581,7 @@ torch::Tensor kernel_gaussian_jacobian_t(
 
     auto Jt = torch::empty({nm2, d_a_rows}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
-        kf::cuda::fchl18::kernel_gaussian_jacobian_t_cu(
+        kf::cuda::fchl18::kernel_jacobian_t(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -612,7 +612,7 @@ torch::Tensor kernel_gaussian_jacobian_t(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_jacobian_t_cu(
+        kf::cuda::fchl18::kernel_jacobian_t(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -646,7 +646,7 @@ torch::Tensor kernel_gaussian_jacobian_t(
     return Jt;
 }
 
-torch::Tensor kernel_gaussian_hessian(
+torch::Tensor py_kernel_hessian(
     torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor coords1, torch::Tensor z1,
     torch::Tensor x2, torch::Tensor n2, torch::Tensor nn2, torch::Tensor coords2, torch::Tensor z2,
     double sigma, double two_body_scaling, double two_body_width, double two_body_power,
@@ -735,7 +735,7 @@ torch::Tensor kernel_gaussian_hessian(
 
     auto H = torch::empty({d_a_rows, d_b_cols}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
-        kf::cuda::fchl18::kernel_gaussian_hessian_cu(
+        kf::cuda::fchl18::kernel_hessian(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -769,7 +769,7 @@ torch::Tensor kernel_gaussian_hessian(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_hessian_cu(
+        kf::cuda::fchl18::kernel_hessian(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -806,7 +806,7 @@ torch::Tensor kernel_gaussian_hessian(
     return H;
 }
 
-torch::Tensor kernel_gaussian_full(
+torch::Tensor py_kernel_full(
     torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor coords1, torch::Tensor z1,
     torch::Tensor x2, torch::Tensor n2, torch::Tensor nn2, torch::Tensor coords2, torch::Tensor z2,
     double sigma, double two_body_scaling, double two_body_width, double two_body_power,
@@ -874,7 +874,7 @@ torch::Tensor kernel_gaussian_full(
 
     auto K = torch::empty({nm1 + d_a_rows, nm2 + d_b_cols}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
-        kf::cuda::fchl18::kernel_gaussian_full_cu(
+        kf::cuda::fchl18::kernel_full(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -908,7 +908,7 @@ torch::Tensor kernel_gaussian_full(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_full_cu(
+        kf::cuda::fchl18::kernel_full(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -959,7 +959,7 @@ static long long fchl18_sum_d(torch::Tensor n, int nm, int max_size) {
     return D;
 }
 
-std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
+std::pair<torch::Tensor, torch::Tensor> py_kernel_full_matvec(
     torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor coords1, torch::Tensor z1,
     torch::Tensor x2, torch::Tensor n2, torch::Tensor nn2, torch::Tensor coords2, torch::Tensor z2,
     torch::Tensor alpha_E, torch::Tensor alpha_F, double sigma, double two_body_scaling,
@@ -991,7 +991,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
     // Fused matvec (alchemy-aware) whenever the train set is larger than the query set.
     if (nm2 > nm1) {
         if (fp32) {
-            kf::cuda::fchl18::kernel_gaussian_full_matvec_fused_cu(
+            kf::cuda::fchl18::kernel_full_matvec_fused(
                 x1.data_ptr<float>(),
                 x2.data_ptr<float>(),
                 n1.data_ptr<int>(),
@@ -1029,7 +1029,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
                 compute_energy
             );
         } else {
-            kf::cuda::fchl18::kernel_gaussian_full_matvec_fused_cu(
+            kf::cuda::fchl18::kernel_full_matvec_fused(
                 x1.data_ptr<double>(),
                 x2.data_ptr<double>(),
                 n1.data_ptr<int>(),
@@ -1072,7 +1072,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
 
     if (compute_energy) {
         if (fp32) {
-            kf::cuda::fchl18::kernel_gaussian_jacobian_t_matvec_cu(
+            kf::cuda::fchl18::kernel_jacobian_t_matvec(
                 x2.data_ptr<float>(),
                 x1.data_ptr<float>(),
                 n2.data_ptr<int>(),
@@ -1104,7 +1104,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
                 alchemy_group_width
             );
         } else {
-            kf::cuda::fchl18::kernel_gaussian_jacobian_t_matvec_cu(
+            kf::cuda::fchl18::kernel_jacobian_t_matvec(
                 x2.data_ptr<double>(),
                 x1.data_ptr<double>(),
                 n2.data_ptr<int>(),
@@ -1139,7 +1139,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
     }
 
     if (fp32) {
-        kf::cuda::fchl18::kernel_gaussian_jacobian_matvec_cu(
+        kf::cuda::fchl18::kernel_jacobian_matvec(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -1171,7 +1171,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
             alchemy_period_width,
             alchemy_group_width
         );
-        kf::cuda::fchl18::kernel_gaussian_hessian_matvec_cu(
+        kf::cuda::fchl18::kernel_hessian_matvec(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -1206,7 +1206,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_jacobian_matvec_cu(
+        kf::cuda::fchl18::kernel_jacobian_matvec(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -1238,7 +1238,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
             alchemy_period_width,
             alchemy_group_width
         );
-        kf::cuda::fchl18::kernel_gaussian_hessian_matvec_cu(
+        kf::cuda::fchl18::kernel_hessian_matvec(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -1277,7 +1277,7 @@ std::pair<torch::Tensor, torch::Tensor> kernel_gaussian_full_matvec(
     return {E, F};
 }
 
-torch::Tensor kernel_gaussian_hessian_matvec(
+torch::Tensor py_kernel_hessian_matvec(
     torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor coords1, torch::Tensor z1,
     torch::Tensor x2, torch::Tensor n2, torch::Tensor nn2, torch::Tensor coords2, torch::Tensor z2,
     torch::Tensor alpha_F, double sigma, double two_body_scaling, double two_body_width,
@@ -1299,7 +1299,7 @@ torch::Tensor kernel_gaussian_hessian_matvec(
 
     auto F = torch::zeros({d_a_rows}, x1.options());
     if (x1.scalar_type() == torch::kFloat32) {
-        kf::cuda::fchl18::kernel_gaussian_hessian_matvec_cu(
+        kf::cuda::fchl18::kernel_hessian_matvec(
             x1.data_ptr<float>(),
             x2.data_ptr<float>(),
             n1.data_ptr<int>(),
@@ -1334,7 +1334,7 @@ torch::Tensor kernel_gaussian_hessian_matvec(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_hessian_matvec_cu(
+        kf::cuda::fchl18::kernel_hessian_matvec(
             x1.data_ptr<double>(),
             x2.data_ptr<double>(),
             n1.data_ptr<int>(),
@@ -1372,7 +1372,7 @@ torch::Tensor kernel_gaussian_hessian_matvec(
     return F;
 }
 
-torch::Tensor kernel_gaussian_jacobian_t_matvec(
+torch::Tensor py_kernel_jacobian_t_matvec(
     torch::Tensor x_test, torch::Tensor n_test, torch::Tensor nn_test, torch::Tensor x_train,
     torch::Tensor n_train, torch::Tensor nn_train, torch::Tensor coords_train,
     torch::Tensor z_train, torch::Tensor alpha_F, double sigma, double two_body_scaling,
@@ -1394,7 +1394,7 @@ torch::Tensor kernel_gaussian_jacobian_t_matvec(
 
     auto E = torch::zeros({nm_test}, x_test.options());
     if (x_train.scalar_type() == torch::kFloat32) {
-        kf::cuda::fchl18::kernel_gaussian_jacobian_t_matvec_cu(
+        kf::cuda::fchl18::kernel_jacobian_t_matvec(
             x_train.data_ptr<float>(),
             x_test.data_ptr<float>(),
             n_train.data_ptr<int>(),
@@ -1426,7 +1426,7 @@ torch::Tensor kernel_gaussian_jacobian_t_matvec(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_jacobian_t_matvec_cu(
+        kf::cuda::fchl18::kernel_jacobian_t_matvec(
             x_train.data_ptr<double>(),
             x_test.data_ptr<double>(),
             n_train.data_ptr<int>(),
@@ -1461,7 +1461,7 @@ torch::Tensor kernel_gaussian_jacobian_t_matvec(
     return E;
 }
 
-torch::Tensor kernel_gaussian_full_symm(
+torch::Tensor py_kernel_full_symm(
     torch::Tensor x, torch::Tensor n, torch::Tensor nn, torch::Tensor coords, torch::Tensor z,
     double sigma, double two_body_scaling, double two_body_width, double two_body_power,
     double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
@@ -1502,7 +1502,7 @@ torch::Tensor kernel_gaussian_full_symm(
 
     auto K = torch::empty({nm + D, nm + D}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
-        kf::cuda::fchl18::kernel_gaussian_full_symm_cu(
+        kf::cuda::fchl18::kernel_full_symm(
             x.data_ptr<float>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -1528,7 +1528,7 @@ torch::Tensor kernel_gaussian_full_symm(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_full_symm_cu(
+        kf::cuda::fchl18::kernel_full_symm(
             x.data_ptr<double>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -1557,7 +1557,7 @@ torch::Tensor kernel_gaussian_full_symm(
     return K;
 }
 
-torch::Tensor kernel_gaussian_full_symm_rfp(
+torch::Tensor py_kernel_full_symm_rfp(
     torch::Tensor x, torch::Tensor n, torch::Tensor nn, torch::Tensor coords, torch::Tensor z,
     double sigma, double two_body_scaling, double two_body_width, double two_body_power,
     double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
@@ -1600,7 +1600,7 @@ torch::Tensor kernel_gaussian_full_symm_rfp(
     const long long rfp_len = BIG * (BIG + 1) / 2;
     auto K_rfp = torch::empty({rfp_len}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
-        kf::cuda::fchl18::kernel_gaussian_full_symm_rfp_cu(
+        kf::cuda::fchl18::kernel_full_symm_rfp(
             x.data_ptr<float>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -1626,7 +1626,7 @@ torch::Tensor kernel_gaussian_full_symm_rfp(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_full_symm_rfp_cu(
+        kf::cuda::fchl18::kernel_full_symm_rfp(
             x.data_ptr<double>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -1655,7 +1655,7 @@ torch::Tensor kernel_gaussian_full_symm_rfp(
     return K_rfp;
 }
 
-torch::Tensor kernel_gaussian_gradient(
+torch::Tensor py_kernel_gradient(
     torch::Tensor x1, torch::Tensor n1, torch::Tensor nn1, torch::Tensor coords1, torch::Tensor z1,
     torch::Tensor x2, torch::Tensor n2, torch::Tensor nn2, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
@@ -1672,7 +1672,7 @@ torch::Tensor kernel_gaussian_gradient(
     const int n_atoms = n1_host.data_ptr<int>()[0];
     TORCH_CHECK_VALUE(n_atoms > 0, "kernel_gradient: empty query molecule");
 
-    auto J = kernel_gaussian_jacobian(
+    auto J = py_kernel_jacobian(
         x1,
         n1,
         nn1,
@@ -1700,7 +1700,7 @@ torch::Tensor kernel_gaussian_gradient(
     return J.view({n_atoms, 3, J.size(1)});
 }
 
-torch::Tensor kernel_gaussian_hessian_symm(
+torch::Tensor py_kernel_hessian_symm(
     torch::Tensor x, torch::Tensor n, torch::Tensor nn, torch::Tensor coords, torch::Tensor z,
     double sigma, double two_body_scaling, double two_body_width, double two_body_power,
     double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
@@ -1741,7 +1741,7 @@ torch::Tensor kernel_gaussian_hessian_symm(
 
     auto H = torch::empty({D, D}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
-        kf::cuda::fchl18::kernel_gaussian_hessian_symm_cu(
+        kf::cuda::fchl18::kernel_hessian_symm(
             x.data_ptr<float>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -1767,7 +1767,7 @@ torch::Tensor kernel_gaussian_hessian_symm(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_hessian_symm_cu(
+        kf::cuda::fchl18::kernel_hessian_symm(
             x.data_ptr<double>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -1796,7 +1796,7 @@ torch::Tensor kernel_gaussian_hessian_symm(
     return H;
 }
 
-torch::Tensor kernel_gaussian_hessian_symm_rfp(
+torch::Tensor py_kernel_hessian_symm_rfp(
     torch::Tensor x, torch::Tensor n, torch::Tensor nn, torch::Tensor coords, torch::Tensor z,
     double sigma, double two_body_scaling, double two_body_width, double two_body_power,
     double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
@@ -1838,7 +1838,7 @@ torch::Tensor kernel_gaussian_hessian_symm_rfp(
     const long long rfp_len = D * (D + 1) / 2;
     auto H_rfp = torch::empty({rfp_len}, x.options());
     if (x.scalar_type() == torch::kFloat32) {
-        kf::cuda::fchl18::kernel_gaussian_hessian_symm_rfp_cu(
+        kf::cuda::fchl18::kernel_hessian_symm_rfp(
             x.data_ptr<float>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -1864,7 +1864,7 @@ torch::Tensor kernel_gaussian_hessian_symm_rfp(
             alchemy_group_width
         );
     } else {
-        kf::cuda::fchl18::kernel_gaussian_hessian_symm_rfp_cu(
+        kf::cuda::fchl18::kernel_hessian_symm_rfp(
             x.data_ptr<double>(),
             n.data_ptr<int>(),
             nn.data_ptr<int>(),
@@ -1930,7 +1930,7 @@ Applies to subsequent CUDA FCHL18 kernel / Jacobian / Hessian / full calls.
 
     m.def(
         "kernel",
-        kf::cuda::bindings::entry(&kernel_gaussian),
+        kf::cuda::bindings::entry(&py_kernel),
         py::arg("X1"),
         py::arg("N1"),
         py::arg("NN1"),
@@ -1976,7 +1976,7 @@ K : torch.Tensor, shape (n1, n2)
 
     m.def(
         "kernel_matvec",
-        kf::cuda::bindings::entry(&kernel_gaussian_matvec),
+        kf::cuda::bindings::entry(&py_kernel_matvec),
         py::arg("X1"),
         py::arg("N1"),
         py::arg("NN1"),
@@ -2024,7 +2024,7 @@ E : torch.Tensor, shape (n1,)
 
     m.def(
         "kernel_symm",
-        kf::cuda::bindings::entry(&kernel_gaussian_symm),
+        kf::cuda::bindings::entry(&py_kernel_symm),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
@@ -2065,7 +2065,7 @@ K : torch.Tensor, shape (n, n)
 
     m.def(
         "kernel_symm_rfp",
-        kf::cuda::bindings::entry(&kernel_gaussian_symm_rfp),
+        kf::cuda::bindings::entry(&py_kernel_symm_rfp),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
@@ -2106,7 +2106,7 @@ K_rfp : torch.Tensor, shape (n (n + 1) / 2,)
 
     m.def(
         "kernel_jacobian",
-        kf::cuda::bindings::entry(&kernel_gaussian_jacobian),
+        kf::cuda::bindings::entry(&py_kernel_jacobian),
         py::arg("X1"),
         py::arg("N1"),
         py::arg("NN1"),
@@ -2156,7 +2156,7 @@ K : torch.Tensor, shape (3 sum(N1), n2)
 
     m.def(
         "kernel_jacobian_t",
-        kf::cuda::bindings::entry(&kernel_gaussian_jacobian_t),
+        kf::cuda::bindings::entry(&py_kernel_jacobian_t),
         py::arg("X1"),
         py::arg("N1"),
         py::arg("NN1"),
@@ -2206,7 +2206,7 @@ K : torch.Tensor, shape (n1, 3 sum(N2))
 
     m.def(
         "kernel_gradient",
-        kf::cuda::bindings::entry(&kernel_gaussian_gradient),
+        kf::cuda::bindings::entry(&py_kernel_gradient),
         py::arg("X1"),
         py::arg("N1"),
         py::arg("NN1"),
@@ -2256,7 +2256,7 @@ G : torch.Tensor, shape (n_atoms, 3, n2)
 
     m.def(
         "kernel_hessian",
-        kf::cuda::bindings::entry(&kernel_gaussian_hessian),
+        kf::cuda::bindings::entry(&py_kernel_hessian),
         py::arg("X1"),
         py::arg("N1"),
         py::arg("NN1"),
@@ -2310,7 +2310,7 @@ H : torch.Tensor, shape (3 sum(N1), 3 sum(N2))
 
     m.def(
         "kernel_hessian_symm",
-        kf::cuda::bindings::entry(&kernel_gaussian_hessian_symm),
+        kf::cuda::bindings::entry(&py_kernel_hessian_symm),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
@@ -2355,7 +2355,7 @@ H : torch.Tensor, shape (D, D), D = 3 sum(N)
 
     m.def(
         "kernel_hessian_symm_rfp",
-        kf::cuda::bindings::entry(&kernel_gaussian_hessian_symm_rfp),
+        kf::cuda::bindings::entry(&py_kernel_hessian_symm_rfp),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
@@ -2400,7 +2400,7 @@ H_rfp : torch.Tensor, shape (D (D + 1) / 2,)
 
     m.def(
         "kernel_full",
-        kf::cuda::bindings::entry(&kernel_gaussian_full),
+        kf::cuda::bindings::entry(&py_kernel_full),
         py::arg("X1"),
         py::arg("N1"),
         py::arg("NN1"),
@@ -2454,7 +2454,7 @@ K : torch.Tensor, shape (n1 + 3 sum(N1), n2 + 3 sum(N2))
 
     m.def(
         "kernel_full_symm",
-        kf::cuda::bindings::entry(&kernel_gaussian_full_symm),
+        kf::cuda::bindings::entry(&py_kernel_full_symm),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
@@ -2499,7 +2499,7 @@ K : torch.Tensor
 
     m.def(
         "kernel_full_symm_rfp",
-        kf::cuda::bindings::entry(&kernel_gaussian_full_symm_rfp),
+        kf::cuda::bindings::entry(&py_kernel_full_symm_rfp),
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
@@ -2544,7 +2544,7 @@ K_rfp : torch.Tensor
 
     m.def(
         "kernel_full_matvec",
-        kf::cuda::bindings::entry(&kernel_gaussian_full_matvec),
+        kf::cuda::bindings::entry(&py_kernel_full_matvec),
         py::arg("X1"),
         py::arg("N1"),
         py::arg("NN1"),
@@ -2604,7 +2604,7 @@ F : torch.Tensor, shape (3 sum(N1),)
 
     m.def(
         "kernel_hessian_matvec",
-        kf::cuda::bindings::entry(&kernel_gaussian_hessian_matvec),
+        kf::cuda::bindings::entry(&py_kernel_hessian_matvec),
         py::arg("X1"),
         py::arg("N1"),
         py::arg("NN1"),
@@ -2660,7 +2660,7 @@ F : torch.Tensor, shape (3 sum(N1),)
 
     m.def(
         "kernel_jacobian_t_matvec",
-        kf::cuda::bindings::entry(&kernel_gaussian_jacobian_t_matvec),
+        kf::cuda::bindings::entry(&py_kernel_jacobian_t_matvec),
         py::arg("X1"),
         py::arg("N1"),
         py::arg("NN1"),

@@ -19,7 +19,7 @@ namespace fchl18 {
 //        Layout per atom: [r, Z, dx, dy, dz]; unused slots padded with 1e100
 //        (fp64) or 1e30 (fp32).
 //   nn : (nm, max_size) int32 — neighbour counts (including self at slot 0)
-std::tuple<torch::Tensor, torch::Tensor> generate_fchl18_cuda(
+std::tuple<torch::Tensor, torch::Tensor> generate(
     const torch::Tensor &coords, const torch::Tensor &z, const torch::Tensor &n, double cut_distance
 );
 

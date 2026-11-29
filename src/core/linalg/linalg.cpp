@@ -143,7 +143,7 @@ void solve_cholesky_rfp(
 
     // Add regularization to the diagonal of K_arf in-place.
     // The caller is responsible for providing a working copy if preservation is needed
-    // (cho_solve_rfp_py always does this; solve_cholesky_rfp_L documents the overwrite).
+    // (the binding always does this; solve_cholesky_rfp_L documents the overwrite).
     if (regularize != 0.0) {
         for (blas_int j = 0; j < n; ++j) {
             const std::size_t idx = (uplo == 'U')

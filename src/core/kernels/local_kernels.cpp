@@ -150,7 +150,7 @@ static inline PackedLabel pack_label_block_T(
 //  # FCHL19 KERNEL IMPLEMENTATION #
 //  #################################
 
-void kernel_gaussian(
+void kernel(
     const double *x1,  // (nm1, max_atoms1, rep_size)
     const double *x2,  // (nm2, max_atoms2, rep_size)
     const int *q1,     // (nm1, max_atoms1)
@@ -380,7 +380,7 @@ static inline PackedLabelSym pack_label_block_sym_T(
 // Map (i,j) with 0-based indices and i <= j to linear 0-based RFP index.
 // Matches your Fortran rfp_index (TRANSR='N', UPLO='U').
 // Tiled, memory-bounded version that writes **directly to RFP** (TRANSR='N', UPLO='U')
-void kernel_gaussian_symm_rfp(
+void kernel_symm_rfp(
     const double *x,  // (nm, max_atoms, rep_size)
     const int *q,     // (nm, max_atoms)
     const int *n,     // (nm)
@@ -561,7 +561,7 @@ void kernel_gaussian_symm_rfp(
 //  ###########################################
 
 // Tiled, memory-bounded version: only allocates a B×B scratch tile.
-void kernel_gaussian_symm(
+void kernel_symm(
     const double *x,  // (nm, max_atoms, rep_size)
     const int *q,     // (nm, max_atoms)
     const int *n,     // (nm)
@@ -768,7 +768,7 @@ static inline size_t base_dx(int m, int j, int nm, int max_atoms, int rep) {
     return (((size_t)m * max_atoms + j) * rep) * (3 * (size_t)max_atoms);
 }
 
-void kernel_gaussian_jacobian(
+void kernel_jacobian_t(
     const double *x1,   // (nm1, max_atoms1, rep)
     const double *x2,   // (nm2, max_atoms2, rep)
     const double *dX2,  // (nm2, max_atoms2, rep, 3*max_atoms2)
@@ -948,19 +948,19 @@ void kernel_gaussian_jacobian(
 // ###################################
 // # FCHL19 JACOBIAN KERNEL (TRANSPOSED) #
 // ###################################
-// kernel_gaussian_jacobian_t: Jacobians on set-1 side (dX1).
+// kernel_jacobian: Jacobians on set-1 side (dX1).
 // Output shape: (naq1, nm2), where naq1 = 3 * sum(n1).
 //
 // Output is +dK/dR1, so
-//   kernel_gaussian_jacobian_t(X1, dX1, X2, ...) ==
-//       kernel_gaussian_jacobian(X2, X1, dX1, ...).T
+//   kernel_jacobian(X1, dX1, X2, ...) ==
+//       kernel_jacobian_t(X2, X1, dX1, ...).T
 //
 // For each matching-label pair (a,j1) from set-1 and (b,j2) from set-2:
 //   d = x1[a,j1] - x2[b,j2]
 //   alpha = exp(-|d|^2 / 2sigma^2) * (-1/sigma^2)
 //   K_t[naq1_off_a + r, b] += alpha * A1[r, :] @ d   for r in [0, 3*n1[a])
 // where A1 = dX1[a, j1, :, :] shape (rep_size, 3*max_atoms1) row-major.
-void kernel_gaussian_jacobian_t(
+void kernel_jacobian(
     const double *x1,   // (nm1, max_atoms1, rep)
     const double *x2,   // (nm2, max_atoms2, rep)
     const double *dX1,  // (nm1, max_atoms1, rep, 3*max_atoms1)
@@ -1133,7 +1133,7 @@ void kernel_gaussian_jacobian_t(
 // #########################
 // # FCHL19 HESSIAN KERNEL #
 // #########################
-void kernel_gaussian_hessian(
+void kernel_hessian(
     const double *x1,   // (nm1, max_atoms1, rep_size)
     const double *x2,   // (nm2, max_atoms2, rep_size)
     const double *dx1,  // (nm1, max_atoms1, rep_size, 3*max_atoms1)
@@ -1375,7 +1375,7 @@ void kernel_gaussian_hessian(
     (void)M_MAX;
 }
 
-void kernel_gaussian_hessian_symm(
+void kernel_hessian_symm(
     const double *x,   // (nm, max_atoms, rep_size)
     const double *dx,  // (nm, max_atoms, rep_size, 3*max_atoms)
     const int *q,      // (nm, max_atoms)
@@ -1610,10 +1610,10 @@ void kernel_gaussian_hessian_symm(
 // Output: 1-D array of length naq*(naq+1)/2, TRANSR='N', UPLO='U'.
 // kf::rfp_index_upper(naq, col, row) with 0 <= col <= row < naq.
 //
-// This is identical to kernel_gaussian_hessian_symm, but instead of writing
+// This is identical to kernel_hessian_symm, but instead of writing
 // to a full (naq x naq) square matrix, each (a,b) block is accumulated into
 // a small temp buffer, then scattered into the RFP array.
-void kernel_gaussian_hessian_symm_rfp(
+void kernel_hessian_symm_rfp(
     const double *x,   // (nm, max_atoms, rep_size)
     const double *dx,  // (nm, max_atoms, rep_size, 3*max_atoms)
     const int *q,      // (nm, max_atoms)
@@ -1856,7 +1856,7 @@ void kernel_gaussian_hessian_symm_rfp(
 //   - Accumulate D_ew (rep,) = sum_m (-expdiag_m) * D_raw_m  — one dgemv replaces M jact dgemvs
 //   - Jac, S_sum, V, and W remain per-i1 (SD1 varies per i1).
 // ============================================================================
-void kernel_gaussian_full(
+void kernel_full(
     const double *x1,   // (nm1, max_atoms1, rep_size)
     const double *x2,   // (nm2, max_atoms2, rep_size)
     const double *dx1,  // (nm1, max_atoms1, rep_size, 3*max_atoms1)
@@ -2132,7 +2132,7 @@ void kernel_gaussian_full(
 //
 // Uses the same fused single-pass approach as the asymmetric variant.
 // ============================================================================
-void kernel_gaussian_full_symm(
+void kernel_full_symm(
     const double *x,   // (nm, max_atoms, rep_size)
     const double *dx,  // (nm, max_atoms, rep_size, 3*max_atoms)
     const int *q,      // (nm, max_atoms)
@@ -2438,7 +2438,7 @@ void kernel_gaussian_full_symm(
 //   [a, nm+col_off+c]    for all a < nm, all c: jacobian_t block
 //   [nm+col_off+c, nm+row_off+r] with col_off <= row_off (or col_off==row_off, c<=r): hessian block
 // ============================================================================
-void kernel_gaussian_full_symm_rfp(
+void kernel_full_symm_rfp(
     const double *x,   // (nm, max_atoms, rep_size)
     const double *dx,  // (nm, max_atoms, rep_size, 3*max_atoms)
     const int *q,      // (nm, max_atoms)
@@ -2716,7 +2716,7 @@ void kernel_gaussian_full_symm_rfp(
 // J^T·α Trick Implementation for Local (FCHL19) Hessian Kernel
 // ============================================================================
 
-void kernel_gaussian_local_compute_alpha_desc(
+void compute_alpha_desc(
     const double *dx2,  // (nm2, max_atoms2, rep_size, 3*max_atoms2)
     const int *n2,      // (nm2)
     int nm2, int max_atoms2, int rep_size,
@@ -2782,7 +2782,7 @@ void kernel_gaussian_local_compute_alpha_desc(
     saved_blas_threads.restore();
 }
 
-void kernel_gaussian_local_hessian_matvec(
+void kernel_hessian_matvec(
     const double *x1,          // (nm1, max_atoms1, rep_size)
     const double *dx1,         // (nm1, max_atoms1, rep_size, 3*max_atoms1)
     const double *x2,          // (nm2, max_atoms2, rep_size)
@@ -3103,7 +3103,7 @@ void kernel_gaussian_local_hessian_matvec(
 //
 // Strategy: per-label pack + tiled dual-DGEMM (distance trick + A@Bd^T), then
 // OpenMP epilogue. Much faster than nested atom-pair loops on ethanol-scale sets.
-void kernel_gaussian_local_jacobian_t_matvec(
+void kernel_jacobian_t_matvec(
     const double *x1,          // (nm1, max_atoms1, rep_size)
     const double *x2,          // (nm2, max_atoms2, rep_size)
     const double *alpha_desc,  // (nm2, max_atoms2, rep_size)
@@ -3272,7 +3272,7 @@ void kernel_gaussian_local_jacobian_t_matvec(
 //
 // All terms share kernel evaluations. Strategy: per-label pack + tiled dual-DGEMM
 // (same structure as jacobian_t_matvec), then back-project forces with dgemv.
-void kernel_gaussian_local_full_matvec(
+void kernel_full_matvec(
     const double *x1,            // (nm1, max_atoms1, rep_size)
     const double *dx1,           // (nm1, max_atoms1, rep_size, 3*max_atoms1)
     const double *x2,            // (nm2, max_atoms2, rep_size)
@@ -3501,7 +3501,7 @@ void kernel_gaussian_local_full_matvec(
 }
 
 // Scalar local Kw: E = K @ alpha_E without forming K (tiled distance-trick DGEMM).
-void kernel_gaussian_local_matvec(
+void kernel_matvec(
     const double *x1, const double *x2, const double *alpha_E, const int *q1, const int *q2,
     const int *n1, const int *n2, int nm1, int nm2, int max_atoms1, int max_atoms2, int rep_size,
     double sigma, double *E_out

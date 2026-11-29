@@ -587,9 +587,9 @@ static int build_element_map(
 }
 
 // =============================================================================
-// Public API: kernel_gaussian (asymmetric)
+// Public API: kernel (asymmetric)
 // =============================================================================
-void kernel_gaussian(
+void kernel(
     const double *x1, const double *x2, const int *n1, const int *n2, const int *nn1,
     const int *nn2, int nm1, int nm2, int max_size1, int max_size2, double sigma,
     double two_body_scaling, double two_body_width, double two_body_power,
@@ -770,10 +770,10 @@ void kernel_gaussian(
 }
 
 // =============================================================================
-// Public API: kernel_gaussian_symm (+ direct RFP writer)
+// Public API: kernel_symm (+ direct RFP writer)
 // =============================================================================
 template <class Writer>
-static void kernel_gaussian_symm_impl(
+static void kernel_symm_impl(
     const double *x, const int *n, const int *nn, int nm, int max_size, double sigma,
     double two_body_scaling, double two_body_width, double two_body_power,
     double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
@@ -909,7 +909,7 @@ static void kernel_gaussian_symm_impl(
     }
 }
 
-void kernel_gaussian_symm(
+void kernel_symm(
     const double *x, const int *n, const int *nn, int nm, int max_size, double sigma,
     double two_body_scaling, double two_body_width, double two_body_power,
     double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
@@ -919,7 +919,7 @@ void kernel_gaussian_symm(
     if (!kernel_out) throw std::invalid_argument("kernel_out is null");
     if (sigma <= 0.0) throw std::invalid_argument("sigma must be > 0");
     std::memset(kernel_out, 0, sizeof(double) * static_cast<std::size_t>(nm) * nm);
-    kernel_gaussian_symm_impl(
+    kernel_symm_impl(
         x,
         n,
         nn,
@@ -946,7 +946,7 @@ void kernel_gaussian_symm(
     );
 }
 
-void kernel_gaussian_symm_rfp_core(
+void kernel_symm_rfp_core(
     const double *x, const int *n, const int *nn, int nm, int max_size, double sigma,
     double two_body_scaling, double two_body_width, double two_body_power,
     double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
@@ -957,7 +957,7 @@ void kernel_gaussian_symm_rfp_core(
     if (sigma <= 0.0) throw std::invalid_argument("sigma must be > 0");
     const std::size_t N = static_cast<std::size_t>(nm);
     std::memset(rfp_out, 0, sizeof(double) * (N * (N + 1) / 2));
-    kernel_gaussian_symm_impl(
+    kernel_symm_impl(
         x,
         n,
         nn,

@@ -27,7 +27,7 @@ namespace py = pybind11;
 //   n_atoms     : (nm,)                         int32
 //   n_neighbors : (nm, max_size)                int32
 // ---------------------------------------------------------------------------
-static py::tuple generate_fchl18_batch_py(
+static py::tuple py_generate(
     const py::list &coords_list, const py::list &nuclear_z_list, std::optional<int> max_size_opt,
     double cut_distance
 ) {
@@ -138,7 +138,7 @@ PYBIND11_MODULE(fchl18_repr, m) {
 
     m.def(
         "generate",
-        &generate_fchl18_batch_py,
+        &py_generate,
         py::arg("R"),
         py::arg("Z"),
         py::kw_only(),

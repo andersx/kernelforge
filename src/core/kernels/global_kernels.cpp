@@ -17,9 +17,7 @@
 
 namespace kf::global {
 
-void kernel_gaussian_symm(
-    const double *Xptr, blas_int n, blas_int rep_size, double alpha, double *Kptr
-) {
+void kernel_symm(const double *Xptr, blas_int n, blas_int rep_size, double alpha, double *Kptr) {
     // 1) DSYRK (RowMajor, lower triangle): K = (-2*alpha) * X * X^T + 0*K
     cblas_dsyrk(
         CblasRowMajor,
@@ -68,7 +66,7 @@ void kernel_gaussian_symm(
 }
 
 // =============================================================================
-// LEGACY: DSFRK-based implementation of kernel_gaussian_symm_rfp.
+// LEGACY: DSFRK-based implementation of kernel_symm_rfp.
 //
 // This version uses LAPACKE_dsfrk to write the Gram matrix directly into RFP
 // without any temporary buffer (pure O(N²/2) memory). It is a faithful C++
@@ -86,14 +84,12 @@ void kernel_gaussian_symm(
 // =============================================================================
 
 // =============================================================================
-// Tile size for kernel_gaussian_symm_rfp (number of rows/cols per tile).
+// Tile size for kernel_symm_rfp (number of rows/cols per tile).
 // Temporary buffer is TILE_RFP × TILE_RFP doubles = 512 MB for 8192.
 // For N <= TILE_RFP the whole matrix fits in one tile (single DSYRK + scatter).
 static constexpr blas_int TILE_RFP = 8192;
 
-void kernel_gaussian_symm_rfp(
-    const double *Xptr, blas_int n, blas_int rep_size, double alpha, double *arf
-) {
+void kernel_symm_rfp(const double *Xptr, blas_int n, blas_int rep_size, double alpha, double *arf) {
     // Compute symmetric Gaussian kernel directly into RFP format using tiled DGEMM/DSYRK.
     // Output: arf[n*(n+1)/2] in Rectangular Full Packed (RFP) format
     //   (Fortran TRANSR='N', UPLO='U').
@@ -230,7 +226,7 @@ static inline void rowwise_self_norms(const double *X, std::size_t n, std::size_
     }
 }
 
-void kernel_gaussian(
+void kernel(
     const double *X1, const double *X2, std::size_t n1, std::size_t n2, std::size_t d, double alpha,
     double *K
 ) {
@@ -300,7 +296,7 @@ void kernel_gaussian(
     }
 }
 
-void kernel_gaussian_jacobian(
+void kernel_jacobian(
     const double *X1, const double *dX1, const double *X2, std::size_t N1, std::size_t N2,
     std::size_t M, std::size_t D, double sigma, double *K_out
 ) {
@@ -418,9 +414,9 @@ void kernel_gaussian_jacobian(
 
 // Transposed Jacobian kernel: Jacobians on reference side (X2, dX2) instead of query side
 // Output: K_t(N1, N2*D) where K_t[a, b*D+d] = sum_i (k_ab/σ²) * (x1[a,i] - x2[b,i]) * J2[b,d,i]
-// Relationship: kernel_gaussian_jacobian_t(X2, X1, dX1, σ) == kernel_gaussian_jacobian(X1, dX1, X2,
+// Relationship: kernel_jacobian_t(X2, X1, dX1, σ) == kernel_jacobian(X1, dX1, X2,
 // σ).T
-void kernel_gaussian_jacobian_t(
+void kernel_jacobian_t(
     const double *X1, const double *X2, const double *dX2, std::size_t N1, std::size_t N2,
     std::size_t M, std::size_t D, double sigma, double *K_out
 ) {
@@ -543,7 +539,7 @@ static inline void row_axpy(std::size_t n, double alpha, const double *x, double
         y[i] += alpha * x[i];
 }
 
-void kernel_gaussian_hessian(
+void kernel_hessian(
     const double *__restrict X1, const double *__restrict dX1, const double *__restrict X2,
     const double *__restrict dX2, std::size_t N1, std::size_t N2, std::size_t M, std::size_t D1,
     std::size_t D2, double sigma,
@@ -809,12 +805,9 @@ void kernel_gaussian_hessian(
 // Symmetric (training) RBF Hessian kernel, Gaussian.
 // X: (N, M) row-major          – descriptor vectors
 // dX: (N, D, M) row-major      – Jacobians wrt descriptor coords (D x M) per sample
-// Output H_out: (N*D, N*D) row-major, symmetric
-void kernel_gaussian_hessian_symm(
-    // Symmetric (training) RBF Hessian, Gaussian kernel.
-    // Assumes: X2==X1 (same set), dX2==dX1, N1==N2, D1==D2.
-    // Builds only the lower triangle and mirrors to upper.
-    // void rbf_hessian_full_tiled_gemm_symmetric(
+// Output H_out: (N*D, N*D) row-major, symmetric. Builds only the lower triangle
+// and mirrors it to the upper one.
+void kernel_hessian_symm(
     const double *__restrict X1, const double *__restrict dX1, std::size_t N1, std::size_t M,
     std::size_t D1, double sigma, std::size_t tile_B, double *__restrict H_out
 ) {
@@ -1043,7 +1036,7 @@ void kernel_gaussian_hessian_symm(
 // Symmetric Hessian kernel with RFP output (memory-efficient)
 // Output H_rfp: packed lower triangle, length BIG*(BIG+1)/2 where BIG=N*D
 // Memory savings: ~50% compared to full matrix
-void kernel_gaussian_hessian_symm_rfp(
+void kernel_hessian_symm_rfp(
     const double *__restrict X1, const double *__restrict dX1, std::size_t N1, std::size_t M,
     std::size_t D1, double sigma, std::size_t tile_B, double *__restrict H_rfp
 ) {
@@ -1270,7 +1263,7 @@ void kernel_gaussian_hessian_symm_rfp(
 //   U1[a,d]     = (J1_hat row a*D1+d) · X1[a]
 //   U2[b,d]     = (J2_hat row b*D2+d) · X2[b]
 // ============================================================================
-void kernel_gaussian_full(
+void kernel_full(
     const double *__restrict X1, const double *__restrict dX1, const double *__restrict X2,
     const double *__restrict dX2, std::size_t N1, std::size_t N2, std::size_t M, std::size_t D1,
     std::size_t D2, double sigma, std::size_t tile_B, double *__restrict K_full
@@ -1584,7 +1577,7 @@ void kernel_gaussian_full(
 // The jacobian_t upper block is the transpose of the jacobian lower-left block.
 // The hessian block is symmetric; only lower triangle is filled.
 // ============================================================================
-void kernel_gaussian_full_symm(
+void kernel_full_symm(
     const double *__restrict X, const double *__restrict dX, std::size_t N, std::size_t M,
     std::size_t D, double sigma, std::size_t tile_B, double *__restrict K_full
 ) {
@@ -1853,9 +1846,9 @@ void kernel_gaussian_full_symm(
 // ============================================================================
 // Full combined energy+force kernel (symmetric RFP format).
 // Output: 1D RFP array of length BIG*(BIG+1)/2, where BIG = N*(1+D).
-// Uses the same RFP indexing as kernel_gaussian_hessian_symm_rfp (TRANSR='N', UPLO='U').
+// Uses the same RFP indexing as kernel_hessian_symm_rfp (TRANSR='N', UPLO='U').
 // ============================================================================
-void kernel_gaussian_full_symm_rfp(
+void kernel_full_symm_rfp(
     const double *__restrict X, const double *__restrict dX, std::size_t N, std::size_t M,
     std::size_t D, double sigma, std::size_t tile_B, double *__restrict K_rfp
 ) {
@@ -2094,7 +2087,7 @@ void kernel_gaussian_full_symm_rfp(
 // J^T·α Trick Implementation
 // ============================================================================
 
-void kernel_gaussian_compute_alpha_desc(
+void compute_alpha_desc(
     const double *dX, const double *alpha, std::size_t N, std::size_t D, std::size_t M,
     double *alpha_desc
 ) {
@@ -2145,7 +2138,7 @@ void kernel_gaussian_compute_alpha_desc(
 //           + Σ_m C4[a,m] · inner[a,m] · x_m         (term 2a: positive x_m part)
 //           − (Σ_m C4[a,m] · inner[a,m]) · x_a       (term 2b: factored x_a part)
 // where inner[a,m] = x_a · α̃_m − x_m · α̃_m  (= δ_am · α̃_m as a scalar).
-void kernel_gaussian_hessian_matvec(
+void kernel_hessian_matvec(
     const double *__restrict X_q, const double *__restrict dX_q, const double *__restrict X_t,
     const double *__restrict alpha_desc, std::size_t N_q, std::size_t N_t, std::size_t M,
     std::size_t D, double sigma, double *__restrict F_out
@@ -2349,7 +2342,7 @@ void kernel_gaussian_hessian_matvec(
 //     α̃_m     = J_m^T · α_F[m]  (precomputed, shape M)
 //     G_a      = Σ_m C[a,m] · α̃_m  (weighted sum of α̃, shape M)
 //     self_cross[m] = x_m · α̃_m  (scalar per training point)
-void kernel_gaussian_jacobian_t_matvec(
+void kernel_jacobian_t_matvec(
     const double *__restrict X_q,         // (N_q, M) query descriptors
     const double *__restrict X_t,         // (N_t, M) training descriptors
     const double *__restrict alpha_desc,  // (N_t, M) pre-computed J^T·α coefficients
@@ -2488,7 +2481,7 @@ void kernel_gaussian_jacobian_t_matvec(
 //   G_α[a]      = Σ_m C[a,m]·α̃_m            (used for energy)
 //   w_F[a,m]    = C[a,m]/σ²·(x_a·α̃_m − self_cross_F[m])  (hessian weight)
 //   sum_F[a]    = Σ_m w_F[a,m]
-void kernel_gaussian_full_matvec(
+void kernel_full_matvec(
     const double *__restrict X_q,           // (N_q, M) query descriptors
     const double *__restrict dX_q,          // (N_q, D, M) query Jacobians
     const double *__restrict X_t,           // (N_t, M) training descriptors

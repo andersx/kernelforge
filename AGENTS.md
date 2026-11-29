@@ -162,6 +162,9 @@ import the public Python modules, which re-export them with `__all__` and docstr
   caching allocator, check launches with `KF_CUDA_LAUNCH_CHECK`, release the GIL in bindings
   (`call_guard`), guard the device via `kf::cuda::bindings::entry()`. No
   `cudaDeviceSynchronize` except where the host reads a device value.
+- **Names**: C++ functions use the public names (`kf::local::kernel_symm`,
+  `kf::cuda::fchl18::kernel_hessian`); binding wrappers are `py_<public name>`. See
+  `docs/conventions.md`.
 - **Formatting**: clang-format enforces Google style, 4-space indent, 100-char line limit. Run
   `make format-cpp` or let the pre-commit hook handle it.
 - **Static analysis**: `make tidy` runs clang-tidy. Magic-number and pointer-arithmetic warnings are

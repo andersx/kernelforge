@@ -15,7 +15,7 @@ PYBIND11_MODULE(cuda_rff, m) {
 
     m.def(
         "features",
-        kf::cuda::bindings::entry(&kf::cuda::rff::rff_features_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::rff::features),
         py::arg("X"),
         py::arg("W"),
         py::arg("b"),
@@ -25,7 +25,7 @@ PYBIND11_MODULE(cuda_rff, m) {
 
     m.def(
         "gramian_rfp",
-        kf::cuda::bindings::entry(&kf::cuda::rff::rff_gramian_symm_rfp_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::rff::gramian_rfp),
         py::arg("X"),
         py::arg("W"),
         py::arg("b"),
@@ -38,7 +38,7 @@ PYBIND11_MODULE(cuda_rff, m) {
 
     m.def(
         "full_gramian_rfp",
-        kf::cuda::bindings::entry(&kf::cuda::rff::rff_full_gramian_symm_rfp_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::rff::full_gramian_rfp),
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
@@ -54,7 +54,7 @@ PYBIND11_MODULE(cuda_rff, m) {
 
     m.def(
         "predict_energy",
-        kf::cuda::bindings::entry(&kf::cuda::rff::rff_predict_energy_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::rff::predict_energy),
         py::arg("X"),
         py::arg("W"),
         py::arg("b"),
@@ -67,7 +67,7 @@ PYBIND11_MODULE(cuda_rff, m) {
 
     m.def(
         "predict_force",
-        kf::cuda::bindings::entry(&kf::cuda::rff::rff_predict_force_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::rff::predict_force),
         py::arg("X"),
         py::arg("dX"),
         py::arg("W"),
@@ -81,7 +81,7 @@ PYBIND11_MODULE(cuda_rff, m) {
 
     m.def(
         "features_elemental",
-        kf::cuda::bindings::entry(&kf::cuda::rff::rff_features_elemental_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::rff::features_elemental),
         py::arg("X"),
         py::arg("element_idx"),
         py::arg("N"),
@@ -93,7 +93,7 @@ PYBIND11_MODULE(cuda_rff, m) {
 
     m.def(
         "_features_elemental_col_major",
-        kf::cuda::bindings::entry(&kf::cuda::rff::rff_features_elemental_col_major_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::rff::features_elemental_col_major),
         py::arg("X"),
         py::arg("element_idx"),
         py::arg("N"),
@@ -105,7 +105,7 @@ PYBIND11_MODULE(cuda_rff, m) {
 
     m.def(
         "gradient_elemental",
-        kf::cuda::bindings::entry(&kf::cuda::rff::rff_gradient_elemental_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::rff::gradient_elemental),
         py::arg("X"),
         py::arg("dX"),
         py::arg("element_idx"),
@@ -120,7 +120,7 @@ PYBIND11_MODULE(cuda_rff, m) {
 
     m.def(
         "_gradient_elemental_col_major",
-        kf::cuda::bindings::entry(&kf::cuda::rff::rff_gradient_elemental_col_major_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::rff::gradient_elemental_col_major),
         py::arg("X"),
         py::arg("dX"),
         py::arg("element_idx"),
@@ -135,7 +135,7 @@ PYBIND11_MODULE(cuda_rff, m) {
 
     m.def(
         "gramian_elemental_rfp",
-        kf::cuda::bindings::entry(&kf::cuda::rff::rff_gramian_elemental_rfp_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::rff::gramian_elemental_rfp),
         py::arg("X"),
         py::arg("element_idx"),
         py::arg("N"),
@@ -150,7 +150,7 @@ PYBIND11_MODULE(cuda_rff, m) {
 
     m.def(
         "predict_energy_elemental",
-        kf::cuda::bindings::entry(&kf::cuda::rff::rff_predict_energy_elemental_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::rff::predict_energy_elemental),
         py::arg("X"),
         py::arg("element_idx"),
         py::arg("N"),
@@ -165,7 +165,7 @@ PYBIND11_MODULE(cuda_rff, m) {
 
     m.def(
         "full_gramian_elemental_rfp",
-        kf::cuda::bindings::entry(&kf::cuda::rff::rff_full_gramian_elemental_rfp_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::rff::full_gramian_elemental_rfp),
         py::arg("X"),
         py::arg("dX"),
         py::arg("element_idx"),
@@ -183,7 +183,7 @@ PYBIND11_MODULE(cuda_rff, m) {
 
     m.def(
         "predict_force_elemental",
-        kf::cuda::bindings::entry(&kf::cuda::rff::rff_predict_force_elemental_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::rff::predict_force_elemental),
         py::arg("X"),
         py::arg("dX"),
         py::arg("element_idx"),
@@ -199,7 +199,7 @@ PYBIND11_MODULE(cuda_rff, m) {
 
     m.def(
         "_predict_force_elemental_cached_topology",
-        kf::cuda::bindings::entry(&kf::cuda::rff::rff_predict_force_elemental_cached_topology_cuda),
+        kf::cuda::bindings::entry(&kf::cuda::rff::predict_force_elemental_cached_topology),
         py::arg("X"),
         py::arg("dX"),
         py::arg("element_idx"),

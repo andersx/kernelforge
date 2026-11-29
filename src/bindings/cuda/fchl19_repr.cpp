@@ -29,7 +29,7 @@ namespace py = pybind11;
 // Python wrapper — normalises three_body_weight before calling the CUDA driver
 // ---------------------------------------------------------------------------
 
-static torch::Tensor generate_fchl_acsf_py(
+static torch::Tensor py_generate(
     torch::Tensor coords,  // (nm, max_atoms, 3) float32 CUDA
     torch::Tensor Q,       // (nm, max_atoms)    int32   CUDA
     torch::Tensor N,       // (nm,)              int32   CUDA
@@ -40,7 +40,7 @@ static torch::Tensor generate_fchl_acsf_py(
     // Same normalisation applied by the CPU fchl19_repr bindings
     const float w3_norm = (float)(std::sqrt(eta3 / M_PI) * three_body_weight);
 
-    return kf::cuda::fchl19::generate_fchl_acsf_cuda(
+    return kf::cuda::fchl19::generate(
         coords,
         Q,
         N,
@@ -60,14 +60,14 @@ static torch::Tensor generate_fchl_acsf_py(
     );
 }
 
-static std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_py(
+static std::tuple<torch::Tensor, torch::Tensor> py_generate_with_gradients(
     torch::Tensor coords, torch::Tensor Q, torch::Tensor N, int nelements, int nRs2, int nRs3,
     int nFourier, double eta2, double eta3, double zeta, double rcut, double acut,
     double two_body_decay, double three_body_decay, double three_body_weight, bool deterministic
 ) {
     const float w3_norm = (float)(std::sqrt(eta3 / M_PI) * three_body_weight);
 
-    auto [rep, grad] = kf::cuda::fchl19::generate_fchl_acsf_and_gradients_cuda(
+    auto [rep, grad] = kf::cuda::fchl19::generate_with_gradients(
         coords,
         Q,
         N,
@@ -88,14 +88,14 @@ static std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients
     return {rep, grad};
 }
 
-static std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_md_single_py(
+static std::tuple<torch::Tensor, torch::Tensor> py_generate_with_gradients_md_single(
     torch::Tensor coords, torch::Tensor Q, torch::Tensor N, int nelements, int nRs2, int nRs3,
     int nFourier, double eta2, double eta3, double zeta, double rcut, double acut,
     double two_body_decay, double three_body_decay, double three_body_weight, bool deterministic
 ) {
     const float w3_norm = (float)(std::sqrt(eta3 / M_PI) * three_body_weight);
 
-    auto [rep, grad] = kf::cuda::fchl19::generate_fchl_acsf_and_gradients_md_single_cuda(
+    auto [rep, grad] = kf::cuda::fchl19::generate_with_gradients_md_single(
         coords,
         Q,
         N,
@@ -126,7 +126,7 @@ PYBIND11_MODULE(cuda_fchl19_repr, m) {
 
     m.def(
         "generate",
-        kf::cuda::bindings::entry(&generate_fchl_acsf_py),
+        kf::cuda::bindings::entry(&py_generate),
         py::arg("R"),
         py::arg("element_idx"),
         py::arg("N"),
@@ -191,7 +191,7 @@ rep : torch.Tensor, shape (nm, max_atoms, rep_size), float32, CUDA
 
     m.def(
         "generate_with_gradients",
-        kf::cuda::bindings::entry(&generate_fchl_acsf_and_gradients_py),
+        kf::cuda::bindings::entry(&py_generate_with_gradients),
         py::arg("R"),
         py::arg("element_idx"),
         py::arg("N"),
@@ -223,7 +223,7 @@ Returns
 
     m.def(
         "_generate_with_gradients_md_single",
-        kf::cuda::bindings::entry(&generate_fchl_acsf_and_gradients_md_single_py),
+        kf::cuda::bindings::entry(&py_generate_with_gradients_md_single),
         py::arg("R"),
         py::arg("element_idx"),
         py::arg("N"),

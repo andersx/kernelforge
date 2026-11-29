@@ -105,8 +105,12 @@ lower triangle of the row-major (NumPy) matrix. `linalg.full_to_rfp` /
 ## C++
 
 * Namespaces: `kf::<domain>` for CPU code, `kf::cuda::<domain>` for CUDA code.
-  Binding wrappers live in an anonymous namespace in `src/bindings/…`; no
-  `_py` / `_cu` suffixes.
+* Names follow the public API: the core function behind `kernels.local.kernel_symm`
+  is `kf::local::kernel_symm`, the CUDA one `kf::cuda::local::kernel_symm`
+  (internal variants add a descriptive suffix: `kernel_hessian_symm_blocks`,
+  `kernel_full_matvec_cached`). The binding wrapper that converts arrays/tensors is
+  `py_<public name>` (`py_kernel_symm`), with internal linkage where it is only
+  used in one file. No `_py` / `_cu` / `_cuda` / `kernel_gaussian_` names.
 * Core sources (`src/core`, `src/cuda`) never include pybind11. Bindings never
   contain numerical kernels.
 * Headers: `.hpp` (C++), `.cuh` (CUDA device code), `.h` only for the cuRFP C API.

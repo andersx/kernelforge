@@ -17,7 +17,7 @@ namespace kf::rff {
 // W:         (nelements, rep_size, D) row-major - per-element weight matrices
 // b:         (nelements, D) row-major - per-element bias vectors
 // LZ:        (nmol, D) row-major output - summed features per molecule
-void rff_features_elemental(
+void features_elemental(
     const double *X, const int *Q, const int *sizes, const double *W, const double *b,
     std::size_t nmol, std::size_t max_atoms, std::size_t rep_size, std::size_t nelements,
     std::size_t D, double *LZ
@@ -40,19 +40,19 @@ void rff_features_elemental(
 // ngrads:  3 * sum(sizes)
 // G:       (D, ngrads) row-major output
 //          G[d, g] = derivative of feature d w.r.t. gradient component g
-void rff_gradient_elemental(
+void gradient_elemental(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
     std::size_t nelements, std::size_t D, std::size_t ngrads, double *G
 );
 
 // Combined energy+force feature matrix (stacked), elemental version:
-//   Z_full[0:nmol, :]          = rff_features_elemental(...)  (nmol, D)
-//   Z_full[nmol:nmol+ngrads, :] = rff_gradient_elemental(...).T (ngrads, D)
+//   Z_full[0:nmol, :]          = features_elemental(...)  (nmol, D)
+//   Z_full[nmol:nmol+ngrads, :] = gradient_elemental(...).T (ngrads, D)
 //
 // ngrads = 3 * sum(sizes)
 // Z_full: (nmol + ngrads, D) row-major output
-void rff_full_elemental(
+void full_elemental(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
     std::size_t nelements, std::size_t D, std::size_t ngrads, double *Z_full
@@ -62,15 +62,15 @@ void rff_full_elemental(
 //   ZtZ = sum_chunks  LZ_chunk^T @ LZ_chunk   (D, D)
 //   ZtY  = sum_chunks  LZ_chunk^T @ Y_chunk     (D,)
 //
-// Calls rff_features_elemental internally for each chunk, then accumulates
+// Calls features_elemental internally for each chunk, then accumulates
 // via DSYRK and DGEMV.
 //
-// X, Q, sizes, W, b: same as rff_features_elemental
+// X, Q, sizes, W, b: same as features_elemental
 // Y:          (nmol,) target energies
 // chunk_size: number of molecules per chunk
 // ZtZ:      (D, D) row-major output — symmetric Gram matrix
 // ZtY:       (D,) output — projection vector
-void rff_gramian_elemental(
+void gramian_elemental(
     const double *X, const int *Q, const int *sizes, const double *W, const double *b,
     const double *Y, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
     std::size_t nelements, std::size_t D, std::size_t chunk_size, double *ZtZ, double *ZtY
@@ -83,7 +83,7 @@ void rff_gramian_elemental(
 // chunk_size: number of molecules per chunk
 // GtG:        (D, D) row-major output
 // GtF:        (D,) output
-void rff_gradient_gramian_elemental(
+void gradient_gramian_elemental(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, const double *F, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
     std::size_t nelements, std::size_t D, std::size_t chunk_size, double *GtG, double *GtF
@@ -91,20 +91,20 @@ void rff_gradient_gramian_elemental(
 
 // Compute chunked Gramian for energy+force RFF training.
 //   ZtZ accumulates both energy and force contributions:
-//     Energy: LZ^T @ LZ  (from rff_features_elemental, chunked)
-//     Forces: G @ G^T    (from rff_gradient_elemental, chunked)
+//     Energy: LZ^T @ LZ  (from features_elemental, chunked)
+//     Forces: G @ G^T    (from gradient_elemental, chunked)
 //   ZtY accumulates both:
 //     Energy: LZ^T @ Y
 //     Forces: G @ F
 //
-// All inputs same as rff_gramian_elemental plus:
+// All inputs same as gramian_elemental plus:
 // dX:           (nmol, max_atoms, rep_size, max_atoms, 3) row-major
 // F:            (ngrads_total,) force targets, ngrads_total = 3 * sum(sizes)
 // energy_chunk: chunk size for energy loop
 // force_chunk:  chunk size for force loop
 // ZtZ:        (D, D) row-major output
 // ZtY:         (D,) output
-void rff_full_gramian_elemental(
+void full_gramian_elemental(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, const double *Y, const double *F, std::size_t nmol, std::size_t max_atoms,
     std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t energy_chunk,
@@ -115,7 +115,7 @@ void rff_full_gramian_elemental(
 //   ZtZ_rfp = pack_upper(Z^T @ Z),  ZtY = Z^T @ Y
 //
 // ZtZ_rfp: 1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
-void rff_gramian_elemental_rfp(
+void gramian_elemental_rfp(
     const double *X, const int *Q, const int *sizes, const double *W, const double *b,
     const double *Y, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
     std::size_t nelements, std::size_t D, std::size_t chunk_size, double *ZtZ_rfp, double *ZtY
@@ -125,7 +125,7 @@ void rff_gramian_elemental_rfp(
 //   GtG_rfp = pack_upper(G @ G^T),  GtF = G @ F
 //
 // GtG_rfp: 1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
-void rff_gradient_gramian_elemental_rfp(
+void gradient_gramian_elemental_rfp(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, const double *F, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
     std::size_t nelements, std::size_t D, std::size_t chunk_size, double *GtG_rfp, double *GtF
@@ -135,7 +135,7 @@ void rff_gradient_gramian_elemental_rfp(
 //   ZtZ_rfp = pack_upper(Z^T@Z + G@G^T),  ZtY = Z^T@Y + G@F
 //
 // ZtZ_rfp: 1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
-void rff_full_gramian_elemental_rfp(
+void full_gramian_elemental_rfp(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, const double *Y, const double *F, std::size_t nmol, std::size_t max_atoms,
     std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t energy_chunk,

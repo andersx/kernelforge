@@ -43,9 +43,9 @@ static std::size_t unpack_Q(
     return total_atoms;
 }
 
-// ---- rff_features_elemental -------------------------------------------------
+// ---- features_elemental -------------------------------------------------
 
-static py::array_t<double> py_rff_features_elemental(
+static py::array_t<double> py_features_elemental(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::list &Q_list,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
@@ -77,7 +77,7 @@ static py::array_t<double> py_rff_features_elemental(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_features_elemental(
+        kf::rff::features_elemental(
             X_arr.data(),
             Q_flat.data(),
             sizes.data(),
@@ -100,9 +100,9 @@ static py::array_t<double> py_rff_features_elemental(
     );
 }
 
-// ---- rff_gradient_elemental -------------------------------------------------
+// ---- gradient_elemental -------------------------------------------------
 
-static py::array_t<double> py_rff_gradient_elemental(
+static py::array_t<double> py_gradient_elemental(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &dX_arr,
     const py::list &Q_list,
@@ -139,7 +139,7 @@ static py::array_t<double> py_rff_gradient_elemental(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_gradient_elemental(
+        kf::rff::gradient_elemental(
             X_arr.data(),
             dX_arr.data(),
             Q_flat.data(),
@@ -165,9 +165,9 @@ static py::array_t<double> py_rff_gradient_elemental(
     );
 }
 
-// ---- rff_full_elemental -----------------------------------------------------
+// ---- full_elemental -----------------------------------------------------
 
-static py::array_t<double> py_rff_full_elemental(
+static py::array_t<double> py_full_elemental(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &dX_arr,
     const py::list &Q_list,
@@ -205,7 +205,7 @@ static py::array_t<double> py_rff_full_elemental(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_full_elemental(
+        kf::rff::full_elemental(
             X_arr.data(),
             dX_arr.data(),
             Q_flat.data(),
@@ -230,9 +230,9 @@ static py::array_t<double> py_rff_full_elemental(
     );
 }
 
-// ---- rff_gramian_elemental --------------------------------------------------
+// ---- gramian_elemental --------------------------------------------------
 
-static py::tuple py_rff_gramian_elemental(
+static py::tuple py_gramian_elemental(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::list &Q_list,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
@@ -265,7 +265,7 @@ static py::tuple py_rff_gramian_elemental(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_gramian_elemental(
+        kf::rff::gramian_elemental(
             X_arr.data(),
             Q_flat.data(),
             sizes.data(),
@@ -300,9 +300,9 @@ static py::tuple py_rff_gramian_elemental(
     return py::make_tuple(ZtZ_out, ZtY_out);
 }
 
-// ---- rff_gradient_gramian_elemental -----------------------------------------
+// ---- gradient_gramian_elemental -----------------------------------------
 
-static py::tuple py_rff_gradient_gramian_elemental(
+static py::tuple py_gradient_gramian_elemental(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &dX_arr,
     const py::list &Q_list,
@@ -342,7 +342,7 @@ static py::tuple py_rff_gradient_gramian_elemental(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_gradient_gramian_elemental(
+        kf::rff::gradient_gramian_elemental(
             X_arr.data(),
             dX_arr.data(),
             Q_flat.data(),
@@ -378,9 +378,9 @@ static py::tuple py_rff_gradient_gramian_elemental(
     return py::make_tuple(GtG_out, GtF_out);
 }
 
-// ---- rff_full_gramian_elemental ---------------------------------------------
+// ---- full_gramian_elemental ---------------------------------------------
 
-static py::tuple py_rff_full_gramian_elemental(
+static py::tuple py_full_gramian_elemental(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &dX_arr,
     const py::list &Q_list,
@@ -424,7 +424,7 @@ static py::tuple py_rff_full_gramian_elemental(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_full_gramian_elemental(
+        kf::rff::full_gramian_elemental(
             X_arr.data(),
             dX_arr.data(),
             Q_flat.data(),
@@ -462,9 +462,9 @@ static py::tuple py_rff_full_gramian_elemental(
     return py::make_tuple(ZtZ_out, ZtY_out);
 }
 
-// ---- rff_gramian_elemental_rfp ----------------------------------------------
+// ---- gramian_elemental_rfp ----------------------------------------------
 
-static py::tuple py_rff_gramian_elemental_rfp(
+static py::tuple py_gramian_elemental_rfp(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::list &Q_list,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &W_arr,
@@ -498,7 +498,7 @@ static py::tuple py_rff_gramian_elemental_rfp(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_gramian_elemental_rfp(
+        kf::rff::gramian_elemental_rfp(
             X_arr.data(),
             Q_flat.data(),
             sizes.data(),
@@ -533,9 +533,9 @@ static py::tuple py_rff_gramian_elemental_rfp(
     return py::make_tuple(ZtZ_rfp_out, ZtY_out);
 }
 
-// ---- rff_gradient_gramian_elemental_rfp -------------------------------------
+// ---- gradient_gramian_elemental_rfp -------------------------------------
 
-static py::tuple py_rff_gradient_gramian_elemental_rfp(
+static py::tuple py_gradient_gramian_elemental_rfp(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &dX_arr,
     const py::list &Q_list,
@@ -576,7 +576,7 @@ static py::tuple py_rff_gradient_gramian_elemental_rfp(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_gradient_gramian_elemental_rfp(
+        kf::rff::gradient_gramian_elemental_rfp(
             X_arr.data(),
             dX_arr.data(),
             Q_flat.data(),
@@ -612,9 +612,9 @@ static py::tuple py_rff_gradient_gramian_elemental_rfp(
     return py::make_tuple(GtG_rfp_out, GtF_out);
 }
 
-// ---- rff_full_gramian_elemental_rfp -----------------------------------------
+// ---- full_gramian_elemental_rfp -----------------------------------------
 
-static py::tuple py_rff_full_gramian_elemental_rfp(
+static py::tuple py_full_gramian_elemental_rfp(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &X_arr,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &dX_arr,
     const py::list &Q_list,
@@ -659,7 +659,7 @@ static py::tuple py_rff_full_gramian_elemental_rfp(
 
     {
         py::gil_scoped_release nogil;
-        kf::rff::rff_full_gramian_elemental_rfp(
+        kf::rff::full_gramian_elemental_rfp(
             X_arr.data(),
             dX_arr.data(),
             Q_flat.data(),
@@ -702,7 +702,7 @@ static py::tuple py_rff_full_gramian_elemental_rfp(
 void register_rff_elemental(py::module_ &m) {
     m.def(
         "features_elemental",
-        &py_rff_features_elemental,
+        &py_features_elemental,
         py::arg("X"),
         py::arg("element_idx"),
         py::arg("W"),
@@ -726,7 +726,7 @@ Phi : ndarray, shape (n_mol, D)
 
     m.def(
         "gradient_elemental",
-        &py_rff_gradient_elemental,
+        &py_gradient_elemental,
         py::arg("X"),
         py::arg("dX"),
         py::arg("element_idx"),
@@ -752,7 +752,7 @@ G : ndarray, shape (D, 3 sum(n_atoms))
 
     m.def(
         "full_elemental",
-        &py_rff_full_elemental,
+        &py_full_elemental,
         py::arg("X"),
         py::arg("dX"),
         py::arg("element_idx"),
@@ -778,7 +778,7 @@ Phi_full : ndarray, shape (n_mol + 3 sum(n_atoms), D)
 
     m.def(
         "gramian_elemental",
-        &py_rff_gramian_elemental,
+        &py_gramian_elemental,
         py::arg("X"),
         py::arg("element_idx"),
         py::arg("W"),
@@ -809,7 +809,7 @@ ZtY : ndarray, shape (D,)
 
     m.def(
         "gradient_gramian_elemental",
-        &py_rff_gradient_gramian_elemental,
+        &py_gradient_gramian_elemental,
         py::arg("X"),
         py::arg("dX"),
         py::arg("element_idx"),
@@ -842,7 +842,7 @@ GtF : ndarray, shape (D,)
 
     m.def(
         "full_gramian_elemental",
-        &py_rff_full_gramian_elemental,
+        &py_full_gramian_elemental,
         py::arg("X"),
         py::arg("dX"),
         py::arg("element_idx"),
@@ -878,7 +878,7 @@ rhs : ndarray, shape (D,)
 
     m.def(
         "gramian_elemental_rfp",
-        &py_rff_gramian_elemental_rfp,
+        &py_gramian_elemental_rfp,
         py::arg("X"),
         py::arg("element_idx"),
         py::arg("W"),
@@ -909,7 +909,7 @@ ZtY : ndarray, shape (D,)
 
     m.def(
         "gradient_gramian_elemental_rfp",
-        &py_rff_gradient_gramian_elemental_rfp,
+        &py_gradient_gramian_elemental_rfp,
         py::arg("X"),
         py::arg("dX"),
         py::arg("element_idx"),
@@ -942,7 +942,7 @@ GtF : ndarray, shape (D,)
 
     m.def(
         "full_gramian_elemental_rfp",
-        &py_rff_full_gramian_elemental_rfp,
+        &py_full_gramian_elemental_rfp,
         py::arg("X"),
         py::arg("dX"),
         py::arg("element_idx"),

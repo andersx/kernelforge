@@ -16,13 +16,12 @@
 
 namespace kf::rff {
 
-void rff_features(
+void features(
     const double *X, const double *W, const double *b, std::size_t N, std::size_t rep_size,
     std::size_t D, double *Z
 ) {
-    if (!X || !W || !b || !Z) throw std::invalid_argument("rff_features: null pointer");
-    if (N == 0 || rep_size == 0 || D == 0)
-        throw std::invalid_argument("rff_features: zero dimension");
+    if (!X || !W || !b || !Z) throw std::invalid_argument("features: null pointer");
+    if (N == 0 || rep_size == 0 || D == 0) throw std::invalid_argument("features: zero dimension");
 
     // Z = X @ W  via DGEMM
     // X is (N, rep_size), W is (rep_size, D), Z is (N, D)
@@ -59,13 +58,13 @@ void rff_features(
     }
 }
 
-void rff_gradient(
+void gradient(
     const double *X, const double *dX_T, const double *W, const double *b, std::size_t N,
     std::size_t rep_size, std::size_t D, std::size_t ncoords, std::size_t dX_T_stride, double *G
 ) {
-    if (!X || !dX_T || !W || !b || !G) throw std::invalid_argument("rff_gradient: null pointer");
+    if (!X || !dX_T || !W || !b || !G) throw std::invalid_argument("gradient: null pointer");
     if (N == 0 || rep_size == 0 || D == 0 || ncoords == 0)
-        throw std::invalid_argument("rff_gradient: zero dimension");
+        throw std::invalid_argument("gradient: zero dimension");
 
     const double normalization = -std::sqrt(2.0 / static_cast<double>(D));
     const std::size_t total_grads = N * ncoords;
@@ -138,15 +137,13 @@ void rff_gradient(
     }
 }
 
-void rff_gramian_symm(
+void gramian(
     const double *X, const double *W, const double *b, const double *Y, std::size_t N,
     std::size_t rep_size, std::size_t D, std::size_t chunk_size, double *ZtZ, double *ZtY
 ) {
-    if (!X || !W || !b || !Y || !ZtZ || !ZtY)
-        throw std::invalid_argument("rff_gramian_symm: null pointer");
-    if (N == 0 || rep_size == 0 || D == 0)
-        throw std::invalid_argument("rff_gramian_symm: zero dimension");
-    if (chunk_size == 0) throw std::invalid_argument("rff_gramian_symm: zero chunk_size");
+    if (!X || !W || !b || !Y || !ZtZ || !ZtY) throw std::invalid_argument("gramian: null pointer");
+    if (N == 0 || rep_size == 0 || D == 0) throw std::invalid_argument("gramian: zero dimension");
+    if (chunk_size == 0) throw std::invalid_argument("gramian: zero chunk_size");
 
     const std::size_t nchunks = (N + chunk_size - 1) / chunk_size;
 
@@ -163,7 +160,7 @@ void rff_gramian_symm(
         // zero accum on first chunk, then sum
         double clear_or_sum = (ci == 0) ? 0.0 : 1.0;
 
-        rff_features(X + cs * rep_size, W, b, nc, rep_size, D, Z);
+        features(X + cs * rep_size, W, b, nc, rep_size, D, Z);
 
         // ZtZ += Z^T @ Z  (upper triangle via DSYRK)
         cblas_dsyrk(
@@ -206,18 +203,18 @@ void rff_gramian_symm(
     }
 }
 
-void rff_full_gramian_symm(
+void full_gramian(
     const double *X, const double *dX_T, const double *W, const double *b, const double *Y,
     const double *F, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
     std::size_t energy_chunk, std::size_t force_chunk, std::size_t dX_T_stride, double *ZtZ,
     double *ZtY
 ) {
     if (!X || !dX_T || !W || !b || !Y || !F || !ZtZ || !ZtY)
-        throw std::invalid_argument("rff_full_gramian_symm: null pointer");
+        throw std::invalid_argument("full_gramian: null pointer");
     if (N == 0 || rep_size == 0 || D == 0 || ncoords == 0)
-        throw std::invalid_argument("rff_full_gramian_symm: zero dimension");
+        throw std::invalid_argument("full_gramian: zero dimension");
     if (energy_chunk == 0 || force_chunk == 0)
-        throw std::invalid_argument("rff_full_gramian_symm: zero chunk size");
+        throw std::invalid_argument("full_gramian: zero chunk size");
 
     // ---- Energy loop (chunked, sequential) ----
     // Accumulate directly into ZtZ/ZtY; clear_or_sum avoids memset.
@@ -235,7 +232,7 @@ void rff_full_gramian_symm(
             // zero accum on first chunk, then sum
             double clear_or_sum = (ci == 0) ? 0.0 : 1.0;
 
-            rff_features(X + cs * rep_size, W, b, nc, rep_size, D, Z);
+            features(X + cs * rep_size, W, b, nc, rep_size, D, Z);
 
             // ZtZ += Z^T @ Z  (upper triangle via DSYRK)
             cblas_dsyrk(
@@ -271,7 +268,7 @@ void rff_full_gramian_symm(
     }
 
     // ---- Force loop (chunked, sequential outer loop) ----
-    // rff_gradient uses OpenMP internally; keep this loop sequential
+    // gradient uses OpenMP internally; keep this loop sequential
     // to avoid nested parallelism. Energy loop already ran so beta=1.0 always.
     for (std::size_t cs = 0; cs < N; cs += force_chunk) {
         const std::size_t ce = std::min(cs + force_chunk, N);
@@ -281,7 +278,7 @@ void rff_full_gramian_symm(
         kf::AlignedBuffer G_buf(ngrads_chunk * D);
         double *G = G_buf.data();
 
-        rff_gradient(
+        gradient(
             X + cs * rep_size,
             dX_T + cs * ncoords,
             W,
@@ -335,21 +332,21 @@ void rff_full_gramian_symm(
     }
 }
 
-void rff_full(
+void full(
     const double *X, const double *dX_T, const double *W, const double *b, std::size_t N,
     std::size_t rep_size, std::size_t D, std::size_t ncoords, std::size_t dX_T_stride,
     double *Z_full
 ) {
-    if (!X || !dX_T || !W || !b || !Z_full) throw std::invalid_argument("rff_full: null pointer");
+    if (!X || !dX_T || !W || !b || !Z_full) throw std::invalid_argument("full: null pointer");
     if (N == 0 || rep_size == 0 || D == 0 || ncoords == 0)
-        throw std::invalid_argument("rff_full: zero dimension");
+        throw std::invalid_argument("full: zero dimension");
 
     // Top half: energy features Z[0:N, :] — (N, D) row-major
-    rff_features(X, W, b, N, rep_size, D, Z_full);
+    features(X, W, b, N, rep_size, D, Z_full);
 
     // Bottom half: gradient features — write directly into Z_full[N:, :]
-    // rff_gradient outputs (total_grads, D) row-major — exactly what we need.
-    rff_gradient(
+    // gradient outputs (total_grads, D) row-major — exactly what we need.
+    gradient(
         X,
         dX_T,
         W,
@@ -363,18 +360,18 @@ void rff_full(
     );
 }
 
-void rff_gradient_gramian_symm(
+void gradient_gramian(
     const double *X, const double *dX_T, const double *W, const double *b, const double *F,
     std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords, std::size_t chunk_size,
     std::size_t dX_T_stride, double *GtG, double *GtF
 ) {
     if (!X || !dX_T || !W || !b || !F || !GtG || !GtF)
-        throw std::invalid_argument("rff_gradient_gramian_symm: null pointer");
+        throw std::invalid_argument("gradient_gramian: null pointer");
     if (N == 0 || rep_size == 0 || D == 0 || ncoords == 0)
-        throw std::invalid_argument("rff_gradient_gramian_symm: zero dimension");
-    if (chunk_size == 0) throw std::invalid_argument("rff_gradient_gramian_symm: zero chunk_size");
+        throw std::invalid_argument("gradient_gramian: zero dimension");
+    if (chunk_size == 0) throw std::invalid_argument("gradient_gramian: zero chunk_size");
 
-    // rff_gradient now uses full BLAS threading; keep outer loop sequential.
+    // gradient now uses full BLAS threading; keep outer loop sequential.
     // Accumulate directly into GtG/GtF; clear_or_sum avoids memset.
     std::size_t chunk_idx = 0;
     for (std::size_t cs = 0; cs < N; cs += chunk_size, ++chunk_idx) {
@@ -389,7 +386,7 @@ void rff_gradient_gramian_symm(
         // zero accum on first chunk, then sum
         double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
 
-        rff_gradient(
+        gradient(
             X + cs * rep_size,
             dX_T + cs * ncoords,  // column offset into transposed dX
             W,
@@ -443,15 +440,15 @@ void rff_gradient_gramian_symm(
     }
 }
 
-void rff_gramian_symm_rfp(
+void gramian_rfp(
     const double *X, const double *W, const double *b, const double *Y, std::size_t N,
     std::size_t rep_size, std::size_t D, std::size_t chunk_size, double *ZtZ_rfp, double *ZtY
 ) {
     if (!X || !W || !b || !Y || !ZtZ_rfp || !ZtY)
-        throw std::invalid_argument("rff_gramian_symm_rfp: null pointer");
+        throw std::invalid_argument("gramian_rfp: null pointer");
     if (N == 0 || rep_size == 0 || D == 0)
-        throw std::invalid_argument("rff_gramian_symm_rfp: zero dimension");
-    if (chunk_size == 0) throw std::invalid_argument("rff_gramian_symm_rfp: zero chunk_size");
+        throw std::invalid_argument("gramian_rfp: zero dimension");
+    if (chunk_size == 0) throw std::invalid_argument("gramian_rfp: zero chunk_size");
 
     const std::size_t nchunks = (N + chunk_size - 1) / chunk_size;
 
@@ -467,7 +464,7 @@ void rff_gramian_symm_rfp(
         // zero accum on first chunk, then sum
         double clear_or_sum = (ci == 0) ? 0.0 : 1.0;
 
-        rff_features(X + cs * rep_size, W, b, nc, rep_size, D, Z);
+        features(X + cs * rep_size, W, b, nc, rep_size, D, Z);
 
         // ZtZ_rfp += Z_chunk^T @ Z_chunk
         kf_dsfrk(
@@ -501,19 +498,18 @@ void rff_gramian_symm_rfp(
     }
 }
 
-void rff_gradient_gramian_symm_rfp(
+void gradient_gramian_rfp(
     const double *X, const double *dX_T, const double *W, const double *b, const double *F,
     std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords, std::size_t chunk_size,
     std::size_t dX_T_stride, double *GtG_rfp, double *GtF
 ) {
     if (!X || !dX_T || !W || !b || !F || !GtG_rfp || !GtF)
-        throw std::invalid_argument("rff_gradient_gramian_symm_rfp: null pointer");
+        throw std::invalid_argument("gradient_gramian_rfp: null pointer");
     if (N == 0 || rep_size == 0 || D == 0 || ncoords == 0)
-        throw std::invalid_argument("rff_gradient_gramian_symm_rfp: zero dimension");
-    if (chunk_size == 0)
-        throw std::invalid_argument("rff_gradient_gramian_symm_rfp: zero chunk_size");
+        throw std::invalid_argument("gradient_gramian_rfp: zero dimension");
+    if (chunk_size == 0) throw std::invalid_argument("gradient_gramian_rfp: zero chunk_size");
 
-    // rff_gradient uses OMP internally; outer loop is sequential.
+    // gradient uses OMP internally; outer loop is sequential.
     // Accumulate directly into GtG_rfp/GtF; clear_or_sum avoids memset.
     std::size_t chunk_idx = 0;
     for (std::size_t cs = 0; cs < N; cs += chunk_size, ++chunk_idx) {
@@ -527,7 +523,7 @@ void rff_gradient_gramian_symm_rfp(
         // zero accum on first chunk, then sum
         double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
 
-        rff_gradient(
+        gradient(
             X + cs * rep_size,
             dX_T + cs * ncoords,
             W,
@@ -574,18 +570,18 @@ void rff_gradient_gramian_symm_rfp(
     }
 }
 
-void rff_full_gramian_symm_rfp(
+void full_gramian_rfp(
     const double *X, const double *dX_T, const double *W, const double *b, const double *Y,
     const double *F, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
     std::size_t energy_chunk, std::size_t force_chunk, std::size_t dX_T_stride, double *ZtZ_rfp,
     double *ZtY
 ) {
     if (!X || !dX_T || !W || !b || !Y || !F || !ZtZ_rfp || !ZtY)
-        throw std::invalid_argument("rff_full_gramian_symm_rfp: null pointer");
+        throw std::invalid_argument("full_gramian_rfp: null pointer");
     if (N == 0 || rep_size == 0 || D == 0 || ncoords == 0)
-        throw std::invalid_argument("rff_full_gramian_symm_rfp: zero dimension");
+        throw std::invalid_argument("full_gramian_rfp: zero dimension");
     if (energy_chunk == 0 || force_chunk == 0)
-        throw std::invalid_argument("rff_full_gramian_symm_rfp: zero chunk size");
+        throw std::invalid_argument("full_gramian_rfp: zero chunk size");
 
     // ---- Energy loop (chunked, sequential) ----
     // Accumulate directly into ZtZ_rfp/ZtY; clear_or_sum avoids memset.
@@ -603,7 +599,7 @@ void rff_full_gramian_symm_rfp(
             // zero accum on first chunk, then sum
             double clear_or_sum = (ci == 0) ? 0.0 : 1.0;
 
-            rff_features(X + cs * rep_size, W, b, nc, rep_size, D, Z);
+            features(X + cs * rep_size, W, b, nc, rep_size, D, Z);
 
             // ZtZ_rfp += Z^T @ Z
             kf_dsfrk(
@@ -637,7 +633,7 @@ void rff_full_gramian_symm_rfp(
         }
     }
 
-    // ---- Force loop (rff_gradient uses OMP internally → sequential outer loop) ----
+    // ---- Force loop (gradient uses OMP internally → sequential outer loop) ----
     // Energy loop already ran so beta=1.0 always.
     for (std::size_t cs = 0; cs < N; cs += force_chunk) {
         const std::size_t ce = std::min(cs + force_chunk, N);
@@ -647,7 +643,7 @@ void rff_full_gramian_symm_rfp(
         kf::AlignedBuffer G_buf(ngrads_chunk * D);
         double *G = G_buf.data();
 
-        rff_gradient(
+        gradient(
             X + cs * rep_size,
             dX_T + cs * ncoords,
             W,

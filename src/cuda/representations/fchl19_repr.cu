@@ -2,11 +2,11 @@
 //
 // Public functions (namespace kf::fchl19):
 //
-//   generate_fchl_acsf_cuda(coords, Q, N, nelements, ...)
+//   generate(coords, Q, N, nelements, ...)
 //       Batched FCHL19 ACSF representation for nm padded molecules.
 //       Returns (nm, max_atoms, rep_size) float32 CUDA tensor.
 //
-//   generate_fchl_acsf_and_gradients_cuda(coords, Q, N, nelements, ...)
+//   generate_with_gradients(coords, Q, N, nelements, ...)
 //       Returns (rep, grad) where grad has shape
 //       (nm, max_atoms, rep_size, max_atoms, 3).
 //
@@ -1167,7 +1167,7 @@ at::Tensor device_constant(
 namespace kf::cuda {
 namespace fchl19 {
 
-torch::Tensor generate_fchl_acsf_cuda(
+torch::Tensor generate(
     const torch::Tensor &coords, const torch::Tensor &Q, const torch::Tensor &N, int nelements,
     int nRs2, int nRs3, int nFourier, float eta2, float eta3, float zeta, float rcut, float acut,
     float two_body_decay, float three_body_decay, float three_body_weight_norm, bool deterministic
@@ -1308,7 +1308,7 @@ torch::Tensor generate_fchl_acsf_cuda(
     return out;
 }
 
-std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_cuda(
+std::tuple<torch::Tensor, torch::Tensor> generate_with_gradients(
     const torch::Tensor &coords, const torch::Tensor &Q, const torch::Tensor &N, int nelements,
     int nRs2, int nRs3, int nFourier, float eta2, float eta3, float zeta, float rcut, float acut,
     float two_body_decay, float three_body_decay, float three_body_weight_norm, bool deterministic
@@ -1409,7 +1409,7 @@ std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_cuda(
     return std::make_tuple(rep, grad);
 }
 
-std::tuple<torch::Tensor, torch::Tensor> generate_fchl_acsf_and_gradients_md_single_cuda(
+std::tuple<torch::Tensor, torch::Tensor> generate_with_gradients_md_single(
     const torch::Tensor &coords, const torch::Tensor &Q, const torch::Tensor &N, int nelements,
     int nRs2, int nRs3, int nFourier, float eta2, float eta3, float zeta, float rcut, float acut,
     float two_body_decay, float three_body_decay, float three_body_weight_norm, bool deterministic

@@ -11,7 +11,7 @@ namespace kf::rff {
 // W:  (rep_size, D) row-major - random weight matrix
 // b:  (D,) - random bias vector
 // Z:  (N, D) row-major output
-void rff_features(
+void features(
     const double *X, const double *W, const double *b, std::size_t N, std::size_t rep_size,
     std::size_t D, double *Z
 );
@@ -28,21 +28,21 @@ void rff_features(
 // ncoords:      number of coordinates per molecule (= 3 * natoms, same for all)
 // dX_T_stride:  leading dimension of dX_T (= N_total * ncoords)
 // G:            (N*ncoords, D) row-major output (transposed from old layout)
-void rff_gradient(
+void gradient(
     const double *X, const double *dX_T, const double *W, const double *b, std::size_t N,
     std::size_t rep_size, std::size_t D, std::size_t ncoords, std::size_t dX_T_stride, double *G
 );
 
 // Combined energy+force feature matrix (stacked):
-//   Z_full[0:N, :]         = rff_features(X, W, b)         (N, D)
-//   Z_full[N:N+N*ncoords, :] = rff_gradient(X, dX_T, W, b) (N*ncoords, D)
+//   Z_full[0:N, :]         = features(X, W, b)         (N, D)
+//   Z_full[N:N+N*ncoords, :] = gradient(X, dX_T, W, b) (N*ncoords, D)
 //
 // Z_full satisfies: Z_full^T @ Z_full = Z^T@Z + G@G^T
 //
 // dX_T:         (rep_size, N*ncoords) row-major - transposed feature Jacobians
 // dX_T_stride:  leading dimension of dX_T (= N * ncoords)
 // Z_full:       (N + N*ncoords, D) row-major output
-void rff_full(
+void full(
     const double *X, const double *dX_T, const double *W, const double *b, std::size_t N,
     std::size_t rep_size, std::size_t D, std::size_t ncoords, std::size_t dX_T_stride,
     double *Z_full
@@ -58,7 +58,7 @@ void rff_full(
 // chunk_size: molecules per chunk
 // ZtZ:        (D, D) output - symmetric Gram matrix
 // ZtY:        (D,) output
-void rff_gramian_symm(
+void gramian(
     const double *X, const double *W, const double *b, const double *Y, std::size_t N,
     std::size_t rep_size, std::size_t D, std::size_t chunk_size, double *ZtZ, double *ZtY
 );
@@ -76,7 +76,7 @@ void rff_gramian_symm(
 // dX_T_stride:  leading dimension of dX_T (= N * ncoords)
 // GtG:          (D, D) output - symmetric Gram matrix
 // GtF:          (D,) output
-void rff_gradient_gramian_symm(
+void gradient_gramian(
     const double *X, const double *dX_T, const double *W, const double *b, const double *F,
     std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords, std::size_t chunk_size,
     std::size_t dX_T_stride, double *GtG, double *GtF
@@ -97,7 +97,7 @@ void rff_gradient_gramian_symm(
 // dX_T_stride:  leading dimension of dX_T (= N * ncoords)
 // ZtZ:          (D, D) output
 // ZtY:          (D,) output
-void rff_full_gramian_symm(
+void full_gramian(
     const double *X, const double *dX_T, const double *W, const double *b, const double *Y,
     const double *F, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
     std::size_t energy_chunk, std::size_t force_chunk, std::size_t dX_T_stride, double *ZtZ,
@@ -109,7 +109,7 @@ void rff_full_gramian_symm(
 //
 // ZtZ_rfp: 1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
 // ZtY:     (D,) output
-void rff_gramian_symm_rfp(
+void gramian_rfp(
     const double *X, const double *W, const double *b, const double *Y, std::size_t N,
     std::size_t rep_size, std::size_t D, std::size_t chunk_size, double *ZtZ_rfp, double *ZtY
 );
@@ -121,7 +121,7 @@ void rff_gramian_symm_rfp(
 // dX_T_stride: leading dimension of dX_T (= N * ncoords)
 // GtG_rfp:     1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
 // GtF:         (D,) output
-void rff_gradient_gramian_symm_rfp(
+void gradient_gramian_rfp(
     const double *X, const double *dX_T, const double *W, const double *b, const double *F,
     std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords, std::size_t chunk_size,
     std::size_t dX_T_stride, double *GtG_rfp, double *GtF
@@ -134,7 +134,7 @@ void rff_gradient_gramian_symm_rfp(
 // dX_T_stride: leading dimension of dX_T (= N * ncoords)
 // ZtZ_rfp:     1D array of length D*(D+1)/2, TRANSR='N', UPLO='U'
 // ZtY:         (D,) output
-void rff_full_gramian_symm_rfp(
+void full_gramian_rfp(
     const double *X, const double *dX_T, const double *W, const double *b, const double *Y,
     const double *F, std::size_t N, std::size_t rep_size, std::size_t D, std::size_t ncoords,
     std::size_t energy_chunk, std::size_t force_chunk, std::size_t dX_T_stride, double *ZtZ_rfp,

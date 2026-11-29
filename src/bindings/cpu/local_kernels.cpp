@@ -25,7 +25,7 @@ static inline void check_shape(const py::array &arr, std::initializer_list<py::s
     }
 }
 
-static py::array_t<double> flocal_kernel_py(
+static py::array_t<double> py_kernel(
     py::array_t<double, py::array::c_style | py::array::forcecast> x1,
     py::array_t<int, py::array::c_style | py::array::forcecast> q1,
     py::array_t<int, py::array::c_style | py::array::forcecast> n1,
@@ -75,7 +75,7 @@ static py::array_t<double> flocal_kernel_py(
 
     {
         py::gil_scoped_release nogil;
-        kf::local::kernel_gaussian(
+        kf::local::kernel(
             x1.data(),
             x2.data(),
             q1.data(),
@@ -95,7 +95,7 @@ static py::array_t<double> flocal_kernel_py(
     return K;
 }
 
-static py::array_t<double> flocal_kernel_symm_py(
+static py::array_t<double> py_kernel_symm(
     py::array_t<double, py::array::c_style | py::array::forcecast> x1,
     py::array_t<int, py::array::c_style | py::array::forcecast> q1,
     py::array_t<int, py::array::c_style | py::array::forcecast> n1, double sigma
@@ -131,7 +131,7 @@ static py::array_t<double> flocal_kernel_symm_py(
 
     {
         py::gil_scoped_release nogil;
-        kf::local::kernel_gaussian_symm(
+        kf::local::kernel_symm(
             x1.data(),
             q1.data(),
             n1.data(),
@@ -147,7 +147,7 @@ static py::array_t<double> flocal_kernel_symm_py(
 }
 
 // Python wrapper
-static py::array_t<double> fatomic_local_gradient_kernel_py(
+static py::array_t<double> py_kernel_jacobian_t(
     py::array_t<double, py::array::c_style | py::array::forcecast> x1,
     // (nm2, max_atoms2, rep, 3*max_atoms2)
     py::array_t<int, py::array::c_style | py::array::forcecast> q1,
@@ -233,7 +233,7 @@ static py::array_t<double> fatomic_local_gradient_kernel_py(
     // Call C++ implementation (releases GIL for BLAS/OpenMP)
     {
         py::gil_scoped_release release;
-        kf::local::kernel_gaussian_jacobian(
+        kf::local::kernel_jacobian_t(
             x1.data(),
             x2.data(),
             dX2.data(),
@@ -255,7 +255,7 @@ static py::array_t<double> fatomic_local_gradient_kernel_py(
     return K;
 }
 
-static py::array_t<double> fatomic_local_gradient_kernel_t_py(
+static py::array_t<double> py_kernel_jacobian(
     py::array_t<double, py::array::c_style | py::array::forcecast> x1,
     // (nm1, max_atoms1, rep)
     py::array_t<double, py::array::c_style | py::array::forcecast> dX1,
@@ -343,7 +343,7 @@ static py::array_t<double> fatomic_local_gradient_kernel_t_py(
     // Call C++ implementation (releases GIL for BLAS/OpenMP)
     {
         py::gil_scoped_release release;
-        kf::local::kernel_gaussian_jacobian_t(
+        kf::local::kernel_jacobian(
             x1.data(),
             x2.data(),
             dX1.data(),
@@ -365,7 +365,7 @@ static py::array_t<double> fatomic_local_gradient_kernel_t_py(
     return K;
 }
 
-static py::array_t<double> fgdml_kernel_py(
+static py::array_t<double> py_kernel_hessian(
     py::array_t<double, py::array::c_style | py::array::forcecast> x1,
     // (nm1, max_atoms1, rep)
     py::array_t<double, py::array::c_style | py::array::forcecast> dx1,
@@ -473,7 +473,7 @@ static py::array_t<double> fgdml_kernel_py(
     // ---- call C++ (release GIL) ----
     {
         py::gil_scoped_release release;
-        kf::local::kernel_gaussian_hessian(
+        kf::local::kernel_hessian(
             x1.data(),
             x2.data(),
             dx1.data(),
@@ -497,7 +497,7 @@ static py::array_t<double> fgdml_kernel_py(
     return K;
 }
 
-static py::array_t<double> fgdml_kernel_symm_py(
+static py::array_t<double> py_kernel_hessian_symm(
     py::array_t<double, py::array::c_style | py::array::forcecast> x1,
     // (nm1, max_atoms1, rep)
     py::array_t<double, py::array::c_style | py::array::forcecast> dx1,
@@ -574,7 +574,7 @@ static py::array_t<double> fgdml_kernel_symm_py(
     // ---- call C++ (release GIL) ----
     {
         py::gil_scoped_release release;
-        kf::local::kernel_gaussian_hessian_symm(
+        kf::local::kernel_hessian_symm(
             x1.data(),
             dx1.data(),
             q1.data(),
@@ -592,7 +592,7 @@ static py::array_t<double> fgdml_kernel_symm_py(
 }
 
 // RFP-output (TRANSR='N', UPLO='U'): returns a 1-D array of length nm*(nm+1)/2
-static py::array_t<double> flocal_kernel_symm_rfp_py(
+static py::array_t<double> py_kernel_symm_rfp(
     py::array_t<double, py::array::c_style | py::array::forcecast> x1,
     py::array_t<int, py::array::c_style | py::array::forcecast> q1,
     py::array_t<int, py::array::c_style | py::array::forcecast> n1, double sigma
@@ -624,7 +624,7 @@ static py::array_t<double> flocal_kernel_symm_rfp_py(
     // Call kernel (fills arf_ptr in TRANSR='N', UPLO='U')
     {
         py::gil_scoped_release nogil;
-        kf::local::kernel_gaussian_symm_rfp(
+        kf::local::kernel_symm_rfp(
             x1.data(),
             q1.data(),
             n1.data(),
@@ -641,7 +641,7 @@ static py::array_t<double> flocal_kernel_symm_rfp_py(
 }
 
 // RFP-output symmetric hessian kernel: returns 1-D array of length naq*(naq+1)/2
-static py::array_t<double> fgdml_kernel_symm_rfp_py(
+static py::array_t<double> py_kernel_hessian_symm_rfp(
     py::array_t<double, py::array::c_style | py::array::forcecast> x1,
     // (nm, max_atoms, rep)
     py::array_t<double, py::array::c_style | py::array::forcecast> dx1,
@@ -703,7 +703,7 @@ static py::array_t<double> fgdml_kernel_symm_rfp_py(
     // ---- call C++ (release GIL) ----
     {
         py::gil_scoped_release release;
-        kf::local::kernel_gaussian_hessian_symm_rfp(
+        kf::local::kernel_hessian_symm_rfp(
             x1.data(),
             dx1.data(),
             q1.data(),
@@ -726,7 +726,7 @@ PYBIND11_MODULE(local_kernels, m) {
 
     m.def(
         "kernel_hessian_symm",
-        &fgdml_kernel_symm_py,
+        &py_kernel_hessian_symm,
         py::arg("X"),
         py::arg("dX"),
         py::arg("Z"),
@@ -755,7 +755,7 @@ H : ndarray, shape (3 sum(N), 3 sum(N))
 
     m.def(
         "kernel_hessian",
-        &fgdml_kernel_py,
+        &py_kernel_hessian,
         py::arg("X1"),
         py::arg("dX1"),
         py::arg("Z1"),
@@ -796,7 +796,7 @@ H : ndarray, shape (3 sum(N1), 3 sum(N2))
 
     m.def(
         "kernel_jacobian_t",
-        &fatomic_local_gradient_kernel_py,
+        &py_kernel_jacobian_t,
         py::arg("X1"),
         py::arg("Z1"),
         py::arg("N1"),
@@ -835,7 +835,7 @@ K : ndarray, shape (n1, 3 sum(N2))
 
     m.def(
         "kernel_jacobian",
-        &fatomic_local_gradient_kernel_t_py,
+        &py_kernel_jacobian,
         py::arg("X1"),
         py::arg("dX1"),
         py::arg("Z1"),
@@ -874,7 +874,7 @@ K : ndarray, shape (3 sum(N1), n2)
 
     m.def(
         "kernel",
-        &flocal_kernel_py,
+        &py_kernel,
         py::arg("X1"),
         py::arg("Z1"),
         py::arg("N1"),
@@ -910,7 +910,7 @@ K : ndarray, shape (n1, n2)
     );
     m.def(
         "kernel_symm",
-        &flocal_kernel_symm_py,
+        &py_kernel_symm,
         py::arg("X"),
         py::arg("Z"),
         py::arg("N"),
@@ -936,7 +936,7 @@ K : ndarray, shape (n, n)
     );
     m.def(
         "kernel_symm_rfp",
-        &flocal_kernel_symm_rfp_py,
+        &py_kernel_symm_rfp,
         py::arg("X"),
         py::arg("Z"),
         py::arg("N"),
@@ -963,7 +963,7 @@ K_rfp : ndarray, shape (n (n + 1) / 2,)
 
     m.def(
         "kernel_hessian_symm_rfp",
-        &fgdml_kernel_symm_rfp_py,
+        &py_kernel_hessian_symm_rfp,
         py::arg("X"),
         py::arg("dX"),
         py::arg("Z"),
@@ -1038,7 +1038,7 @@ H_rfp : ndarray, shape (D (D + 1) / 2,), D = 3 sum(N)
             auto capsule = py::capsule(Kptr, [](void *p) { aligned_free_64(p); });
             {
                 py::gil_scoped_release release;
-                kf::local::kernel_gaussian_full(
+                kf::local::kernel_full(
                     x1.data(),
                     x2.data(),
                     dx1.data(),
@@ -1136,7 +1136,7 @@ K : ndarray, shape (n1 + 3 sum(N1), n2 + 3 sum(N2))
             auto capsule = py::capsule(Kptr, [](void *p) { aligned_free_64(p); });
             {
                 py::gil_scoped_release release;
-                kf::local::kernel_gaussian_full_symm(
+                kf::local::kernel_full_symm(
                     x.data(),
                     dx.data(),
                     q.data(),
@@ -1215,7 +1215,7 @@ K : ndarray, shape (n + 3 sum(N), n + 3 sum(N))
             auto capsule = py::capsule(arf, [](void *p) { aligned_free_64(p); });
             {
                 py::gil_scoped_release release;
-                kf::local::kernel_gaussian_full_symm_rfp(
+                kf::local::kernel_full_symm_rfp(
                     x.data(),
                     dx.data(),
                     q.data(),
@@ -1285,7 +1285,7 @@ K_rfp : ndarray, shape (D (D + 1) / 2,), D = n + 3 sum(N)
 
             {
                 py::gil_scoped_release release;
-                kf::local::kernel_gaussian_local_compute_alpha_desc(
+                kf::local::compute_alpha_desc(
                     dx2.data(),
                     n2.data(),
                     nm2,
@@ -1379,7 +1379,7 @@ alpha_desc : ndarray, shape (n, max_atoms, rep_size)
 
             {
                 py::gil_scoped_release release;
-                kf::local::kernel_gaussian_local_hessian_matvec(
+                kf::local::kernel_hessian_matvec(
                     x1.data(),
                     dx1.data(),
                     x2.data(),
@@ -1485,7 +1485,7 @@ F : ndarray, shape (3 sum(N1),)
                 auto Ev = E.mutable_unchecked<1>();
                 {
                     py::gil_scoped_release nogil;
-                    kf::local::kernel_gaussian_local_matvec(
+                    kf::local::kernel_matvec(
                         x1.data(),
                         x2.data(),
                         alpha_E.data(),
@@ -1584,7 +1584,7 @@ E : ndarray, shape (n1,)
 
             {
                 py::gil_scoped_release release;
-                kf::local::kernel_gaussian_local_jacobian_t_matvec(
+                kf::local::kernel_jacobian_t_matvec(
                     x1.data(),
                     x2.data(),
                     alpha_desc.data(),
@@ -1698,7 +1698,7 @@ E : ndarray, shape (n1,)
 
             {
                 py::gil_scoped_release release;
-                kf::local::kernel_gaussian_local_full_matvec(
+                kf::local::kernel_full_matvec(
                     x1.data(),
                     dx1.data(),
                     x2.data(),

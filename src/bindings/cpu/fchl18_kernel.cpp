@@ -38,13 +38,13 @@ static inline const int *i32_data(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian: asymmetric (nm1, nm2) kernel matrix
+// kernel: asymmetric (nm1, nm2) kernel matrix
 //
 // x1, x2    : (nm, max_size, 5, max_size) float64
 // n1, n2    : (nm,) int32 — number of real atoms
 // nn1, nn2  : (nm, max_size) int32 — neighbour counts per atom
 // ---------------------------------------------------------------------------
-static py::array_t<double> kernel_gaussian_py(
+static py::array_t<double> py_kernel(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &x1,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &n1,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &nn1,
@@ -70,7 +70,7 @@ static py::array_t<double> kernel_gaussian_py(
 
     {
         py::gil_scoped_release release;
-        kf::fchl18::kernel_gaussian(
+        kf::fchl18::kernel(
             x1.data(),
             x2.data(),
             i32_data(n1),
@@ -103,9 +103,9 @@ static py::array_t<double> kernel_gaussian_py(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_symm: symmetric (nm, nm) kernel matrix
+// kernel_symm: symmetric (nm, nm) kernel matrix
 // ---------------------------------------------------------------------------
-static py::array_t<double> kernel_gaussian_symm_py(
+static py::array_t<double> py_kernel_symm(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &x,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &n,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &nn, double sigma,
@@ -124,7 +124,7 @@ static py::array_t<double> kernel_gaussian_symm_py(
 
     {
         py::gil_scoped_release release;
-        kf::fchl18::kernel_gaussian_symm(
+        kf::fchl18::kernel_symm(
             x.data(),
             i32_data(n),
             i32_data(nn),
@@ -152,7 +152,7 @@ static py::array_t<double> kernel_gaussian_symm_py(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_gradient: dK[A,b]/dR_A[alpha,mu]
+// kernel_gradient: dK[A,b]/dR_A[alpha,mu]
 //
 // coords_A : (n_atoms_A, 3) float64 — Cartesian coordinates of query molecule A
 // z_A      : (n_atoms_A,)   int32   — nuclear charges of A
@@ -162,7 +162,7 @@ static py::array_t<double> kernel_gaussian_symm_py(
 //
 // Returns ndarray shape (n_atoms_A, 3, nm2), float64
 // ---------------------------------------------------------------------------
-static py::array_t<double> kernel_gaussian_gradient_py(
+static py::array_t<double> py_kernel_gradient(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &coords_A,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &z_A,
     const py::array_t<double, py::array::c_style | py::array::forcecast> &x2,
@@ -189,7 +189,7 @@ static py::array_t<double> kernel_gaussian_gradient_py(
 
     {
         py::gil_scoped_release release;
-        kf::fchl18::kernel_gaussian_gradient(
+        kf::fchl18::kernel_gradient(
             coords_A.data(),
             i32_data(z_A),
             x2.data(),
@@ -220,7 +220,7 @@ static py::array_t<double> kernel_gaussian_gradient_py(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_hessian: d²K[A,B]/dR_A dR_B, contracted block matrix
+// kernel_hessian: d²K[A,B]/dR_A dR_B, contracted block matrix
 //
 // coords_A_list : list of nm_A arrays, each (n_atoms_i, 3), float64
 // z_A_list      : list of nm_A arrays, each (n_atoms_i,),  int32
@@ -229,7 +229,7 @@ static py::array_t<double> kernel_gaussian_gradient_py(
 //
 // Returns ndarray shape (D_A, D_B) where D_i = sum_mol n_atoms_i * 3.
 // ---------------------------------------------------------------------------
-static py::array_t<double> kernel_gaussian_hessian_py(
+static py::array_t<double> py_kernel_hessian(
     const py::list &coords_A_list, const py::list &z_A_list, const py::list &coords_B_list,
     const py::list &z_B_list, double sigma, double two_body_scaling, double two_body_width,
     double two_body_power, double three_body_scaling, double three_body_width,
@@ -283,7 +283,7 @@ static py::array_t<double> kernel_gaussian_hessian_py(
 
                 std::vector<double> block(static_cast<std::size_t>(na3A) * na3B, 0.0);
 
-                kf::fchl18::kernel_gaussian_hessian(
+                kf::fchl18::kernel_hessian(
                     ma.coords.data(),
                     ma.z.data(),
                     mb.coords.data(),
@@ -323,10 +323,10 @@ static py::array_t<double> kernel_gaussian_hessian_py(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_hessian_symm_rfp:
+// kernel_hessian_symm_rfp:
 //   Symmetric force-force kernel in RFP (Rectangular Full Packed) format.
 // ---------------------------------------------------------------------------
-static py::array_t<double> kernel_gaussian_hessian_symm_rfp_py(
+static py::array_t<double> py_kernel_hessian_symm_rfp(
     const py::list &coords_list, const py::list &z_list, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
     double three_body_width, double three_body_power, double cut_start, double cut_distance,
@@ -360,7 +360,7 @@ static py::array_t<double> kernel_gaussian_hessian_symm_rfp_py(
         py::gil_scoped_release release;
         kf::fchl18::hess_phase_reset();
         // Direct RFP write — no dense D×D temporary.
-        kf::fchl18::kernel_gaussian_hessian_symm_rfp_blocks(
+        kf::fchl18::kernel_hessian_symm_rfp(
             coords_vecs,
             z_vecs,
             sigma,
@@ -386,11 +386,11 @@ static py::array_t<double> kernel_gaussian_hessian_symm_rfp_py(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_jacobian_t:
+// kernel_jacobian_t:
 //   Jacobian-transpose kernel: K_jt[i, j*D+d] = dK(test_i, train_j)/dR_{train_j}[d]
 //   Shape: (N_test, N_train * D)
 // ---------------------------------------------------------------------------
-static py::array_t<double> kernel_gaussian_jacobian_t_py(
+static py::array_t<double> py_kernel_jacobian_t(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &x_test,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &n_test,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &nn_test,
@@ -426,7 +426,7 @@ static py::array_t<double> kernel_gaussian_jacobian_t_py(
 
     {
         py::gil_scoped_release release;
-        kf::fchl18::kernel_gaussian_jacobian_t(
+        kf::fchl18::kernel_jacobian_t(
             coords_A,
             z_A,
             x_test.data(),
@@ -456,9 +456,9 @@ static py::array_t<double> kernel_gaussian_jacobian_t_py(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_hessian_matvec: F += H @ alpha_F
+// kernel_hessian_matvec: F += H @ alpha_F
 // ---------------------------------------------------------------------------
-static py::array_t<double> kernel_gaussian_hessian_matvec_py(
+static py::array_t<double> py_kernel_hessian_matvec(
     const py::list &coords_A_list, const py::list &z_A_list, const py::list &coords_B_list,
     const py::list &z_B_list, const py::array_t<double> &alpha_F, double sigma,
     double two_body_scaling, double two_body_width, double two_body_power,
@@ -493,7 +493,7 @@ static py::array_t<double> kernel_gaussian_hessian_matvec_py(
     std::memset(F.mutable_data(), 0, sizeof(double) * D_A);
     {
         py::gil_scoped_release release;
-        kf::fchl18::kernel_gaussian_hessian_matvec(
+        kf::fchl18::kernel_hessian_matvec(
             coords_A,
             z_A,
             coords_B,
@@ -520,9 +520,9 @@ static py::array_t<double> kernel_gaussian_hessian_matvec_py(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_jacobian_t_matvec: E += J^T @ alpha_F
+// kernel_jacobian_t_matvec: E += J^T @ alpha_F
 // ---------------------------------------------------------------------------
-static py::array_t<double> kernel_gaussian_jacobian_t_matvec_py(
+static py::array_t<double> py_kernel_jacobian_t_matvec(
     const py::array_t<double, py::array::c_style | py::array::forcecast> &x_test,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &n_test,
     const py::array_t<int32_t, py::array::c_style | py::array::forcecast> &nn_test,
@@ -560,7 +560,7 @@ static py::array_t<double> kernel_gaussian_jacobian_t_matvec_py(
 
     {
         py::gil_scoped_release release;
-        kf::fchl18::kernel_gaussian_jacobian_t_matvec(
+        kf::fchl18::kernel_jacobian_t_matvec(
             coords_B,
             z_B,
             x_test.data(),
@@ -613,7 +613,7 @@ ndarray, shape (nm1, nm2), float64
 
     m.def(
         "kernel",
-        &kernel_gaussian_py,
+        &py_kernel,
         py::arg("X1"),
         py::arg("N1"),
         py::arg("NN1"),
@@ -669,7 +669,7 @@ K : ndarray, shape (n1, n2)
 
     m.def(
         "kernel_symm",
-        &kernel_gaussian_symm_py,
+        &py_kernel_symm,
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
@@ -718,7 +718,7 @@ K : ndarray, shape (n, n)
 
     m.def(
         "kernel_gradient",
-        &kernel_gaussian_gradient_py,
+        &py_kernel_gradient,
         py::arg("R"),
         py::arg("Z"),
         py::arg("X2"),
@@ -771,7 +771,7 @@ G : ndarray, shape (n_atoms, 3, n2)
 
     m.def(
         "kernel_hessian",
-        &kernel_gaussian_hessian_py,
+        &py_kernel_hessian,
         py::arg("R1"),
         py::arg("Z1"),
         py::arg("R2"),
@@ -822,7 +822,7 @@ H : ndarray, shape (3 sum(n_atoms1), 3 sum(n_atoms2))
 
     m.def(
         "kernel_hessian_symm_rfp",
-        &kernel_gaussian_hessian_symm_rfp_py,
+        &py_kernel_hessian_symm_rfp,
         py::arg("R"),
         py::arg("Z"),
         py::kw_only(),
@@ -869,7 +869,7 @@ H_rfp : ndarray, shape (D (D + 1) / 2,)
 
     m.def(
         "kernel_jacobian_t",
-        &kernel_gaussian_jacobian_t_py,
+        &py_kernel_jacobian_t,
         py::arg("X1"),
         py::arg("N1"),
         py::arg("NN1"),
@@ -924,7 +924,7 @@ K : ndarray, shape (n1, 3 sum(n_atoms2))
 
     m.def(
         "kernel_symm_rfp",
-        &kernel_gaussian_symm_rfp_py,
+        &py_kernel_symm_rfp,
         py::arg("X"),
         py::arg("N"),
         py::arg("NN"),
@@ -973,7 +973,7 @@ K_rfp : ndarray, shape (n (n + 1) / 2,)
 
     m.def(
         "kernel_jacobian",
-        &kernel_gaussian_jacobian_py,
+        &py_kernel_jacobian,
         py::arg("R1"),
         py::arg("Z1"),
         py::arg("X2"),
@@ -1026,7 +1026,7 @@ K : ndarray, shape (3 sum(n_atoms1), n2)
 
     m.def(
         "kernel_hessian_symm",
-        &kernel_gaussian_hessian_symm_py,
+        &py_kernel_hessian_symm,
         py::arg("R"),
         py::arg("Z"),
         py::kw_only(),
@@ -1073,7 +1073,7 @@ H : ndarray, shape (D, D), D = 3 sum(n_atoms)
 
     m.def(
         "kernel_full",
-        &kernel_gaussian_full_py,
+        &py_kernel_full,
         py::arg("R1"),
         py::arg("Z1"),
         py::arg("R2"),
@@ -1124,7 +1124,7 @@ K : ndarray, shape (n1 + 3 sum(n_atoms1), n2 + 3 sum(n_atoms2))
 
     m.def(
         "kernel_full_symm",
-        &kernel_gaussian_full_symm_py,
+        &py_kernel_full_symm,
         py::arg("R"),
         py::arg("Z"),
         py::kw_only(),
@@ -1171,7 +1171,7 @@ K : ndarray, shape (D, D), D = n + 3 sum(n_atoms)
 
     m.def(
         "kernel_full_symm_rfp",
-        &kernel_gaussian_full_symm_rfp_py,
+        &py_kernel_full_symm_rfp,
         py::arg("R"),
         py::arg("Z"),
         py::kw_only(),
@@ -1218,7 +1218,7 @@ K_rfp : ndarray, shape (D (D + 1) / 2,)
 
     m.def(
         "kernel_full_matvec",
-        &kernel_gaussian_full_matvec_py,
+        &py_kernel_full_matvec,
         py::arg("R1"),
         py::arg("Z1"),
         py::arg("R2"),
@@ -1277,7 +1277,7 @@ F : ndarray, shape (3 sum(n_atoms1),)
 
     m.def(
         "kernel_hessian_matvec",
-        &kernel_gaussian_hessian_matvec_py,
+        &py_kernel_hessian_matvec,
         py::arg("R1"),
         py::arg("Z1"),
         py::arg("R2"),
@@ -1330,7 +1330,7 @@ F : ndarray, shape (3 sum(n_atoms1),)
 
     m.def(
         "kernel_jacobian_t_matvec",
-        &kernel_gaussian_jacobian_t_matvec_py,
+        &py_kernel_jacobian_t_matvec,
         py::arg("X1"),
         py::arg("N1"),
         py::arg("NN1"),

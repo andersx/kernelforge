@@ -19,7 +19,7 @@ namespace fchl18 {
 //
 // use_atm: if false, the Axilrod-Teller-Muto factor (1 + 3*cos_i*cos_j*cos_k)
 //          is replaced with 1.0 in the three-body weight ksi3.
-void kernel_gaussian(
+void kernel(
     const double *x1,  // (nm1, max_size1, 5, max_size1)
     const double *x2,  // (nm2, max_size2, 5, max_size2)
     const int *n1,     // (nm1)
@@ -38,7 +38,7 @@ void kernel_gaussian(
 );
 
 // Symmetric variant: K[a, b] = K[b, a].
-void kernel_gaussian_symm(
+void kernel_symm(
     const double *x,  // (nm, max_size, 5, max_size)
     const int *n,     // (nm)
     const int *nn,    // (nm * max_size)
@@ -52,7 +52,7 @@ void kernel_gaussian_symm(
 
 // Symmetric kernel written directly in RFP-packed format (TRANSR='N', UPLO='U'),
 // no dense (nm x nm) intermediate.  rfp_out has length nm*(nm+1)/2.
-void kernel_gaussian_symm_rfp_core(
+void kernel_symm_rfp_core(
     const double *x, const int *n, const int *nn, int nm, int max_size, double sigma,
     double two_body_scaling, double two_body_width, double two_body_power,
     double three_body_scaling, double three_body_width, double three_body_power, double cut_start,
@@ -71,10 +71,10 @@ void kernel_gaussian_symm_rfp_core(
 // coords_A : (n_atoms_A * 3) row-major Cartesian coordinates of molecule A.
 // z_A      : (n_atoms_A) nuclear charges of molecule A.
 // x2,n2,nn2: pre-computed representations for training set B (same format as
-//             the inputs to kernel_gaussian).
+//             the inputs to kernel).
 // grad_out : (n_atoms_A, 3, nm2) row-major output.
 //            grad_out[alpha * 3 * nm2 + mu * nm2 + b] = dK[A,b]/dR_A[alpha,mu]
-void kernel_gaussian_gradient(
+void kernel_gradient(
     const double *coords_A,  // (n_atoms_A * 3)
     const int *z_A,          // (n_atoms_A)
     const double *x2,        // (nm2, max_size2, 5, max_size2)
@@ -91,7 +91,7 @@ void kernel_gaussian_gradient(
 // Batch Jacobian: J[row, b] = dK(A_i, B_b) / dR_{A_i}[flat], shape (D_A, nm2)
 // where D_A = sum_i n_atoms_i * 3 and row offsets follow molecule order.
 // Hoists B-side precompute (element map, AtomData, self-scalars) across all A.
-void kernel_gaussian_jacobian(
+void kernel_jacobian(
     const std::vector<std::vector<double>> &coords_A_list,  // each (n_atoms_i * 3)
     const std::vector<std::vector<int>> &z_A_list,          // each (n_atoms_i)
     const double *x2, const int *n2, const int *nn2, int nm2, int max_size2, double sigma,
@@ -103,9 +103,9 @@ void kernel_gaussian_jacobian(
 );
 
 // Jacobian-transpose: K_jt[b, flat_A] = dK(A_i, B_b) / dR_{A_i}[flat]
-// Shape (nm2, D_A). Same work as kernel_gaussian_jacobian with transposed store.
+// Shape (nm2, D_A). Same work as kernel_jacobian with transposed store.
 // coords_A / z_A are the differentiated molecules (e.g. training); x2 is the other set.
-void kernel_gaussian_jacobian_t(
+void kernel_jacobian_t(
     const std::vector<std::vector<double>> &coords_A_list,  // each (n_atoms_i * 3)
     const std::vector<std::vector<int>> &z_A_list,          // each (n_atoms_i)
     const double *x2, const int *n2, const int *nn2, int nm2, int max_size2, double sigma,
@@ -122,7 +122,7 @@ void kernel_gaussian_jacobian_t(
 // H[α*3+μ, β*3+ν] = d²K[A,B] / dR_A[α,μ] dR_B[β,ν]
 //
 // hess_out: (n_atoms_A*3, n_atoms_B*3) row-major output.
-void kernel_gaussian_hessian(
+void kernel_hessian(
     const double *coords_A,  // (n_atoms_A * 3)
     const int *z_A,          // (n_atoms_A)
     const double *coords_B,  // (n_atoms_B * 3)
@@ -137,7 +137,7 @@ void kernel_gaussian_hessian(
 // Batch Hessian over many A × B pairs. Hoists per-molecule AtomDataGrad once.
 // H_out shape (D_A, D_B) with molecule blocks in molecule order
 // (D_A = sum_i n_atoms_A_i * 3, likewise D_B).
-void kernel_gaussian_hessian_rect(
+void kernel_hessian_rect(
     const std::vector<std::vector<double>> &coords_A_list,
     const std::vector<std::vector<int>> &z_A_list,
     const std::vector<std::vector<double>> &coords_B_list,
@@ -151,7 +151,7 @@ void kernel_gaussian_hessian_rect(
 
 // Symmetric batch Hessian: fills (D, D), lower-triangle pairs + mirror,
 // diagonal blocks symmetrised.
-void kernel_gaussian_hessian_symm_blocks(
+void kernel_hessian_symm_blocks(
     const std::vector<std::vector<double>> &coords_list,
     const std::vector<std::vector<int>> &z_list, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
@@ -162,7 +162,7 @@ void kernel_gaussian_hessian_symm_blocks(
 );
 
 // Same as hessian_symm_blocks but writes upper-triangle RFP directly (no D×D temp).
-void kernel_gaussian_hessian_symm_rfp_blocks(
+void kernel_hessian_symm_rfp(
     const std::vector<std::vector<double>> &coords_list,
     const std::vector<std::vector<int>> &z_list, double sigma, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
@@ -177,7 +177,7 @@ void hess_phase_reset();
 void hess_phase_report(const char *tag);
 
 // Contracted inference: F_out += H @ alpha_F without materialising H.
-void kernel_gaussian_hessian_matvec(
+void kernel_hessian_matvec(
     const std::vector<std::vector<double>> &coords_A_list,
     const std::vector<std::vector<int>> &z_A_list,
     const std::vector<std::vector<double>> &coords_B_list,
@@ -190,7 +190,7 @@ void kernel_gaussian_hessian_matvec(
 );
 
 // F_out += J @ alpha_E where J is (D_A, N_B) Jacobian block.
-void kernel_gaussian_jacobian_matvec(
+void kernel_jacobian_matvec(
     const std::vector<std::vector<double>> &coords_A_list,
     const std::vector<std::vector<int>> &z_A_list, const double *x2, const int *n2, const int *nn2,
     int nm2, int max_size2, const double *alpha_E, double sigma, double two_body_scaling,
@@ -202,7 +202,7 @@ void kernel_gaussian_jacobian_matvec(
 );
 
 // E_out += J^T @ alpha_F where J^T is (N_A, D_B) block of the full kernel.
-void kernel_gaussian_jacobian_t_matvec(
+void kernel_jacobian_t_matvec(
     const std::vector<std::vector<double>> &coords_B_list,
     const std::vector<std::vector<int>> &z_B_list, const double *x_A, const int *n_A,
     const int *nn_A, int nm_A, int max_size_A, const double *alpha_F, double sigma,

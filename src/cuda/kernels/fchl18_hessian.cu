@@ -1,6 +1,6 @@
 // CUDA FCHL18 Hessian kernel — H[row, col] = d²K(A_a, B_b) / dR_A dR_B
 //
-// Port of kf::fchl18::kernel_gaussian_hessian_rect (src/fchl18_kernel.cpp).
+// Port of kf::fchl18::kernel_hessian_rect (src/fchl18_kernel.cpp).
 // Both sides take a precomputed representation (like the CUDA Jacobian's query
 // side) plus padded coords/z, which are needed to map neighbour slots back to
 // atom indices for the chain rule.
@@ -1681,7 +1681,7 @@ inline int hess_build_pair_offsets(
 }
 
 template <typename T>
-void kernel_gaussian_hessian_cu_impl(
+void kernel_hessian_impl(
     const T *d_x1, const T *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const T *d_coords1, const int *d_z1, const T *d_coords2, const int *d_z2,
     T *d_hess_out, const T *d_alpha_F, T sigma, int nm1, int nm2, int max_size1, int max_size2,
@@ -2140,7 +2140,7 @@ void hess_full_matvec_fused_launch(
 }
 
 template <typename T>
-void kernel_gaussian_hessian_matvec_fused_cu_impl(
+void kernel_hessian_matvec_fused_impl(
     const T *d_x_q, const T *d_x_tr, const int *d_n_q, const int *d_n_tr, const int *d_nn_q,
     const int *d_nn_tr, const T *d_coords_tr, const int *d_z_tr, const T *d_alpha_F, T *d_F_out,
     int nm_q, int nm_tr, int max_size_q, int max_size_tr, int d_a_rows, int d_b_cols,
@@ -2217,7 +2217,7 @@ void kernel_gaussian_hessian_matvec_fused_cu_impl(
 
 }  // namespace
 
-void kernel_gaussian_hessian_cu(
+void kernel_hessian(
     const float *d_x1, const float *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const float *d_coords1, const int *d_z1, const float *d_coords2,
     const int *d_z2, float *d_hess_out, float sigma, int nm1, int nm2, int max_size1, int max_size2,
@@ -2226,7 +2226,7 @@ void kernel_gaussian_hessian_cu(
     float cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
     double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_hessian_cu_impl(
+    kernel_hessian_impl(
         d_x1,
         d_x2,
         d_n1,
@@ -2264,7 +2264,7 @@ void kernel_gaussian_hessian_cu(
     );
 }
 
-void kernel_gaussian_hessian_cu(
+void kernel_hessian(
     const double *d_x1, const double *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const double *d_coords1, const int *d_z1, const double *d_coords2,
     const int *d_z2, double *d_hess_out, double sigma, int nm1, int nm2, int max_size1,
@@ -2273,7 +2273,7 @@ void kernel_gaussian_hessian_cu(
     double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
     bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_hessian_cu_impl(
+    kernel_hessian_impl(
         d_x1,
         d_x2,
         d_n1,
@@ -2338,7 +2338,7 @@ __global__ void hess_pack_rfp_kernel(const T *H, T *rfp, int D) {
 }  // namespace
 
 template <typename T>
-static void kernel_gaussian_hessian_symm_rfp_cu_impl(
+static void kernel_hessian_symm_rfp_impl(
     const T *d_x, const int *d_n, const int *d_nn, const T *d_coords, const int *d_z, T *d_rfp_out,
     T sigma, int nm, int max_size, int d_rows, T two_body_scaling, T two_body_width,
     T two_body_power, T three_body_scaling, T three_body_width, T three_body_power, T cut_start,
@@ -2352,7 +2352,7 @@ static void kernel_gaussian_hessian_symm_rfp_cu_impl(
     HessWorkspace<T> &ws = hess_workspace<T>();
     const size_t hess_n = static_cast<size_t>(d_rows) * static_cast<size_t>(d_rows);
     ensure_capacity(&ws.rfp_dense, &ws.rfp_dense_cap, hess_n);
-    kernel_gaussian_hessian_symm_cu(
+    kernel_hessian_symm(
         d_x,
         d_n,
         d_nn,
@@ -2388,14 +2388,14 @@ static void kernel_gaussian_hessian_symm_rfp_cu_impl(
     KF_CUDA_LAUNCH_CHECK();
 }
 
-void kernel_gaussian_hessian_symm_cu(
+void kernel_hessian_symm(
     const float *d_x, const int *d_n, const int *d_nn, const float *d_coords, const int *d_z,
     float *d_hess_out, float sigma, int nm, int max_size, int d_rows, float two_body_scaling,
     float two_body_width, float two_body_power, float three_body_scaling, float three_body_width,
     float three_body_power, float cut_start, float cut_distance, int fourier_order, bool use_atm,
     bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_hessian_cu_impl(
+    kernel_hessian_impl(
         d_x,
         d_x,
         d_n,
@@ -2433,7 +2433,7 @@ void kernel_gaussian_hessian_symm_cu(
     );
 }
 
-void kernel_gaussian_hessian_symm_cu(
+void kernel_hessian_symm(
     const double *d_x, const int *d_n, const int *d_nn, const double *d_coords, const int *d_z,
     double *d_hess_out, double sigma, int nm, int max_size, int d_rows, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
@@ -2441,7 +2441,7 @@ void kernel_gaussian_hessian_symm_cu(
     int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
-    kernel_gaussian_hessian_cu_impl(
+    kernel_hessian_impl(
         d_x,
         d_x,
         d_n,
@@ -2479,14 +2479,14 @@ void kernel_gaussian_hessian_symm_cu(
     );
 }
 
-void kernel_gaussian_hessian_symm_rfp_cu(
+void kernel_hessian_symm_rfp(
     const float *d_x, const int *d_n, const int *d_nn, const float *d_coords, const int *d_z,
     float *d_rfp_out, float sigma, int nm, int max_size, int d_rows, float two_body_scaling,
     float two_body_width, float two_body_power, float three_body_scaling, float three_body_width,
     float three_body_power, float cut_start, float cut_distance, int fourier_order, bool use_atm,
     bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_hessian_symm_rfp_cu_impl(
+    kernel_hessian_symm_rfp_impl(
         d_x,
         d_n,
         d_nn,
@@ -2513,7 +2513,7 @@ void kernel_gaussian_hessian_symm_rfp_cu(
     );
 }
 
-void kernel_gaussian_hessian_symm_rfp_cu(
+void kernel_hessian_symm_rfp(
     const double *d_x, const int *d_n, const int *d_nn, const double *d_coords, const int *d_z,
     double *d_rfp_out, double sigma, int nm, int max_size, int d_rows, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
@@ -2521,7 +2521,7 @@ void kernel_gaussian_hessian_symm_rfp_cu(
     int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
-    kernel_gaussian_hessian_symm_rfp_cu_impl(
+    kernel_hessian_symm_rfp_impl(
         d_x,
         d_n,
         d_nn,
@@ -2548,7 +2548,7 @@ void kernel_gaussian_hessian_symm_rfp_cu(
     );
 }
 
-void kernel_gaussian_hessian_matvec_cu(
+void kernel_hessian_matvec(
     const float *d_x1, const float *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const float *d_coords1, const int *d_z1, const float *d_coords2,
     const int *d_z2, const float *d_alpha_F, float *d_F_out, float sigma, int nm1, int nm2,
@@ -2557,7 +2557,7 @@ void kernel_gaussian_hessian_matvec_cu(
     float three_body_power, float cut_start, float cut_distance, int fourier_order, bool use_atm,
     bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_hessian_cu_impl(
+    kernel_hessian_impl(
         d_x1,
         d_x2,
         d_n1,
@@ -2595,7 +2595,7 @@ void kernel_gaussian_hessian_matvec_cu(
     );
 }
 
-void kernel_gaussian_hessian_matvec_cu(
+void kernel_hessian_matvec(
     const double *d_x1, const double *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const double *d_coords1, const int *d_z1, const double *d_coords2,
     const int *d_z2, const double *d_alpha_F, double *d_F_out, double sigma, int nm1, int nm2,
@@ -2605,7 +2605,7 @@ void kernel_gaussian_hessian_matvec_cu(
     int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
-    kernel_gaussian_hessian_cu_impl(
+    kernel_hessian_impl(
         d_x1,
         d_x2,
         d_n1,
@@ -2643,7 +2643,7 @@ void kernel_gaussian_hessian_matvec_cu(
     );
 }
 
-void kernel_gaussian_hessian_matvec_fused_cu(
+void kernel_hessian_matvec_fused(
     const float *d_x_q, const float *d_x_tr, const int *d_n_q, const int *d_n_tr, const int *d_nn_q,
     const int *d_nn_tr, const float *d_coords_tr, const int *d_z_tr, const float *d_alpha_F,
     float *d_F_out, int nm_q, int nm_tr, int max_size_q, int max_size_tr, int d_a_rows,
@@ -2655,7 +2655,7 @@ void kernel_gaussian_hessian_matvec_fused_cu(
     bool use_atm, int pmax, const int *d_z_to_idx, const float *d_s_prefactor, bool use_alchemy,
     double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_hessian_matvec_fused_cu_impl(
+    kernel_hessian_matvec_fused_impl(
         d_x_q,
         d_x_tr,
         d_n_q,
@@ -2702,7 +2702,7 @@ void kernel_gaussian_hessian_matvec_fused_cu(
     );
 }
 
-void kernel_gaussian_hessian_matvec_fused_cu(
+void kernel_hessian_matvec_fused(
     const double *d_x_q, const double *d_x_tr, const int *d_n_q, const int *d_n_tr,
     const int *d_nn_q, const int *d_nn_tr, const double *d_coords_tr, const int *d_z_tr,
     const double *d_alpha_F, double *d_F_out, int nm_q, int nm_tr, int max_size_q, int max_size_tr,
@@ -2715,7 +2715,7 @@ void kernel_gaussian_hessian_matvec_fused_cu(
     const int *d_z_to_idx, const double *d_s_prefactor, bool use_alchemy,
     double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_hessian_matvec_fused_cu_impl(
+    kernel_hessian_matvec_fused_impl(
         d_x_q,
         d_x_tr,
         d_n_q,

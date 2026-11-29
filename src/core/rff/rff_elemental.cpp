@@ -16,15 +16,15 @@
 
 namespace kf::rff {
 
-void rff_features_elemental(
+void features_elemental(
     const double *X, const int *Q, const int *sizes, const double *W, const double *b,
     std::size_t nmol, std::size_t max_atoms, std::size_t rep_size, std::size_t nelements,
     std::size_t D, double *LZ
 ) {
     if (!X || !Q || !sizes || !W || !b || !LZ)
-        throw std::invalid_argument("rff_features_elemental: null pointer");
+        throw std::invalid_argument("features_elemental: null pointer");
     if (nmol == 0 || max_atoms == 0 || rep_size == 0 || nelements == 0 || D == 0)
-        throw std::invalid_argument("rff_features_elemental: zero dimension");
+        throw std::invalid_argument("features_elemental: zero dimension");
 
     const double normalization = std::sqrt(2.0 / static_cast<double>(D));
 
@@ -131,15 +131,15 @@ void rff_features_elemental(
     }
 }
 
-void rff_gramian_elemental(
+void gramian_elemental(
     const double *X, const int *Q, const int *sizes, const double *W, const double *b,
     const double *Y, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
     std::size_t nelements, std::size_t D, std::size_t chunk_size, double *ZtZ, double *ZtY
 ) {
     if (!X || !Q || !sizes || !W || !b || !Y || !ZtZ || !ZtY)
-        throw std::invalid_argument("rff_gramian_elemental: null pointer");
-    if (nmol == 0 || D == 0) throw std::invalid_argument("rff_gramian_elemental: zero dimension");
-    if (chunk_size == 0) throw std::invalid_argument("rff_gramian_elemental: zero chunk_size");
+        throw std::invalid_argument("gramian_elemental: null pointer");
+    if (nmol == 0 || D == 0) throw std::invalid_argument("gramian_elemental: zero dimension");
+    if (chunk_size == 0) throw std::invalid_argument("gramian_elemental: zero chunk_size");
 
     // Accumulate directly into ZtZ/ZtY; clear_or_sum avoids memset.
     std::size_t chunk_idx = 0;
@@ -153,7 +153,7 @@ void rff_gramian_elemental(
         // zero accum on first chunk, then sum
         double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
 
-        rff_features_elemental(
+        features_elemental(
             X + chunk_start * max_atoms * rep_size,
             Q + chunk_start * max_atoms,
             sizes + chunk_start,
@@ -208,16 +208,15 @@ void rff_gramian_elemental(
     }
 }
 
-void rff_full_gramian_elemental(
+void full_gramian_elemental(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, const double *Y, const double *F, std::size_t nmol, std::size_t max_atoms,
     std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t energy_chunk,
     std::size_t force_chunk, double *ZtZ, double *ZtY
 ) {
     if (!X || !dX || !Q || !sizes || !W || !b || !Y || !F || !ZtZ || !ZtY)
-        throw std::invalid_argument("rff_full_gramian_elemental: null pointer");
-    if (nmol == 0 || D == 0)
-        throw std::invalid_argument("rff_full_gramian_elemental: zero dimension");
+        throw std::invalid_argument("full_gramian_elemental: null pointer");
+    if (nmol == 0 || D == 0) throw std::invalid_argument("full_gramian_elemental: zero dimension");
 
     // ---- Energy loop (chunked) ----
     // Accumulate directly into ZtZ/ZtY; clear_or_sum avoids memset.
@@ -233,7 +232,7 @@ void rff_full_gramian_elemental(
             // zero accum on first chunk, then sum
             double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
 
-            rff_features_elemental(
+            features_elemental(
                 X + cs * max_atoms * rep_size,
                 Q + cs * max_atoms,
                 sizes + cs,
@@ -298,7 +297,7 @@ void rff_full_gramian_elemental(
         kf::AlignedBuffer G_buf(D * ngrads_chunk);
         double *G = G_buf.data();
 
-        rff_gradient_elemental(
+        gradient_elemental(
             X + cs * max_atoms * rep_size,
             dX + cs * max_atoms * rep_size * max_atoms * 3,
             Q + cs * max_atoms,
@@ -355,15 +354,15 @@ void rff_full_gramian_elemental(
     }
 }
 
-void rff_gradient_elemental(
+void gradient_elemental(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
     std::size_t nelements, std::size_t D, std::size_t ngrads, double *G
 ) {
     if (!X || !dX || !Q || !sizes || !W || !b || !G)
-        throw std::invalid_argument("rff_gradient_elemental: null pointer");
+        throw std::invalid_argument("gradient_elemental: null pointer");
     if (nmol == 0 || max_atoms == 0 || rep_size == 0 || nelements == 0 || D == 0)
-        throw std::invalid_argument("rff_gradient_elemental: zero dimension");
+        throw std::invalid_argument("gradient_elemental: zero dimension");
 
     const double normalization = -std::sqrt(2.0 / static_cast<double>(D));
     const double neg_norm = std::sqrt(2.0 / static_cast<double>(D));  // = -normalization
@@ -493,37 +492,23 @@ void rff_gradient_elemental(
     blas_nt.restore();
 }
 
-void rff_full_elemental(
+void full_elemental(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
     std::size_t nelements, std::size_t D, std::size_t ngrads, double *Z_full
 ) {
     if (!X || !dX || !Q || !sizes || !W || !b || !Z_full)
-        throw std::invalid_argument("rff_full_elemental: null pointer");
+        throw std::invalid_argument("full_elemental: null pointer");
     if (nmol == 0 || max_atoms == 0 || rep_size == 0 || nelements == 0 || D == 0)
-        throw std::invalid_argument("rff_full_elemental: zero dimension");
+        throw std::invalid_argument("full_elemental: zero dimension");
 
     // Top half: energy features LZ[0:nmol, :]
-    rff_features_elemental(X, Q, sizes, W, b, nmol, max_atoms, rep_size, nelements, D, Z_full);
+    features_elemental(X, Q, sizes, W, b, nmol, max_atoms, rep_size, nelements, D, Z_full);
 
     // Bottom half: G^T where G is (D, ngrads)
     kf::AlignedBuffer G_buf(D * ngrads);
     double *G = G_buf.data();
-    rff_gradient_elemental(
-        X,
-        dX,
-        Q,
-        sizes,
-        W,
-        b,
-        nmol,
-        max_atoms,
-        rep_size,
-        nelements,
-        D,
-        ngrads,
-        G
-    );
+    gradient_elemental(X, dX, Q, sizes, W, b, nmol, max_atoms, rep_size, nelements, D, ngrads, G);
 
 // Transpose G (D, ngrads) -> Z_full[nmol:] (ngrads, D)
 // Z_full[(nmol + g) * D + d] = G[d * ngrads + g]
@@ -536,17 +521,16 @@ void rff_full_elemental(
     }
 }
 
-void rff_gradient_gramian_elemental(
+void gradient_gramian_elemental(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, const double *F, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
     std::size_t nelements, std::size_t D, std::size_t chunk_size, double *GtG, double *GtF
 ) {
     if (!X || !dX || !Q || !sizes || !W || !b || !F || !GtG || !GtF)
-        throw std::invalid_argument("rff_gradient_gramian_elemental: null pointer");
+        throw std::invalid_argument("gradient_gramian_elemental: null pointer");
     if (nmol == 0 || D == 0)
-        throw std::invalid_argument("rff_gradient_gramian_elemental: zero dimension");
-    if (chunk_size == 0)
-        throw std::invalid_argument("rff_gradient_gramian_elemental: zero chunk_size");
+        throw std::invalid_argument("gradient_gramian_elemental: zero dimension");
+    if (chunk_size == 0) throw std::invalid_argument("gradient_gramian_elemental: zero chunk_size");
 
     // Precompute cumulative atom offsets for F indexing
     std::vector<std::size_t> cum_atoms(nmol + 1);
@@ -572,7 +556,7 @@ void rff_gradient_gramian_elemental(
         // zero accum on first non-empty chunk, then sum
         double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
 
-        rff_gradient_elemental(
+        gradient_elemental(
             X + cs * max_atoms * rep_size,
             dX + cs * max_atoms * rep_size * max_atoms * 3,
             Q + cs * max_atoms,
@@ -631,18 +615,17 @@ void rff_gradient_gramian_elemental(
     }
 }
 
-void rff_gramian_elemental_rfp(
+void gramian_elemental_rfp(
     const double *X, const int *Q, const int *sizes, const double *W, const double *b,
     const double *Y, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
     std::size_t nelements, std::size_t D, std::size_t chunk_size, double *ZtZ_rfp, double *ZtY
 ) {
     if (!X || !Q || !sizes || !W || !b || !Y || !ZtZ_rfp || !ZtY)
-        throw std::invalid_argument("rff_gramian_elemental_rfp: null pointer");
-    if (nmol == 0 || D == 0)
-        throw std::invalid_argument("rff_gramian_elemental_rfp: zero dimension");
-    if (chunk_size == 0) throw std::invalid_argument("rff_gramian_elemental_rfp: zero chunk_size");
+        throw std::invalid_argument("gramian_elemental_rfp: null pointer");
+    if (nmol == 0 || D == 0) throw std::invalid_argument("gramian_elemental_rfp: zero dimension");
+    if (chunk_size == 0) throw std::invalid_argument("gramian_elemental_rfp: zero chunk_size");
 
-    // rff_features_elemental uses OMP internally → serial outer loop.
+    // features_elemental uses OMP internally → serial outer loop.
     // Accumulate directly into ZtZ_rfp/ZtY; clear_or_sum avoids memset.
     std::size_t chunk_idx = 0;
     for (std::size_t cs = 0; cs < nmol; cs += chunk_size, ++chunk_idx) {
@@ -655,7 +638,7 @@ void rff_gramian_elemental_rfp(
         // zero accum on first chunk, then sum
         double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
 
-        rff_features_elemental(
+        features_elemental(
             X + cs * max_atoms * rep_size,
             Q + cs * max_atoms,
             sizes + cs,
@@ -701,17 +684,17 @@ void rff_gramian_elemental_rfp(
     }
 }
 
-void rff_gradient_gramian_elemental_rfp(
+void gradient_gramian_elemental_rfp(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, const double *F, std::size_t nmol, std::size_t max_atoms, std::size_t rep_size,
     std::size_t nelements, std::size_t D, std::size_t chunk_size, double *GtG_rfp, double *GtF
 ) {
     if (!X || !dX || !Q || !sizes || !W || !b || !F || !GtG_rfp || !GtF)
-        throw std::invalid_argument("rff_gradient_gramian_elemental_rfp: null pointer");
+        throw std::invalid_argument("gradient_gramian_elemental_rfp: null pointer");
     if (nmol == 0 || D == 0)
-        throw std::invalid_argument("rff_gradient_gramian_elemental_rfp: zero dimension");
+        throw std::invalid_argument("gradient_gramian_elemental_rfp: zero dimension");
     if (chunk_size == 0)
-        throw std::invalid_argument("rff_gradient_gramian_elemental_rfp: zero chunk_size");
+        throw std::invalid_argument("gradient_gramian_elemental_rfp: zero chunk_size");
 
     // Precompute cumulative atom offsets for F indexing
     std::vector<std::size_t> cum_atoms(nmol + 1);
@@ -719,7 +702,7 @@ void rff_gradient_gramian_elemental_rfp(
     for (std::size_t i = 0; i < nmol; ++i)
         cum_atoms[i + 1] = cum_atoms[i] + static_cast<std::size_t>(sizes[i]);
 
-    // rff_gradient_elemental uses OMP internally → serial outer loop.
+    // gradient_elemental uses OMP internally → serial outer loop.
     // Accumulate directly into GtG_rfp/GtF; clear_or_sum avoids memset.
     // chunk_idx only incremented when a chunk actually does work (ngrads_chunk > 0).
     std::size_t chunk_idx = 0;
@@ -738,7 +721,7 @@ void rff_gradient_gramian_elemental_rfp(
         // zero accum on first non-empty chunk, then sum
         double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
 
-        rff_gradient_elemental(
+        gradient_elemental(
             X + cs * max_atoms * rep_size,
             dX + cs * max_atoms * rep_size * max_atoms * 3,
             Q + cs * max_atoms,
@@ -788,20 +771,20 @@ void rff_gradient_gramian_elemental_rfp(
     }
 }
 
-void rff_full_gramian_elemental_rfp(
+void full_gramian_elemental_rfp(
     const double *X, const double *dX, const int *Q, const int *sizes, const double *W,
     const double *b, const double *Y, const double *F, std::size_t nmol, std::size_t max_atoms,
     std::size_t rep_size, std::size_t nelements, std::size_t D, std::size_t energy_chunk,
     std::size_t force_chunk, double *ZtZ_rfp, double *ZtY
 ) {
     if (!X || !dX || !Q || !sizes || !W || !b || !Y || !F || !ZtZ_rfp || !ZtY)
-        throw std::invalid_argument("rff_full_gramian_elemental_rfp: null pointer");
+        throw std::invalid_argument("full_gramian_elemental_rfp: null pointer");
     if (nmol == 0 || D == 0)
-        throw std::invalid_argument("rff_full_gramian_elemental_rfp: zero dimension");
+        throw std::invalid_argument("full_gramian_elemental_rfp: zero dimension");
     if (energy_chunk == 0 || force_chunk == 0)
-        throw std::invalid_argument("rff_full_gramian_elemental_rfp: zero chunk size");
+        throw std::invalid_argument("full_gramian_elemental_rfp: zero chunk size");
 
-    // ---- Energy loop (serial: rff_features_elemental uses OMP) ----
+    // ---- Energy loop (serial: features_elemental uses OMP) ----
     // Accumulate directly into ZtZ_rfp/ZtY; clear_or_sum avoids memset.
     {
         std::size_t chunk_idx = 0;
@@ -815,7 +798,7 @@ void rff_full_gramian_elemental_rfp(
             // zero accum on first chunk, then sum
             double clear_or_sum = (chunk_idx == 0) ? 0.0 : 1.0;
 
-            rff_features_elemental(
+            features_elemental(
                 X + cs * max_atoms * rep_size,
                 Q + cs * max_atoms,
                 sizes + cs,
@@ -859,7 +842,7 @@ void rff_full_gramian_elemental_rfp(
         }
     }
 
-    // ---- Force loop (serial: rff_gradient_elemental uses OMP) ----
+    // ---- Force loop (serial: gradient_elemental uses OMP) ----
     // Energy loop already ran so beta=1.0 always.
     std::vector<std::size_t> cum_atoms(nmol + 1);
     cum_atoms[0] = 0;
@@ -878,7 +861,7 @@ void rff_full_gramian_elemental_rfp(
         kf::AlignedBuffer G_buf(D * ngrads_chunk);
         double *G = G_buf.data();
 
-        rff_gradient_elemental(
+        gradient_elemental(
             X + cs * max_atoms * rep_size,
             dX + cs * max_atoms * rep_size * max_atoms * 3,
             Q + cs * max_atoms,

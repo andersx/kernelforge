@@ -168,7 +168,7 @@ struct FullParams {
 };
 
 template <typename T>
-void kernel_gaussian_full_cu_impl(
+void kernel_full_impl(
     const T *d_x1, const T *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const T *d_coords1, const int *d_z1, const T *d_coords2, const int *d_z2,
     T *d_K_out, int nm1, int nm2, int max_size1, int max_size2, int d_a_rows, int d_b_cols,
@@ -199,7 +199,7 @@ void kernel_gaussian_full_cu_impl(
     const T cs = static_cast<T>(P.cut_start);
     const T cd = static_cast<T>(P.cut_distance);
 
-    kernel_gaussian_rect_cu(
+    kernel(
         d_x1,
         d_x2,
         d_n1,
@@ -226,7 +226,7 @@ void kernel_gaussian_full_cu_impl(
         P.alchemy_period_width,
         P.alchemy_group_width
     );
-    kernel_gaussian_jacobian_cu(
+    kernel_jacobian(
         d_x1,
         d_x2,
         d_n1,
@@ -257,7 +257,7 @@ void kernel_gaussian_full_cu_impl(
         P.alchemy_group_width
     );
     // EF: differentiate B against fixed repr A → jac_t(query=B, fixed=A).
-    kernel_gaussian_jacobian_t_cu(
+    kernel_jacobian_t(
         d_x2,
         d_x1,
         d_n2,
@@ -287,7 +287,7 @@ void kernel_gaussian_full_cu_impl(
         P.alchemy_period_width,
         P.alchemy_group_width
     );
-    kernel_gaussian_hessian_cu(
+    kernel_hessian(
         d_x1,
         d_x2,
         d_n1,
@@ -329,7 +329,7 @@ void kernel_gaussian_full_cu_impl(
 }
 
 template <typename T>
-void kernel_gaussian_full_symm_cu_impl(
+void kernel_full_symm_impl(
     const T *d_x, const int *d_n, const int *d_nn, const T *d_coords, const int *d_z, T *d_K_out,
     int nm, int max_size, int D, const FullParams &P
 ) {
@@ -355,7 +355,7 @@ void kernel_gaussian_full_symm_cu_impl(
     const T cs = static_cast<T>(P.cut_start);
     const T cd = static_cast<T>(P.cut_distance);
 
-    kernel_gaussian_symm_cu(
+    kernel_symm(
         d_x,
         d_n,
         d_nn,
@@ -377,7 +377,7 @@ void kernel_gaussian_full_symm_cu_impl(
         P.alchemy_period_width,
         P.alchemy_group_width
     );
-    kernel_gaussian_jacobian_cu(
+    kernel_jacobian(
         d_x,
         d_x,
         d_n,
@@ -407,7 +407,7 @@ void kernel_gaussian_full_symm_cu_impl(
         P.alchemy_period_width,
         P.alchemy_group_width
     );
-    kernel_gaussian_hessian_symm_cu(
+    kernel_hessian_symm(
         d_x,
         d_n,
         d_nn,
@@ -450,7 +450,7 @@ void kernel_gaussian_full_symm_cu_impl(
 }
 
 template <typename T>
-void kernel_gaussian_full_symm_rfp_cu_impl(
+void kernel_full_symm_rfp_impl(
     const T *d_x, const int *d_n, const int *d_nn, const T *d_coords, const int *d_z, T *d_rfp_out,
     int nm, int max_size, int D, const FullParams &P
 ) {
@@ -477,7 +477,7 @@ void kernel_gaussian_full_symm_rfp_cu_impl(
     const T cs = static_cast<T>(P.cut_start);
     const T cd = static_cast<T>(P.cut_distance);
 
-    kernel_gaussian_symm_cu(
+    kernel_symm(
         d_x,
         d_n,
         d_nn,
@@ -499,7 +499,7 @@ void kernel_gaussian_full_symm_rfp_cu_impl(
         P.alchemy_period_width,
         P.alchemy_group_width
     );
-    kernel_gaussian_jacobian_cu(
+    kernel_jacobian(
         d_x,
         d_x,
         d_n,
@@ -529,7 +529,7 @@ void kernel_gaussian_full_symm_rfp_cu_impl(
         P.alchemy_period_width,
         P.alchemy_group_width
     );
-    kernel_gaussian_hessian_symm_cu(
+    kernel_hessian_symm(
         d_x,
         d_n,
         d_nn,
@@ -618,7 +618,7 @@ FullParams make_params(
 
 }  // namespace
 
-void kernel_gaussian_full_cu(
+void kernel_full(
     const float *d_x1, const float *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const float *d_coords1, const int *d_z1, const float *d_coords2,
     const int *d_z2, float *d_K_out, float sigma, int nm1, int nm2, int max_size1, int max_size2,
@@ -627,7 +627,7 @@ void kernel_gaussian_full_cu(
     float cut_distance, int fourier_order, bool use_atm, bool use_alchemy,
     double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_full_cu_impl(
+    kernel_full_impl(
         d_x1,
         d_x2,
         d_n1,
@@ -664,7 +664,7 @@ void kernel_gaussian_full_cu(
     );
 }
 
-void kernel_gaussian_full_cu(
+void kernel_full(
     const double *d_x1, const double *d_x2, const int *d_n1, const int *d_n2, const int *d_nn1,
     const int *d_nn2, const double *d_coords1, const int *d_z1, const double *d_coords2,
     const int *d_z2, double *d_K_out, double sigma, int nm1, int nm2, int max_size1, int max_size2,
@@ -673,7 +673,7 @@ void kernel_gaussian_full_cu(
     double three_body_power, double cut_start, double cut_distance, int fourier_order, bool use_atm,
     bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_full_cu_impl(
+    kernel_full_impl(
         d_x1,
         d_x2,
         d_n1,
@@ -710,14 +710,14 @@ void kernel_gaussian_full_cu(
     );
 }
 
-void kernel_gaussian_full_symm_cu(
+void kernel_full_symm(
     const float *d_x, const int *d_n, const int *d_nn, const float *d_coords, const int *d_z,
     float *d_K_out, float sigma, int nm, int max_size, int D, float two_body_scaling,
     float two_body_width, float two_body_power, float three_body_scaling, float three_body_width,
     float three_body_power, float cut_start, float cut_distance, int fourier_order, bool use_atm,
     bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_full_symm_cu_impl(
+    kernel_full_symm_impl(
         d_x,
         d_n,
         d_nn,
@@ -746,7 +746,7 @@ void kernel_gaussian_full_symm_cu(
     );
 }
 
-void kernel_gaussian_full_symm_cu(
+void kernel_full_symm(
     const double *d_x, const int *d_n, const int *d_nn, const double *d_coords, const int *d_z,
     double *d_K_out, double sigma, int nm, int max_size, int D, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
@@ -754,7 +754,7 @@ void kernel_gaussian_full_symm_cu(
     int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
-    kernel_gaussian_full_symm_cu_impl(
+    kernel_full_symm_impl(
         d_x,
         d_n,
         d_nn,
@@ -783,14 +783,14 @@ void kernel_gaussian_full_symm_cu(
     );
 }
 
-void kernel_gaussian_full_symm_rfp_cu(
+void kernel_full_symm_rfp(
     const float *d_x, const int *d_n, const int *d_nn, const float *d_coords, const int *d_z,
     float *d_rfp_out, float sigma, int nm, int max_size, int D, float two_body_scaling,
     float two_body_width, float two_body_power, float three_body_scaling, float three_body_width,
     float three_body_power, float cut_start, float cut_distance, int fourier_order, bool use_atm,
     bool use_alchemy, double alchemy_period_width, double alchemy_group_width
 ) {
-    kernel_gaussian_full_symm_rfp_cu_impl(
+    kernel_full_symm_rfp_impl(
         d_x,
         d_n,
         d_nn,
@@ -819,7 +819,7 @@ void kernel_gaussian_full_symm_rfp_cu(
     );
 }
 
-void kernel_gaussian_full_symm_rfp_cu(
+void kernel_full_symm_rfp(
     const double *d_x, const int *d_n, const int *d_nn, const double *d_coords, const int *d_z,
     double *d_rfp_out, double sigma, int nm, int max_size, int D, double two_body_scaling,
     double two_body_width, double two_body_power, double three_body_scaling,
@@ -827,7 +827,7 @@ void kernel_gaussian_full_symm_rfp_cu(
     int fourier_order, bool use_atm, bool use_alchemy, double alchemy_period_width,
     double alchemy_group_width
 ) {
-    kernel_gaussian_full_symm_rfp_cu_impl(
+    kernel_full_symm_rfp_impl(
         d_x,
         d_n,
         d_nn,

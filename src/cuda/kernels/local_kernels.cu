@@ -2,18 +2,18 @@
 //
 // Implements three public functions in namespace kf::fchl19:
 //
-//   kernel_gaussian_full_symm_local_cu
+//   kernel_full_symm
 //       Builds the full symmetric (nm+naq)² training kernel matrix.
-//       Analogue of kf::fchl19::kernel_gaussian_full_symm on CPU.
+//       Analogue of kf::local::kernel_full_symm on CPU.
 //       Algorithm: one CUDA thread block per molecule pair (a,b) with a≤b;
 //       threads within the block parallelise over atom pairs (i1,j2);
 //       shared-memory accumulators for K_EE, K_FE, K_jact, K_FF.
 //
-//   compute_alpha_desc_local_cu
+//   compute_alpha_desc
 //       Computes alpha_desc[b,i2,k] = Σ_c dX[b,i2,k,c]*alpha_F[offs[b]+c]
 //       on GPU — avoids a CPU round-trip after the Cholesky solve.
 //
-//   kernel_gaussian_full_matvec_local_cu
+//   kernel_full_matvec
 //       Contracted inference using the J^T·α trick (local version).
 //       No full test-train kernel matrix is materialised.
 //
@@ -1806,9 +1806,9 @@ namespace kf::cuda {
 namespace local {
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_symm_local_cu
+// kernel_full_symm
 // ---------------------------------------------------------------------------
-void kernel_gaussian_full_symm_local_cu(
+void kernel_full_symm(
     const float *d_X, const float *d_dX, const int *d_Q, const int *d_N, float *d_K_full,
     float sigma, int nm, int max_atoms, int rep_size, int naq
 ) {
@@ -2535,9 +2535,9 @@ void kernel_gaussian_full_symm_local_cu(
 }
 
 // ---------------------------------------------------------------------------
-// compute_alpha_desc_local_cu
+// compute_alpha_desc
 // ---------------------------------------------------------------------------
-void compute_alpha_desc_local_cu(
+void compute_alpha_desc(
     const float *d_dX, const float *d_alpha_F, const int *d_N, float *d_alpha_desc, int nm,
     int max_atoms, int rep_size, int /*naq*/
 ) {
@@ -2567,9 +2567,9 @@ void compute_alpha_desc_local_cu(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_matvec_local_cu
+// kernel_full_matvec
 // ---------------------------------------------------------------------------
-void kernel_gaussian_full_matvec_local_cu(
+void kernel_full_matvec(
     const float *d_X_q, const float *d_dX_q, const int *d_Q_q, const int *d_N_q, const float *d_X_t,
     const int *d_Q_t, const int *d_N_t, const float *d_alpha_E, const float *d_alpha_desc,
     float *d_E_pred, float *d_F_pred, float sigma, int nm_q, int nm_t, int max_atoms_q,
@@ -2907,11 +2907,11 @@ void kernel_gaussian_full_matvec_local_cu(
 }
 
 // ===========================================================================
-// kernel_gaussian_precompute_train_local_cu
+// precompute_train
 // ===========================================================================
 //
 // Precomputes the three training-side constants that are fixed across all
-// calls to kernel_gaussian_full_matvec_cached_local_cu.  Call once after
+// calls to kernel_full_matvec_cached.  Call once after
 // fitting; pass the results into the cached matvec at every MD step.
 //
 //   d_norms_t    (N_t,)         ||X_t[t]||²
@@ -2921,7 +2921,7 @@ void kernel_gaussian_full_matvec_local_cu(
 //
 // All three output buffers must be pre-allocated by the caller.
 // ---------------------------------------------------------------------------
-void kernel_gaussian_precompute_train_local_cu(
+void precompute_train(
     const float *d_X_t, const float *d_alpha_desc, const float *d_alpha_E, const int *d_N_t,
     float *d_norms_t, float *d_S_adF, float *d_alpha_E_t, float *d_combined_t, int nm_t,
     int max_atoms_t, int rep_size
@@ -2976,10 +2976,10 @@ void kernel_gaussian_precompute_train_local_cu(
 }
 
 // ===========================================================================
-// kernel_gaussian_full_matvec_cached_local_cu
+// kernel_full_matvec_cached
 // ===========================================================================
 //
-// Variant of kernel_gaussian_full_matvec_local_cu for repeated inference
+// Variant of kernel_full_matvec for repeated inference
 // (e.g. MD simulation) where the three training-side constants (d_norms_t,
 // d_S_adF, d_combined_t) are precomputed once and reused across calls.
 //
@@ -2991,7 +2991,7 @@ void kernel_gaussian_precompute_train_local_cu(
 // Caller is responsible for ensuring precomputed buffers remain valid and
 // match the current d_X_t, d_alpha_desc, d_alpha_E, d_N_t.
 // ---------------------------------------------------------------------------
-static void kernel_gaussian_full_matvec_cached_local_impl(
+static void kernel_full_matvec_cached_impl(
     const float *d_X_q, const float *d_dX_q, const int *d_Q_q, const int *d_N_q,
     const int *d_offs_q_in, const float *d_X_t, const int *d_Q_t, const int *d_N_t,
     const float *d_alpha_E, const float *d_alpha_desc, const float *d_norms_t, const float *d_S_adF,
@@ -3405,14 +3405,14 @@ static void kernel_gaussian_full_matvec_cached_local_impl(
     }
 }
 
-void kernel_gaussian_full_matvec_cached_local_cu(
+void kernel_full_matvec_cached(
     const float *d_X_q, const float *d_dX_q, const int *d_Q_q, const int *d_N_q, const float *d_X_t,
     const int *d_Q_t, const int *d_N_t, const float *d_alpha_E, const float *d_alpha_desc,
     const float *d_norms_t, const float *d_S_adF, const float *d_alpha_E_t,
     const float *d_combined_t, float *d_E_pred, float *d_F_pred, cudaStream_t stream, float sigma,
     int nm_q, int nm_t, int max_atoms_q, int max_atoms_t, int rep_size, int naq_q
 ) {
-    kernel_gaussian_full_matvec_cached_local_impl(
+    kernel_full_matvec_cached_impl(
         d_X_q,
         d_dX_q,
         d_Q_q,
@@ -3444,95 +3444,13 @@ void kernel_gaussian_full_matvec_cached_local_cu(
     );
 }
 
-void kernel_gaussian_full_matvec_cached_graph_local_cu(
-    const float *d_X_q, const float *d_dX_q, const int *d_Q_q, const int *d_N_q, const float *d_X_t,
-    const int *d_Q_t, const int *d_N_t, const float *d_alpha_E, const float *d_alpha_desc,
-    const float *d_norms_t, const float *d_S_adF, const float *d_alpha_E_t,
-    const float *d_combined_t, const int *const *d_query_indices_by_group,
-    const int *d_query_counts_by_group, int n_query_groups, float *d_E_pred, float *d_F_pred,
-    cudaStream_t stream, float sigma, int nm_q, int nm_t, int max_atoms_q, int max_atoms_t,
-    int rep_size, int naq_q
-) {
-    kernel_gaussian_full_matvec_cached_local_impl(
-        d_X_q,
-        d_dX_q,
-        d_Q_q,
-        d_N_q,
-        nullptr,
-        d_X_t,
-        d_Q_t,
-        d_N_t,
-        d_alpha_E,
-        d_alpha_desc,
-        d_norms_t,
-        d_S_adF,
-        d_alpha_E_t,
-        d_combined_t,
-        d_query_indices_by_group,
-        d_query_counts_by_group,
-        n_query_groups,
-        true,
-        d_E_pred,
-        d_F_pred,
-        stream,
-        sigma,
-        nm_q,
-        nm_t,
-        max_atoms_q,
-        max_atoms_t,
-        rep_size,
-        naq_q
-    );
-}
-
-void kernel_gaussian_full_matvec_cached_graph_local_offsets_cu(
-    const float *d_X_q, const float *d_dX_q, const int *d_Q_q, const int *d_N_q,
-    const int *d_offs_q_in, const float *d_X_t, const int *d_Q_t, const int *d_N_t,
-    const float *d_alpha_E, const float *d_alpha_desc, const float *d_norms_t, const float *d_S_adF,
-    const float *d_alpha_E_t, const float *d_combined_t, const int *const *d_query_indices_by_group,
-    const int *d_query_counts_by_group, int n_query_groups, float *d_E_pred, float *d_F_pred,
-    cudaStream_t stream, float sigma, int nm_q, int nm_t, int max_atoms_q, int max_atoms_t,
-    int rep_size, int naq_q
-) {
-    kernel_gaussian_full_matvec_cached_local_impl(
-        d_X_q,
-        d_dX_q,
-        d_Q_q,
-        d_N_q,
-        d_offs_q_in,
-        d_X_t,
-        d_Q_t,
-        d_N_t,
-        d_alpha_E,
-        d_alpha_desc,
-        d_norms_t,
-        d_S_adF,
-        d_alpha_E_t,
-        d_combined_t,
-        d_query_indices_by_group,
-        d_query_counts_by_group,
-        n_query_groups,
-        true,
-        d_E_pred,
-        d_F_pred,
-        stream,
-        sigma,
-        nm_q,
-        nm_t,
-        max_atoms_q,
-        max_atoms_t,
-        rep_size,
-        naq_q
-    );
-}
-
 // ---------------------------------------------------------------------------
-// kernel_gaussian_symm_local_cu — energy-only K_EE (nm × nm)
+// kernel_symm — energy-only K_EE (nm × nm)
 //
 // Builds the symmetric energy kernel using C_label (Stage 1) + block-sum.
-// Much cheaper than kernel_gaussian_full_symm which builds the full (nm+naq)².
+// Much cheaper than kernel_full_symm, which builds the full (nm+naq)².
 // ---------------------------------------------------------------------------
-void kernel_gaussian_symm_local_cu(
+void kernel_symm(
     const float *d_X, const int *d_Q, const int *d_N, float *d_KEE, float sigma, int nm,
     int max_atoms, int rep_size
 ) {
@@ -3778,9 +3696,9 @@ __global__ static void scatter_C_to_KEE_rfp_kernel(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_symm_rfp_local_cu — energy-only K_EE in RFP packed format.
+// kernel_symm_rfp — energy-only K_EE in RFP packed format.
 //
-// Mirrors kernel_gaussian_symm_local_cu but writes directly into the RFP
+// Mirrors kernel_symm but writes directly into the RFP
 // buffer (TRANSR=N, UPLO=U) without building a dense nm×nm intermediate.
 //
 // Memory saving vs. pack-after-dense: peak extra allocation is nm*(nm+1)/2
@@ -3790,7 +3708,7 @@ __global__ static void scatter_C_to_KEE_rfp_kernel(
 // Convention: TRANSR=N, UPLO=U  →  unpack with kernelforge.linalg.rfp_to_full (default flags).
 // d_K_rfp must point to nm*(nm+1)/2 floats.
 // ---------------------------------------------------------------------------
-void kernel_gaussian_symm_rfp_local_cu(
+void kernel_symm_rfp(
     const float *d_X, const int *d_Q, const int *d_N, float *d_K_rfp, float sigma, int nm,
     int max_atoms, int rep_size
 ) {
@@ -3971,9 +3889,9 @@ void kernel_gaussian_symm_rfp_local_cu(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_rect_local_cu — rectangular energy-only K_EE (nm_q × nm_t)
+// kernel — rectangular energy-only K_EE (nm_q × nm_t)
 // ---------------------------------------------------------------------------
-void kernel_gaussian_rect_local_cu(
+void kernel(
     const float *d_X_q, const int *d_Q_q, const int *d_N_q, const float *d_X_t, const int *d_Q_t,
     const int *d_N_t, float *d_KEE, float sigma, int nm_q, int nm_t, int max_atoms_q,
     int max_atoms_t, int rep_size
@@ -4059,10 +3977,10 @@ void kernel_gaussian_rect_local_cu(
 }
 
 // ===========================================================================
-// kernel_gaussian_full_symm_rfp_local_cu
+// kernel_full_symm_rfp
 // ===========================================================================
 //
-// RFP-output variant of kernel_gaussian_full_symm_local_cu.
+// RFP-output variant of kernel_full_symm.
 //
 // Builds the symmetric energy+force training kernel matrix K_full of shape
 // (BIG, BIG) where BIG = nm + naq, stored directly in RFP packed format
@@ -4280,12 +4198,12 @@ __global__ static void scatter_K_FF_rfp_kernel(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_gaussian_full_symm_rfp_local_cu — host driver
+// kernel_full_symm_rfp — host driver
 //
-// Identical control flow to kernel_gaussian_full_symm_local_cu but writes
+// Identical control flow to kernel_full_symm but writes
 // directly into RFP-packed K_rfp instead of the dense BIG×BIG K_full.
 // ---------------------------------------------------------------------------
-void kernel_gaussian_full_symm_rfp_local_cu(
+void kernel_full_symm_rfp(
     const float *d_X, const float *d_dX,
     const int *d_Q,  // currently unused (label screening lives in C_label)
     const int *d_N, float *d_K_rfp, float sigma, int nm, int max_atoms, int rep_size, int naq

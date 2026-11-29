@@ -1,13 +1,13 @@
 // cuda_solvers.cu — GPU least-squares solvers via cuSOLVER/cuBLAS (FP32).
 //
-// cuda_solve_svd:  min-norm least-squares via truncated SVD (cusolverDnXgesvd, FP32).
+// solve_svd:  min-norm least-squares via truncated SVD (cusolverDnXgesvd, FP32).
 //   Uses the generic/expert API (CUDA 11.1+) which has size_t workspace — no int overflow
 //   for large matrices (e.g. m=28000, n=16384 where cusolverDnSgesvd lwork overflows INT_MAX).
-// cuda_solve_svdr: min-norm least-squares via randomized truncated SVD (cusolverDnXgesvdr, FP32).
+// solve_svdr: min-norm least-squares via randomized truncated SVD (cusolverDnXgesvdr, FP32).
 //   Computes only the top-k singular triplets via random projections; much faster than
 //   gesvd when k << n.  Requires target rank k upfront; rcond provides secondary filtering.
-// cuda_solve_qr:   least-squares via QR (cusolverDnSgeqrf + Sormqr + Strsv).
-// cuda_solve_gels: least-squares via IRS (cusolverDnSSgels, FP32 working precision).
+// solve_qr:   least-squares via QR (cusolverDnSgeqrf + Sormqr + Strsv).
+// solve_gels: least-squares via IRS (cusolverDnSSgels, FP32 working precision).
 //                  NOTE: the `iter` argument to cusolverDnSSgels is a HOST pointer;
 //                  `d_info` is a DEVICE pointer.  Passing a device pointer for `iter`
 //                  causes a NULL-pointer dereference inside IRSInfosGetNiters.
@@ -84,9 +84,9 @@ __global__ void apply_rcond_kernel(
 }  // anonymous namespace
 
 // ---------------------------------------------------------------------------
-// cuda_solve_svd
+// solve_svd
 // ---------------------------------------------------------------------------
-at::Tensor cuda_solve_svd(at::Tensor Z, at::Tensor y, double rcond, bool z_col_major) {
+at::Tensor solve_svd(at::Tensor Z, at::Tensor y, double rcond, bool z_col_major) {
     // When z_col_major=true, Z is (D, m) col-major (i.e. the system has m rows, D cols).
     // When z_col_major=false, Z is the usual (m, n) row-major.
     const int m = z_col_major ? static_cast<int>(Z.size(1)) : static_cast<int>(Z.size(0));
@@ -94,7 +94,7 @@ at::Tensor cuda_solve_svd(at::Tensor Z, at::Tensor y, double rcond, bool z_col_m
     TORCH_CHECK(Z.dim() == 2, "Z must be 2D");
     TORCH_CHECK(y.dim() == 1, "y must be 1D (m,)");
     TORCH_CHECK(y.size(0) == m, "Z rows must match y length");
-    TORCH_CHECK(m >= n, "cuda_solve_svd requires m >= n (overdetermined system)");
+    TORCH_CHECK(m >= n, "solve_svd requires m >= n (overdetermined system)");
     TORCH_CHECK(Z.scalar_type() == at::kFloat, "Z must be float32");
     TORCH_CHECK(y.scalar_type() == at::kFloat, "y must be float32");
 
@@ -289,9 +289,9 @@ at::Tensor cuda_solve_svd(at::Tensor Z, at::Tensor y, double rcond, bool z_col_m
 }
 
 // ---------------------------------------------------------------------------
-// cuda_solve_svdr
+// solve_svdr
 // ---------------------------------------------------------------------------
-at::Tensor cuda_solve_svdr(
+at::Tensor solve_svdr(
     at::Tensor Z, at::Tensor y, double rcond, int64_t k, int64_t p, int64_t niters, bool z_col_major
 ) {
     const int m = z_col_major ? static_cast<int>(Z.size(1)) : static_cast<int>(Z.size(0));
@@ -299,7 +299,7 @@ at::Tensor cuda_solve_svdr(
     TORCH_CHECK(Z.dim() == 2, "Z must be 2D");
     TORCH_CHECK(y.dim() == 1, "y must be 1D (m,)");
     TORCH_CHECK(y.size(0) == m, "Z rows must match y length");
-    TORCH_CHECK(m >= n, "cuda_solve_svdr requires m >= n (overdetermined system)");
+    TORCH_CHECK(m >= n, "solve_svdr requires m >= n (overdetermined system)");
     TORCH_CHECK(Z.scalar_type() == at::kFloat, "Z must be float32");
     TORCH_CHECK(y.scalar_type() == at::kFloat, "y must be float32");
     TORCH_CHECK(
@@ -522,15 +522,15 @@ at::Tensor cuda_solve_svdr(
 }
 
 // ---------------------------------------------------------------------------
-// cuda_solve_qr
+// solve_qr
 // ---------------------------------------------------------------------------
-at::Tensor cuda_solve_qr(at::Tensor Z, at::Tensor y, bool z_col_major) {
+at::Tensor solve_qr(at::Tensor Z, at::Tensor y, bool z_col_major) {
     const int m = z_col_major ? static_cast<int>(Z.size(1)) : static_cast<int>(Z.size(0));
     const int n = z_col_major ? static_cast<int>(Z.size(0)) : static_cast<int>(Z.size(1));
     TORCH_CHECK(Z.dim() == 2, "Z must be 2D");
     TORCH_CHECK(y.dim() == 1, "y must be 1D (m,)");
     TORCH_CHECK(y.size(0) == m, "Z rows must match y length");
-    TORCH_CHECK(m >= n, "cuda_solve_qr requires m >= n (overdetermined system)");
+    TORCH_CHECK(m >= n, "solve_qr requires m >= n (overdetermined system)");
     TORCH_CHECK(Z.scalar_type() == at::kFloat, "Z must be float32");
     TORCH_CHECK(y.scalar_type() == at::kFloat, "y must be float32");
 
@@ -656,17 +656,15 @@ at::Tensor cuda_solve_qr(at::Tensor Z, at::Tensor y, bool z_col_major) {
 }
 
 // ---------------------------------------------------------------------------
-// cuda_solve_gels
+// solve_gels
 // ---------------------------------------------------------------------------
-at::Tensor cuda_solve_gels(
-    at::Tensor Z, at::Tensor y, bool z_col_major, const std::string &variant
-) {
+at::Tensor solve_gels(at::Tensor Z, at::Tensor y, bool z_col_major, const std::string &variant) {
     const int m = z_col_major ? static_cast<int>(Z.size(1)) : static_cast<int>(Z.size(0));
     const int n = z_col_major ? static_cast<int>(Z.size(0)) : static_cast<int>(Z.size(1));
     TORCH_CHECK(Z.dim() == 2, "Z must be 2D");
     TORCH_CHECK(y.dim() == 1, "y must be 1D (m,)");
     TORCH_CHECK(y.size(0) == m, "Z rows must match y length");
-    TORCH_CHECK(m >= n, "cuda_solve_gels requires m >= n (overdetermined system)");
+    TORCH_CHECK(m >= n, "solve_gels requires m >= n (overdetermined system)");
     TORCH_CHECK(Z.scalar_type() == at::kFloat, "Z must be float32");
     TORCH_CHECK(y.scalar_type() == at::kFloat, "y must be float32");
 
@@ -705,7 +703,7 @@ at::Tensor cuda_solve_gels(
 
     TORCH_CHECK(
         variant == "SS" || variant == "SH" || variant == "SB" || variant == "SX",
-        "cuda_solve_gels: variant must be one of SS, SH, SB, SX (got \"",
+        "solve_gels: variant must be one of SS, SH, SB, SX (got \"",
         variant,
         "\")"
     );
