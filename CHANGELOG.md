@@ -44,7 +44,10 @@ its replacement (it is generated from the golden-test mapping by
   (`three_body_weight_mode=`) instead of the global
   `set_three_body_weight_mode`.
 - `kernelforge-cuda` requires the torch minor version it was built against and
-  must match the `kernelforge` version (checked at import).
+  must match the `kernelforge` version (checked at import). Published
+  `kernelforge` wheels pin `kernelforge[cuda]` to exactly the companion released
+  from the same tag (`packaging/pin_cuda_extra.py`, applied in `release.yml`);
+  the source tree stays unpinned so `uv lock` resolves.
 - Model files moved: `models/krr.py` → `local_krr.py`, `models/rff.py` →
   `local_rff.py` (class names unchanged). `kernelforge.cli`'s dataset loaders
   moved to `kernelforge.datasets`.

@@ -49,7 +49,8 @@ ase = [
 # PyTorch separately if you need GPU execution.
 cuda = [
     "torch>=2.2; sys_platform == 'linux'",
-    # Unversioned so the lock resolves before a matching companion is on PyPI;
+    # Unversioned here so the lock resolves before a matching companion is on PyPI;
+    # release.yml pins it to ==<this version> (packaging/pin_cuda_extra.py), and
     # kernelforge.cuda refuses a kernelforge-cuda whose version differs from kernelforge.
     "kernelforge-cuda; sys_platform == 'linux' and python_version < '3.16'",
 ]

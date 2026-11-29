@@ -86,6 +86,12 @@ Notes:
 
 - The ``kernelforge-cuda`` companion wheel is **Linux manylinux** only
   (CPython 3.11–3.15, same as CPU).
+- ``kernelforge`` and ``kernelforge-cuda`` are released together from one tag and
+  must have the same version: ``kernelforge[cuda]`` pins it, and
+  ``kernelforge.cuda`` refuses a mismatched companion at import. Each companion
+  wheel also requires the torch minor version it was built against. After
+  ``pip install -U kernelforge``, upgrade the companion too
+  (``pip install -U 'kernelforge[cuda]'``).
 - Default-index ``torch`` may be CPU-only. For GPU runs, install a CUDA build
   of PyTorch (e.g. from the PyTorch CUDA wheel index) and an NVIDIA driver
   compatible with that build.

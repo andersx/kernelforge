@@ -30,6 +30,10 @@ PyPI layout (CUDA companion wheels built on GHA ``build-wheels-cuda``):
   (release wheels: **CPython 3.11–3.15** manylinux; same as CPU). Each wheel requires the
   torch minor version it was built against (`packaging/kernelforge-cuda/pin_torch.py`), and
   `kernelforge.cuda` refuses a companion whose version differs from `kernelforge`.
+  Both packages are released together from one tag. `pyproject.toml` keeps the `cuda` extra
+  unversioned (so `uv lock` resolves); `release.yml` pins it to `==<version>` with
+  `packaging/pin_cuda_extra.py`. A manual `workflow_dispatch` of `release.yml` only builds and
+  checks unless `publish` is set.
 - `pip install 'kernelforge[cuda]'` — pulls `torch` + `kernelforge-cuda` on Linux
   (default-index torch may be CPU-only; install a CUDA torch build for GPU)
 
