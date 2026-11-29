@@ -31,16 +31,19 @@ Inference:
 from __future__ import annotations
 
 from contextlib import AbstractContextManager
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from numpy.typing import NDArray
 
 from kernelforge.cuda import ext
 
-from ._cuda_utils import no_grad, require
+from ._cuda_utils import check_device, device_context, no_grad, require
 from ._utils import StageTimer, logger
 from .base import BaseModel
+
+if TYPE_CHECKING:
+    import torch
 from .representations import compute_invdist
 
 # --------------------------------------------------------------------------
@@ -168,6 +171,10 @@ class CudaGlobalKRRModel(BaseModel):
         L2 regularisation added to the kernel diagonal.
     eps : float
         Numerical floor for interatomic distances (default 1e-12).
+    device : str or torch.device, default ``"cuda"``
+        CUDA device the model trains and predicts on (``"cuda"`` = the current
+        device, or ``"cuda:<i>"``). Saved with the model; override on load with
+        ``load(path, device=...)``.
 
     Examples
     --------
@@ -186,12 +193,14 @@ class CudaGlobalKRRModel(BaseModel):
         sigma: float = 3.0,
         l2: float = 1e-8,
         eps: float = 1e-12,
+        device: str | torch.device = "cuda",
     ) -> None:
         _require_cuda_ext()
         _require_torch()
         self.sigma = sigma
         self.l2 = l2
         self.eps = eps
+        self.device = check_device(device)
         self.is_fitted_ = False
 
     # ------------------------------------------------------------------
@@ -390,6 +399,9 @@ class CudaGlobalKRRModel(BaseModel):
     # ------------------------------------------------------------------
     # predict
     # ------------------------------------------------------------------
+
+    def _device_context(self) -> AbstractContextManager[object]:
+        return device_context(self.device)
 
     def _predict_context(self) -> AbstractContextManager[object]:
         return no_grad()
@@ -603,14 +615,15 @@ class CudaGlobalKRRModel(BaseModel):
             )
             raise RuntimeError(msg)
 
-        return _ext.kernel_full_matvec(
-            X_te,
-            dX_te,
-            self._X_train_cuda,
-            self._alpha_E_cuda,
-            self._alpha_desc_F_cuda,
-            sigma=float(self.sigma),
-        )
+        with self._device_context():
+            return _ext.kernel_full_matvec(
+                X_te,
+                dX_te,
+                self._X_train_cuda,
+                self._alpha_E_cuda,
+                self._alpha_desc_F_cuda,
+                sigma=float(self.sigma),
+            )
 
     # ------------------------------------------------------------------
     # Training score

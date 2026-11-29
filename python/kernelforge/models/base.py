@@ -98,6 +98,10 @@ class BaseModel(ABC):
         """Context :meth:`predict` runs in (CUDA models disable autograd tracking)."""
         return nullcontext()
 
+    def _device_context(self) -> AbstractContextManager[object]:
+        """Context fit / predict / load run in (CUDA models select their ``device``)."""
+        return nullcontext()
+
     def get_params(self) -> dict[str, Any]:
         """Constructor parameters of this model (scikit-learn style)."""
         names = list(inspect.signature(type(self).__init__).parameters)[1:]
@@ -168,8 +172,9 @@ class BaseModel(ABC):
             self.baseline_elements_ = np.array([], dtype=np.int32)
             self.element_energies_ = np.array([], dtype=np.float64)
 
-        self._fit(coords_list, z_list, E, F)
-        self.train_score_: dict[str, ModelScore] = self._compute_train_score()
+        with self._device_context():
+            self._fit(coords_list, z_list, E, F)
+            self.train_score_: dict[str, ModelScore] = self._compute_train_score()
         self.is_fitted_ = True
         return self
 
@@ -210,7 +215,7 @@ class BaseModel(ABC):
         _check_fitted(self)
         coords_list, z_list = _validate_geometry(coords_list, z_list)
 
-        with self._predict_context():
+        with self._device_context(), self._predict_context():
             E_pred, F_pred = self._predict(
                 coords_list,
                 z_list,
@@ -320,17 +325,26 @@ class BaseModel(ABC):
         np.savez(path, **arrays)
 
     @classmethod
-    def load(cls, path: str | Path) -> BaseModel:
+    def load(cls, path: str | Path, **overrides: Any) -> BaseModel:  # noqa: ANN401
         """Load a trained model saved with :meth:`save`.
 
         Called on a concrete class, the file must hold that class; called as
         ``BaseModel.load`` (or via :func:`kernelforge.models.load_model`), the class
         is taken from the file.
 
+        Parameters
+        ----------
+        path:
+            The ``.npz`` file written by :meth:`save`.
+        **overrides:
+            Constructor parameters that replace the saved ones, e.g.
+            ``device="cuda:0"`` to load a CUDA model saved on another GPU.
+
         Raises
         ------
         ValueError
-            If the file is not a kernelforge 2.x model file or holds another class.
+            If the file is not a kernelforge 2.x model file, holds another class, or
+            an override is not a constructor parameter of that class.
         ImportError
             If the model needs optional extensions (e.g. CUDA) that are not installed.
         """
@@ -353,11 +367,18 @@ class BaseModel(ABC):
             if cls is not BaseModel and target is not cls:
                 msg = f"{path} holds a {stored}, not a {cls.__name__}"
                 raise ValueError(msg)
-            model = target(**json.loads(str(data["params"])))  # validates parameters
+            params = json.loads(str(data["params"]))
+            unknown = sorted(set(overrides) - set(params))
+            if unknown:
+                msg = f"{stored} has no parameter(s) {', '.join(unknown)}"
+                raise ValueError(msg)
+            params.update(overrides)
+            model = target(**params)  # validates parameters
             model.training_mode_ = cast_mode(str(data["training_mode"]))
             model.baseline_elements_ = data["baseline_elements"].astype(np.int32)
             model.element_energies_ = data["element_energies"].astype(np.float64)
-            model._load_from_arrays(data)
+            with model._device_context():
+                model._load_from_arrays(data)
         model.is_fitted_ = True
         return model
 

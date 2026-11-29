@@ -41,7 +41,7 @@ def test_pins_real_pyproject(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("text", "version"),
     [
-        ('x = ["kernelforge-cuda>=1; os_name == \'posix\'"]', "2.0.0"),  # already constrained
+        ("x = [\"kernelforge-cuda>=1; os_name == 'posix'\"]", "2.0.0"),  # already constrained
         ('x = ["kernelforge-cuda", "kernelforge-cuda"]', "2.0.0"),  # ambiguous
         ('x = ["numpy"]', "2.0.0"),  # missing
         ('x = ["kernelforge-cuda"]', "2.0.1.dev3+gabc"),  # local version

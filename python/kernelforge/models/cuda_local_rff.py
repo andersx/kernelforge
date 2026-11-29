@@ -5,16 +5,19 @@ from __future__ import annotations
 import contextlib
 from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import numpy as np
 from numpy.typing import NDArray
 
 from kernelforge.cuda import ext
 
-from ._cuda_utils import no_grad, require
+from ._cuda_utils import check_device, device_context, no_grad, require
 from ._utils import StageTimer, logger
 from .base import BaseModel
+
+if TYPE_CHECKING:
+    import torch
 from .cuda_local_krr import _require_cuda_fchl19, _to_cuda_i32
 from .representations import DEFAULT_ELEMENTS
 
@@ -168,12 +171,17 @@ def _compute_fchl19_cuda_rff(
 
 
 class CudaLocalRFFModel(BaseModel):
-    """GPU Random Fourier Features model for FCHL19 local descriptors."""
+    """GPU Random Fourier Features model for FCHL19 local descriptors.
+
+    ``device`` (default ``"cuda"``) selects the CUDA device used for training and
+    prediction; it is saved with the model and can be overridden on load with
+    ``load(path, device=...)``.
+    """
 
     @classmethod
-    def load(cls, path: str | Path) -> CudaLocalRFFModel:  # type: ignore[override]
-        """Load a trained CudaLocalRFFModel from a .npz file."""
-        return cast(CudaLocalRFFModel, super().load(path))
+    def load(cls, path: str | Path, **overrides: Any) -> CudaLocalRFFModel:  # type: ignore[override]  # noqa: ANN401
+        """Load a trained CudaLocalRFFModel from a .npz file (see :meth:`BaseModel.load`)."""
+        return cast(CudaLocalRFFModel, super().load(path, **overrides))
 
     def __init__(
         self,
@@ -193,6 +201,7 @@ class CudaLocalRFFModel(BaseModel):
         n_pca: int | None = None,
         pca_center: bool = False,
         pca_whiten: bool = False,
+        device: str | torch.device = "cuda",
     ) -> None:
         self.sigma = sigma
         self.l2 = l2
@@ -212,6 +221,7 @@ class CudaLocalRFFModel(BaseModel):
         self.n_pca = n_pca
         self.pca_center = pca_center
         self.pca_whiten = pca_whiten
+        self.device = check_device(device)
         self.is_fitted_ = False
         self._cached_force_topology: dict[str, Any] | None = None
 
@@ -763,6 +773,9 @@ class CudaLocalRFFModel(BaseModel):
                 "force": (self._f_train, self._f_pred_train),
             }
         return {"energy": (self._y_train, self._y_pred_train)}
+
+    def _device_context(self) -> AbstractContextManager[object]:
+        return device_context(self.device)
 
     def _predict_context(self) -> AbstractContextManager[object]:
         return no_grad()

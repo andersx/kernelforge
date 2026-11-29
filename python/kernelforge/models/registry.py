@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from kernelforge.models.base import BaseModel
@@ -35,8 +35,11 @@ def get_model_class(name: str) -> type[BaseModel]:
     return getattr(kernelforge.models, name)
 
 
-def load_model(path: str | Path) -> BaseModel:
-    """Load any model saved with ``model.save(path)``; the class is read from the file."""
+def load_model(path: str | Path, **overrides: Any) -> BaseModel:  # noqa: ANN401
+    """Load any model saved with ``model.save(path)``; the class is read from the file.
+
+    ``overrides`` replace saved constructor parameters (e.g. ``device="cuda:0"``).
+    """
     from kernelforge.models.base import BaseModel
 
-    return BaseModel.load(path)
+    return BaseModel.load(path, **overrides)

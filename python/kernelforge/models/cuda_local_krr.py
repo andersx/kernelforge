@@ -34,16 +34,19 @@ from __future__ import annotations
 
 import contextlib
 from contextlib import AbstractContextManager
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 from numpy.typing import NDArray
 
 from kernelforge.cuda import ext
 
-from ._cuda_utils import no_grad, require
+from ._cuda_utils import check_device, device_context, no_grad, require
 from ._utils import StageTimer, logger
 from .base import BaseModel
+
+if TYPE_CHECKING:
+    import torch
 from .representations import DEFAULT_ELEMENTS
 
 # --------------------------------------------------------------------------
@@ -436,6 +439,10 @@ class CudaLocalKRRModel(BaseModel):
         Sorted list of unique atomic numbers.  Defaults to [1, 6, 7, 8, 16].
     repr_params : dict, optional
         Extra keyword arguments forwarded to ``fchl19.generate_with_gradients``.
+    device : str or torch.device, default ``"cuda"``
+        CUDA device the model trains and predicts on (``"cuda"`` = the current
+        device, or ``"cuda:<i>"``). Saved with the model; override on load with
+        ``load(path, device=...)``.
 
     Examples
     --------
@@ -460,6 +467,7 @@ class CudaLocalKRRModel(BaseModel):
         cg_rtol: float = 2e-2,
         cg_atol: float = 0.0,
         cg_max_iter: int | None = None,
+        device: str | torch.device = "cuda",
     ) -> None:
         _require_cuda_ext()
         _require_torch()
@@ -477,6 +485,7 @@ class CudaLocalKRRModel(BaseModel):
         self.cg_rtol = cg_rtol
         self.cg_atol = cg_atol
         self.cg_max_iter = cg_max_iter
+        self.device = check_device(device)
         self.is_fitted_ = False
         self._cached_graph_state: dict[str, Any] | None = None
 
@@ -932,6 +941,9 @@ class CudaLocalKRRModel(BaseModel):
     # ------------------------------------------------------------------
     # predict
     # ------------------------------------------------------------------
+
+    def _device_context(self) -> AbstractContextManager[object]:
+        return device_context(self.device)
 
     def _predict_context(self) -> AbstractContextManager[object]:
         return no_grad()

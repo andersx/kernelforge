@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import contextlib
 from contextlib import AbstractContextManager
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from numpy.typing import NDArray
 
 from kernelforge.cuda import ext
 
-from ._cuda_utils import no_grad, require
+from ._cuda_utils import check_device, device_context, no_grad, require
 from ._utils import StageTimer, logger
 from .base import BaseModel
+
+if TYPE_CHECKING:
+    import torch
 from .representations import compute_invdist
 
 try:
@@ -97,6 +100,10 @@ class CudaGlobalRFFModel(BaseModel):
     Energy and E+F accumulate normal equations on GPU in RFP packed format.
     Force-only uses the CPU gradient-gramian RFP path (no CUDA equivalent yet)
     and GPU predictors for inference.
+
+    ``device`` (default ``"cuda"``) selects the CUDA device used for training and
+    prediction; it is saved with the model and can be overridden on load with
+    ``load(path, device=...)``.
     """
 
     def __init__(
@@ -107,6 +114,7 @@ class CudaGlobalRFFModel(BaseModel):
         seed: int = 42,
         eps: float = 1e-12,
         chunk_size: int = 256,
+        device: str | torch.device = "cuda",
     ) -> None:
         self.sigma = sigma
         self.l2 = l2
@@ -114,6 +122,7 @@ class CudaGlobalRFFModel(BaseModel):
         self.seed = seed
         self.eps = eps
         self.chunk_size = chunk_size
+        self.device = check_device(device)
         self.is_fitted_ = False
 
     def _fit(
@@ -325,6 +334,9 @@ class CudaGlobalRFFModel(BaseModel):
     def supports_forces(self) -> bool:
         """Energy-only training does not build the gradient features needed for forces."""
         return super().supports_forces and self.training_mode_ != "energy_only"
+
+    def _device_context(self) -> AbstractContextManager[object]:
+        return device_context(self.device)
 
     def _predict_context(self) -> AbstractContextManager[object]:
         return no_grad()

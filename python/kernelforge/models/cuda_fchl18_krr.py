@@ -5,15 +5,18 @@ from __future__ import annotations
 import contextlib
 import json
 from contextlib import AbstractContextManager
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 from numpy.typing import NDArray
 
 from kernelforge.cuda import ext
 
-from ._cuda_utils import no_grad, require
+from ._cuda_utils import check_device, device_context, no_grad, require
 from .base import BaseModel, pack_ragged, unpack_ragged
+
+if TYPE_CHECKING:
+    import torch
 
 # --------------------------------------------------------------------------
 # Optional imports
@@ -159,6 +162,10 @@ class CudaFCHL18KRRModel(BaseModel):
     ``FCHL18KRRModel``). The fused matvec prediction path (used when there are
     more training than query molecules) is alchemy-aware, so alchemy needs no
     unfused fallback.
+
+    ``device`` (default ``"cuda"``) selects the CUDA device used for training and
+    prediction; it is saved with the model and can be overridden on load with
+    ``load(path, device=...)``.
     """
 
     def __init__(
@@ -170,6 +177,7 @@ class CudaFCHL18KRRModel(BaseModel):
         use_rfp: bool = True,
         dtype: DtypeName = "float64",
         infer_dtype: DtypeName = "float64",
+        device: str | torch.device = "cuda",
     ) -> None:
         _require_torch()
         _require_cuda_kernel()
@@ -180,6 +188,7 @@ class CudaFCHL18KRRModel(BaseModel):
         self.use_rfp = use_rfp
         self.dtype: DtypeName = _check_dtype("dtype", dtype)
         self.infer_dtype: DtypeName = _check_dtype("infer_dtype", infer_dtype)
+        self.device = check_device(device)
         self.kernel_params: dict[str, Any] = (
             kernel_params if kernel_params is not None else dict(_DEFAULT_KERNEL_PARAMS)
         )
@@ -396,6 +405,9 @@ class CudaFCHL18KRRModel(BaseModel):
             "energy": (self._y_train[:n], y_pred[:n]),
             "force": (-self._y_train[n:], -y_pred[n:]),
         }
+
+    def _device_context(self) -> AbstractContextManager[object]:
+        return device_context(self.device)
 
     def _predict_context(self) -> AbstractContextManager[object]:
         return no_grad()

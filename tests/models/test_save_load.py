@@ -140,3 +140,63 @@ def test_score_forces_for_energy_only_model() -> None:
     model, te = _fit("GlobalKRRModel", "energy_only")
     scores = model.score(te.coords, te.z, energies=te.energies, forces=te.forces)
     assert set(scores) == {"energy", "force"}
+
+
+def test_load_overrides_parameters(tmp_path: Path) -> None:
+    model, _ = _fit("GlobalKRRModel", "energy_only")
+    model.save(tmp_path / "m.npz")
+    assert load_model(tmp_path / "m.npz", eps=1e-10).get_params()["eps"] == 1e-10
+    with pytest.raises(ValueError, match="no parameter"):
+        load_model(tmp_path / "m.npz", devise="cuda:0")
+
+
+CUDA_MODELS = [n for n in MODEL_CLASSES if n.startswith("Cuda")]
+
+
+@pytest.mark.cuda
+@pytest.mark.parametrize("name", CUDA_MODELS)
+def test_cuda_device_parameter(name: str, tmp_path: Path) -> None:
+    """``device`` accepts strings and torch.device, is saved, and can be overridden on load."""
+    import torch
+
+    kw, kind = CASES[name]
+    tr, te = _var() if kind == "var" else _fixed()
+    cls: Any = get_model_class(name)
+    assert cls(**kw).device == "cuda"
+    model = cls(**kw, device=torch.device("cuda", 0))
+    assert model.get_params()["device"] == "cuda:0"
+    model.fit(tr.coords, tr.z, energies=tr.energies, forces=tr.forces)
+    E, _ = model.predict(te.coords, te.z)
+    model.save(tmp_path / "m.npz")
+    loaded = load_model(tmp_path / "m.npz", device="cuda")
+    assert loaded.get_params()["device"] == "cuda"
+    E2, _ = loaded.predict(te.coords, te.z)
+    np.testing.assert_allclose(E2, E, rtol=0, atol=1e-4 * max(np.abs(E).max(), 1))
+
+
+@pytest.mark.cuda
+@pytest.mark.parametrize("device", ["cpu", "cuda:99", "not-a-device"])
+def test_cuda_device_rejected(device: str) -> None:
+    with pytest.raises(ValueError, match="device"):
+        models.CudaGlobalKRRModel(device=device)
+
+
+@pytest.mark.cuda
+@pytest.mark.parametrize("name", CUDA_MODELS)
+def test_cuda_model_on_second_gpu(name: str, tmp_path: Path) -> None:
+    """A model on cuda:1 allocates there, and loads back onto cuda:0 with an override."""
+    import torch
+
+    if torch.cuda.device_count() < 2:
+        pytest.skip("needs 2 GPUs")
+    kw, kind = CASES[name]
+    tr, te = _var() if kind == "var" else _fixed()
+    before = torch.cuda.memory_allocated(1)
+    cls: Any = get_model_class(name)
+    model = cls(**kw, device="cuda:1")
+    model.fit(tr.coords, tr.z, energies=tr.energies, forces=tr.forces)
+    assert torch.cuda.memory_allocated(1) > before
+    E, _ = model.predict(te.coords, te.z)
+    model.save(tmp_path / "m.npz")
+    E0, _ = load_model(tmp_path / "m.npz", device="cuda:0").predict(te.coords, te.z)
+    np.testing.assert_allclose(E0, E, rtol=0, atol=1e-4 * max(np.abs(E).max(), 1))

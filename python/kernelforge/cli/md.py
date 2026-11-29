@@ -39,24 +39,29 @@ _CLI_CLASS_MAP: dict[str, str] = {
 }
 
 
-def _load_model(model_path: Path, model_class_arg: str) -> Any:  # noqa: ANN401
+def _load_model(model_path: Path, model_class_arg: str, device: str | None = None) -> Any:  # noqa: ANN401
     """Load a saved KernelForge model from *model_path*.
 
     *model_class_arg* is ``'auto'`` (use the class recorded in the file) or a CLI
     name such as ``'cuda-local-krr'``, in which case the file must hold that class.
+    *device* overrides the saved CUDA device (CUDA models only).
     """
     from kernelforge.models.registry import get_model_class, load_model
 
     if not model_path.exists():
         print(f"[kernelmd] ERROR: model file not found: {model_path}", file=sys.stderr)
         sys.exit(1)
+    overrides = {} if device is None else {"device": device}
     try:
         if model_class_arg == "auto":
-            model = load_model(model_path)
+            model = load_model(model_path, **overrides)
         else:
-            model = get_model_class(_CLI_CLASS_MAP[model_class_arg]).load(model_path)
+            model = get_model_class(_CLI_CLASS_MAP[model_class_arg]).load(model_path, **overrides)
     except ValueError as e:
-        print(f"[kernelmd] ERROR: {e}", file=sys.stderr)
+        reason = str(e)
+        if device is not None and "no parameter" in reason:
+            reason = "--device only applies to CUDA models"
+        print(f"[kernelmd] ERROR: {reason}", file=sys.stderr)
         sys.exit(1)
     print(f"[kernelmd] Loaded {type(model).__name__} from {model_path}")
     return model
@@ -146,6 +151,11 @@ def _build_parser() -> argparse.ArgumentParser:
         choices=["auto", *_CLI_CLASS_MAP],
         help="Model class to load ('auto' reads it from the model file).",
     )
+    p.add_argument(
+        "--device",
+        default=None,
+        help="CUDA device for CUDA models, e.g. 'cuda:1' (default: the one saved with the model).",
+    )
     p.add_argument("--seed", type=int, default=42, help="Random seed for velocity initialisation.")
     p.add_argument(
         "--ensemble",
@@ -178,7 +188,7 @@ def main() -> None:
     args = parser.parse_args()
     configure_logging(verbose=args.verbose)
 
-    model = _load_model(args.model, args.model_class)
+    model = _load_model(args.model, args.model_class, args.device)
     atoms = _load_structure(args.structure)
 
     temperature = args.temperature if args.temperature > 0 else None
