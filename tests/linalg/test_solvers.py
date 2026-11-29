@@ -22,7 +22,9 @@ def test_solve_qr_matches_lstsq(shape: tuple[int, int]) -> None:
 
 
 def test_solve_qr_rank_deficient_raises_linalg_error() -> None:
-    A = np.ones((4, 3))
+    # An exactly zero column gives an exactly zero R diagonal under every LAPACK; a merely
+    # rank-deficient matrix (e.g. all ones) leaves a rounding-sized pivot on OpenBLAS.
+    A = np.array([[1.0, 0.0, 2.0], [0.0, 0.0, 1.0], [3.0, 0.0, 1.0], [1.0, 0.0, 0.0]])
     with pytest.raises(LinAlgError):
         linalg.solve_qr(A, np.ones(4))
 
@@ -46,4 +48,5 @@ def test_condition_number_matches_numpy() -> None:
 
 
 def test_condition_number_singular_is_inf() -> None:
-    assert linalg.condition_number(np.ones((3, 3))) == np.inf
+    # Exactly singular (zero pivot under any LAPACK); np.ones rounds to cond ~ 1e9 on Accelerate.
+    assert linalg.condition_number(np.diag([1.0, 0.0, 2.0])) == np.inf
