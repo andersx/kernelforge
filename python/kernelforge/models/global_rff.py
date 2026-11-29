@@ -199,7 +199,9 @@ class GlobalRFFModel(BaseModel):
             if compute_forces:
                 F_pred = gradient(X_te, dX_te, W, b).T @ w
             if compute_energy:
-                E_pred = features(X_te, W, b) @ w
+                # Training solved G^T w = F with G = d(phi)/dR, so F = d(phi . w)/dR and
+                # E = -(phi . w) (up to a constant) makes F = -dE/dR.
+                E_pred = -(features(X_te, W, b) @ w)
 
         else:  # energy_and_force
             if compute_forces:

@@ -157,7 +157,8 @@ class GlobalKRRModel(BaseModel):
                 if dX_te is None:
                     msg = "dX_te is None in energy_only predict — internal error"
                     raise RuntimeError(msg)
-                F_pred = (
+                # kernel_jacobian is +dK/dR_test; F = -dE/dR.
+                F_pred = -(
                     global_kernels.kernel_jacobian(X_te, dX_te, X_tr, sigma=self.sigma) @ alpha
                 ).ravel()
 

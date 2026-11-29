@@ -497,7 +497,8 @@ class CudaFCHL18KRRModel(BaseModel):
             else:
                 F_pred = np.empty(0, dtype=np.float64)
             if compute_energy:
-                E_pred = (
+                # E = -(dK/dR_train) alpha makes F = H alpha = -dE/dR.
+                E_pred = -(
                     _cuda_kernel.kernel_jacobian_t_matvec(
                         x_te,
                         n_te,

@@ -21,6 +21,11 @@ def _identity(out: Any) -> Any:
     return out
 
 
+def _negate(out: Any) -> Any:
+    """2.0 returns the plain derivative +dK/dR where v1 returned -dK/dR."""
+    return -out
+
+
 def _rfp_u_to_l(out: Any) -> Any:
     """2.0 CUDA global/local/RFF RFP outputs use UPLO='U' (v1: 'L'); repack for comparison."""
     import numpy as np
@@ -77,6 +82,57 @@ def _model_fit_predict(kwargs: dict[str, Any], cls_name: str, mode: str) -> Thun
         return tuple(np.asarray(o) for o in out if o is not None)
 
     return run
+
+
+class _Uncomparable:
+    """Marks an output whose v1 value cannot be reconstructed from the 2.0 output."""
+
+    def __repr__(self) -> str:
+        return "UNCOMPARABLE"
+
+
+UNCOMPARABLE = _Uncomparable()
+
+
+def _neg_e(out: Any) -> Any:
+    return (-out[0], *out[1:])
+
+
+def _neg_f(out: Any) -> Any:
+    return (out[0], -out[1], *out[2:])
+
+
+def _zero_f(out: Any) -> Any:
+    import numpy as np
+
+    return (out[0], np.zeros_like(out[1]), *out[2:])
+
+
+def _no_f(out: Any) -> Any:
+    import numpy as np
+
+    return (out[0], np.empty(0, dtype=out[1].dtype), *out[2:])
+
+
+#: v1 model bugs fixed in 2.0 (CHANGELOG "Fixed"): maps 2.0 (E, F) predictions onto what
+#: v1 returned, so the goldens still check everything else about these models.
+_V1_MODEL_BUGS: dict[tuple[str, str], Callable[[Any], Any]] = {
+    # v1 returned +dE/dR as the force of energy-only global KRR models.
+    ("GlobalKRRModel", "energy_only"): _neg_f,
+    ("CudaGlobalKRRModel", "energy_only"): _neg_f,
+    # v1 returned the negated energy of force-trained models.
+    ("GlobalRFFModel", "force_only"): _neg_e,
+    ("CudaGlobalRFFModel", "force_only"): _neg_e,
+    # v1 negated phi . w but then added the per-element baseline, so its energies are
+    # 2 * baseline - E (baseline unknown here); only the forces are comparable.
+    ("CudaGlobalRFFModel", "energy_and_force"): lambda out: (UNCOMPARABLE, *out[1:]),
+    ("FCHL18KRRModel", "force_only"): _neg_e,
+    ("CudaFCHL18KRRModel", "force_only"): _neg_e,
+    # v1 returned zero forces (CUDA local) or none (CUDA global RFF) for energy-only models.
+    ("CudaLocalKRRModel", "energy_only"): _zero_f,
+    ("CudaLocalRFFModel", "energy_only"): _zero_f,
+    ("CudaGlobalRFFModel", "energy_only"): _no_f,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -260,7 +316,10 @@ V2_MAP: dict[str, V2] = {
         "kernelforge.kernels.local.kernel", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
     ),
     "local_kernels.kernel_gaussian_jacobian_t": V2(
-        "kernelforge.kernels.local.kernel_jacobian", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
+        "kernelforge.kernels.local.kernel_jacobian",
+        {"Q": "Z", "Q1": "Z1", "Q2": "Z2"},
+        out=_negate,
+        note="returns +dK/dR1 like every other derivative kernel (v1: -dK/dR1)",
     ),
     "local_kernels.kernel_gaussian_jacobian": V2(
         "kernelforge.kernels.local.kernel_jacobian_t", {"Q": "Z", "Q1": "Z1", "Q2": "Z2"}
@@ -624,7 +683,7 @@ def resolve(
 ) -> tuple[Thunk, Callable[[Any], Any]]:
     """Return (thunk, output_transform) reproducing a recorded v1 call."""
     if module in ("models", "cuda_models"):
-        return _model_fit_predict(kwargs, fn, case), _identity
+        return _model_fit_predict(kwargs, fn, case), _V1_MODEL_BUGS.get((fn, case), _identity)
     if module == "cuda_global_kernels" and fn == "rfp_potrf":
         return _rfp_potrf_solve(module, kwargs, uplo=case.removeprefix("uplo_")), _identity
     entry = V2_MAP.get(f"{module}.{fn}")

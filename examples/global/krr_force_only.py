@@ -17,7 +17,7 @@ Kernel usage
                      shape (N_test, N_train*ncoords)
 
 The jacobian_t kernel K_jt[i, j*ncoords+d] = dK(x_test_i, x_train_j)/d(coord_d_j),
-so K_jt @ alpha (with alpha the force coefficients) gives energy predictions.
+so -(K_jt @ alpha) (with alpha the force coefficients) gives energy predictions.
 
 Dataset: ethanol MD17, inverse-distance representation (M=36, ncoords=27).
 """
@@ -144,7 +144,8 @@ def main():
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     K_te_jt = kernel_jacobian_t(X_te, X_tr, dX_tr, sigma=SIGMA)  # (N_test, N_train*ncoords)
-    E_te_pred = K_te_jt @ alpha  # (N_test,)
+    # Force training fit H alpha = F, so E = -(dK/dR_train) alpha (up to a constant).
+    E_te_pred = -(K_te_jt @ alpha)  # (N_test,)
     print(f"    Energy prediction kernel built in {time.perf_counter() - t0:.4f}s")
 
     # ------------------------------------------------------------------

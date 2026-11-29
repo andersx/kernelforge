@@ -67,8 +67,7 @@ def test_full_jacobian_block(seed: int) -> None:
     naq1 = int(3 * np.sum(np.clip(n1, 0, max_atoms)))
 
     K_full = fchl.kernel_full(x1, dx1, q1, n1, x2, dx2, q2, n2, sigma=sigma)
-    # The fe block uses -expdiag (dK/dR1 with opposite sign to the standalone jacobian_t).
-    # kernel_gaussian_jacobian_t returns +dK/dR1, so the fe block equals -K_jact.
+    # The force-energy block is +dK/dR1, the same as kernel_jacobian.
     K_jact = fchl.kernel_jacobian(x1, dx1, q1, n1, x2, q2, n2, sigma=sigma)
 
     assert K_full[nm1:, :nm2].shape == (naq1, nm2), (
@@ -76,7 +75,7 @@ def test_full_jacobian_block(seed: int) -> None:
     )
     np.testing.assert_allclose(
         K_full[nm1:, :nm2],
-        -K_jact,
+        K_jact,
         rtol=1e-10,
         atol=1e-10,
         err_msg="jacobian block mismatch",
@@ -317,20 +316,19 @@ def test_full_all_blocks_same_set(seed: int) -> None:
         K_full[:nm, :nm], K_scalar, rtol=1e-10, atol=1e-10, err_msg="ee (scalar) block mismatch"
     )
 
-    # fe block: kernel_gaussian_full uses -expdiag for jac, kernel_gaussian_jacobian_t
-    # uses +expdiag, so the fe block equals -K_jact.
+    # fe block: +dK/dR1, the same as kernel_jacobian.
     np.testing.assert_allclose(
         K_full[nm:, :nm],
-        -K_jact,
+        K_jact,
         rtol=1e-10,
         atol=1e-10,
         err_msg="fe (jacobian) block mismatch",
     )
 
-    # ef block: symmetric to fe, so ef equals -K_jact.T
+    # ef block: symmetric to fe, so ef equals K_jact.T
     np.testing.assert_allclose(
         K_full[:nm, nm:],
-        -K_jact.T,
+        K_jact.T,
         rtol=1e-10,
         atol=1e-10,
         err_msg="ef (jacobian.T) block mismatch",

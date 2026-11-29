@@ -265,9 +265,9 @@ def check_jacobian_kernels():
         d["charges_qml"][nm1:],
         SIGMA,
     )
-    # kernelforge sign convention: K_jact(X1,dX1,X2) == -K_jac(X2,X1,dX1).T, so the
-    # standalone jacobian has opposite sign to qmllib's get_local_gradient_kernel.
-    ok &= _check("kernel_jacobian", K_kf, -K_qml.T, rtol=KERN_RTOL, atol=KERN_ATOL)
+    # kernelforge derivative kernels are +dK/dR; qmllib's gradient kernel is -dK/dR
+    # (the force covariance) and transposed.
+    ok &= _check("kernel_jacobian_t", K_kf, -K_qml.T, rtol=KERN_RTOL, atol=KERN_ATOL)
 
     K_jact = kf_lk.kernel_jacobian(
         d["X_kf"][:nm1],
@@ -290,11 +290,11 @@ def check_jacobian_kernels():
         d["N_kf"][nm1:],
         sigma=SIGMA,
     )
-    # FE block = K_full[nm1:, :nm2] == -K_jact  (kernelforge sign convention for K_jact)
+    # The force-energy block of kernel_full is +dK/dR1, the same as kernel_jacobian.
     ok &= _check(
-        "kernel_jacobian_t vs GP FE block (sign flip)",
+        "kernel_jacobian vs kernel_full FE block",
         K_jact,
-        -K_full[nm1:, :nm2],
+        K_full[nm1:, :nm2],
         rtol=KERN_RTOL,
         atol=KERN_ATOL,
     )

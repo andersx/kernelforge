@@ -158,8 +158,8 @@ def main():
 
     # ------------------------------------------------------------------
     # 6. Test prediction — forces via the Jacobian kernel (derivative on the test set)
-    #    K_jact shape: (N_test*naq, N_train)
-    #    K_jact returns +dK/dR;  forces = -dE/dR = -(K_jact @ alpha)
+    #    K_jac shape: (N_test*naq, N_train)
+    #    K_jac returns +dK/dR;  forces = -dE/dR = -(K_jac @ alpha)
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     K_te_jac = kernel_jacobian(
@@ -173,7 +173,7 @@ def main():
         N_tr,
         sigma=SIGMA,
     )
-    F_te_pred = (K_te_jac @ alpha).reshape(N_TEST, naq)
+    F_te_pred = -(K_te_jac @ alpha).reshape(N_TEST, naq)
     print(f"    Force  prediction kernel built in {time.perf_counter() - t0:.4f}s")
 
     # ------------------------------------------------------------------

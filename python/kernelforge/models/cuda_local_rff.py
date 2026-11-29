@@ -791,10 +791,8 @@ class CudaLocalRFFModel(BaseModel):
 
         _tp = StageTimer("[predict]", cuda=True)
 
-        need_gradients = compute_forces and self.training_mode_ in (
-            "force_only",
-            "energy_and_force",
-        )
+        # E = phi . w in every mode, so forces are -d(phi . w)/dR in every mode too.
+        need_gradients = compute_forces
         X_cuda, dX_cuda, Q_idx_cuda, _Q_idx_np, N_np = _compute_fchl19_cuda_rff(
             coords_list,
             z_list,
@@ -851,9 +849,6 @@ class CudaLocalRFFModel(BaseModel):
             )
             _tp("predict_force_elemental (GPU)")
             F_pred = F_cuda.cpu().numpy().astype(np.float64)
-        elif compute_forces:
-            # Energy-only: zero placeholder for default callers (legacy shape contract).
-            F_pred = np.zeros(int(np.sum(N_np) * 3), dtype=np.float64)
         else:
             F_pred = np.empty(0, dtype=np.float64)
         _tp("D2H predictions")

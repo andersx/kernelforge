@@ -136,7 +136,7 @@ def main():
     # ------------------------------------------------------------------
     t0 = time.perf_counter()
     K_te_jac = kernel_jacobian(X_te, dX_te, X_tr, sigma=SIGMA)  # (N_test*ncoords, N_train)
-    F_te_pred = (K_te_jac @ alpha).reshape(N_TEST, D)  # (N_test, ncoords)
+    F_te_pred = -(K_te_jac @ alpha).reshape(N_TEST, D)  # K_jac = +dK/dR;  F = -dE/dR
     print(f"    Force  prediction kernel built in {time.perf_counter() - t0:.4f}s")
 
     # ------------------------------------------------------------------

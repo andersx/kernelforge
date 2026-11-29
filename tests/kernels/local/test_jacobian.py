@@ -186,7 +186,7 @@ def slow_ref_grad_t(
     sigma: float,
 ) -> NDArray[np.float64]:
     """
-    NumPy reference for kernel_gaussian_jacobian_t.
+    NumPy reference for kernel_jacobian (+dK/dR1).
       For each a,j1 and b,j2 with matching labels, accumulate:
         K_t[offs_a + r, b] += alpha * dot(dX1[a,j1,:,r], d)
       where d = x1[a,j1,:] - x2[b,j2,:]
@@ -207,7 +207,7 @@ def slow_ref_grad_t(
     K = np.zeros((naq1, nm2), dtype=np.float64)
 
     inv_2sigma2 = -1.0 / (2.0 * sigma * sigma)
-    inv_sigma2 = 1.0 / (sigma * sigma)  # positive: output is +dK/dR1
+    inv_sigma2 = -1.0 / (sigma * sigma)  # dk/dx1 = -k (x1 - x2) / sigma^2
 
     for a in range(nm1):
         na = int(n1[a])
@@ -262,7 +262,7 @@ def test_jacobian_t_matches_reference(seed: int) -> None:
 
 
 def test_jacobian_t_transpose_property() -> None:
-    """kernel_gaussian_jacobian_t(X1,dX1,X2,...) == -kernel_gaussian_jacobian(X2,X1,dX1,...).T"""
+    """kernel_jacobian(X1, dX1, X2) == kernel_jacobian_t(X2, X1, dX1).T: both are +dK/dR."""
     rng = np.random.default_rng(42)
 
     nm1, nm2 = 3, 4
@@ -281,15 +281,14 @@ def test_jacobian_t_transpose_property() -> None:
     n1 = rng.integers(1, max_atoms + 1, size=(nm1,)).astype(np.int32)
     n2 = rng.integers(1, max_atoms + 1, size=(nm2,)).astype(np.int32)
 
-    # kernel_gaussian_jacobian_t(x1, dX1, x2, q1, q2, n1, n2) -> (naq1, nm2)
+    # kernel_jacobian(x1, dX1, ...) -> (naq1, nm2): d k(x1, x2) / d R1
     K_t = fchl.kernel_jacobian(x1, dX1, q1, n1, x2, q2, n2, sigma=sigma)
 
-    # kernel_gaussian_jacobian(x2, x1, dX1, q2, q1, n2, n1) -> (nm2, naq1)
-    # Swapping x1/x2 flips d = x1-x2 -> x2-x1, negating the output regardless of the
-    # output sign convention.  So K_t(X1,dX1,X2) == -K_jac(X2,X1,dX1).T always holds.
+    # kernel_jacobian_t(x2, ..., x1, dX1, ...) -> (nm2, naq1): d k(x2, x1) / d R1, the
+    # same derivative since k is symmetric, so the two are transposes.
     K_jac = fchl.kernel_jacobian_t(x2, q2, n2, x1, dX1, q1, n1, sigma=sigma)
 
-    np.testing.assert_allclose(K_t, -K_jac.T, rtol=1e-10, atol=1e-10)
+    np.testing.assert_allclose(K_t, K_jac.T, rtol=1e-10, atol=1e-10)
 
 
 def test_jacobian_t_no_matches_yields_zero_matrix() -> None:

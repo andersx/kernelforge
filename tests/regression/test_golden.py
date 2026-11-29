@@ -81,6 +81,8 @@ def _tol(module: str, ref: np.ndarray) -> tuple[float, float]:
 
 
 def _compare(module: str, got: Any, ref: Any, path: str = "out") -> None:
+    if got is api_map.UNCOMPARABLE:  # a documented v1 bug fix (see api_map._V1_MODEL_BUGS)
+        return
     if isinstance(ref, (list, tuple)):
         assert isinstance(got, (list, tuple)), f"{path}: expected sequence, got {type(got)}"
         assert len(got) == len(ref), f"{path}: length {len(got)} != {len(ref)}"

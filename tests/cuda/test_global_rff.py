@@ -59,7 +59,7 @@ def test_energy_only_shapes() -> None:
     assert model.training_mode_ == "energy_only"
     E_pred, F_pred = model.predict(te, zte)
     assert E_pred.shape == (5,)
-    assert F_pred.shape == (0,)
+    assert F_pred.shape == (5 * 3 * len(zte[0]),)  # forces = -d(energy model)/dR
 
 
 @pytest.mark.integration  # rMD17 ethanol

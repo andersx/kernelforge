@@ -15,7 +15,7 @@ Kernel usage
                      shape (N_test, N_train*D)
 
 The jacobian_t kernel K_jt[i, j*D+d] = dK(test_i, train_j)/dR_{train_j}[d],
-so K_jt @ alpha (with alpha the force coefficients) gives energy predictions.
+so -(K_jt @ alpha) (with alpha the force coefficients) gives energy predictions.
 Energy is only determined up to an additive constant when training on forces alone;
 both predicted and reference energies are centred before reporting MAE.
 
@@ -181,7 +181,7 @@ def main():
 
     # ------------------------------------------------------------------
     # 6. Test prediction — energies via Jacobian-transpose kernel
-    #    Build test representations, then compute K_jt @ alpha.
+    #    Build test representations, then compute -(K_jt @ alpha).
     #
     #    K_jt shape: (N_test, N_train*D)
     #    K_jt[i, j*D+d] = dK(test_i, train_j) / dR_{train_j}[d]
@@ -206,7 +206,7 @@ def main():
         sigma=SIGMA,
         **KERNEL_ARGS,
     )  # shape (N_test, N_train*D)
-    E_te_pred = K_te_jt @ alpha  # (N_test,)
+    E_te_pred = -(K_te_jt @ alpha)  # (N_test,); K_jt = +dK/dR_train
     del K_te_jt
     print(f"\n[6] Energy prediction kernel built in {time.perf_counter() - t0:.3f}s")
 

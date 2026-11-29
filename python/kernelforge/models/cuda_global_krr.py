@@ -515,7 +515,7 @@ class CudaGlobalKRRModel(BaseModel):
                 self._X_tr,
                 sigma=float(self.sigma),
             )
-            F_pred = (K_jac @ self._alpha).ravel()
+            F_pred = -(K_jac @ self._alpha).ravel()  # K_jac = +dK/dR_test; F = -dE/dR
         return E_pred, F_pred
 
     def _predict_energy_and_force(

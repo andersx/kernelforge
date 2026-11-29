@@ -766,12 +766,13 @@ class CudaLocalKRRModel(BaseModel):
             self._y_pred_train = y_pred_train
             del alpha_f32_gpu
 
-            # Precompute training-side matvec constants for fast MD inference
-            self._precompute_matvec_cache()
-            _t("Step 7  precompute matvec cache (GPU)")
+        # Training-side matvec constants for force prediction (and fast MD inference);
+        # an energy-only model uses them with zero force coefficients.
+        self._precompute_matvec_cache()
+        _t("Step 7  precompute matvec cache (GPU)")
 
     # ------------------------------------------------------------------
-    # Training-side matvec cache (energy_and_force only)
+    # Training-side matvec cache (energy_only and energy_and_force)
     # ------------------------------------------------------------------
 
     def _precompute_matvec_cache(self) -> None:
@@ -782,7 +783,7 @@ class CudaLocalKRRModel(BaseModel):
         can be reused across every MD step, avoiding repeated training-side
         preprocessing inside each inference call.
         """
-        if self.training_mode_ != "energy_and_force":
+        if self.training_mode_ not in ("energy_only", "energy_and_force"):
             return
         import torch  # noqa: F401 — ensure torch is available
 
@@ -825,7 +826,7 @@ class CudaLocalKRRModel(BaseModel):
 
         # Gradients are only required when producing forces (EF energy-only uses
         # scalar + jac_T without query dX).
-        need_gradients = compute_forces and mode in ("force_only", "energy_and_force")
+        need_gradients = compute_forces
 
         if mode == "force_only":
             from kernelforge.kernels import local as _cpu_lk
@@ -925,7 +926,7 @@ class CudaLocalKRRModel(BaseModel):
 
         N_te_cuda = _to_cuda_i32(N_te)
 
-        if mode == "energy_only":
+        if mode == "energy_only" and not compute_forces:
             # Fast energy-only predict: K_EE_test @ alpha (no dX, no matvec)
             if compute_energy:
                 K_EE_test = _ext.kernel(
@@ -942,15 +943,12 @@ class CudaLocalKRRModel(BaseModel):
                 E_pred = E_cuda.cpu().numpy().astype(np.float64)
             else:
                 E_pred = np.zeros(n_test, dtype=np.float64)
-            # Energy-only never predicts physical forces; keep a zero placeholder for
-            # default callers, empty only when forces are explicitly disabled.
-            if compute_forces:
-                F_pred = np.zeros(int(np.sum(N_te) * 3), dtype=np.float64)
-            else:
-                F_pred = np.empty(0, dtype=np.float64)
-            return E_pred, F_pred
+            return E_pred, np.empty(0, dtype=np.float64)
 
-        if mode == "energy_and_force":
+        # energy_and_force, and energy_only with forces: the fused matvec. An energy-only
+        # model has zero force coefficients (alpha_desc_F), so the matvec returns the
+        # energy model and its gradient.
+        if mode in ("energy_only", "energy_and_force"):
             E_cuda, F_cuda = _ext._kernel_full_matvec_cached(
                 X_te_cuda,
                 dX_te_cuda,
@@ -1067,5 +1065,5 @@ class CudaLocalKRRModel(BaseModel):
         self._alpha_E_cuda = _to_cuda_f32(self._alpha_E_np)
         self._alpha_desc_F_cuda = _to_cuda_f32(self._alpha_desc_F_np)
 
-        # Rebuild precomputed matvec cache (energy_and_force models only)
+        # Rebuild the precomputed matvec cache (energy_only and energy_and_force)
         self._precompute_matvec_cache()

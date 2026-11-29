@@ -62,6 +62,22 @@ kernel[_jacobian | _jacobian_t | _hessian | _full][_symm][_rfp][_matvec]
 
 Representations expose `generate(R, Z, *, …)` and `generate_with_gradients(R, Z, *, …)`.
 
+### Signs
+
+Every derivative kernel returns the **plain derivative of the kernel**, `+∂k/∂R`:
+`kernel_jacobian`, `kernel_jacobian_t`, `kernel_hessian`, `kernel_gradient` (FCHL18),
+their `_matvec` forms and the off-diagonal blocks of `kernel_full`, on CPU and CUDA,
+for global, local and FCHL18 kernels alike. Physical forces are `F = -∂E/∂R`, so:
+
+| Trained on | Energy | Forces |
+|---|---|---|
+| energies, `alpha` | `kernel(X, X_tr) @ alpha` | `-kernel_jacobian(X, dX, X_tr) @ alpha` |
+| forces, `alpha` (fit `kernel_hessian_symm @ alpha = F`) | `-kernel_jacobian_t(X, X_tr, dX_tr) @ alpha` + const | `kernel_hessian(X, dX, X_tr, dX_tr) @ alpha` |
+
+The same holds for random Fourier features with `features` / `gradient` in place of the
+kernel and its Jacobian. Every model is tested to predict `F = -∂E/∂R` exactly
+(`tests/models/test_forces_are_energy_gradients.py`).
+
 ## RFP packed storage
 
 All RFP producers and consumers (CPU and CUDA) use one layout:

@@ -219,8 +219,9 @@ def test_energy_only_cg_diagonal_scale_smoke() -> None:
 
     E_pred, F_pred = model.predict(coords_te, z_te)
     assert E_pred.shape == (50,)
-    assert F_pred.size > 0
-    assert np.allclose(F_pred, 0.0)
+    assert F_pred.size == 3 * sum(len(z) for z in z_te)
+    assert np.all(np.isfinite(F_pred))
+    assert np.abs(F_pred).max() > 0  # forces are -d(energy model)/dR, not a placeholder
     assert np.all(np.isfinite(E_pred))
 
 

@@ -266,7 +266,9 @@ class FCHL18KRRModel(BaseModel):
                     max_size=self.max_size,
                     cut_distance=cut_distance,
                 )
-                E_pred = fchl18_kernel.kernel_jacobian_t_matvec(
+                # Force training fits H alpha = F; the matching energy is
+                # E = -(dK/dR_train) alpha (up to a constant), so F = -dE/dR.
+                E_pred = -fchl18_kernel.kernel_jacobian_t_matvec(
                     x_te,
                     n_te,
                     nn_te,

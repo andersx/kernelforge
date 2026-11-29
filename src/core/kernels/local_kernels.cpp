@@ -951,13 +951,13 @@ void kernel_gaussian_jacobian(
 // kernel_gaussian_jacobian_t: Jacobians on set-1 side (dX1).
 // Output shape: (naq1, nm2), where naq1 = 3 * sum(n1).
 //
-// Mathematical relationship:
+// Output is +dK/dR1, so
 //   kernel_gaussian_jacobian_t(X1, dX1, X2, ...) ==
-//       -kernel_gaussian_jacobian(X2, X1, dX1, ...).T
+//       kernel_gaussian_jacobian(X2, X1, dX1, ...).T
 //
 // For each matching-label pair (a,j1) from set-1 and (b,j2) from set-2:
 //   d = x1[a,j1] - x2[b,j2]
-//   alpha = exp(-|d|^2 / 2sigma^2) * (+1/sigma^2)
+//   alpha = exp(-|d|^2 / 2sigma^2) * (-1/sigma^2)
 //   K_t[naq1_off_a + r, b] += alpha * A1[r, :] @ d   for r in [0, 3*n1[a])
 // where A1 = dX1[a, j1, :, :] shape (rep_size, 3*max_atoms1) row-major.
 void kernel_gaussian_jacobian_t(
@@ -999,7 +999,8 @@ void kernel_gaussian_jacobian_t(
     std::fill(kernel_out, kernel_out + (size_t)naq1 * nm2, 0.0);
 
     const double inv_2sigma2 = -1.0 / (2.0 * sigma * sigma);
-    const double inv_sigma2 = 1.0 / (sigma * sigma);  // positive: output is +dK/dR1
+    // dk/dx1 = -k (x1 - x2) / sigma^2, so the scale is negative: output is +dK/dR1.
+    const double inv_sigma2 = -1.0 / (sigma * sigma);
 
     // Build per-label list of (b, j2) only for valid j2 < n2[b]
     std::unordered_map<int, std::vector<std::pair<int, int>>> lj2;

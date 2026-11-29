@@ -210,7 +210,7 @@ class LocalKRRModel(BaseModel):
                     N_tr,
                     sigma=self.sigma,
                 )
-                F_pred = K_jt @ alpha
+                F_pred = -(K_jt @ alpha)  # kernel_jacobian = +dK/dR_test; F = -dE/dR
 
         elif mode == "force_only":
             if dX_te is None or (self._alpha_desc is None and dX_tr is None):

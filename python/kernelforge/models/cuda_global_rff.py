@@ -267,7 +267,8 @@ class CudaGlobalRFFModel(BaseModel):
             _t("Step 5b train force prediction + D2H")
             assert energies is not None  # noqa: S101
             self._y_train = energies
-            self._y_pred_train = y_pred_cuda.cpu().numpy().astype(np.float64)
+            # Same convention as GlobalRFFModel: E = -(phi . w), F = G^T w = -dE/dR.
+            self._y_pred_train = -y_pred_cuda.cpu().numpy().astype(np.float64)
             del F_cuda, ZtZ_rfp, ZtY, rhs
         else:
             if Y_cuda is None:
@@ -330,11 +331,6 @@ class CudaGlobalRFFModel(BaseModel):
             }
         return {"energy": (self._y_train, self._y_pred_train)}
 
-    @property
-    def supports_forces(self) -> bool:
-        """Energy-only training does not build the gradient features needed for forces."""
-        return super().supports_forces and self.training_mode_ != "energy_only"
-
     def _device_context(self) -> AbstractContextManager[object]:
         return device_context(self.device)
 
@@ -359,10 +355,7 @@ class CudaGlobalRFFModel(BaseModel):
             )
             raise NotImplementedError(msg)
 
-        need_gradients = compute_forces and self.training_mode_ in (
-            "force_only",
-            "energy_and_force",
-        )
+        need_gradients = compute_forces
         if need_gradients:
             X_cuda, dX_cuda = _compute_invdist_cuda(coords_list, self.eps, with_gradients=True)
             _tp("build invdist repr + jacobian (GPU)")
@@ -380,6 +373,11 @@ class CudaGlobalRFFModel(BaseModel):
             )
             _tp("predict_energy (GPU)")
             E_pred: NDArray[np.float64] = E_cuda.cpu().numpy().astype(np.float64)
+            # predict_energy is phi . w and predict_force is G^T w = d(phi . w)/dR.
+            # Energy-only training fits phi . w = E; force fits (force_only and
+            # energy_and_force) fit G^T w = F, which makes the energy -(phi . w).
+            if self.training_mode_ != "energy_only":
+                E_pred = -E_pred
         else:
             E_pred = np.zeros(len(coords_list), dtype=np.float64)
         if need_gradients:
@@ -393,6 +391,8 @@ class CudaGlobalRFFModel(BaseModel):
             )
             _tp("predict_force (GPU)")
             F_pred = F_cuda.cpu().numpy().astype(np.float64)
+            if self.training_mode_ == "energy_only":
+                F_pred = -F_pred  # E = phi . w  =>  F = -dE/dR = -G^T w
         else:
             F_pred = np.empty(0, dtype=np.float64)
         _tp("D2H predictions")

@@ -56,6 +56,9 @@ its replacement (it is generated from the golden-test mapping by
   chosen model does not take is an error instead of being ignored. `--solver`
   is split into `--krr-solver {cholesky,eigh,cg}` and
   `--rff-solver {cholesky,svd,qr,gels,svdr}`.
+- **Derivative signs.** `kernels.local.kernel_jacobian` returns `+∂k/∂R1` like every
+  other derivative kernel (v1's local `kernel_gaussian_jacobian_t` returned
+  `-∂k/∂R1`). See the *Signs* section of `docs/conventions.md`.
 - **`kernelbench`.** Benchmark names follow the 2.0 function names
   (`global_kernel_gaussian_symm` → `global_kernel_symm`, `rff_gramian_symm_rfp`
   → `rff_gramian_rfp`, …). Local Jacobian benchmarks are named after the 2.0
@@ -100,6 +103,14 @@ its replacement (it is generated from the golden-test mapping by
   gradients in `energy_only` mode, which never uses them (QM7b, 5000 molecules:
   >24 GB peak → 4 GB; smaller model files).
 - `kernelcli --solver eigh --cuda --regressor rff` silently used Cholesky.
+- Models predicted the wrong sign for their indirectly learned quantity:
+  forces of energy-only `GlobalKRRModel` / `CudaGlobalKRRModel`, and energies of
+  force-only `GlobalRFFModel`, `CudaGlobalRFFModel`, `FCHL18KRRModel` and
+  `CudaFCHL18KRRModel`. `CudaGlobalRFFModel` energy+force energies were negated.
+  Energy-only `CudaLocalKRRModel` / `CudaLocalRFFModel` returned zero forces. MD with
+  any of these was wrong. Every model now predicts `F = -∂E/∂R` in every mode
+  (tested by finite differences), and `CudaGlobalRFFModel` predicts forces after
+  energy-only training too. The example scripts had the same sign errors.
 - CI downloaded MD17 in unmarked tests; 84 tests silently skipped when data was
   not cached.
 
