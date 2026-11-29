@@ -1601,7 +1601,7 @@ def _make_ethanol_inputs(
     return result
 
 
-@benchmark("features", "global-rff")
+@benchmark("rff_features", "global-rff")
 def benchmark_rff_features() -> tuple[float, str]:
     """Benchmark features on ethanol inverse-distance data (N=10000, D=N/2=5000)."""
     n = 10000
@@ -1616,7 +1616,7 @@ def benchmark_rff_features() -> tuple[float, str]:
     return elapsed, f"rff::features (N={n}, rep_size={rep_size}, D={D}, Ethanol)"
 
 
-@benchmark("gradient", "global-rff")
+@benchmark("rff_gradient", "global-rff")
 def benchmark_rff_gradient() -> tuple[float, str]:
     """Benchmark gradient on ethanol inverse-distance data (N=3000, D=N/2=1500)."""
     n = 3000
@@ -1673,7 +1673,7 @@ def benchmark_rff_full_gramian() -> tuple[float, str]:
     )
 
 
-@benchmark("full", "global-rff")
+@benchmark("rff_full", "global-rff")
 def benchmark_rff_full() -> tuple[float, str]:
     """Benchmark full on ethanol inverse-distance data (N=3000, D=N/2=1500)."""
     n = 3000
@@ -1809,7 +1809,7 @@ def _make_qm7b_elemental_inputs(
     return result
 
 
-@benchmark("features_elemental", "local-rff")
+@benchmark("rff_features_elemental", "local-rff")
 def benchmark_rff_features_elemental() -> tuple[float, str]:
     """Benchmark features_elemental on synthetic QM7b-like data (N=4000 molecules)."""
     n_mols = 4000
@@ -1824,7 +1824,7 @@ def benchmark_rff_features_elemental() -> tuple[float, str]:
     return elapsed, f"rff::features_elemental (N={n_mols}, D={D}, QM7b-like)"
 
 
-@benchmark("gradient_elemental", "local-rff")
+@benchmark("rff_gradient_elemental", "local-rff")
 def benchmark_rff_gradient_elemental() -> tuple[float, str]:
     """Benchmark gradient_elemental on synthetic QM7b-like data (N=600 molecules)."""
     n_mols = 600
@@ -1839,7 +1839,7 @@ def benchmark_rff_gradient_elemental() -> tuple[float, str]:
     return elapsed, f"rff::gradient_elemental (N={n_mols}, D={D}, QM7b-like)"
 
 
-@benchmark("gramian_elemental", "local-rff")
+@benchmark("rff_gramian_elemental", "local-rff")
 def benchmark_rff_gramian_elemental() -> tuple[float, str]:
     """Benchmark gramian_elemental on synthetic QM7b-like data (N=4000 molecules)."""
     n_mols = 4000
@@ -1856,7 +1856,7 @@ def benchmark_rff_gramian_elemental() -> tuple[float, str]:
     return elapsed, f"rff::gramian_elemental (N={n_mols}, D={D}, QM7b-like)"
 
 
-@benchmark("full_gramian_elemental", "local-rff")
+@benchmark("rff_full_gramian_elemental", "local-rff")
 def benchmark_rff_full_gramian_elemental() -> tuple[float, str]:
     """Benchmark full_gramian_elemental on synthetic QM7b-like data (N=600)."""
     n_mols = 600
@@ -1877,7 +1877,7 @@ def benchmark_rff_full_gramian_elemental() -> tuple[float, str]:
     return elapsed, f"rff::full_gramian_elemental (N={n_mols}, D={D}, QM7b-like)"
 
 
-@benchmark("full_elemental", "local-rff")
+@benchmark("rff_full_elemental", "local-rff")
 def benchmark_rff_full_elemental() -> tuple[float, str]:
     """Benchmark full_elemental on synthetic QM7b-like data (N=600 molecules)."""
     n_mols = 600
@@ -1892,7 +1892,7 @@ def benchmark_rff_full_elemental() -> tuple[float, str]:
     return elapsed, f"rff::full_elemental (N={n_mols}, D={D}, QM7b-like)"
 
 
-@benchmark("gradient_gramian_elemental", "local-rff")
+@benchmark("rff_gradient_gramian_elemental", "local-rff")
 def benchmark_rff_gradient_gramian_elemental() -> tuple[float, str]:
     """Benchmark gradient_gramian_elemental on synthetic QM7b-like data (N=600)."""
     n_mols = 600
@@ -1910,7 +1910,7 @@ def benchmark_rff_gradient_gramian_elemental() -> tuple[float, str]:
     return elapsed, f"rff::gradient_gramian_elemental (N={n_mols}, D={D}, QM7b-like)"
 
 
-@benchmark("gramian_elemental_rfp", "local-rff")
+@benchmark("rff_gramian_elemental_rfp", "local-rff")
 def benchmark_rff_gramian_elemental_rfp() -> tuple[float, str]:
     """Benchmark gramian_elemental_rfp on synthetic QM7b-like data (N=4000 molecules)."""
     n_mols = 4000
@@ -1927,7 +1927,7 @@ def benchmark_rff_gramian_elemental_rfp() -> tuple[float, str]:
     return elapsed, f"rff::gramian_elemental_rfp (N={n_mols}, D={D}, QM7b-like)"
 
 
-@benchmark("gradient_gramian_elemental_rfp", "local-rff")
+@benchmark("rff_gradient_gramian_elemental_rfp", "local-rff")
 def benchmark_rff_gradient_gramian_elemental_rfp() -> tuple[float, str]:
     """Benchmark gradient_gramian_elemental_rfp on synthetic QM7b-like data (N=600)."""
     n_mols = 600
@@ -1945,7 +1945,7 @@ def benchmark_rff_gradient_gramian_elemental_rfp() -> tuple[float, str]:
     return elapsed, f"rff::gradient_gramian_elemental_rfp (N={n_mols}, D={D}, QM7b-like)"
 
 
-@benchmark("full_gramian_elemental_rfp", "local-rff")
+@benchmark("rff_full_gramian_elemental_rfp", "local-rff")
 def benchmark_rff_full_gramian_elemental_rfp() -> tuple[float, str]:
     """Benchmark full_gramian_elemental_rfp on synthetic QM7b-like data (N=600)."""
     n_mols = 600
