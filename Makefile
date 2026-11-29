@@ -1,116 +1,172 @@
+# KernelForge developer Makefile.
+#
+#   make install BLAS=mkl ILP64=1 CUDA=1     # parameterised editable install
+#   make install-linux-mkl-ilp64             # named shortcuts (see below)
+#   make test | test-fast | check | check-ci | format | lint | typecheck | tidy
+#
+# BLAS:   auto (MKL if found, else OpenBLAS/generic) | mkl | openblas
+# ILP64:  1 = 64-bit BLAS integers, 0 = LP64
+# CUDA:   1 = also build the Torch/CUDA extensions (needs nvcc + CUDA torch)
+# NATIVE: 1 = -march=native
+# CC_BIN / CXX_BIN: host compilers (default gcc / g++)
+
+.PHONY: all environment install \
+	install-linux install-linux-ilp64 install-linux-mkl install-linux-mkl-ilp64 \
+	install-linux-openblas install-linux-openblas-ilp64 install-linux-mkl-icpx \
+	install-linux-mkl-ilp64-cuda install-macos install-macos-ilp64 \
+	wheel-cpu wheel-cuda demo-cuda-wheels \
+	test test-fast test-cuda test-notebooks check check-ci lint format format-python format-cpp \
+	format-check-cpp tidy typecheck clean
+
+PYTHON_VERSION ?= 3.14
+EXTRAS ?= test,dev,ase
+BLAS ?= auto
+ILP64 ?= 1
+CUDA ?= 0
+NATIVE ?= 1
+CC_BIN ?= gcc
+CXX_BIN ?= g++
+CLANG_FORMAT ?= uvx --from clang-format==19.1.6 clang-format
+CLANG_TIDY ?= uvx --from clang-tidy==19.1.0 clang-tidy
+# `uv run` would re-sync (and silently rebuild without CMAKE_ARGS, e.g. dropping CUDA)
+# after pyproject edits; run tools against the environment built by `make install`.
+UV_RUN ?= uv run --no-sync
+NPROC := $(shell nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || printf 1)
+
+CPP_SOURCES = $(shell find src \( -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \) -print)
+CUDA_SOURCES = $(shell find src \( -name '*.cu' -o -name '*.cuh' \) -print)
+PY_PATHS = python/ tests/ examples/ tools/ packaging/
+
+# ---- CMake arguments derived from the variables above -------------------------
+CMAKE_ARGS_BASE :=
+ifeq ($(BLAS),mkl)
+CMAKE_ARGS_BASE += -DKF_BLAS_VENDOR=MKL
+else ifeq ($(BLAS),openblas)
+CMAKE_ARGS_BASE += -DKF_BLAS_VENDOR=OpenBLAS
+endif
+ifeq ($(ILP64),1)
+CMAKE_ARGS_BASE += -DKF_BLAS_ILP64=ON
+endif
+ifeq ($(NATIVE),1)
+CMAKE_ARGS_BASE += -DKF_USE_NATIVE=ON
+endif
+ifneq ($(shell command -v ccache 2>/dev/null),)
+CMAKE_ARGS_BASE += -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_CUDA_COMPILER_LAUNCHER=ccache
+endif
+ifneq ($(shell command -v ninja 2>/dev/null),)
+CMAKE_ARGS_BASE += -G Ninja
+endif
+CUDA_CMAKE_ARGS := -DKF_WITH_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native
+
+# Probe the local GPU arch only inside CUDA recipes (never at parse time).
+TORCH_ARCH_PROBE = $${TORCH_CUDA_ARCH_LIST:-$$($(UV_RUN) python -c "import torch; print('%d.%d' % torch.cuda.get_device_capability(0))" 2>/dev/null || echo 12.0)}
+
+define require_cuda_torch
+	@uv pip install 'torch>=2.2' || { echo "error: could not install torch (needed for CUDA=1)."; exit 1; }
+	@$(UV_RUN) python -c "import torch; assert torch.cuda.is_available(), 'torch.cuda is not available'" || { \
+	  echo "error: torch imported but CUDA is unavailable (check driver / torch CUDA build)."; exit 1; }
+endef
+
 all: environment
 
-NPROC := $(shell nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null || printf 1)
-CCACHE_BIN := $(shell command -v ccache 2>/dev/null)
-NINJA_BIN := $(shell command -v ninja 2>/dev/null)
-TORCH_CUDA_ARCH_LIST ?= $(shell uv run python -c "import torch; major, minor = torch.cuda.get_device_capability(0); print(f'{major}.{minor}')" 2>/dev/null)
+environment:
+	uv venv --python $(PYTHON_VERSION)
+	uv pip install scikit-build-core pybind11
 
-CUDA_LOCAL_FAST_CMAKE_ARGS := -DKF_WITH_CUDA=ON -DKF_USE_NATIVE=ON -DKF_BLAS_VENDOR=MKL -DKF_BLAS_ILP64=ON -DCMAKE_CUDA_ARCHITECTURES=native
-
-ifneq ($(CCACHE_BIN),)
-CUDA_LOCAL_FAST_CMAKE_ARGS += -DCMAKE_CXX_COMPILER_LAUNCHER=$(CCACHE_BIN) -DCMAKE_CUDA_COMPILER_LAUNCHER=$(CCACHE_BIN)
+# ---- Install --------------------------------------------------------------------
+install:
+ifeq ($(CUDA),1)
+	$(require_cuda_torch)
+	CC=$(CC_BIN) CXX=$(CXX_BIN) CUDA_HOME="$${CUDA_HOME:-/usr/local/cuda}" PATH="$${CUDA_HOME:-/usr/local/cuda}/bin:$${PATH}" \
+	TORCH_CUDA_ARCH_LIST="$(TORCH_ARCH_PROBE)" CMAKE_BUILD_PARALLEL_LEVEL="$(NPROC)" \
+	CMAKE_ARGS="$(CMAKE_ARGS_BASE) $(CUDA_CMAKE_ARGS)" uv pip install -e .[$(EXTRAS)] --verbose
+else
+	CC=$(CC_BIN) CXX=$(CXX_BIN) CMAKE_BUILD_PARALLEL_LEVEL="$(NPROC)" \
+	CMAKE_ARGS="$(CMAKE_ARGS_BASE)" uv pip install -e .[$(EXTRAS)] --verbose
 endif
 
-ifneq ($(NINJA_BIN),)
-CUDA_LOCAL_FAST_CMAKE_ARGS += -G Ninja
-endif
+# Named shortcuts (kept for muscle memory and docs).
+install-linux:                ; $(MAKE) install BLAS=auto ILP64=0
+install-linux-ilp64:          ; $(MAKE) install BLAS=auto ILP64=1
+install-linux-mkl:            ; $(MAKE) install BLAS=mkl ILP64=0
+install-linux-mkl-ilp64:      ; $(MAKE) install BLAS=mkl ILP64=1
+install-linux-openblas:       ; $(MAKE) install BLAS=openblas ILP64=0
+install-linux-openblas-ilp64: ; $(MAKE) install BLAS=openblas ILP64=1
+install-linux-mkl-icpx:       ; $(MAKE) install BLAS=mkl ILP64=0 CC_BIN=icx CXX_BIN=icpx
+install-linux-mkl-ilp64-cuda: ; $(MAKE) install BLAS=mkl ILP64=1 CUDA=1
+install-macos:                ; $(MAKE) install ILP64=0 CC_BIN=/opt/homebrew/opt/llvm/bin/clang CXX_BIN=/opt/homebrew/opt/llvm/bin/clang++
+install-macos-ilp64:          ; $(MAKE) install ILP64=1 CC_BIN=/opt/homebrew/opt/llvm/bin/clang CXX_BIN=/opt/homebrew/opt/llvm/bin/clang++
 
-# Default Linux builds use g++ (not icpx). Native = -march=native on x86.
-install-linux:
-	CC=gcc CXX=g++ CMAKE_ARGS="-DKF_USE_NATIVE=ON" uv pip install -e .[test,dev] --verbose
-
-install-linux-ilp64:
-	CC=gcc CXX=g++ CMAKE_ARGS="-DKF_USE_NATIVE=ON -DKF_BLAS_ILP64=ON" uv pip install -e .[test,dev] --verbose
-
-install-linux-mkl:
-	CC=gcc CXX=g++ CMAKE_ARGS="-DKF_USE_NATIVE=ON -DKF_BLAS_VENDOR=MKL" uv pip install -e .[test,dev] --verbose
-
-install-linux-mkl-ilp64:
-	CC=gcc CXX=g++ CMAKE_ARGS="-DKF_USE_NATIVE=ON -DKF_BLAS_VENDOR=MKL -DKF_BLAS_ILP64=ON" uv pip install -e .[test,dev] --verbose
-
-install-linux-openblas:
-	CC=gcc CXX=g++ CMAKE_ARGS="-DKF_USE_NATIVE=ON -DKF_BLAS_VENDOR=OpenBLAS" uv pip install -e .[test,dev] --verbose
-
-install-linux-openblas-ilp64:
-	CC=gcc CXX=g++ CMAKE_ARGS="-DKF_USE_NATIVE=ON -DKF_BLAS_VENDOR=OpenBLAS -DKF_BLAS_ILP64=ON" uv pip install -e .[test,dev] --verbose
-
-# Optional Intel oneAPI build (explicit; not the default).
-install-linux-mkl-icpx:
-	CC=icx CXX=icpx CMAKE_ARGS="-DKF_USE_NATIVE=ON -DKF_BLAS_VENDOR=MKL" uv pip install -e .[test,dev] --verbose
-
-install-linux-mkl-ilp64-cuda:
-	@uv pip install 'torch>=2.2' || { \
-	  echo "error: could not install torch (needed for KF_WITH_CUDA)."; \
-	  exit 1; \
-	}
-	@uv run python -c "import torch; assert torch.cuda.is_available(), 'torch.cuda is not available'" || { \
-	  echo "error: torch imported but CUDA is unavailable (check driver / torch CUDA build)."; \
-	  exit 1; \
-	}
-	CUDA_HOME="$${CUDA_HOME:-/usr/local/cuda}" PATH="$${CUDA_HOME}/bin:$${PATH}" \
-	TORCH_CUDA_ARCH_LIST="$${TORCH_CUDA_ARCH_LIST:-$(if $(TORCH_CUDA_ARCH_LIST),$(TORCH_CUDA_ARCH_LIST),12.0)}" \
-	CMAKE_BUILD_PARALLEL_LEVEL="$(NPROC)" \
-	CMAKE_ARGS="$(CUDA_LOCAL_FAST_CMAKE_ARGS)" \
-	uv pip install -e .[test,dev] --verbose
-
-# Build CPU + companion CUDA wheels into dist/ (split PyPI layout).
+# ---- Wheels ---------------------------------------------------------------------
+# CPU wheel + companion CUDA wheel into dist/ (split PyPI layout).
 wheel-cpu:
 	CMAKE_ARGS="-DKF_WITH_CUDA=OFF" uv build --wheel -o dist
 
 wheel-cuda:
-	uv pip install 'setuptools-scm>=8' scikit-build-core pybind11 setuptools wheel
+	uv pip install 'setuptools-scm>=8' scikit-build-core pybind11
+	$(UV_RUN) python packaging/kernelforge-cuda/pin_torch.py
 	cd packaging/kernelforge-cuda && \
-	TORCH_CUDA_ARCH_LIST="$${TORCH_CUDA_ARCH_LIST:-$(if $(TORCH_CUDA_ARCH_LIST),$(TORCH_CUDA_ARCH_LIST),12.0)}" \
-	CMAKE_BUILD_PARALLEL_LEVEL="$(NPROC)" \
-	CMAKE_ARGS="$(CUDA_LOCAL_FAST_CMAKE_ARGS) -DKF_CUDA_ONLY=ON" \
-	uv build --wheel --no-build-isolation -o ../../dist
+	TORCH_CUDA_ARCH_LIST="$(TORCH_ARCH_PROBE)" CMAKE_BUILD_PARALLEL_LEVEL="$(NPROC)" \
+	CMAKE_ARGS="$(CMAKE_ARGS_BASE) $(CUDA_CMAKE_ARGS) -DKF_CUDA_ONLY=ON" \
+	uv build --wheel --no-build-isolation --python $(CURDIR)/.venv/bin/python -o ../../dist
 
-# Fresh-venv smoke: CPU wheel + companion wheel → import cuda_* modules.
-# Override with e.g. DEMO_PYTHON=3.12 if needed; default is the active interpreter.
-DEMO_PYTHON ?=
+# Fresh-venv smoke: CPU wheel + companion wheel -> import every CUDA module.
+DEMO_PYTHON ?= $(PYTHON_VERSION)
+DEMO_VENV ?= /tmp/kf-cuda-demo-venv
 demo-cuda-wheels: wheel-cpu wheel-cuda
-	rm -rf /tmp/kf-cuda-demo-venv
-	uv venv /tmp/kf-cuda-demo-venv $(if $(DEMO_PYTHON),--python $(DEMO_PYTHON),)
-	uv pip install --python /tmp/kf-cuda-demo-venv $$(ls -1 dist/kernelforge-*.whl | grep -v kernelforge_cuda | grep -v kernelforge-cuda | tail -1)
-	uv pip install --python /tmp/kf-cuda-demo-venv --find-links dist 'kernelforge-cuda'
-	/tmp/kf-cuda-demo-venv/bin/python packaging/kernelforge-cuda/smoke_imports.py
+	rm -rf $(DEMO_VENV)
+	uv venv $(DEMO_VENV) $(if $(DEMO_PYTHON),--python $(DEMO_PYTHON),)
+	uv pip install --python $(DEMO_VENV) $$(ls -1 dist/kernelforge-*.whl | grep -v kernelforge_cuda | tail -1)
+	# By path: a name lookup skips local dev versions and picks an older PyPI release.
+	uv pip install --python $(DEMO_VENV) $$(ls -1 dist/kernelforge_cuda-*.whl | tail -1)
+	$(DEMO_VENV)/bin/python packaging/kernelforge-cuda/smoke_imports.py
 
-install-macos:
-	CMAKE_ARGS="-DCMAKE_C_COMPILER=/opt/homebrew/opt/llvm/bin/clang -DCMAKE_CXX_COMPILER=/opt/homebrew/opt/llvm/bin/clang++ -DKF_USE_NATIVE=ON " uv pip install -e .[test,dev] --verbose
-
-install-macos-ilp64:
-	CMAKE_ARGS="-DCMAKE_C_COMPILER=/opt/homebrew/opt/llvm/bin/clang -DCMAKE_CXX_COMPILER=/opt/homebrew/opt/llvm/bin/clang++ -DKF_USE_NATIVE=ON -DKF_BLAS_ILP64=ON" uv pip install -e .[test,dev] --verbose
-
+# ---- Tests ----------------------------------------------------------------------
 test:
-	uv run pytest
+	$(UV_RUN) pytest
 
-environment:
-	uv venv --python 3.14
-	uv pip install scikit-build-core pybind11
+# Matches CI: no slow tests, no tests that need downloaded datasets.
+test-fast:
+	$(UV_RUN) pytest -m "not slow and not integration"
 
+test-cuda:
+	$(UV_RUN) pytest -m "cuda and not slow"
+
+# Execute examples/notebooks/ (needs EXTRAS including notebooks; downloads datasets).
+test-notebooks:
+	$(UV_RUN) pytest tests/test_notebooks.py
+
+# ---- Code quality ---------------------------------------------------------------
 check: format lint typecheck
 
-lint: lint-python
+# Non-mutating variant used by CI.
+check-ci: format-check-cpp
+	$(UV_RUN) ruff format --check $(PY_PATHS)
+	$(UV_RUN) ruff check $(PY_PATHS)
+	$(UV_RUN) ty check python/ tests/
 
-lint-python:
-	uv run ruff check python/ tests/
+lint:
+	$(UV_RUN) ruff check $(PY_PATHS)
 
 format: format-python format-cpp
 
 format-python:
-	uv run ruff format python/ tests/
-	uv run ruff check --select I --fix python/ tests/
+	$(UV_RUN) ruff format $(PY_PATHS)
+	$(UV_RUN) ruff check --select I --fix $(PY_PATHS)
 
 format-cpp:
-	clang-format -i src/*.cpp src/*.hpp src/*.h
+	$(CLANG_FORMAT) -i $(CPP_SOURCES) $(CUDA_SOURCES)
 
+format-check-cpp:
+	$(CLANG_FORMAT) --dry-run -Werror $(CPP_SOURCES) $(CUDA_SOURCES)
+
+# clang-tidy on CPU sources (C++17). CUDA sources need nvcc/torch flags and are
+# checked by the compiler with warnings instead.
 tidy:
-	clang-tidy src/*.cpp src/*.hpp -- -std=c++17 -Isrc
+	$(CLANG_TIDY) $(filter src/core/% src/bindings/cpu/%,$(filter %.cpp,$(CPP_SOURCES))) -- -std=c++17 -Isrc
 
 typecheck:
-	uv run ty check python/ tests/
+	$(UV_RUN) ty check python/ tests/
 
 clean:
-	rm -rf ./.venv/
-	rm -rf ./.ruff_cache/
-	rm -rf ./.pytest_cache/
+	rm -rf ./.venv/ ./.ruff_cache/ ./.pytest_cache/ ./build/ ./dist/ ./wheelhouse/

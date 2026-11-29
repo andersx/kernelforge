@@ -1,0 +1,426 @@
+{
+ "calls": [
+  {
+   "args": {
+    "N_q": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.N_q",
+     "kind": "tensor"
+    },
+    "N_t": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.N_t",
+     "kind": "tensor"
+    },
+    "Q_q": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.Q_q",
+     "kind": "tensor"
+    },
+    "Q_t": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.Q_t",
+     "kind": "tensor"
+    },
+    "X_q": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_rect.default.in.X_q",
+     "kind": "tensor"
+    },
+    "X_t": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_rect.default.in.X_t",
+     "kind": "tensor"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_rect",
+   "out": {
+    "dtype": "float32",
+    "key": "kernel_gaussian_rect.default.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.N_t",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.Q_t",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_rect.default.in.X_t",
+     "kind": "tensor"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_symm",
+   "out": {
+    "dtype": "float32",
+    "key": "kernel_gaussian_symm.default.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.N_t",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.Q_t",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_rect.default.in.X_t",
+     "kind": "tensor"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_symm_rfp",
+   "out": {
+    "dtype": "float32",
+    "key": "kernel_gaussian_symm_rfp.default.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.N_t",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.Q_t",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_rect.default.in.X_t",
+     "kind": "tensor"
+    },
+    "dX": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_symm.default.in.dX",
+     "kind": "tensor"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_full_symm",
+   "out": {
+    "dtype": "float32",
+    "key": "kernel_gaussian_full_symm.default.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.N_t",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.Q_t",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_rect.default.in.X_t",
+     "kind": "tensor"
+    },
+    "dX": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_symm.default.in.dX",
+     "kind": "tensor"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_full_symm_rfp",
+   "out": {
+    "dtype": "float32",
+    "key": "kernel_gaussian_full_symm_rfp.default.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.N_t",
+     "kind": "tensor"
+    },
+    "alpha_F": {
+     "dtype": "float32",
+     "key": "compute_alpha_desc.default.in.alpha_F",
+     "kind": "tensor"
+    },
+    "dX": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_symm.default.in.dX",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "compute_alpha_desc",
+   "out": {
+    "dtype": "float32",
+    "key": "compute_alpha_desc.default.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "N_q": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.N_q",
+     "kind": "tensor"
+    },
+    "N_t": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.N_t",
+     "kind": "tensor"
+    },
+    "Q_q": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.Q_q",
+     "kind": "tensor"
+    },
+    "Q_t": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.Q_t",
+     "kind": "tensor"
+    },
+    "X_q": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_rect.default.in.X_q",
+     "kind": "tensor"
+    },
+    "X_t": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_rect.default.in.X_t",
+     "kind": "tensor"
+    },
+    "alpha_E": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_E",
+     "kind": "tensor"
+    },
+    "alpha_desc_F": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_desc_F",
+     "kind": "tensor"
+    },
+    "dX_q": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_matvec.default.in.dX_q",
+     "kind": "tensor"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_full_matvec",
+   "out": {
+    "items": [
+     {
+      "dtype": "float32",
+      "key": "kernel_gaussian_full_matvec.default.out.0",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float32",
+      "key": "kernel_gaussian_full_matvec.default.out.1",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "N_t": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.N_t",
+     "kind": "tensor"
+    },
+    "Q_t": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.Q_t",
+     "kind": "tensor"
+    },
+    "X_t": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_rect.default.in.X_t",
+     "kind": "tensor"
+    },
+    "alpha_E": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_E",
+     "kind": "tensor"
+    },
+    "alpha_desc": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_desc_F",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "precompute_train",
+   "out": {
+    "items": [
+     {
+      "dtype": "float32",
+      "key": "precompute_train.default.out.0",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float32",
+      "key": "precompute_train.default.out.1",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float32",
+      "key": "precompute_train.default.out.2",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float32",
+      "key": "precompute_train.default.out.3",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "N_q": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.N_q",
+     "kind": "tensor"
+    },
+    "N_t": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.N_t",
+     "kind": "tensor"
+    },
+    "Q_q": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.Q_q",
+     "kind": "tensor"
+    },
+    "Q_t": {
+     "dtype": "int32",
+     "key": "kernel_gaussian_rect.default.in.Q_t",
+     "kind": "tensor"
+    },
+    "S_adF": {
+     "dtype": "float32",
+     "key": "precompute_train.default.out.1",
+     "kind": "tensor"
+    },
+    "X_q": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_rect.default.in.X_q",
+     "kind": "tensor"
+    },
+    "X_t": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_rect.default.in.X_t",
+     "kind": "tensor"
+    },
+    "alpha_E": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_E",
+     "kind": "tensor"
+    },
+    "alpha_E_t": {
+     "dtype": "float32",
+     "key": "precompute_train.default.out.2",
+     "kind": "tensor"
+    },
+    "alpha_desc": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_matvec.default.in.alpha_desc_F",
+     "kind": "tensor"
+    },
+    "combined_t": {
+     "dtype": "float32",
+     "key": "precompute_train.default.out.3",
+     "kind": "tensor"
+    },
+    "dX_q": {
+     "dtype": "float32",
+     "key": "kernel_gaussian_full_matvec.default.in.dX_q",
+     "kind": "tensor"
+    },
+    "norms_t": {
+     "dtype": "float32",
+     "key": "precompute_train.default.out.0",
+     "kind": "tensor"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_full_matvec_cached",
+   "out": {
+    "items": [
+     {
+      "dtype": "float32",
+      "key": "kernel_gaussian_full_matvec_cached.default.out.0",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float32",
+      "key": "kernel_gaussian_full_matvec.default.out.1",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   }
+  }
+ ],
+ "module": "cuda_local_kernels",
+ "skipped": {
+  "kernel_gaussian_full_matvec_cached_graph.default": "requires CUDA-graph grouping state; covered by model goldens",
+  "kernel_gaussian_full_matvec_cached_graph_with_offsets.default": "requires CUDA-graph grouping state; covered by model goldens"
+ }
+}

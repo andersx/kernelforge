@@ -1,0 +1,145 @@
+{
+ "calls": [
+  {
+   "args": {
+    "K": {
+     "key": "solve_cholesky.default.in.K",
+     "kind": "array"
+    },
+    "regularize": {
+     "kind": "scalar",
+     "value": 1e-06
+    },
+    "y": {
+     "key": "solve_cholesky.default.in.y",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "solve_cholesky",
+   "out": {
+    "key": "solve_cholesky.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "K_rfp": {
+     "key": "cho_solve_rfp.default.in.K_rfp",
+     "kind": "array"
+    },
+    "l2": {
+     "kind": "scalar",
+     "value": 1e-06
+    },
+    "y": {
+     "key": "solve_cholesky.default.in.y",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "cho_solve_rfp",
+   "out": {
+    "key": "cho_solve_rfp.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "A": {
+     "key": "solve_cholesky.default.in.K",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "full_to_rfp",
+   "out": {
+    "key": "full_to_rfp.default.out",
+    "kind": "array"
+   },
+   "v1_defaults": {
+    "transr": "N",
+    "uplo": "U"
+   }
+  },
+  {
+   "args": {
+    "ARF": {
+     "key": "full_to_rfp.default.out",
+     "kind": "array"
+    },
+    "n": {
+     "kind": "scalar",
+     "value": 6
+    }
+   },
+   "case": "default",
+   "fn": "rfp_to_full",
+   "out": {
+    "key": "solve_cholesky.default.in.K",
+    "kind": "array"
+   },
+   "v1_defaults": {
+    "transr": "N",
+    "uplo": "U"
+   }
+  },
+  {
+   "args": {
+    "A": {
+     "key": "solve_qr.default.in.A",
+     "kind": "array"
+    },
+    "y": {
+     "key": "solve_qr.default.in.y",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "solve_qr",
+   "out": {
+    "key": "solve_qr.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "A": {
+     "key": "solve_qr.default.in.A",
+     "kind": "array"
+    },
+    "y": {
+     "key": "solve_qr.default.in.y",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "solve_svd",
+   "out": {
+    "key": "solve_svd.default.out",
+    "kind": "array"
+   },
+   "v1_defaults": {
+    "rcond": 0.0
+   }
+  },
+  {
+   "args": {
+    "A": {
+     "key": "solve_cholesky.default.in.K",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "condition_number_ge",
+   "out": {
+    "kind": "scalar",
+    "value": 8.131807216603564
+   }
+  }
+ ],
+ "module": "kernelmath",
+ "skipped": {
+  "get_blas_info.default": "environment-dependent string; smoke-tested only"
+ }
+}

@@ -56,5 +56,5 @@ from .cuda_local_rff import CudaLocalRFFModel as CudaLocalRFFModel
 from .fchl18_krr import FCHL18KRRModel as FCHL18KRRModel
 from .global_krr import GlobalKRRModel as GlobalKRRModel
 from .global_rff import GlobalRFFModel as GlobalRFFModel
-from .krr import LocalKRRModel as LocalKRRModel
-from .rff import LocalRFFModel as LocalRFFModel
+from .local_krr import LocalKRRModel as LocalKRRModel
+from .local_rff import LocalRFFModel as LocalRFFModel

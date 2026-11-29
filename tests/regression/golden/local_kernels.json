@@ -1,0 +1,607 @@
+{
+ "calls": [
+  {
+   "args": {
+    "N": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_symm",
+   "out": {
+    "key": "kernel_gaussian_symm.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_symm_rfp.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N1": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "N2": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q1": {
+     "key": "kernel_gaussian.default.in.Q1",
+     "kind": "array"
+    },
+    "Q2": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X1": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian",
+   "out": {
+    "key": "kernel_gaussian.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "kernel_gaussian_hessian_symm.default.in.dX",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_hessian_symm",
+   "out": {
+    "key": "kernel_gaussian_hessian_symm.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "kernel_gaussian_hessian_symm.default.in.dX",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_hessian_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_hessian_symm_rfp.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N1": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "N2": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q1": {
+     "key": "kernel_gaussian.default.in.Q1",
+     "kind": "array"
+    },
+    "Q2": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X1": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "dX1": {
+     "key": "kernel_gaussian_hessian.default.in.dX1",
+     "kind": "array"
+    },
+    "dX2": {
+     "key": "kernel_gaussian_hessian_symm.default.in.dX",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_hessian",
+   "out": {
+    "key": "kernel_gaussian_hessian.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N1": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "N2": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q1": {
+     "key": "kernel_gaussian.default.in.Q1",
+     "kind": "array"
+    },
+    "Q2": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X1": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "dX2": {
+     "key": "kernel_gaussian_hessian_symm.default.in.dX",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_jacobian",
+   "out": {
+    "key": "kernel_gaussian_jacobian.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N1": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "N2": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q1": {
+     "key": "kernel_gaussian.default.in.Q1",
+     "kind": "array"
+    },
+    "Q2": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X1": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "dX1": {
+     "key": "kernel_gaussian_hessian.default.in.dX1",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_jacobian_t",
+   "out": {
+    "key": "kernel_gaussian_jacobian_t.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N1": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "N2": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q1": {
+     "key": "kernel_gaussian.default.in.Q1",
+     "kind": "array"
+    },
+    "Q2": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X1": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "dX1": {
+     "key": "kernel_gaussian_hessian.default.in.dX1",
+     "kind": "array"
+    },
+    "dX2": {
+     "key": "kernel_gaussian_hessian_symm.default.in.dX",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_full",
+   "out": {
+    "key": "kernel_gaussian_full.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "kernel_gaussian_hessian_symm.default.in.dX",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_full_symm",
+   "out": {
+    "key": "kernel_gaussian_full_symm.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "dX": {
+     "key": "kernel_gaussian_hessian_symm.default.in.dX",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_full_symm_rfp",
+   "out": {
+    "key": "kernel_gaussian_full_symm_rfp.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N2": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q2": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "alpha": {
+     "key": "kernel_gaussian_local_compute_alpha_desc.default.in.alpha",
+     "kind": "array"
+    },
+    "dX2": {
+     "key": "kernel_gaussian_hessian_symm.default.in.dX",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_local_compute_alpha_desc",
+   "out": {
+    "key": "kernel_gaussian_local_compute_alpha_desc.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N1": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "N2": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q1": {
+     "key": "kernel_gaussian.default.in.Q1",
+     "kind": "array"
+    },
+    "Q2": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X1": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "alpha_desc": {
+     "key": "kernel_gaussian_local_compute_alpha_desc.default.out",
+     "kind": "array"
+    },
+    "dX1": {
+     "key": "kernel_gaussian_hessian.default.in.dX1",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_local_hessian_matvec",
+   "out": {
+    "key": "kernel_gaussian_local_hessian_matvec.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N1": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "N2": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q1": {
+     "key": "kernel_gaussian.default.in.Q1",
+     "kind": "array"
+    },
+    "Q2": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X1": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "alpha_E": {
+     "key": "kernel_gaussian_local_matvec.default.in.alpha_E",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_local_matvec",
+   "out": {
+    "key": "kernel_gaussian_local_matvec.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N1": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "N2": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q1": {
+     "key": "kernel_gaussian.default.in.Q1",
+     "kind": "array"
+    },
+    "Q2": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X1": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "alpha_desc": {
+     "key": "kernel_gaussian_local_compute_alpha_desc.default.out",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_local_jacobian_t_matvec",
+   "out": {
+    "key": "kernel_gaussian_local_jacobian_t_matvec.default.out",
+    "kind": "array"
+   }
+  },
+  {
+   "args": {
+    "N1": {
+     "key": "kernel_gaussian.default.in.N1",
+     "kind": "array"
+    },
+    "N2": {
+     "key": "kernel_gaussian_symm.default.in.N",
+     "kind": "array"
+    },
+    "Q1": {
+     "key": "kernel_gaussian.default.in.Q1",
+     "kind": "array"
+    },
+    "Q2": {
+     "key": "kernel_gaussian_symm.default.in.Q",
+     "kind": "array"
+    },
+    "X1": {
+     "key": "kernel_gaussian.default.in.X1",
+     "kind": "array"
+    },
+    "X2": {
+     "key": "kernel_gaussian_symm.default.in.X",
+     "kind": "array"
+    },
+    "alpha_E": {
+     "key": "kernel_gaussian_local_matvec.default.in.alpha_E",
+     "kind": "array"
+    },
+    "alpha_desc_F": {
+     "key": "kernel_gaussian_local_compute_alpha_desc.default.out",
+     "kind": "array"
+    },
+    "dX1": {
+     "key": "kernel_gaussian_hessian.default.in.dX1",
+     "kind": "array"
+    },
+    "sigma": {
+     "kind": "scalar",
+     "value": 2.0
+    }
+   },
+   "case": "default",
+   "fn": "kernel_gaussian_local_full_matvec",
+   "out": {
+    "items": [
+     {
+      "key": "kernel_gaussian_local_full_matvec.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "kernel_gaussian_local_full_matvec.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  }
+ ],
+ "module": "local_kernels",
+ "skipped": {}
+}

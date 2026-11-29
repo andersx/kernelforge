@@ -1,0 +1,3282 @@
+import argparse
+import sys
+import time
+from collections.abc import Callable
+from functools import cache
+from importlib.metadata import version
+from typing import Any, TypedDict
+
+import numpy as np
+from numpy.typing import NDArray
+
+from kernelforge._ext.rff import (
+    features,
+    features_elemental,
+    full,
+    full_elemental,
+    full_gramian,
+    full_gramian_elemental,
+    full_gramian_elemental_rfp,
+    full_gramian_rfp,
+    gradient,
+    gradient_elemental,
+    gradient_gramian,
+    gradient_gramian_elemental,
+    gradient_gramian_elemental_rfp,
+    gradient_gramian_rfp,
+    gramian,
+    gramian_elemental,
+    gramian_elemental_rfp,
+    gramian_rfp,
+)
+from kernelforge.cli._common import configure_logging
+from kernelforge.datasets import load_md17_ethanol_raw, load_qm7b_raw
+from kernelforge.kernels import fchl18 as fchl18_kernel
+from kernelforge.kernels import global_ as global_kernels
+from kernelforge.kernels.local import (
+    compute_alpha_desc,
+    kernel,
+    kernel_full,
+    kernel_full_matvec,
+    kernel_full_symm,
+    kernel_full_symm_rfp,
+    kernel_hessian,
+    kernel_hessian_matvec,
+    kernel_hessian_symm,
+    kernel_hessian_symm_rfp,
+    kernel_jacobian,
+    kernel_jacobian_t,
+    kernel_jacobian_t_matvec,
+    kernel_symm,
+    kernel_symm_rfp,
+)
+from kernelforge.linalg import blas_info
+from kernelforge.representations import fchl18 as fchl18_repr
+from kernelforge.representations import invdist as invdist_repr
+from kernelforge.representations.fchl19 import generate, generate_with_gradients
+
+PROGRAM_NAME = "Kernelforge Benchmarks"
+
+BenchFn = Callable[[], tuple[float, str]]
+_REGISTRY: dict[str, tuple[BenchFn, tuple[str, ...]]] = {}
+
+#: Suites in the order ``kernelbench --help`` lists them.
+SUITE_ORDER: tuple[str, ...] = (
+    "representations",
+    "global-kernels",
+    "local-kernels",
+    "cuda-global-kernels",
+    "cuda-local-kernels",
+    "global-rff",
+    "local-rff",
+    "fchl18",
+    "cuda-fchl18",
+    "cuda-representations",
+)
+
+
+def benchmark(name: str, *suites: str) -> Callable[[BenchFn], BenchFn]:
+    """Register a benchmark (returns (elapsed_ms, description)) under *name* in *suites*."""
+    unknown = set(suites) - set(SUITE_ORDER)
+    if unknown:
+        msg = f"unknown suite(s) {sorted(unknown)} for benchmark {name!r}"
+        raise ValueError(msg)
+
+    def register(fn: BenchFn) -> BenchFn:
+        if name in _REGISTRY:
+            msg = f"duplicate benchmark name {name!r}"
+            raise ValueError(msg)
+        _REGISTRY[name] = (fn, suites)
+        return fn
+
+    return register
+
+
+def prepare_ethanol_fchl19(n_structures: int = 100) -> dict[str, Any]:
+    """Prepare FCHL19 representations and gradients for ethanol."""
+    data = load_md17_ethanol_raw()
+    R = data["R"][:n_structures]
+    z = data["z"]
+    elements = [1, 6, 8]
+
+    X_list = []
+    dX_list = []
+    for r in R:
+        rep, grad = generate_with_gradients(r, z, elements=elements)
+        X_list.append(rep)
+        dX_list.append(grad)
+
+    X = np.asarray(X_list)
+    dX = np.asarray(dX_list)
+    N = np.asarray([len(z) for _ in range(n_structures)], dtype=np.int32)
+    Q = np.asarray([z for _ in range(n_structures)], dtype=np.int32)
+
+    return {"X": X, "dX": dX, "N": N, "Q": Q, "z": z}
+
+
+def prepare_qm7b_fchl19(n_structures: int = 100) -> dict[str, Any]:
+    """Prepare FCHL19 representations for QM7b."""
+    data = load_qm7b_raw()
+    R = data["R"][:n_structures]
+    z_list = data["z"][:n_structures]
+    elements = [1, 6, 7, 8, 16, 17]
+
+    X_list = []
+    N_list = []
+    Q_list = []
+    for i, r in enumerate(R):
+        rep = generate(r, z_list[i], elements=elements)
+        X_list.append(rep)
+        N_list.append(len(rep))
+        Q_list.append(z_list[i])
+
+    N = np.asarray(N_list, dtype=np.int32)
+    max_atoms = max(N)
+    rep_dim = X_list[0].shape[1]
+
+    # Pad to max_atoms
+    X = np.zeros((len(X_list), max_atoms, rep_dim), dtype=np.float64)
+    Q = np.zeros((len(Q_list), max_atoms), dtype=np.int32)
+
+    for i, (x_i, q_i) in enumerate(zip(X_list, Q_list, strict=True)):
+        n_atoms = len(x_i)
+        X[i, :n_atoms, :] = x_i
+        Q[i, :n_atoms] = q_i
+
+    return {"X": X, "N": N, "Q": Q}
+
+
+@benchmark("ethanol_fchl19_repr", "representations")
+def benchmark_ethanol_fchl19_representations() -> tuple[float, str]:
+    """Benchmark FCHL19 representation generation on ethanol (N=1000)."""
+    data = load_md17_ethanol_raw()
+    n = 10000
+    R = data["R"][:n]
+    z = data["z"]
+    elements = [1, 6, 8]
+
+    start = time.perf_counter()
+    for r in R:
+        _ = generate(r, z, elements=elements)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"Ethanol FCHL19 representations (N={n})"
+
+
+@benchmark("ethanol_fchl19_grad", "representations")
+def benchmark_ethanol_fchl19_gradients() -> tuple[float, str]:
+    """Benchmark FCHL19 gradient computation on ethanol (N=1000)."""
+    data = load_md17_ethanol_raw()
+    n = 10000
+    R = data["R"][:n]
+    z = data["z"]
+    elements = [1, 6, 8]
+
+    start = time.perf_counter()
+    for r in R:
+        _, _ = generate_with_gradients(r, z, elements=elements)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"Ethanol FCHL19 gradients (N={n})"
+
+
+@benchmark("qm7b_fchl19_repr", "representations", "cuda-representations")
+def benchmark_qm7b_fchl19_representations() -> tuple[float, str]:
+    """Benchmark FCHL19 representation generation on QM7b (N=7211)."""
+    data = load_qm7b_raw()
+    R = data["R"]
+    z_list = data["z"]
+    elements = [1, 6, 7, 8, 16, 17]
+
+    start = time.perf_counter()
+    for i, r in enumerate(R):
+        _ = generate(r, z_list[i], elements=elements)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"QM7b FCHL19 representations (N={len(R)})"
+
+
+@benchmark("qm7b_fchl19_grad", "representations")
+def benchmark_qm7b_fchl19_gradients() -> tuple[float, str]:
+    """Benchmark FCHL19 gradient computation on QM7b (N=7211)."""
+    data = load_qm7b_raw()
+    R = data["R"]
+    z_list = data["z"]
+    elements = [1, 6, 7, 8, 16, 17]
+
+    start = time.perf_counter()
+    for r, z in zip(R, z_list, strict=True):
+        _, _ = generate_with_gradients(r, z, elements=elements)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, "QM7b FCHL19 gradients (N=7211)"
+
+
+@benchmark("global_kernel_symm", "global-kernels")
+def benchmark_global_kernel_symm() -> tuple[float, str]:
+    """Benchmark global kernel_symm using ethanol inverse distance (N=1000, ~2s)."""
+    data = load_md17_ethanol_raw()
+    n = 10000
+    R = data["R"][:n]
+
+    # Generate inverse distance representations
+    X_list = [invdist_repr.generate(r) for r in R]
+    X = np.array(X_list)
+
+    rep_size = X.shape[1]
+    alpha = 0.5 / (rep_size * 2.0)
+
+    start = time.perf_counter()
+    _ = global_kernels.kernel_symm(X, sigma=alpha)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"global::kernel_symm (N={n}, rep_size={rep_size}, Ethanol)"
+
+
+@benchmark("global_kernel_symm_rfp", "global-kernels")
+def benchmark_global_kernel_symm_rfp() -> tuple[float, str]:
+    """Benchmark global kernel_symm_rfp (tiled DGEMM, no NxN buffer) using ethanol
+    inverse distance."""
+    data = load_md17_ethanol_raw()
+    n = 10000
+    R = data["R"][:n]
+
+    # Generate inverse distance representations
+    X_list = [invdist_repr.generate(r) for r in R]
+    X = np.array(X_list)
+
+    rep_size = X.shape[1]
+    alpha = 0.5 / (rep_size * 2.0)
+
+    start = time.perf_counter()
+    _ = global_kernels.kernel_symm_rfp(X, sigma=alpha)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"global::kernel_symm_rfp (N={n}, rep_size={rep_size}, Ethanol)"
+
+
+@benchmark("global_kernel", "global-kernels")
+def benchmark_global_kernel() -> tuple[float, str]:
+    """Benchmark global kernel using ethanol inverse distance (N1=500, N2=500, ~2s)."""
+    data = load_md17_ethanol_raw()
+    n = 10000
+    R = data["R"][:n]
+
+    # Generate inverse distance representations
+    X_list = [invdist_repr.generate(r) for r in R]
+    X1 = np.array(X_list)
+    X2 = np.array(X_list)
+
+    rep_size = X1.shape[1]
+    alpha = 0.5 / (rep_size * 2.0)
+
+    start = time.perf_counter()
+    _ = global_kernels.kernel(X1, X2, sigma=alpha)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"global::kernel (N={n}, rep_size={rep_size}, Ethanol)",
+    )
+
+
+@benchmark("global_kernel_jacobian", "global-kernels")
+def benchmark_global_kernel_jacobian() -> tuple[float, str]:
+    """Benchmark global kernel_jacobian using ethanol inverse distance (N=1000, ~2s)."""
+    data = load_md17_ethanol_raw()
+    n = 5000
+    R = data["R"][:n]
+    z = data["z"]
+    n_atoms = len(z)
+
+    # Generate inverse distance representations and Jacobians
+    X_list = []
+    dX_list = []
+    for r in R:
+        x, dx = invdist_repr.generate_with_gradients(r)
+        X_list.append(x)
+        dX_list.append(dx)
+
+    X = np.array(X_list)
+    dX = np.array(dX_list)
+
+    # Use same data for both X1 and X2 (for comparability with symmetric kernel)
+    X1 = X
+    dX1 = dX
+    X2 = X
+
+    rep_size = X.shape[1]
+    sigma = 2.0
+
+    start = time.perf_counter()
+    _ = global_kernels.kernel_jacobian(X1, dX1, X2, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"global::kernel_jacobian (N={n}, rep_size={rep_size}, n_atoms={n_atoms}, Ethanol)",
+    )
+
+
+@benchmark("global_kernel_jacobian_t", "global-kernels")
+def benchmark_global_kernel_jacobian_t() -> tuple[float, str]:
+    """Benchmark global kernel_jacobian_t using ethanol inverse distance (N=1000, ~2s)."""
+    data = load_md17_ethanol_raw()
+    n = 5000
+    R = data["R"][:n]
+    z = data["z"]
+    n_atoms = len(z)
+
+    # Generate inverse distance representations and Jacobians
+    X_list = []
+    dX_list = []
+    for r in R:
+        x, dx = invdist_repr.generate_with_gradients(r)
+        X_list.append(x)
+        dX_list.append(dx)
+
+    X = np.array(X_list)
+    dX = np.array(dX_list)
+
+    # Use same data for both X1 and X2 (for comparability with symmetric kernel)
+    X1 = X
+    X2 = X
+    dX2 = dX
+
+    rep_size = X.shape[1]
+    sigma = 2.0
+
+    start = time.perf_counter()
+    _ = global_kernels.kernel_jacobian_t(X1, X2, dX2, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"global::kernel_jacobian_t (N={n}, rep_size={rep_size}, n_atoms={n_atoms}, Ethanol)",
+    )
+
+
+@benchmark("global_kernel_hessian_symm_rfp", "global-kernels")
+def benchmark_global_kernel_hessian_symm_rfp() -> tuple[float, str]:
+    """Benchmark global kernel_hessian_symm_rfp using ethanol inverse distance
+    (N=200, ~2s)."""
+    data = load_md17_ethanol_raw()
+    n = 1000
+    R = data["R"][:n]
+    z = data["z"]
+    n_atoms = len(z)
+
+    # Generate inverse distance representations and Jacobians
+    X_list = []
+    dX_list = []
+    for r in R:
+        x, dx = invdist_repr.generate_with_gradients(r)
+        X_list.append(x)
+        dX_list.append(dx)
+
+    X = np.array(X_list)
+    dX = np.array(dX_list)
+
+    rep_size = X.shape[1]
+    sigma = 2.5
+
+    start = time.perf_counter()
+    _ = global_kernels.kernel_hessian_symm_rfp(X, dX, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"global::kernel_hessian_symm_rfp (N={n}, rep_size={rep_size}, n_atoms={n_atoms}, Ethanol)",
+    )
+
+
+@benchmark("global_kernel_hessian_symm", "global-kernels")
+def benchmark_global_kernel_hessian_symm() -> tuple[float, str]:
+    """Benchmark global kernel_hessian_symm using ethanol inverse distance (N=200, ~2s)."""
+    data = load_md17_ethanol_raw()
+    n = 1000
+    R = data["R"][:n]
+    z = data["z"]
+    n_atoms = len(z)
+
+    # Generate inverse distance representations and Jacobians
+    X_list = []
+    dX_list = []
+    for r in R:
+        x, dx = invdist_repr.generate_with_gradients(r)
+        X_list.append(x)
+        dX_list.append(dx)
+
+    X = np.array(X_list)
+    dX = np.array(dX_list)
+
+    rep_size = X.shape[1]
+    sigma = 2.5
+
+    start = time.perf_counter()
+    _ = global_kernels.kernel_hessian_symm(X, dX, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"global::kernel_hessian_symm (N={n}, rep_size={rep_size}, n_atoms={n_atoms}, Ethanol)",
+    )
+
+
+@benchmark("global_kernel_hessian", "global-kernels")
+def benchmark_global_kernel_hessian() -> tuple[float, str]:
+    """Benchmark global kernel_hessian using ethanol inverse distance (N=300, ~2s)."""
+    data = load_md17_ethanol_raw()
+    n = 1000
+    R = data["R"][:n]
+    z = data["z"]
+    n_atoms = len(z)
+
+    # Generate inverse distance representations and Jacobians
+    X_list = []
+    dX_list = []
+    for r in R:
+        x, dx = invdist_repr.generate_with_gradients(r)
+        X_list.append(x)
+        dX_list.append(dx)
+
+    X = np.array(X_list)
+    dX = np.array(dX_list)
+
+    # Use same data for both X1 and X2 (for comparability with symmetric kernel)
+    X1 = X
+    dX1 = dX
+    X2 = X
+    dX2 = dX
+
+    rep_size = X.shape[1]
+    sigma = 2.5
+
+    start = time.perf_counter()
+    _ = global_kernels.kernel_hessian(X1, dX1, X2, dX2, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"global::kernel_hessian (N={n}, rep_size={rep_size}, n_atoms={n_atoms}, Ethanol)",
+    )
+
+
+@benchmark("global_kernel_full", "global-kernels")
+def benchmark_global_kernel_full() -> tuple[float, str]:
+    """Benchmark global kernel_full (asymmetric, N=1000) using ethanol inverse distance."""
+    data = load_md17_ethanol_raw()
+    n = 1000
+    R = data["R"][:n]
+    z = data["z"]
+    n_atoms = len(z)
+
+    X_list, dX_list = [], []
+    for r in R:
+        x, dx = invdist_repr.generate_with_gradients(r)
+        X_list.append(x)
+        dX_list.append(dx)
+
+    X = np.array(X_list)
+    dX = np.array(dX_list)
+    rep_size = X.shape[1]
+    sigma = 2.5
+
+    start = time.perf_counter()
+    _ = global_kernels.kernel_full(X, dX, X, dX, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"global::kernel_full (N={n}, rep_size={rep_size}, n_atoms={n_atoms}, Ethanol)",
+    )
+
+
+@benchmark("global_kernel_full_symm", "global-kernels")
+def benchmark_global_kernel_full_symm() -> tuple[float, str]:
+    """Benchmark global kernel_full_symm (symmetric, N=1000) using ethanol
+    inverse distance."""
+    data = load_md17_ethanol_raw()
+    n = 1000
+    R = data["R"][:n]
+    z = data["z"]
+    n_atoms = len(z)
+
+    X_list, dX_list = [], []
+    for r in R:
+        x, dx = invdist_repr.generate_with_gradients(r)
+        X_list.append(x)
+        dX_list.append(dx)
+
+    X = np.array(X_list)
+    dX = np.array(dX_list)
+    rep_size = X.shape[1]
+    sigma = 2.5
+
+    start = time.perf_counter()
+    _ = global_kernels.kernel_full_symm(X, dX, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"global::kernel_full_symm (N={n}, rep_size={rep_size}, n_atoms={n_atoms}, Ethanol)",
+    )
+
+
+@benchmark("global_kernel_full_symm_rfp", "global-kernels")
+def benchmark_global_kernel_full_symm_rfp() -> tuple[float, str]:
+    """Benchmark global kernel_full_symm_rfp (symmetric RFP, N=1000) using ethanol."""
+    data = load_md17_ethanol_raw()
+    n = 1000
+    R = data["R"][:n]
+    z = data["z"]
+    n_atoms = len(z)
+
+    X_list, dX_list = [], []
+    for r in R:
+        x, dx = invdist_repr.generate_with_gradients(r)
+        X_list.append(x)
+        dX_list.append(dx)
+
+    X = np.array(X_list)
+    dX = np.array(dX_list)
+    rep_size = X.shape[1]
+    sigma = 2.5
+
+    start = time.perf_counter()
+    _ = global_kernels.kernel_full_symm_rfp(X, dX, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"global::kernel_full_symm_rfp (N={n}, rep_size={rep_size}, n_atoms={n_atoms}, Ethanol)",
+    )
+
+
+@benchmark("global_compute_alpha_desc", "global-kernels")
+def benchmark_global_compute_alpha_desc() -> tuple[float, str]:
+    """Benchmark global compute_alpha_desc (Ethanol invdist, N=5000)."""
+    data = load_md17_ethanol_raw()
+    n = 5000
+    R = data["R"][:n]
+
+    dX_list = []
+    for r in R:
+        _, dx = invdist_repr.generate_with_gradients(r)
+        dX_list.append(dx)
+    dX = np.array(dX_list)
+    ncoords = dX.shape[1]
+    rng = np.random.default_rng(42)
+    alpha = rng.standard_normal(n * ncoords)
+
+    start = time.perf_counter()
+    _ = global_kernels.compute_alpha_desc(dX, alpha)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"global::compute_alpha_desc (N={n}, n_atoms={ncoords // 3}, Ethanol)",
+    )
+
+
+@benchmark("global_kernel_hessian_matvec", "global-kernels")
+def benchmark_global_kernel_hessian_matvec() -> tuple[float, str]:
+    """Benchmark global kernel_hessian_matvec (Ethanol invdist, N=1000)."""
+    data = load_md17_ethanol_raw()
+    n = 1000
+    R = data["R"][:n]
+
+    X_list, dX_list = [], []
+    for r in R:
+        x, dx = invdist_repr.generate_with_gradients(r)
+        X_list.append(x)
+        dX_list.append(dx)
+    X = np.array(X_list)
+    dX = np.array(dX_list)
+    ncoords = dX.shape[1]
+    sigma = 2.5
+    rng = np.random.default_rng(42)
+    alpha = rng.standard_normal(n * ncoords)
+    alpha_desc = global_kernels.compute_alpha_desc(dX, alpha)
+
+    start = time.perf_counter()
+    _ = global_kernels.kernel_hessian_matvec(X, dX, X, alpha_desc, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"global::kernel_hessian_matvec"
+        f" (N={n}, rep_size={X.shape[1]}, n_atoms={ncoords // 3}, Ethanol)",
+    )
+
+
+@benchmark("global_kernel_jacobian_t_matvec", "global-kernels")
+def benchmark_global_kernel_jacobian_t_matvec() -> tuple[float, str]:
+    """Benchmark global kernel_jacobian_t_matvec (Ethanol invdist, N=1000)."""
+    data = load_md17_ethanol_raw()
+    n = 1000
+    R = data["R"][:n]
+
+    X_list, dX_list = [], []
+    for r in R:
+        x, dx = invdist_repr.generate_with_gradients(r)
+        X_list.append(x)
+        dX_list.append(dx)
+    X = np.array(X_list)
+    dX = np.array(dX_list)
+    ncoords = dX.shape[1]
+    sigma = 2.5
+    rng = np.random.default_rng(42)
+    alpha = rng.standard_normal(n * ncoords)
+    alpha_desc = global_kernels.compute_alpha_desc(dX, alpha)
+
+    start = time.perf_counter()
+    _ = global_kernels.kernel_jacobian_t_matvec(X, X, alpha_desc, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"global::kernel_jacobian_t_matvec"
+        f" (N={n}, rep_size={X.shape[1]}, n_atoms={ncoords // 3}, Ethanol)",
+    )
+
+
+@benchmark("global_kernel_full_matvec", "global-kernels")
+def benchmark_global_kernel_full_matvec() -> tuple[float, str]:
+    """Benchmark global kernel_full_matvec (Ethanol invdist, N=1000)."""
+    data = load_md17_ethanol_raw()
+    n = 1000
+    R = data["R"][:n]
+
+    X_list, dX_list = [], []
+    for r in R:
+        x, dx = invdist_repr.generate_with_gradients(r)
+        X_list.append(x)
+        dX_list.append(dx)
+    X = np.array(X_list)
+    dX = np.array(dX_list)
+    ncoords = dX.shape[1]
+    sigma = 2.5
+    rng = np.random.default_rng(42)
+    alpha_E = rng.standard_normal(n)
+    alpha_F = rng.standard_normal(n * ncoords)
+    alpha_desc_F = global_kernels.compute_alpha_desc(dX, alpha_F)
+
+    start = time.perf_counter()
+    _ = global_kernels.kernel_full_matvec(X, dX, X, alpha_E, alpha_desc_F, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"global::kernel_full_matvec"
+        f" (N={n}, rep_size={X.shape[1]}, n_atoms={ncoords // 3}, Ethanol)",
+    )
+
+
+@benchmark("local_kernel_symm_rfp", "local-kernels")
+def benchmark_local_kernel_symm_rfp() -> tuple[float, str]:
+    """Benchmark local kernel_symm_rfp (N=1000, ~2s)."""
+    n = 1000
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.0
+
+    start = time.perf_counter()
+    _ = kernel_symm_rfp(X, Q, N, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_symm_rfp (Ethanol, N={n})"
+
+
+@benchmark("local_kernel_symm", "local-kernels")
+def benchmark_local_kernel_symm() -> tuple[float, str]:
+    """Benchmark local kernel_symm (N=1200, ~2s)."""
+    n = 1000
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.0
+
+    start = time.perf_counter()
+    _ = kernel_symm(X, Q, N, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_symm (Ethanol, N={n})"
+
+
+@benchmark("local_kernel", "local-kernels")
+def benchmark_local_kernel() -> tuple[float, str]:
+    """Benchmark local kernel asymmetric (N=1000, ~2s)."""
+    n = 1000
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.0
+
+    # Use same data for both train and test (for comparability with symmetric kernel)
+    X_train, X_test = X, X
+    Q_train, Q_test = Q, Q
+    N_train, N_test = N, N
+
+    start = time.perf_counter()
+    _ = kernel(X_train, Q_train, N_train, X_test, Q_test, N_test, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel (Ethanol, N={n})"
+
+
+@benchmark("local_kernel_symm_qm7b", "local-kernels")
+def benchmark_local_kernel_symm_qm7b() -> tuple[float, str]:
+    """Benchmark local kernel_symm on QM7b (N=1000, ~2s)."""
+    n = 1000
+    data = prepare_qm7b_fchl19(n)
+    X = data["X"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.0
+
+    start = time.perf_counter()
+    _ = kernel_symm(X, Q, N, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_symm (QM7b, N={n})"
+
+
+@benchmark("local_kernel_symm_rfp_qm7b", "local-kernels")
+def benchmark_local_kernel_symm_rfp_qm7b() -> tuple[float, str]:
+    """Benchmark local kernel_symm_rfp on QM7b (N=1000, ~2s)."""
+    n = 1000
+    data = prepare_qm7b_fchl19(n)
+    X = data["X"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.0
+
+    start = time.perf_counter()
+    _ = kernel_symm_rfp(X, Q, N, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_symm_rfp (QM7b, N={n})"
+
+
+@benchmark("cuda_local_kernel_symm_rfp", "cuda-local-kernels")
+def benchmark_cuda_local_kernel_symm_rfp() -> tuple[float, str]:
+    """Benchmark cuda_local::kernel_symm_rfp (Ethanol, N=3000) — requires GPU."""
+    import torch
+
+    from kernelforge._ext import cuda_local_kernels as _cuda_lk
+
+    n = 3000
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n].astype("float32")
+    Q = data["Q"][:n].astype("int32")
+    N = data["N"][:n].astype("int32")
+    sigma = 20.0
+
+    X_cuda = torch.from_numpy(X).cuda()
+    Q_cuda = torch.from_numpy(Q).cuda()
+    N_cuda = torch.from_numpy(N).cuda()
+
+    # warm-up
+    _ = _cuda_lk.kernel_symm_rfp(X_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cuda_lk.kernel_symm_rfp(X_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_local::kernel_symm_rfp (Ethanol, N={n})"
+
+
+@benchmark("cuda_local_kernel_symm_rfp_qm7b", "cuda-local-kernels")
+def benchmark_cuda_local_kernel_symm_rfp_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_local::kernel_symm_rfp (QM7b, N=3000) — requires GPU."""
+    import torch
+
+    from kernelforge._ext import cuda_local_kernels as _cuda_lk
+
+    n = 3000
+    data = prepare_qm7b_fchl19(n)
+    X = data["X"][:n].astype("float32")
+    Q = data["Q"][:n].astype("int32")
+    N = data["N"][:n].astype("int32")
+    sigma = 2.0
+
+    X_cuda = torch.from_numpy(X).cuda()
+    Q_cuda = torch.from_numpy(Q).cuda()
+    N_cuda = torch.from_numpy(N).cuda()
+
+    # warm-up
+    _ = _cuda_lk.kernel_symm_rfp(X_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cuda_lk.kernel_symm_rfp(X_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_local::kernel_symm_rfp (QM7b, N={n})"
+
+
+@benchmark("local_kernel_qm7b", "local-kernels")
+def benchmark_local_kernel_qm7b() -> tuple[float, str]:
+    """Benchmark local kernel asymmetric on QM7b (N=1000, ~2s)."""
+    n = 1000
+    data = prepare_qm7b_fchl19(n)
+    X = data["X"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.0
+
+    # Use same data for both train and test (for comparability with symmetric kernel)
+    X_train, X_test = X, X
+    Q_train, Q_test = Q, Q
+    N_train, N_test = N, N
+
+    start = time.perf_counter()
+    _ = kernel(X_train, Q_train, N_train, X_test, Q_test, N_test, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel (QM7b, N={n})"
+
+
+# ---------------------------------------------------------------------------
+# CUDA global kernel benchmarks — require GPU + cuda_global_kernels build
+# ---------------------------------------------------------------------------
+
+
+@benchmark("cuda_global_kernel_symm_rfp", "cuda-global-kernels")
+def benchmark_cuda_global_kernel_symm_rfp() -> tuple[float, str]:
+    """Benchmark cuda_global::kernel_symm_rfp (Ethanol invdist, N=5000) — requires GPU."""
+    import torch
+
+    from kernelforge._ext import cuda_global_kernels as _cg
+
+    data = load_md17_ethanol_raw()
+    n = 5000
+    R = data["R"][:n]
+    X = np.array([invdist_repr.generate(r) for r in R]).astype(np.float32)
+    sigma = 2.5
+
+    X_cuda = torch.from_numpy(X).cuda()
+    # warm-up
+    _ = _cg.kernel_symm_rfp(X_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cg.kernel_symm_rfp(X_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    rep_size = X.shape[1]
+    return elapsed, f"cuda_global::kernel_symm_rfp (N={n}, rep_size={rep_size}, Ethanol)"
+
+
+@benchmark("cuda_global_kernel_full_symm", "cuda-global-kernels")
+def benchmark_cuda_global_kernel_full_symm() -> tuple[float, str]:
+    """Benchmark cuda_global::kernel_full_symm (Ethanol invdist+Jacobian, N=1000)."""
+    import torch
+
+    from kernelforge._ext import cuda_global_kernels as _cg
+
+    data = load_md17_ethanol_raw()
+    n = 1000
+    R = data["R"][:n]
+    n_atoms = len(data["z"])
+
+    X_list, dX_list = [], []
+    for r in R:
+        x, dx = invdist_repr.generate_with_gradients(r)
+        X_list.append(x)
+        dX_list.append(dx)
+    X = np.array(X_list).astype(np.float32)
+    dX = np.array(dX_list).astype(np.float32)
+    sigma = 2.5
+
+    X_cuda = torch.from_numpy(X).cuda()
+    dX_cuda = torch.from_numpy(dX).cuda()
+    # warm-up
+    _ = _cg.kernel_full_symm(X_cuda, dX_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cg.kernel_full_symm(X_cuda, dX_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    rep_size = X.shape[1]
+    D = dX.shape[1]
+    return (
+        elapsed,
+        f"cuda_global::kernel_full_symm (N={n}, rep={rep_size}, n_atoms={n_atoms}, D={D})",
+    )
+
+
+@benchmark("cuda_global_kernel_full_symm_rfp", "cuda-global-kernels")
+def benchmark_cuda_global_kernel_full_symm_rfp() -> tuple[float, str]:
+    """Benchmark cuda_global::kernel_full_symm_rfp (Ethanol invdist+Jacobian, N=1000)."""
+    import torch
+
+    from kernelforge._ext import cuda_global_kernels as _cg
+
+    data = load_md17_ethanol_raw()
+    n = 1000
+    R = data["R"][:n]
+    n_atoms = len(data["z"])
+
+    X_list, dX_list = [], []
+    for r in R:
+        x, dx = invdist_repr.generate_with_gradients(r)
+        X_list.append(x)
+        dX_list.append(dx)
+    X = np.array(X_list).astype(np.float32)
+    dX = np.array(dX_list).astype(np.float32)
+    sigma = 2.5
+
+    X_cuda = torch.from_numpy(X).cuda()
+    dX_cuda = torch.from_numpy(dX).cuda()
+    # warm-up
+    _ = _cg.kernel_full_symm_rfp(X_cuda, dX_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cg.kernel_full_symm_rfp(X_cuda, dX_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    rep_size = X.shape[1]
+    D = dX.shape[1]
+    return (
+        elapsed,
+        f"cuda_global::kernel_full_symm_rfp (N={n}, rep={rep_size}, n_atoms={n_atoms}, D={D})",
+    )
+
+
+@benchmark("cuda_global_kernel_full_matvec", "cuda-global-kernels")
+def benchmark_cuda_global_kernel_full_matvec() -> tuple[float, str]:
+    """Benchmark cuda_global::kernel_full_matvec inference (Ethanol, N=1000)."""
+    import torch
+
+    from kernelforge._ext import cuda_global_kernels as _cg
+
+    data = load_md17_ethanol_raw()
+    n = 1000
+    R = data["R"][:n]
+
+    X_list, dX_list = [], []
+    for r in R:
+        x, dx = invdist_repr.generate_with_gradients(r)
+        X_list.append(x)
+        dX_list.append(dx)
+    X = np.array(X_list).astype(np.float32)
+    dX = np.array(dX_list).astype(np.float32)
+    sigma = 2.5
+
+    N, M = X.shape
+    D = dX.shape[1]
+
+    X_cuda = torch.from_numpy(X).cuda()
+    dX_cuda = torch.from_numpy(dX).cuda()
+    rng = np.random.default_rng(42)
+    alpha_E = torch.from_numpy(rng.standard_normal(N).astype(np.float32)).cuda()
+    alpha_desc_F = torch.from_numpy(rng.standard_normal((N, M)).astype(np.float32)).cuda()
+
+    # warm-up
+    _ = _cg.kernel_full_matvec(X_cuda, dX_cuda, X_cuda, alpha_E, alpha_desc_F, sigma=sigma)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cg.kernel_full_matvec(X_cuda, dX_cuda, X_cuda, alpha_E, alpha_desc_F, sigma=sigma)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_global::kernel_full_matvec (N={n}, rep={M}, D={D}, Ethanol)"
+
+
+# ---------------------------------------------------------------------------
+# CUDA local kernel benchmarks — require GPU + cuda_local_kernels build
+# ---------------------------------------------------------------------------
+
+
+@benchmark("cuda_local_kernel", "cuda-local-kernels")
+def benchmark_cuda_local_kernel_gaussian() -> tuple[float, str]:
+    """Benchmark cuda_local::kernel asymmetric (Ethanol, N=2000) — requires GPU."""
+    import torch
+
+    from kernelforge._ext import cuda_local_kernels as _cl
+
+    n = 2000
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n].astype(np.float32)
+    Q = data["Q"][:n].astype(np.int32)
+    N = data["N"][:n].astype(np.int32)
+    sigma = 20.0
+
+    X_cuda = torch.from_numpy(X).cuda()
+    Q_cuda = torch.from_numpy(Q).cuda()
+    N_cuda = torch.from_numpy(N).cuda()
+
+    # warm-up
+    _ = _cl.kernel(X_cuda, Q_cuda, N_cuda, X_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cl.kernel(X_cuda, Q_cuda, N_cuda, X_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_local::kernel (Ethanol, N={n})"
+
+
+@benchmark("cuda_local_kernel_qm7b", "cuda-local-kernels")
+def benchmark_cuda_local_kernel_gaussian_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_local::kernel asymmetric (QM7b, N=700) — requires GPU."""
+    import torch
+
+    from kernelforge._ext import cuda_local_kernels as _cl
+
+    n = 700
+    data = prepare_qm7b_fchl19(n)
+    X = data["X"][:n].astype(np.float32)
+    Q = data["Q"][:n].astype(np.int32)
+    N = data["N"][:n].astype(np.int32)
+    sigma = 2.0
+
+    X_cuda = torch.from_numpy(X).cuda()
+    Q_cuda = torch.from_numpy(Q).cuda()
+    N_cuda = torch.from_numpy(N).cuda()
+
+    # warm-up
+    _ = _cl.kernel(X_cuda, Q_cuda, N_cuda, X_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cl.kernel(X_cuda, Q_cuda, N_cuda, X_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_local::kernel (QM7b, N={n})"
+
+
+@benchmark("cuda_local_kernel_symm", "cuda-local-kernels")
+def benchmark_cuda_local_kernel_symm() -> tuple[float, str]:
+    """Benchmark cuda_local::kernel_symm (Ethanol, N=2000) — requires GPU."""
+    import torch
+
+    from kernelforge._ext import cuda_local_kernels as _cl
+
+    n = 2000
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n].astype(np.float32)
+    Q = data["Q"][:n].astype(np.int32)
+    N = data["N"][:n].astype(np.int32)
+    sigma = 20.0
+
+    X_cuda = torch.from_numpy(X).cuda()
+    Q_cuda = torch.from_numpy(Q).cuda()
+    N_cuda = torch.from_numpy(N).cuda()
+
+    # warm-up
+    _ = _cl.kernel_symm(X_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cl.kernel_symm(X_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_local::kernel_symm (Ethanol, N={n})"
+
+
+@benchmark("cuda_local_kernel_symm_qm7b", "cuda-local-kernels")
+def benchmark_cuda_local_kernel_symm_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_local::kernel_symm (QM7b, N=700) — requires GPU."""
+    import torch
+
+    from kernelforge._ext import cuda_local_kernels as _cl
+
+    n = 700
+    data = prepare_qm7b_fchl19(n)
+    X = data["X"][:n].astype(np.float32)
+    Q = data["Q"][:n].astype(np.int32)
+    N = data["N"][:n].astype(np.int32)
+    sigma = 2.0
+
+    X_cuda = torch.from_numpy(X).cuda()
+    Q_cuda = torch.from_numpy(Q).cuda()
+    N_cuda = torch.from_numpy(N).cuda()
+
+    # warm-up
+    _ = _cl.kernel_symm(X_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cl.kernel_symm(X_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_local::kernel_symm (QM7b, N={n})"
+
+
+@benchmark("cuda_local_kernel_full_symm", "cuda-local-kernels")
+def benchmark_cuda_local_kernel_full_symm() -> tuple[float, str]:
+    """Benchmark cuda_local::kernel_full_symm (Ethanol, N=500) — requires GPU."""
+    import torch
+
+    from kernelforge._ext import cuda_local_kernels as _cl
+
+    n = 500
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n].astype(np.float32)
+    dX = data["dX"][:n].astype(np.float32)
+    Q = data["Q"][:n].astype(np.int32)
+    N = data["N"][:n].astype(np.int32)
+    sigma = 20.0
+
+    X_cuda = torch.from_numpy(X).cuda()
+    dX_cuda = torch.from_numpy(dX).cuda()
+    Q_cuda = torch.from_numpy(Q).cuda()
+    N_cuda = torch.from_numpy(N).cuda()
+
+    # warm-up
+    _ = _cl.kernel_full_symm(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cl.kernel_full_symm(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    n_atoms = int(N[0])
+    rep = X.shape[2]
+    return (
+        elapsed,
+        f"cuda_local::kernel_full_symm (Ethanol, N={n}, n_atoms={n_atoms}, rep={rep})",
+    )
+
+
+@benchmark("cuda_local_kernel_full_symm_rfp", "cuda-local-kernels")
+def benchmark_cuda_local_kernel_full_symm_rfp() -> tuple[float, str]:
+    """Benchmark cuda_local::kernel_full_symm_rfp (Ethanol, N=500) — requires GPU."""
+    import torch
+
+    from kernelforge._ext import cuda_local_kernels as _cl
+
+    n = 500
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n].astype(np.float32)
+    dX = data["dX"][:n].astype(np.float32)
+    Q = data["Q"][:n].astype(np.int32)
+    N = data["N"][:n].astype(np.int32)
+    sigma = 20.0
+
+    X_cuda = torch.from_numpy(X).cuda()
+    dX_cuda = torch.from_numpy(dX).cuda()
+    Q_cuda = torch.from_numpy(Q).cuda()
+    N_cuda = torch.from_numpy(N).cuda()
+
+    # warm-up
+    _ = _cl.kernel_full_symm_rfp(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cl.kernel_full_symm_rfp(X_cuda, dX_cuda, Q_cuda, N_cuda, sigma=sigma)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    n_atoms = int(N[0])
+    rep = X.shape[2]
+    return (
+        elapsed,
+        f"cuda_local::kernel_full_symm_rfp (Ethanol, N={n}, n_atoms={n_atoms}, rep={rep})",
+    )
+
+
+@benchmark("cuda_local_compute_alpha_desc", "cuda-local-kernels")
+def benchmark_cuda_local_compute_alpha_desc() -> tuple[float, str]:
+    """Benchmark cuda_local::compute_alpha_desc (Ethanol, N=1000) — requires GPU."""
+    import torch
+
+    from kernelforge._ext import cuda_local_kernels as _cl
+
+    n = 1000
+    data = prepare_ethanol_fchl19(n)
+    dX = data["dX"][:n].astype(np.float32)
+    N_arr = data["N"][:n].astype(np.int32)
+
+    _nm, _max_atoms, rep, _ = dX.shape
+    naq = int(np.sum(N_arr)) * 3
+
+    dX_cuda = torch.from_numpy(dX).cuda()
+    N_cuda = torch.from_numpy(N_arr).cuda()
+    rng = np.random.default_rng(42)
+    alpha_F = torch.from_numpy(rng.standard_normal(naq).astype(np.float32)).cuda()
+
+    # warm-up
+    _ = _cl.compute_alpha_desc(dX_cuda, N_cuda, alpha_F)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cl.compute_alpha_desc(dX_cuda, N_cuda, alpha_F)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"cuda_local::compute_alpha_desc (Ethanol, N={n}, n_atoms={int(N_arr[0])}, rep={rep})",
+    )
+
+
+@benchmark("cuda_local_kernel_full_matvec", "cuda-local-kernels")
+def benchmark_cuda_local_kernel_full_matvec() -> tuple[float, str]:
+    """Benchmark cuda_local::kernel_full_matvec inference (Ethanol, N=500)."""
+    import torch
+
+    from kernelforge._ext import cuda_local_kernels as _cl
+
+    n = 500
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n].astype(np.float32)
+    dX = data["dX"][:n].astype(np.float32)
+    Q = data["Q"][:n].astype(np.int32)
+    N_arr = data["N"][:n].astype(np.int32)
+    sigma = 20.0
+
+    nm, max_atoms, rep = X.shape
+    rng = np.random.default_rng(42)
+    alpha_E = torch.from_numpy(rng.standard_normal(nm).astype(np.float32)).cuda()
+    alpha_desc_F = torch.from_numpy(
+        rng.standard_normal((nm, max_atoms, rep)).astype(np.float32)
+    ).cuda()
+
+    X_cuda = torch.from_numpy(X).cuda()
+    dX_cuda = torch.from_numpy(dX).cuda()
+    Q_cuda = torch.from_numpy(Q).cuda()
+    N_cuda = torch.from_numpy(N_arr).cuda()
+
+    # warm-up
+    _ = _cl.kernel_full_matvec(
+        X_cuda,
+        dX_cuda,
+        Q_cuda,
+        N_cuda,
+        X_cuda,
+        Q_cuda,
+        N_cuda,
+        alpha_E,
+        alpha_desc_F,
+        sigma=sigma,
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cl.kernel_full_matvec(
+        X_cuda,
+        dX_cuda,
+        Q_cuda,
+        N_cuda,
+        X_cuda,
+        Q_cuda,
+        N_cuda,
+        alpha_E,
+        alpha_desc_F,
+        sigma=sigma,
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    n_atoms = int(N_arr[0])
+    return (
+        elapsed,
+        f"cuda_local::kernel_full_matvec (Ethanol, N={n}, n_atoms={n_atoms}, rep={rep})",
+    )
+
+
+@benchmark("local_kernel_jacobian_t", "local-kernels")
+def benchmark_local_kernel_jacobian_t() -> tuple[float, str]:
+    """Benchmark local kernel_jacobian_t (N=500, ~2s)."""
+    n = 500
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n]
+    dX = data["dX"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.5
+
+    # Use same data for both train and test (for comparability with symmetric kernel)
+    X_train, X_test = X, X
+    dX_test = dX
+    Q_train, Q_test = Q, Q
+    N_train, N_test = N, N
+
+    start = time.perf_counter()
+    _ = kernel_jacobian_t(X_train, Q_train, N_train, X_test, dX_test, Q_test, N_test, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_jacobian_t (Ethanol, N={n})"
+
+
+@benchmark("local_kernel_jacobian", "local-kernels")
+def benchmark_local_kernel_jacobian() -> tuple[float, str]:
+    """Benchmark local kernel_jacobian (N=500, ~2s)."""
+    n = 500
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n]
+    dX = data["dX"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.5
+
+    # Use same data for both train and test (for comparability with jacobian)
+    X_train, X_test = X, X
+    dX_train = dX
+    Q_train, Q_test = Q, Q
+    N_train, N_test = N, N
+
+    start = time.perf_counter()
+    _ = kernel_jacobian(
+        X_train,
+        dX_train,
+        Q_train,
+        N_train,
+        X_test,
+        Q_test,
+        N_test,
+        sigma=sigma,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_jacobian (Ethanol, N={n})"
+
+
+@benchmark("local_kernel_hessian_symm", "local-kernels")
+def benchmark_local_kernel_hessian_symm() -> tuple[float, str]:
+    """Benchmark local kernel_hessian_symm (N=250, ~2s)."""
+    n = 250
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n]
+    dX = data["dX"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.5
+
+    start = time.perf_counter()
+    _ = kernel_hessian_symm(X, dX, Q, N, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_hessian_symm (Ethanol, N={n})"
+
+
+@benchmark("local_kernel_hessian", "local-kernels")
+def benchmark_local_kernel_hessian() -> tuple[float, str]:
+    """Benchmark local kernel_hessian asymmetric (N=250, ~2s)."""
+    n = 250
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n]
+    dX = data["dX"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.5
+
+    # Use same data for both train and test (for comparability with symmetric kernel)
+    X_train, X_test = X, X
+    dX_train, dX_test = dX, dX
+    Q_train, Q_test = Q, Q
+    N_train, N_test = N, N
+
+    start = time.perf_counter()
+    _ = kernel_hessian(
+        X_train,
+        dX_train,
+        Q_train,
+        N_train,
+        X_test,
+        dX_test,
+        Q_test,
+        N_test,
+        sigma=sigma,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_hessian (Ethanol, N={n})"
+
+
+@benchmark("local_kernel_hessian_symm_rfp", "local-kernels")
+def benchmark_local_kernel_hessian_symm_rfp() -> tuple[float, str]:
+    """Benchmark local kernel_hessian_symm_rfp (N=250, ~2s)."""
+    n = 250
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n]
+    dX = data["dX"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.5
+
+    start = time.perf_counter()
+    _ = kernel_hessian_symm_rfp(X, dX, Q, N, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_hessian_symm_rfp (Ethanol, N={n})"
+
+
+@benchmark("local_kernel_full", "local-kernels")
+def benchmark_local_kernel_full() -> tuple[float, str]:
+    """Benchmark local kernel_full (asymmetric, N=250, ~2s)."""
+    n = 250
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n]
+    dX = data["dX"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.5
+
+    start = time.perf_counter()
+    _ = kernel_full(X, dX, Q, N, X, dX, Q, N, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_full (Ethanol, N={n})"
+
+
+@benchmark("local_kernel_full_symm", "local-kernels")
+def benchmark_local_kernel_full_symm() -> tuple[float, str]:
+    """Benchmark local kernel_full_symm (symmetric, N=250, ~2s)."""
+    n = 250
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n]
+    dX = data["dX"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.5
+
+    start = time.perf_counter()
+    _ = kernel_full_symm(X, dX, Q, N, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_full_symm (Ethanol, N={n})"
+
+
+@benchmark("local_kernel_full_symm_rfp", "local-kernels")
+def benchmark_local_kernel_full_symm_rfp() -> tuple[float, str]:
+    """Benchmark local kernel_full_symm_rfp (symmetric RFP, N=250, ~2s)."""
+    n = 250
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n]
+    dX = data["dX"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.5
+
+    start = time.perf_counter()
+    _ = kernel_full_symm_rfp(X, dX, Q, N, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_full_symm_rfp (Ethanol, N={n})"
+
+
+@benchmark("local_compute_alpha_desc", "local-kernels")
+def benchmark_local_compute_alpha_desc() -> tuple[float, str]:
+    """Benchmark local compute_alpha_desc (Ethanol, N=1000)."""
+    n = 1000
+    data = prepare_ethanol_fchl19(n)
+    dX = data["dX"][:n]
+    N = data["N"][:n]
+    naq = int(np.sum(N)) * 3
+    rng = np.random.default_rng(42)
+    alpha = rng.standard_normal(naq)
+
+    start = time.perf_counter()
+    _ = compute_alpha_desc(dX, N, alpha)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::compute_alpha_desc (Ethanol, N={n})"
+
+
+@benchmark("local_kernel_hessian_matvec", "local-kernels")
+def benchmark_local_kernel_hessian_matvec() -> tuple[float, str]:
+    """Benchmark local kernel_hessian_matvec (Ethanol, N=500)."""
+    n = 500
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n]
+    dX = data["dX"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.5
+    naq = int(np.sum(N)) * 3
+    rng = np.random.default_rng(42)
+    alpha = rng.standard_normal(naq)
+    alpha_desc = compute_alpha_desc(dX, N, alpha)
+
+    start = time.perf_counter()
+    _ = kernel_hessian_matvec(X, dX, Q, N, X, Q, N, alpha_desc, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_hessian_matvec (Ethanol, N={n})"
+
+
+@benchmark("local_kernel_jacobian_t_matvec", "local-kernels")
+def benchmark_local_kernel_jacobian_t_matvec() -> tuple[float, str]:
+    """Benchmark local kernel_jacobian_t_matvec (Ethanol, N=500)."""
+    n = 500
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n]
+    dX = data["dX"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.5
+    naq = int(np.sum(N)) * 3
+    rng = np.random.default_rng(42)
+    alpha = rng.standard_normal(naq)
+    alpha_desc = compute_alpha_desc(dX, N, alpha)
+
+    start = time.perf_counter()
+    _ = kernel_jacobian_t_matvec(X, Q, N, X, Q, N, alpha_desc, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_jacobian_t_matvec (Ethanol, N={n})"
+
+
+@benchmark("local_kernel_full_matvec", "local-kernels")
+def benchmark_local_kernel_full_matvec() -> tuple[float, str]:
+    """Benchmark local kernel_full_matvec (Ethanol, N=500)."""
+    n = 500
+    data = prepare_ethanol_fchl19(n)
+    X = data["X"][:n]
+    dX = data["dX"][:n]
+    Q = data["Q"][:n]
+    N = data["N"][:n]
+    sigma = 2.5
+    naq = int(np.sum(N)) * 3
+    rng = np.random.default_rng(42)
+    alpha_E = rng.standard_normal(n)
+    alpha_F = rng.standard_normal(naq)
+    alpha_desc_F = compute_alpha_desc(dX, N, alpha_F)
+
+    start = time.perf_counter()
+    _ = kernel_full_matvec(X, dX, Q, N, X, Q, N, alpha_E, alpha_desc_F, sigma=sigma)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"local::kernel_full_matvec (Ethanol, N={n})"
+
+
+@cache
+def _make_ethanol_inputs(
+    n: int, D: int, seed: int = 42, include_dX: bool = False
+) -> dict[str, Any]:
+    """Prepare ethanol inverse-distance inputs for RFF benchmarks (cached by all args).
+
+    Pass include_dX=True to also compute and cache the Jacobian dX array.
+    """
+    data = load_md17_ethanol_raw()
+    R = data["R"][:n]
+    z = data["z"]
+    n_atoms = len(z)
+
+    if include_dX:
+        X_list, dX_list = [], []
+        for r in R:
+            x, dx = invdist_repr.generate_with_gradients(r)
+            X_list.append(x)
+            dX_list.append(dx)
+        X = np.array(X_list)
+        dX = np.array(dX_list)
+    else:
+        X = np.array([invdist_repr.generate(r) for r in R])
+        dX = None
+
+    rep_size = X.shape[1]
+    rng = np.random.default_rng(seed)
+    W = rng.standard_normal((rep_size, D))
+    b = rng.uniform(0.0, 2.0 * np.pi, D)
+
+    result: dict[str, Any] = {"X": X, "W": W, "b": b, "rep_size": rep_size, "n_atoms": n_atoms}
+    if include_dX and dX is not None:
+        result["dX"] = dX
+        result["ncoords"] = dX.shape[1]  # dX is (n, ncoords, rep_size)
+
+    return result
+
+
+@benchmark("rff_features", "global-rff")
+def benchmark_rff_features() -> tuple[float, str]:
+    """Benchmark features on ethanol inverse-distance data (N=10000, D=N/2=5000)."""
+    n = 10000
+    D = n // 2
+    inputs = _make_ethanol_inputs(n, D)
+    X, W, b, rep_size = inputs["X"], inputs["W"], inputs["b"], inputs["rep_size"]
+
+    start = time.perf_counter()
+    _ = features(X, W, b)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"rff::features (N={n}, rep_size={rep_size}, D={D}, Ethanol)"
+
+
+@benchmark("rff_gradient", "global-rff")
+def benchmark_rff_gradient() -> tuple[float, str]:
+    """Benchmark gradient on ethanol inverse-distance data (N=3000, D=N/2=1500)."""
+    n = 3000
+    D = n // 2
+    inputs = _make_ethanol_inputs(n, D, include_dX=True)
+    X, dX, W, b = inputs["X"], inputs["dX"], inputs["W"], inputs["b"]
+    rep_size, n_atoms = inputs["rep_size"], inputs["n_atoms"]
+
+    start = time.perf_counter()
+    _ = gradient(X, dX, W, b)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"rff::gradient (N={n}, rep_size={rep_size}, D={D}, n_atoms={n_atoms}, Ethanol)",
+    )
+
+
+@benchmark("rff_gramian", "global-rff")
+def benchmark_rff_gramian() -> tuple[float, str]:
+    """Benchmark gramian on ethanol inverse-distance data (N=10000, D=N/2=5000)."""
+    n = 10000
+    D = n // 2
+    inputs = _make_ethanol_inputs(n, D)
+    X, W, b, rep_size = inputs["X"], inputs["W"], inputs["b"], inputs["rep_size"]
+    Y = np.random.default_rng(42).standard_normal(n)
+
+    start = time.perf_counter()
+    _ = gramian(X, W, b, Y)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"rff::gramian (N={n}, rep_size={rep_size}, D={D}, Ethanol)"
+
+
+@benchmark("rff_full_gramian", "global-rff")
+def benchmark_rff_full_gramian() -> tuple[float, str]:
+    """Benchmark full_gramian on ethanol inverse-distance data (N=3000, D=N/2=1500)."""
+    n = 3000
+    D = n // 2
+    inputs = _make_ethanol_inputs(n, D, include_dX=True)
+    X, dX, W, b = inputs["X"], inputs["dX"], inputs["W"], inputs["b"]
+    rep_size, n_atoms, ncoords = inputs["rep_size"], inputs["n_atoms"], inputs["ncoords"]
+    rng = np.random.default_rng(42)
+    Y = rng.standard_normal(n)
+    F = rng.standard_normal(n * ncoords)
+
+    start = time.perf_counter()
+    _ = full_gramian(X, dX, W, b, Y, F)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"rff::full_gramian (N={n}, rep_size={rep_size}, D={D}, n_atoms={n_atoms}, Ethanol)",
+    )
+
+
+@benchmark("rff_full", "global-rff")
+def benchmark_rff_full() -> tuple[float, str]:
+    """Benchmark full on ethanol inverse-distance data (N=3000, D=N/2=1500)."""
+    n = 3000
+    D = n // 2
+    inputs = _make_ethanol_inputs(n, D, include_dX=True)
+    X, dX, W, b = inputs["X"], inputs["dX"], inputs["W"], inputs["b"]
+    rep_size, n_atoms = inputs["rep_size"], inputs["n_atoms"]
+
+    start = time.perf_counter()
+    _ = full(X, dX, W, b)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"rff::full (N={n}, rep_size={rep_size}, D={D}, n_atoms={n_atoms}, Ethanol)",
+    )
+
+
+@benchmark("rff_gradient_gramian", "global-rff")
+def benchmark_rff_gradient_gramian() -> tuple[float, str]:
+    """Benchmark gradient_gramian on ethanol inverse-distance data (N=3000, D=N/2=1500)."""
+    n = 3000
+    D = n // 2
+    inputs = _make_ethanol_inputs(n, D, include_dX=True)
+    X, dX, W, b = inputs["X"], inputs["dX"], inputs["W"], inputs["b"]
+    rep_size, n_atoms, ncoords = inputs["rep_size"], inputs["n_atoms"], inputs["ncoords"]
+    F = np.random.default_rng(42).standard_normal(n * ncoords)
+
+    start = time.perf_counter()
+    _ = gradient_gramian(X, dX, W, b, F)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"rff::gradient_gramian (N={n}, rep_size={rep_size}, D={D}, n_atoms={n_atoms}, Ethanol)",
+    )
+
+
+@benchmark("rff_gramian_rfp", "global-rff")
+def benchmark_rff_gramian_rfp() -> tuple[float, str]:
+    """Benchmark gramian_rfp on ethanol inverse-distance data (N=10000, D=N/2=5000)."""
+    n = 10000
+    D = n // 2
+    inputs = _make_ethanol_inputs(n, D)
+    X, W, b, rep_size = inputs["X"], inputs["W"], inputs["b"], inputs["rep_size"]
+    Y = np.random.default_rng(42).standard_normal(n)
+
+    start = time.perf_counter()
+    _ = gramian_rfp(X, W, b, Y)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"rff::gramian_rfp (N={n}, rep_size={rep_size}, D={D}, Ethanol)"
+
+
+@benchmark("rff_gradient_gramian_rfp", "global-rff")
+def benchmark_rff_gradient_gramian_rfp() -> tuple[float, str]:
+    """Benchmark gradient_gramian_rfp on ethanol inverse-distance data (N=3000, D=1500)."""
+    n = 3000
+    D = n // 2
+    inputs = _make_ethanol_inputs(n, D, include_dX=True)
+    X, dX, W, b = inputs["X"], inputs["dX"], inputs["W"], inputs["b"]
+    rep_size, n_atoms, ncoords = inputs["rep_size"], inputs["n_atoms"], inputs["ncoords"]
+    F = np.random.default_rng(42).standard_normal(n * ncoords)
+
+    start = time.perf_counter()
+    _ = gradient_gramian_rfp(X, dX, W, b, F)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"rff::gradient_gramian_rfp"
+        f" (N={n}, rep_size={rep_size}, D={D}, n_atoms={n_atoms}, Ethanol)",
+    )
+
+
+@benchmark("rff_full_gramian_rfp", "global-rff")
+def benchmark_rff_full_gramian_rfp() -> tuple[float, str]:
+    """Benchmark full_gramian_rfp on ethanol inverse-distance data (N=3000, D=N/2=1500)."""
+    n = 3000
+    D = n // 2
+    inputs = _make_ethanol_inputs(n, D, include_dX=True)
+    X, dX, W, b = inputs["X"], inputs["dX"], inputs["W"], inputs["b"]
+    rep_size, n_atoms, ncoords = inputs["rep_size"], inputs["n_atoms"], inputs["ncoords"]
+    rng = np.random.default_rng(42)
+    Y = rng.standard_normal(n)
+    F = rng.standard_normal(n * ncoords)
+
+    start = time.perf_counter()
+    _ = full_gramian_rfp(X, dX, W, b, Y, F)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return (
+        elapsed,
+        f"rff::full_gramian_rfp (N={n}, rep_size={rep_size}, D={D}, n_atoms={n_atoms}, Ethanol)",
+    )
+
+
+@cache
+def _make_qm7b_elemental_inputs(
+    n_mols: int, D: int, seed: int = 42, include_dX: bool = False
+) -> dict[str, Any]:
+    """Prepare inputs for elemental RFF benchmarks from QM7b-like data (cached by all args).
+
+    Atomic numbers are remapped to 0-based element indices matching the W/b
+    stack order (elements = [1, 6, 7, 8, 16, 17]). Pass include_dX=True to
+    also generate and cache the dX gradient array.
+    """
+    elements = [1, 6, 7, 8, 16, 17]
+    anum_to_idx = {anum: idx for idx, anum in enumerate(elements)}
+    nelements = len(elements)
+
+    data = prepare_qm7b_fchl19(n_mols)
+    X = data["X"]
+    N = data["N"]
+    Q_padded = data["Q"]
+    n_mols_actual, max_atoms, rep_size = X.shape
+
+    # Build ragged Q with 0-based element indices (no padding entries)
+    Q = [
+        np.array([anum_to_idx[a] for a in Q_padded[i, : N[i]]], dtype=np.int32)
+        for i in range(n_mols_actual)
+    ]
+
+    rng = np.random.default_rng(seed)
+    W = rng.standard_normal((nelements, rep_size, D))
+    b = rng.uniform(0.0, 2.0 * np.pi, (nelements, D))
+
+    result: dict[str, Any] = {"X": X, "N": N, "Q": Q, "W": W, "b": b, "max_atoms": max_atoms}
+
+    if include_dX:
+        result["dX"] = rng.standard_normal((n_mols_actual, max_atoms, rep_size, max_atoms, 3))
+
+    return result
+
+
+@benchmark("rff_features_elemental", "local-rff")
+def benchmark_rff_features_elemental() -> tuple[float, str]:
+    """Benchmark features_elemental on synthetic QM7b-like data (N=4000 molecules)."""
+    n_mols = 4000
+    D = n_mols // 2
+    inputs = _make_qm7b_elemental_inputs(n_mols, D)
+    X, Q, W, b = inputs["X"], inputs["Q"], inputs["W"], inputs["b"]
+
+    start = time.perf_counter()
+    _ = features_elemental(X, Q, W, b)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"rff::features_elemental (N={n_mols}, D={D}, QM7b-like)"
+
+
+@benchmark("rff_gradient_elemental", "local-rff")
+def benchmark_rff_gradient_elemental() -> tuple[float, str]:
+    """Benchmark gradient_elemental on synthetic QM7b-like data (N=600 molecules)."""
+    n_mols = 600
+    D = n_mols // 2
+    inputs = _make_qm7b_elemental_inputs(n_mols, D, include_dX=True)
+    X, Q, W, b, dX = inputs["X"], inputs["Q"], inputs["W"], inputs["b"], inputs["dX"]
+
+    start = time.perf_counter()
+    _ = gradient_elemental(X, dX, Q, W, b)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"rff::gradient_elemental (N={n_mols}, D={D}, QM7b-like)"
+
+
+@benchmark("rff_gramian_elemental", "local-rff")
+def benchmark_rff_gramian_elemental() -> tuple[float, str]:
+    """Benchmark gramian_elemental on synthetic QM7b-like data (N=4000 molecules)."""
+    n_mols = 4000
+    D = n_mols // 2
+    inputs = _make_qm7b_elemental_inputs(n_mols, D)
+    X, Q, W, b = inputs["X"], inputs["Q"], inputs["W"], inputs["b"]
+    n_mols_actual = X.shape[0]
+    Y = np.random.default_rng(42).standard_normal(n_mols_actual)
+
+    start = time.perf_counter()
+    _ = gramian_elemental(X, Q, W, b, Y)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"rff::gramian_elemental (N={n_mols}, D={D}, QM7b-like)"
+
+
+@benchmark("rff_full_gramian_elemental", "local-rff")
+def benchmark_rff_full_gramian_elemental() -> tuple[float, str]:
+    """Benchmark full_gramian_elemental on synthetic QM7b-like data (N=600)."""
+    n_mols = 600
+    D = n_mols // 2
+    inputs = _make_qm7b_elemental_inputs(n_mols, D, include_dX=True)
+    X, Q, W, b, dX = inputs["X"], inputs["Q"], inputs["W"], inputs["b"], inputs["dX"]
+    n_mols_actual = X.shape[0]
+    rng = np.random.default_rng(42)
+    Y = rng.standard_normal(n_mols_actual)
+    # F is 1D, shape (ngrads,) where ngrads = 3 * sum(natoms per mol)
+    ngrads = 3 * sum(len(q) for q in Q)
+    F = rng.standard_normal(ngrads)
+
+    start = time.perf_counter()
+    _ = full_gramian_elemental(X, dX, Q, W, b, Y, F)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"rff::full_gramian_elemental (N={n_mols}, D={D}, QM7b-like)"
+
+
+@benchmark("rff_full_elemental", "local-rff")
+def benchmark_rff_full_elemental() -> tuple[float, str]:
+    """Benchmark full_elemental on synthetic QM7b-like data (N=600 molecules)."""
+    n_mols = 600
+    D = n_mols // 2
+    inputs = _make_qm7b_elemental_inputs(n_mols, D, include_dX=True)
+    X, Q, W, b, dX = inputs["X"], inputs["Q"], inputs["W"], inputs["b"], inputs["dX"]
+
+    start = time.perf_counter()
+    _ = full_elemental(X, dX, Q, W, b)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"rff::full_elemental (N={n_mols}, D={D}, QM7b-like)"
+
+
+@benchmark("rff_gradient_gramian_elemental", "local-rff")
+def benchmark_rff_gradient_gramian_elemental() -> tuple[float, str]:
+    """Benchmark gradient_gramian_elemental on synthetic QM7b-like data (N=600)."""
+    n_mols = 600
+    D = n_mols // 2
+    inputs = _make_qm7b_elemental_inputs(n_mols, D, include_dX=True)
+    X, Q, W, b, dX = inputs["X"], inputs["Q"], inputs["W"], inputs["b"], inputs["dX"]
+    rng = np.random.default_rng(42)
+    ngrads = 3 * sum(len(q) for q in Q)
+    F = rng.standard_normal(ngrads)
+
+    start = time.perf_counter()
+    _ = gradient_gramian_elemental(X, dX, Q, W, b, F)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"rff::gradient_gramian_elemental (N={n_mols}, D={D}, QM7b-like)"
+
+
+@benchmark("rff_gramian_elemental_rfp", "local-rff")
+def benchmark_rff_gramian_elemental_rfp() -> tuple[float, str]:
+    """Benchmark gramian_elemental_rfp on synthetic QM7b-like data (N=4000 molecules)."""
+    n_mols = 4000
+    D = n_mols // 2
+    inputs = _make_qm7b_elemental_inputs(n_mols, D)
+    X, Q, W, b = inputs["X"], inputs["Q"], inputs["W"], inputs["b"]
+    n_mols_actual = X.shape[0]
+    Y = np.random.default_rng(42).standard_normal(n_mols_actual)
+
+    start = time.perf_counter()
+    _ = gramian_elemental_rfp(X, Q, W, b, Y)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"rff::gramian_elemental_rfp (N={n_mols}, D={D}, QM7b-like)"
+
+
+@benchmark("rff_gradient_gramian_elemental_rfp", "local-rff")
+def benchmark_rff_gradient_gramian_elemental_rfp() -> tuple[float, str]:
+    """Benchmark gradient_gramian_elemental_rfp on synthetic QM7b-like data (N=600)."""
+    n_mols = 600
+    D = n_mols // 2
+    inputs = _make_qm7b_elemental_inputs(n_mols, D, include_dX=True)
+    X, Q, W, b, dX = inputs["X"], inputs["Q"], inputs["W"], inputs["b"], inputs["dX"]
+    rng = np.random.default_rng(42)
+    ngrads = 3 * sum(len(q) for q in Q)
+    F = rng.standard_normal(ngrads)
+
+    start = time.perf_counter()
+    _ = gradient_gramian_elemental_rfp(X, dX, Q, W, b, F)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"rff::gradient_gramian_elemental_rfp (N={n_mols}, D={D}, QM7b-like)"
+
+
+@benchmark("rff_full_gramian_elemental_rfp", "local-rff")
+def benchmark_rff_full_gramian_elemental_rfp() -> tuple[float, str]:
+    """Benchmark full_gramian_elemental_rfp on synthetic QM7b-like data (N=600)."""
+    n_mols = 600
+    D = n_mols // 2
+    inputs = _make_qm7b_elemental_inputs(n_mols, D, include_dX=True)
+    X, Q, W, b, dX = inputs["X"], inputs["Q"], inputs["W"], inputs["b"], inputs["dX"]
+    n_mols_actual = X.shape[0]
+    rng = np.random.default_rng(42)
+    Y = rng.standard_normal(n_mols_actual)
+    ngrads = 3 * sum(len(q) for q in Q)
+    F = rng.standard_normal(ngrads)
+
+    start = time.perf_counter()
+    _ = full_gramian_elemental_rfp(X, dX, Q, W, b, Y, F)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"rff::full_gramian_elemental_rfp (N={n_mols}, D={D}, QM7b-like)"
+
+
+class _Fchl18KernelArgs(TypedDict):
+    two_body_scaling: float
+    two_body_width: float
+    two_body_power: float
+    three_body_scaling: float
+    three_body_width: float
+    three_body_power: float
+    cut_start: float
+    cut_distance: float
+    fourier_order: int
+    use_atm: bool
+
+
+# QML (qmlcode/qml) FCHL18 defaults, with ATM term disabled.
+# Ref: qml.fchl.get_local_kernels / get_atomic_kernels keyword defaults.
+_FCHL18_KERNEL_ARGS: _Fchl18KernelArgs = {
+    "two_body_scaling": 2.0 * float(np.sqrt(2.0)),  # ≈ 2.8284271247461903
+    "two_body_width": 0.2,
+    "two_body_power": 4.0,
+    "three_body_scaling": 1.6,
+    "three_body_width": float(np.pi),  # ≈ 3.141592653589793
+    "three_body_power": 2.0,
+    "cut_start": 1.0,
+    "cut_distance": 1e6,
+    "fourier_order": 1,
+    "use_atm": False,
+}
+
+
+@cache
+def _prepare_fchl18_qm7b(n: int) -> dict[str, Any]:
+    """Generate FCHL18 representations for the first n QM7b molecules (cached)."""
+    data = load_qm7b_raw()
+    coords_list = [np.asarray(r, dtype=np.float64) for r in data["R"][:n]]
+    z_list = [zi.astype(np.int32) for zi in data["z"][:n]]
+    max_size = max(len(z) for z in z_list)
+    x, na, nn = fchl18_repr.generate(
+        coords_list,
+        z_list,
+        max_size=max_size,
+        cut_distance=_FCHL18_KERNEL_ARGS["cut_distance"],
+    )
+    return {"x": x, "na": na, "nn": nn, "coords": coords_list, "z": z_list, "max_size": max_size}
+
+
+def _pad_fchl18_coords_z(
+    coords_list: list[NDArray[Any]], z_list: list[NDArray[Any]], max_size: int
+) -> tuple[NDArray[np.float64], NDArray[np.int32]]:
+    """Pad coordinate / nuclear-charge lists to (nm, max_size, 3) and (nm, max_size)."""
+    nm = len(coords_list)
+    coords_pad = np.zeros((nm, max_size, 3), dtype=np.float64)
+    z_pad = np.zeros((nm, max_size), dtype=np.int32)
+    for i, (c, z) in enumerate(zip(coords_list, z_list, strict=True)):
+        n_atoms = len(z)
+        coords_pad[i, :n_atoms] = c
+        z_pad[i, :n_atoms] = z
+    return coords_pad, z_pad
+
+
+@benchmark("fchl18_kernel_symm_qm7b", "fchl18")
+def benchmark_fchl18_kernel_symm_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel_symm on QM7b (N=1000)."""
+    n = 1000
+    d = _prepare_fchl18_qm7b(n)
+    x, na, nn = d["x"], d["na"], d["nn"]
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel_symm(x, na, nn, sigma=2.5, **_FCHL18_KERNEL_ARGS)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel_symm (QM7b, N={n})"
+
+
+@benchmark("fchl18_kernel_qm7b", "fchl18")
+def benchmark_fchl18_kernel_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel (asymmetric) on QM7b (N=1000 x 1000)."""
+    n = 1000
+    d = _prepare_fchl18_qm7b(n)
+    x, na, nn = d["x"], d["na"], d["nn"]
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel(x, na, nn, x, na, nn, sigma=2.5, **_FCHL18_KERNEL_ARGS)
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel (QM7b, N={n}x{n})"
+
+
+@benchmark("fchl18_kernel_symm_rfp_qm7b", "fchl18")
+def benchmark_fchl18_kernel_symm_rfp_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel_symm_rfp on QM7b (N=1000)."""
+    n = 1000
+    d = _prepare_fchl18_qm7b(n)
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel_symm_rfp(
+        d["x"],
+        d["na"],
+        d["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel_symm_rfp (QM7b, N={n})"
+
+
+@benchmark("fchl18_kernel_gradient_qm7b", "fchl18")
+def benchmark_fchl18_kernel_gradient_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel_gradient (1 query vs N=1000 train, QM7b)."""
+    n = 1000
+    d = _prepare_fchl18_qm7b(n)
+    coords_a = d["coords"][0]
+    z_a = d["z"][0]
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel_gradient(
+        coords_a,
+        z_a,
+        d["x"],
+        d["na"],
+        d["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel_gradient (QM7b, 1x{n})"
+
+
+@benchmark("fchl18_kernel_jacobian_qm7b", "fchl18")
+def benchmark_fchl18_kernel_jacobian_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel_jacobian on QM7b (N=100)."""
+    n = 100
+    d = _prepare_fchl18_qm7b(n)
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel_jacobian(
+        d["coords"],
+        d["z"],
+        d["x"],
+        d["na"],
+        d["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel_jacobian (QM7b, N={n})"
+
+
+@benchmark("fchl18_kernel_jacobian_t_qm7b", "fchl18")
+def benchmark_fchl18_kernel_jacobian_t_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel_jacobian_t on QM7b (N=100)."""
+    n = 100
+    d = _prepare_fchl18_qm7b(n)
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel_jacobian_t(
+        d["x"],
+        d["na"],
+        d["nn"],
+        d["coords"],
+        d["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel_jacobian_t (QM7b, N={n})"
+
+
+@benchmark("fchl18_kernel_hessian_qm7b", "fchl18")
+def benchmark_fchl18_kernel_hessian_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel_hessian on QM7b (N=40)."""
+    n = 40
+    d = _prepare_fchl18_qm7b(n)
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel_hessian(
+        d["coords"],
+        d["z"],
+        d["coords"],
+        d["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel_hessian (QM7b, N={n})"
+
+
+@benchmark("fchl18_kernel_hessian_symm_qm7b", "fchl18")
+def benchmark_fchl18_kernel_hessian_symm_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel_hessian_symm on QM7b (N=40)."""
+    n = 40
+    d = _prepare_fchl18_qm7b(n)
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel_hessian_symm(
+        d["coords"],
+        d["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel_hessian_symm (QM7b, N={n})"
+
+
+@benchmark("fchl18_kernel_hessian_symm_rfp_qm7b", "fchl18")
+def benchmark_fchl18_kernel_hessian_symm_rfp_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel_hessian_symm_rfp on QM7b (N=40)."""
+    n = 40
+    d = _prepare_fchl18_qm7b(n)
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel_hessian_symm_rfp(
+        d["coords"],
+        d["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel_hessian_symm_rfp (QM7b, N={n})"
+
+
+@benchmark("fchl18_kernel_full_qm7b", "fchl18")
+def benchmark_fchl18_kernel_full_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel_full on QM7b (N=25)."""
+    n = 25
+    d = _prepare_fchl18_qm7b(n)
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel_full(
+        d["coords"],
+        d["z"],
+        d["coords"],
+        d["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel_full (QM7b, N={n})"
+
+
+@benchmark("fchl18_kernel_full_symm_qm7b", "fchl18")
+def benchmark_fchl18_kernel_full_symm_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel_full_symm on QM7b (N=25)."""
+    n = 25
+    d = _prepare_fchl18_qm7b(n)
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel_full_symm(
+        d["coords"],
+        d["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel_full_symm (QM7b, N={n})"
+
+
+@benchmark("fchl18_kernel_full_symm_rfp_qm7b", "fchl18")
+def benchmark_fchl18_kernel_full_symm_rfp_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel_full_symm_rfp on QM7b (N=25)."""
+    n = 25
+    d = _prepare_fchl18_qm7b(n)
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel_full_symm_rfp(
+        d["coords"],
+        d["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel_full_symm_rfp (QM7b, N={n})"
+
+
+@benchmark("fchl18_kernel_hessian_matvec_qm7b", "fchl18")
+def benchmark_fchl18_kernel_hessian_matvec_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel_hessian_matvec on QM7b (N=100)."""
+    n = 100
+    d = _prepare_fchl18_qm7b(n)
+    d_total = int(np.sum(d["na"])) * 3
+    rng = np.random.default_rng(42)
+    alpha_F = rng.standard_normal(d_total)
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel_hessian_matvec(
+        d["coords"],
+        d["z"],
+        d["coords"],
+        d["z"],
+        alpha_F,
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel_hessian_matvec (QM7b, N={n})"
+
+
+@benchmark("fchl18_kernel_jacobian_t_matvec_qm7b", "fchl18")
+def benchmark_fchl18_kernel_jacobian_t_matvec_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel_jacobian_t_matvec on QM7b (N=100)."""
+    n = 100
+    d = _prepare_fchl18_qm7b(n)
+    d_total = int(np.sum(d["na"])) * 3
+    rng = np.random.default_rng(42)
+    alpha_F = rng.standard_normal(d_total)
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel_jacobian_t_matvec(
+        d["x"],
+        d["na"],
+        d["nn"],
+        d["coords"],
+        d["z"],
+        alpha_F,
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel_jacobian_t_matvec (QM7b, N={n})"
+
+
+@benchmark("fchl18_kernel_full_matvec_qm7b", "fchl18")
+def benchmark_fchl18_kernel_full_matvec_qm7b() -> tuple[float, str]:
+    """Benchmark fchl18::kernel_full_matvec on QM7b (N=100)."""
+    n = 100
+    d = _prepare_fchl18_qm7b(n)
+    d_total = int(np.sum(d["na"])) * 3
+    rng = np.random.default_rng(42)
+    alpha_E = rng.standard_normal(n)
+    alpha_F = rng.standard_normal(d_total)
+
+    start = time.perf_counter()
+    _ = fchl18_kernel.kernel_full_matvec(
+        d["coords"],
+        d["z"],
+        d["coords"],
+        d["z"],
+        alpha_E,
+        alpha_F,
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"fchl18::kernel_full_matvec (QM7b, N={n})"
+
+
+# ---------------------------------------------------------------------------
+# cuda_fchl18_kernel benchmarks — require GPU + cuda_fchl18_kernel build
+# ---------------------------------------------------------------------------
+
+
+def _cuda_fchl18_tensors(n: int) -> dict[str, Any]:
+    """Prepare padded FCHL18 QM7b tensors on CUDA (float32)."""
+    import torch
+
+    d = _prepare_fchl18_qm7b(n)
+    coords_pad, z_pad = _pad_fchl18_coords_z(d["coords"], d["z"], d["max_size"])
+    return {
+        "x": torch.from_numpy(d["x"].astype(np.float32)).cuda(),
+        "na": torch.from_numpy(d["na"].astype(np.int32)).cuda(),
+        "nn": torch.from_numpy(d["nn"].astype(np.int32)).cuda(),
+        "coords": torch.from_numpy(coords_pad.astype(np.float32)).cuda(),
+        "z": torch.from_numpy(z_pad.astype(np.int32)).cuda(),
+        "n_atoms_total": int(np.sum(d["na"])),
+    }
+
+
+@benchmark("cuda_fchl18_kernel_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel on QM7b (N=1000)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 1000
+    t = _cuda_fchl18_tensors(n)
+    _ = _cf.kernel(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel (QM7b, N={n}x{n})"
+
+
+@benchmark("cuda_fchl18_kernel_symm_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_symm_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel_symm on QM7b (N=1000)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 1000
+    t = _cuda_fchl18_tensors(n)
+    _ = _cf.kernel_symm(t["x"], t["na"], t["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel_symm(t["x"], t["na"], t["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel_symm (QM7b, N={n})"
+
+
+@benchmark("cuda_fchl18_kernel_symm_rfp_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_symm_rfp_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel_symm_rfp on QM7b (N=1000)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 1000
+    t = _cuda_fchl18_tensors(n)
+    _ = _cf.kernel_symm_rfp(t["x"], t["na"], t["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS)
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel_symm_rfp(t["x"], t["na"], t["nn"], sigma=2.5, **_FCHL18_KERNEL_ARGS)
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel_symm_rfp (QM7b, N={n})"
+
+
+@benchmark("cuda_fchl18_kernel_gradient_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_gradient_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel_gradient (1 query vs N=1000, QM7b)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 1000
+    t = _cuda_fchl18_tensors(n)
+    x1 = t["x"][:1]
+    n1 = t["na"][:1]
+    nn1 = t["nn"][:1]
+    c1 = t["coords"][:1]
+    z1 = t["z"][:1]
+
+    _ = _cf.kernel_gradient(
+        x1,
+        n1,
+        nn1,
+        c1,
+        z1,
+        t["x"],
+        t["na"],
+        t["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel_gradient(
+        x1,
+        n1,
+        nn1,
+        c1,
+        z1,
+        t["x"],
+        t["na"],
+        t["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel_gradient (QM7b, 1x{n})"
+
+
+@benchmark("cuda_fchl18_kernel_jacobian_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_jacobian_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel_jacobian on QM7b (N=700)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 700
+    t = _cuda_fchl18_tensors(n)
+    _ = _cf.kernel_jacobian(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel_jacobian(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel_jacobian (QM7b, N={n})"
+
+
+@benchmark("cuda_fchl18_kernel_jacobian_t_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_jacobian_t_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel_jacobian_t on QM7b (N=700)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 700
+    t = _cuda_fchl18_tensors(n)
+    _ = _cf.kernel_jacobian_t(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel_jacobian_t(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel_jacobian_t (QM7b, N={n})"
+
+
+@benchmark("cuda_fchl18_kernel_hessian_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_hessian_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel_hessian on QM7b (N=220)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 220
+    t = _cuda_fchl18_tensors(n)
+    _ = _cf.kernel_hessian(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel_hessian(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel_hessian (QM7b, N={n})"
+
+
+@benchmark("cuda_fchl18_kernel_hessian_symm_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_hessian_symm_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel_hessian_symm on QM7b (N=250)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 250
+    t = _cuda_fchl18_tensors(n)
+    _ = _cf.kernel_hessian_symm(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel_hessian_symm(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel_hessian_symm (QM7b, N={n})"
+
+
+@benchmark("cuda_fchl18_kernel_hessian_symm_rfp_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_hessian_symm_rfp_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel_hessian_symm_rfp on QM7b (N=250)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 250
+    t = _cuda_fchl18_tensors(n)
+    _ = _cf.kernel_hessian_symm_rfp(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel_hessian_symm_rfp(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel_hessian_symm_rfp (QM7b, N={n})"
+
+
+@benchmark("cuda_fchl18_kernel_full_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_full_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel_full on QM7b (N=220)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 220
+    t = _cuda_fchl18_tensors(n)
+    _ = _cf.kernel_full(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel_full(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel_full (QM7b, N={n})"
+
+
+@benchmark("cuda_fchl18_kernel_full_symm_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_full_symm_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel_full_symm on QM7b (N=240)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 240
+    t = _cuda_fchl18_tensors(n)
+    _ = _cf.kernel_full_symm(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel_full_symm(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel_full_symm (QM7b, N={n})"
+
+
+@benchmark("cuda_fchl18_kernel_full_symm_rfp_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_full_symm_rfp_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel_full_symm_rfp on QM7b (N=240)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 240
+    t = _cuda_fchl18_tensors(n)
+    _ = _cf.kernel_full_symm_rfp(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel_full_symm_rfp(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel_full_symm_rfp (QM7b, N={n})"
+
+
+@benchmark("cuda_fchl18_kernel_hessian_matvec_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_hessian_matvec_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel_hessian_matvec on QM7b (N=210)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 210
+    t = _cuda_fchl18_tensors(n)
+    d_total = t["n_atoms_total"] * 3
+    alpha_F = torch.from_numpy(
+        np.random.default_rng(42).standard_normal(d_total).astype(np.float32)
+    ).cuda()
+
+    _ = _cf.kernel_hessian_matvec(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        alpha_F,
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel_hessian_matvec(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        alpha_F,
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel_hessian_matvec (QM7b, N={n})"
+
+
+@benchmark("cuda_fchl18_kernel_jacobian_t_matvec_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_jacobian_t_matvec_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel_jacobian_t_matvec on QM7b (N=450)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 450
+    t = _cuda_fchl18_tensors(n)
+    d_total = t["n_atoms_total"] * 3
+    alpha_F = torch.from_numpy(
+        np.random.default_rng(42).standard_normal(d_total).astype(np.float32)
+    ).cuda()
+
+    _ = _cf.kernel_jacobian_t_matvec(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        alpha_F,
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel_jacobian_t_matvec(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        alpha_F,
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel_jacobian_t_matvec (QM7b, N={n})"
+
+
+@benchmark("cuda_fchl18_kernel_full_matvec_qm7b", "cuda-fchl18")
+def benchmark_cuda_fchl18_kernel_full_matvec_qm7b() -> tuple[float, str]:
+    """Benchmark cuda_fchl18::kernel_full_matvec on QM7b (N=210)."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl18_kernel as _cf
+
+    n = 210
+    t = _cuda_fchl18_tensors(n)
+    d_total = t["n_atoms_total"] * 3
+    rng = np.random.default_rng(42)
+    alpha_E = torch.from_numpy(rng.standard_normal(n).astype(np.float32)).cuda()
+    alpha_F = torch.from_numpy(rng.standard_normal(d_total).astype(np.float32)).cuda()
+
+    _ = _cf.kernel_full_matvec(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        alpha_E,
+        alpha_F,
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cf.kernel_full_matvec(
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        t["x"],
+        t["na"],
+        t["nn"],
+        t["coords"],
+        t["z"],
+        alpha_E,
+        alpha_F,
+        sigma=2.5,
+        **_FCHL18_KERNEL_ARGS,
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl18::kernel_full_matvec (QM7b, N={n})"
+
+
+# ---------------------------------------------------------------------------
+# cuda_fchl19_repr benchmarks
+# ---------------------------------------------------------------------------
+
+_QM7B_ELEMENTS = [1, 6, 7, 8, 16, 17]
+
+
+@benchmark("cuda_fchl19_repr_qm7b", "cuda-representations")
+def benchmark_cuda_fchl19_repr_qm7b() -> tuple[float, str]:
+    """Benchmark cuda.representations.fchl19.generate (QM7b, all 7211 molecules) — GPU."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl19_repr as _cuda_repr
+
+    data = load_qm7b_raw()
+    R = data["R"]
+    z_list = [z.astype(np.int32) for z in data["z"]]
+    nm = len(R)
+    elements = _QM7B_ELEMENTS
+    idx_map = {z: i for i, z in enumerate(elements)}
+
+    max_atoms = int(max(len(z) for z in z_list))
+    coords_np = np.zeros((nm, max_atoms, 3), dtype=np.float32)
+    Q_np = np.zeros((nm, max_atoms), dtype=np.int32)
+    N_np = np.array([len(z) for z in z_list], dtype=np.int32)
+    for m, (coords, z) in enumerate(zip(R, z_list, strict=False)):
+        na = len(z)
+        coords_np[m, :na, :] = np.asarray(coords, dtype=np.float32)
+        Q_np[m, :na] = [idx_map[int(zi)] for zi in z]
+
+    device = torch.device("cuda:0")
+    coords_gpu = torch.from_numpy(coords_np).to(device)
+    Q_gpu = torch.from_numpy(Q_np).to(device)
+    N_gpu = torch.from_numpy(N_np).to(device)
+
+    # warm-up
+    _ = _cuda_repr.generate(coords_gpu, Q_gpu, N_gpu, len(elements))
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cuda_repr.generate(coords_gpu, Q_gpu, N_gpu, len(elements))
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl19::fchl19.generate (QM7b, N={nm}, batched)"
+
+
+@benchmark("cuda_fchl19_repr_qm7b_n200", "cuda-representations")
+def benchmark_cuda_fchl19_repr_qm7b_n200() -> tuple[float, str]:
+    """Benchmark cuda.representations.fchl19.generate (QM7b, 200 molecules) — GPU."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl19_repr as _cuda_repr
+
+    n = 200
+    data = load_qm7b_raw()
+    R = data["R"][:n]
+    z_list = [z.astype(np.int32) for z in data["z"][:n]]
+    elements = _QM7B_ELEMENTS
+    idx_map = {z: i for i, z in enumerate(elements)}
+
+    max_atoms = int(max(len(z) for z in z_list))
+    coords_np = np.zeros((n, max_atoms, 3), dtype=np.float32)
+    Q_np = np.zeros((n, max_atoms), dtype=np.int32)
+    N_np = np.array([len(z) for z in z_list], dtype=np.int32)
+    for m, (coords, z) in enumerate(zip(R, z_list, strict=False)):
+        na = len(z)
+        coords_np[m, :na, :] = np.asarray(coords, dtype=np.float32)
+        Q_np[m, :na] = [idx_map[int(zi)] for zi in z]
+
+    device = torch.device("cuda:0")
+    coords_gpu = torch.from_numpy(coords_np).to(device)
+    Q_gpu = torch.from_numpy(Q_np).to(device)
+    N_gpu = torch.from_numpy(N_np).to(device)
+
+    # warm-up
+    _ = _cuda_repr.generate(coords_gpu, Q_gpu, N_gpu, len(elements))
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cuda_repr.generate(coords_gpu, Q_gpu, N_gpu, len(elements))
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl19::fchl19.generate (QM7b, N={n}, batched)"
+
+
+def _cuda_fchl19_batch(
+    coords_list: list[NDArray[np.float64]], z_list: list[NDArray[np.int32]], elements: list[int]
+) -> tuple[Any, Any, Any, Any]:
+    """Create padded CUDA tensors for batched FCHL19 representation benchmarks."""
+    import torch
+
+    idx_map = {z: i for i, z in enumerate(elements)}
+    nm = len(coords_list)
+    max_atoms = int(max(len(z) for z in z_list))
+
+    coords_np = np.zeros((nm, max_atoms, 3), dtype=np.float32)
+    Q_np = np.zeros((nm, max_atoms), dtype=np.int32)
+    N_np = np.array([len(z) for z in z_list], dtype=np.int32)
+
+    for m, (coords, z) in enumerate(zip(coords_list, z_list, strict=False)):
+        na = len(z)
+        coords_np[m, :na, :] = np.asarray(coords, dtype=np.float32)
+        Q_np[m, :na] = [idx_map[int(zi)] for zi in z]
+
+    device = torch.device("cuda:0")
+    return (
+        torch.from_numpy(coords_np).to(device),
+        torch.from_numpy(Q_np).to(device),
+        torch.from_numpy(N_np).to(device),
+        device,
+    )
+
+
+@benchmark("cuda_fchl19_grad_ethanol_n1000", "cuda-representations")
+def benchmark_cuda_fchl19_grad_ethanol_n1000() -> tuple[float, str]:
+    """Benchmark cuda.representations.fchl19.generate_with_gradients on 1000 ethanol geometries."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl19_repr as _cuda_repr
+
+    n = 1000
+    data = load_md17_ethanol_raw()
+    coords_list = [np.asarray(r, dtype=np.float64) for r in data["R"][:n]]
+    z = np.asarray(data["z"], dtype=np.int32)
+    z_list = [z for _ in range(n)]
+    elements = [1, 6, 8]
+
+    coords_gpu, Q_gpu, N_gpu, _ = _cuda_fchl19_batch(coords_list, z_list, elements)
+
+    _ = _cuda_repr.generate_with_gradients(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cuda_repr.generate_with_gradients(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl19::fchl19.generate_with_gradients (ethanol, N={n}, batched)"
+
+
+def _azobenzene_geometry() -> tuple[NDArray[np.float64], NDArray[np.int32]]:
+    """Approximate planar trans-azobenzene geometry for synthetic gradient benchmarking."""
+    ring_radius = 1.39
+    ch_radius = 2.47
+    left_center = np.array([-2.62, 0.0, 0.0], dtype=np.float64)
+    right_center = np.array([2.62, 0.0, 0.0], dtype=np.float64)
+
+    coords: list[list[float]] = [[-0.60, 0.0, 0.0], [0.60, 0.0, 0.0]]
+    z: list[int] = [7, 7]
+
+    left_angles = [0.0, 60.0, 120.0, 180.0, 240.0, 300.0]
+    for angle_deg in left_angles:
+        angle = np.deg2rad(angle_deg)
+        coords.append(
+            [
+                float(left_center[0] + ring_radius * np.cos(angle)),
+                float(left_center[1] + ring_radius * np.sin(angle)),
+                0.0,
+            ]
+        )
+        z.append(6)
+    for angle_deg in left_angles[1:]:
+        angle = np.deg2rad(angle_deg)
+        coords.append(
+            [
+                float(left_center[0] + ch_radius * np.cos(angle)),
+                float(left_center[1] + ch_radius * np.sin(angle)),
+                0.0,
+            ]
+        )
+        z.append(1)
+
+    right_angles = [180.0, 120.0, 60.0, 0.0, 300.0, 240.0]
+    for angle_deg in right_angles:
+        angle = np.deg2rad(angle_deg)
+        coords.append(
+            [
+                float(right_center[0] + ring_radius * np.cos(angle)),
+                float(right_center[1] + ring_radius * np.sin(angle)),
+                0.0,
+            ]
+        )
+        z.append(6)
+    for angle_deg in right_angles[1:]:
+        angle = np.deg2rad(angle_deg)
+        coords.append(
+            [
+                float(right_center[0] + ch_radius * np.cos(angle)),
+                float(right_center[1] + ch_radius * np.sin(angle)),
+                0.0,
+            ]
+        )
+        z.append(1)
+
+    return np.asarray(coords, dtype=np.float64), np.asarray(z, dtype=np.int32)
+
+
+@benchmark("cuda_fchl19_grad_azobenzene_n1000", "cuda-representations")
+def benchmark_cuda_fchl19_grad_azobenzene_n1000() -> tuple[float, str]:
+    """Benchmark cuda.representations.fchl19.generate_with_gradients on 1000 azobenzenes."""
+    import torch
+
+    from kernelforge._ext import cuda_fchl19_repr as _cuda_repr
+
+    n = 1000
+    coords, z = _azobenzene_geometry()
+    coords_list = [coords for _ in range(n)]
+    z_list = [z for _ in range(n)]
+    elements = [1, 6, 7]
+
+    coords_gpu, Q_gpu, N_gpu, _ = _cuda_fchl19_batch(coords_list, z_list, elements)
+
+    _ = _cuda_repr.generate_with_gradients(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
+    )
+    torch.cuda.synchronize()
+
+    start = time.perf_counter()
+    _ = _cuda_repr.generate_with_gradients(
+        coords_gpu,
+        Q_gpu,
+        N_gpu,
+        len(elements),
+    )
+    torch.cuda.synchronize()
+    elapsed = (time.perf_counter() - start) * 1000
+
+    return elapsed, f"cuda_fchl19::fchl19.generate_with_gradients (azobenzene, N={n}, batched)"
+
+
+#: name -> benchmark function, in definition order (filled by @benchmark).
+BENCHMARKS: dict[str, BenchFn] = {name: fn for name, (fn, _) in _REGISTRY.items()}
+#: suite -> benchmark names; "all" runs every benchmark once.
+SUITES: dict[str, list[str]] = {
+    suite: [name for name, (_, suites) in _REGISTRY.items() if suite in suites]
+    for suite in SUITE_ORDER
+}
+SUITES["all"] = list(BENCHMARKS)
+
+
+def print_header(suite_name: str) -> None:
+    """Print the benchmark header."""
+    title = f"{PROGRAM_NAME} v{version('kernelforge')} | Suite: {suite_name}"
+    print()
+    print("-" * 80)
+    print(title)
+    print(f"BLAS: {blas_info()}")
+    print("-" * 80)
+    print()
+
+
+def print_result(bench_name: str, elapsed_ms: float, description: str) -> None:
+    """Print a single benchmark result."""
+    elapsed_s = elapsed_ms / 1000.0
+    print(f"  {description:<70} {elapsed_s:>8.4f} s")
+
+
+def print_footer(total_ms: float, count: int) -> None:
+    """Print the footer with summary."""
+    total_s = total_ms / 1000.0
+    print()
+    print("-" * 80)
+    print()
+    print(f"  Total time:  {total_s:.4f} s")
+    print(f"  Benchmarks:  {count}")
+    print("  Status:      OK ✓")
+    print()
+
+
+def run(suite: str) -> None:
+    """Run KernelForge benchmarks."""
+    if suite not in SUITES:
+        print(f"Error: Unknown suite '{suite}'", file=sys.stderr)
+        print(f"Available suites: {', '.join(SUITES.keys())}", file=sys.stderr)
+        sys.exit(1)
+
+    suite_benchmarks = SUITES[suite]
+    if not suite_benchmarks:
+        print("Error: Empty suite", file=sys.stderr)
+        sys.exit(1)
+
+    print_header(suite)
+
+    total_ms = 0.0
+    results = []
+
+    for bench_name in suite_benchmarks:
+        bench_func = BENCHMARKS[bench_name]
+        elapsed_ms, description = bench_func()
+        print_result(bench_name, elapsed_ms, description)
+        total_ms += elapsed_ms
+        results.append((bench_name, elapsed_ms, description))
+
+    # Print footer
+    print_footer(total_ms, len(results))
+
+
+def main() -> None:
+    """Main entry point for the kernel-bench command."""
+    parser = argparse.ArgumentParser(
+        prog="kernelbench",
+        description=f"{PROGRAM_NAME} - Single-run benchmark suite for KernelForge",
+    )
+    parser.add_argument(
+        "suite",
+        nargs="?",
+        default="all",
+        choices=list(SUITES.keys()),
+        help="Benchmark suite to run (default: all)",
+    )
+
+    args = parser.parse_args()
+    configure_logging()
+    run(args.suite)
+
+
+if __name__ == "__main__":
+    main()

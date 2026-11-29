@@ -6,7 +6,7 @@ Architecture
 energy_only training:
   1. Build FCHL19 X (nm,max_atoms,rep), Q (nm,max_atoms), N (nm,) on GPU.
   2. Upload float32 CUDA tensors.
-  3. Call ``cuda_local_kernels.kernel_gaussian_symm_rfp`` (GPU, float32) to
+  3. Call ``cuda_local_kernels.kernel_symm_rfp`` (GPU, float32) to
       build K_EE directly in RFP packed format - no nm*nm intermediate.
   4. Solve with GPU RFP Cholesky (``cuda_global_kernels.rfp_potrf`` +
      ``rfp_potrs``).  On failure fall back to CPU float64 Cholesky.
@@ -15,7 +15,7 @@ energy_only training:
 energy_and_force training:
   1. Build FCHL19 X, dX (nm,max_atoms,rep,3*max_atoms), Q, N on GPU.
   2. Upload float32 CUDA tensors.
-  3. Call ``cuda_local_kernels.kernel_gaussian_full_symm`` (GPU, float32)
+  3. Call ``cuda_local_kernels.kernel_full_symm`` (GPU, float32)
      to build K_full (nm+naq)² on GPU.
   4. Optionally diagonally scale the system, then solve entirely on GPU using
      either truncated ``torch.linalg.eigh`` (default), preconditioned conjugate
@@ -25,71 +25,60 @@ energy_and_force training:
      persistent float32 CUDA tensors.
 
 Inference:
-  energy_only:  ``cuda_local_kernels.kernel_gaussian_rect`` + K@alpha_E.
-  energy_and_force: ``cuda_local_kernels.kernel_gaussian_full_matvec`` using
+  energy_only:  ``cuda_local_kernels.kernel`` + K@alpha_E.
+  energy_and_force: ``cuda_local_kernels.kernel_full_matvec`` using
     the J^T·alpha trick — no K_test_train materialisation.
 """
 
 from __future__ import annotations
 
-import json
-from typing import Any, Literal, cast
+import contextlib
+from contextlib import AbstractContextManager
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 from numpy.typing import NDArray
 
-from .base import BaseModel, TrainingMode
+from kernelforge.cuda import ext
+
+from ._cuda_utils import check_device, device_context, no_grad, require
+from ._utils import StageTimer, check_choice, check_min, logger
+from .base import BaseModel
+
+if TYPE_CHECKING:
+    import torch
+from .representations import DEFAULT_ELEMENTS
 
 # --------------------------------------------------------------------------
 # Optional PyTorch import
 # --------------------------------------------------------------------------
-try:
-    import torch as _torch  # noqa: F401
-
-    _TORCH_AVAILABLE = True
-except ImportError:
-    _TORCH_AVAILABLE = False
 
 # --------------------------------------------------------------------------
 # CUDA extension import
 # --------------------------------------------------------------------------
-_CUDA_EXT_AVAILABLE = False
-try:
-    from kernelforge import cuda_local_kernels as _ext
+with contextlib.suppress(ImportError):
+    _ext = ext("cuda_local_kernels")
 
-    _CUDA_EXT_AVAILABLE = True
-except ImportError:
-    pass
+with contextlib.suppress(ImportError):
+    _cuda_fchl19 = ext("cuda_fchl19_repr")
 
-_CUDA_FCHL19_AVAILABLE = False
-try:
-    from kernelforge import cuda_fchl19_repr as _cuda_fchl19
 
-    _CUDA_FCHL19_AVAILABLE = True
-except ImportError:
-    pass
+#: Linear solvers of :class:`CudaLocalKRRModel` (``solver=``).
+KRRSolver = Literal["cholesky", "eigh", "cg"]
+#: Linear-system preprocessing of :class:`CudaLocalKRRModel` (``preprocessing=``).
+Preprocessing = Literal["none", "diagonal_scale"]
 
 
 def _require_cuda_ext() -> None:
-    if not _CUDA_EXT_AVAILABLE:
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
-
-        msg = f"cuda_local_kernels is not available.\n{CUDA_EXT_HINT}"
-        raise ImportError(msg)
+    require("cuda_local_kernels")
 
 
 def _require_cuda_fchl19() -> None:
-    if not _CUDA_FCHL19_AVAILABLE:
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
-
-        msg = f"cuda_fchl19_repr is not available.\n{CUDA_EXT_HINT}"
-        raise ImportError(msg)
+    require("cuda_fchl19_repr")
 
 
 def _require_torch() -> None:
-    if not _TORCH_AVAILABLE:
-        msg = "PyTorch is required for CudaLocalKRRModel.  pip install torch"
-        raise ImportError(msg)
+    require()
 
 
 def _to_cuda_f32(arr: NDArray[np.float64] | NDArray[np.float32]) -> Any:  # noqa: ANN401
@@ -145,25 +134,25 @@ def _compute_fchl19_cuda(
 
     if with_gradients:
         fchl19_grad_fn = (
-            _cuda_fchl19.generate_fchl_acsf_and_gradients_md_single
+            _cuda_fchl19._generate_with_gradients_md_single
             if nm == 1 and not deterministic
-            else _cuda_fchl19.generate_fchl_acsf_and_gradients
+            else _cuda_fchl19.generate_with_gradients
         )
         X_cuda, dX5_cuda = fchl19_grad_fn(
             coords_cuda,
             Q_idx_cuda,
             N_cuda,
-            nelements=len(elements),
+            n_elements=len(elements),
             deterministic=deterministic,
             **repr_params,
         )
         dX_cuda = dX5_cuda.reshape(nm, max_atoms, X_cuda.shape[2], max_atoms * 3).contiguous()
     else:
-        X_cuda = _cuda_fchl19.generate_fchl_acsf(
+        X_cuda = _cuda_fchl19.generate(
             coords_cuda,
             Q_idx_cuda,
             N_cuda,
-            nelements=len(elements),
+            len(elements),
             deterministic=deterministic,
             **repr_params,
         )
@@ -291,8 +280,8 @@ def _prepare_linear_system(
     K: Any,  # noqa: ANN401
     rhs: Any,  # noqa: ANN401
     l2: float,
-    solver: str,
-    preprocessing: str,
+    solver: KRRSolver,
+    preprocessing: Preprocessing,
 ) -> tuple[Any, Any, Any | None, float]:
     """Apply diagonal regularisation and optional similarity scaling in place."""
     import torch
@@ -333,9 +322,9 @@ def _recover_training_predictions(
 def _solve_linear_system_gpu(
     K: Any,  # noqa: ANN401
     rhs: Any,  # noqa: ANN401
-    solver: str,
+    solver: KRRSolver,
     l2: float,
-    preprocessing: str,
+    preprocessing: Preprocessing,
     spectral_rtol: float,
     spectral_atol: float,
     spectral_max_rank: int | None,
@@ -429,7 +418,6 @@ def _solve_linear_system_gpu(
 
 # Default FCHL19 representation hyperparameters
 _DEFAULT_REPR_PARAMS: dict[str, Any] = {}
-_DEFAULT_ELEMENTS: list[int] = [1, 6, 7, 8, 16]
 
 
 class CudaLocalKRRModel(BaseModel):
@@ -456,7 +444,11 @@ class CudaLocalKRRModel(BaseModel):
     elements : list[int], optional
         Sorted list of unique atomic numbers.  Defaults to [1, 6, 7, 8, 16].
     repr_params : dict, optional
-        Extra keyword arguments forwarded to ``generate_fchl_acsf_and_gradients``.
+        Extra keyword arguments forwarded to ``fchl19.generate_with_gradients``.
+    device : str or torch.device, default ``"cuda"``
+        CUDA device the model trains and predicts on (``"cuda"`` = the current
+        device, or ``"cuda:<i>"``). Saved with the model; override on load with
+        ``load(path, device=...)``.
 
     Examples
     --------
@@ -473,21 +465,22 @@ class CudaLocalKRRModel(BaseModel):
         l2: float = 1e-4,
         elements: list[int] | None = None,
         repr_params: dict[str, Any] | None = None,
-        solver: Literal["cholesky", "eigh", "cg"] = "eigh",
-        preprocessing: Literal["none", "diagonal_scale"] = "diagonal_scale",
+        solver: KRRSolver = "eigh",
+        preprocessing: Preprocessing = "diagonal_scale",
         spectral_rtol: float = 3e-6,
         spectral_atol: float = 0.0,
         spectral_max_rank: int | None = None,
         cg_rtol: float = 2e-2,
         cg_atol: float = 0.0,
         cg_max_iter: int | None = None,
+        device: str | torch.device = "cuda",
     ) -> None:
         _require_cuda_ext()
         _require_torch()
         self.sigma = sigma
         self.l2 = l2
         self.elements: list[int] = (
-            sorted(elements) if elements is not None else list(_DEFAULT_ELEMENTS)
+            sorted(elements) if elements is not None else list(DEFAULT_ELEMENTS)
         )
         self.repr_params: dict[str, Any] = repr_params if repr_params is not None else {}
         self.solver = solver
@@ -498,8 +491,14 @@ class CudaLocalKRRModel(BaseModel):
         self.cg_rtol = cg_rtol
         self.cg_atol = cg_atol
         self.cg_max_iter = cg_max_iter
+        check_choice("solver", solver, KRRSolver)
+        check_choice("preprocessing", preprocessing, Preprocessing)
+        for name in ("spectral_rtol", "spectral_atol", "cg_rtol", "cg_atol"):
+            check_min(name, getattr(self, name), 0.0)
+        check_min("spectral_max_rank", spectral_max_rank, 0, strict=True)
+        check_min("cg_max_iter", cg_max_iter, 0, strict=True)
+        self.device = check_device(device)
         self.is_fitted_ = False
-        self._cached_graph_state: dict[str, Any] | None = None
 
     # ------------------------------------------------------------------
     # fit
@@ -512,14 +511,10 @@ class CudaLocalKRRModel(BaseModel):
         energies: NDArray[np.float64] | None,
         forces: NDArray[np.float64] | None,
     ) -> None:
-        import time
 
         import torch
 
-        def _t(label: str, t0: float) -> float:
-            torch.cuda.synchronize()
-            print(f"  [CUDA] {label:<45s} {(time.perf_counter() - t0) * 1000:8.2f} ms")
-            return time.perf_counter()
+        _t = StageTimer("[CUDA]", cuda=True)
 
         mode = self.training_mode_
         if mode not in ("energy_only", "force_only", "energy_and_force"):
@@ -535,13 +530,11 @@ class CudaLocalKRRModel(BaseModel):
             msg = f"forces must be provided for {mode} mode"
             raise ValueError(msg)
 
-        t0 = time.perf_counter()
-
         # force_only: CPU float64 FCHL19 + Hessian (no CUDA hessian_symm yet).
         # Matches LocalKRRModel / CudaGlobalKRRModel force_only numerically.
         if mode == "force_only":
-            from kernelforge import kernelmath
-            from kernelforge import local_kernels as _cpu_lk
+            from kernelforge import linalg
+            from kernelforge.kernels import local as _cpu_lk
 
             from .representations import compute_fchl19
 
@@ -556,30 +549,31 @@ class CudaLocalKRRModel(BaseModel):
             if dX_cpu is None:
                 msg = "dX is None in force_only mode — internal error"
                 raise RuntimeError(msg)
-            t0 = _t("Step 1  compute_fchl19 (CPU, f64 + grad)", t0)
+            _t("Step 1  compute_fchl19 (CPU, f64 + grad)")
 
             nm = int(X_cpu.shape[0])
             max_atoms = int(X_cpu.shape[1])
             rep_size = int(X_cpu.shape[2])
             naq = int(np.sum(N) * 3)
-            print(
-                f"  [CUDA]   nm={nm}  max_atoms={max_atoms}  rep={rep_size}  "
-                f"naq={naq}  BIG={nm + naq}"
+            logger.debug(
+                f"[CUDA] nm={nm}  max_atoms={max_atoms}  rep={rep_size}  naq={naq}  BIG={nm + naq}"
             )
             self._n_train = nm
             self._max_atoms = max_atoms
             self._rep_size = rep_size
             self._naq_train = naq
 
-            F_flat = forces.ravel()
-            K_rfp = _cpu_lk.kernel_gaussian_hessian_symm_rfp(
-                X_cpu, dX_cpu, Q_krr, N, float(self.sigma)
+            dY = -forces.ravel()  # gradient labels: the Hessian rows are +d2k/dR dR'
+            K_rfp = _cpu_lk.kernel_hessian_symm_rfp(
+                X_cpu,
+                dX_cpu,
+                Q_krr,
+                N,
+                sigma=float(self.sigma),
             )
-            alpha_np = kernelmath.cho_solve_rfp(K_rfp, F_flat, l2=float(self.l2))
-            alpha_desc = _cpu_lk.kernel_gaussian_local_compute_alpha_desc(
-                dX_cpu, Q_krr, N, alpha_np
-            )
-            t0 = _t("Step 2  hessian_symm_rfp + cho_solve (CPU)", t0)
+            alpha_np = linalg.solve_cholesky_rfp(K_rfp, dY, l2=float(self.l2))
+            alpha_desc = _cpu_lk.compute_alpha_desc(dX_cpu, N, alpha_np)
+            _t("Step 2  hessian_symm_rfp + cho_solve (CPU)")
 
             self._X_train_np = X_cpu.astype(np.float32)
             self._dX_train_np = dX_cpu.astype(np.float32)
@@ -589,8 +583,8 @@ class CudaLocalKRRModel(BaseModel):
             self._dX_tr_f64 = dX_cpu
             self._alpha_desc_f64 = alpha_desc
             self._alpha = alpha_np
-            self._y_train = F_flat
-            self._y_pred_train = F_flat - float(self.l2) * alpha_np
+            self._y_train = dY
+            self._y_pred_train = dY - float(self.l2) * alpha_np
             self._X_train_cuda = None
             self._dX_train_cuda = None
             self._Q_train_cuda = None
@@ -611,14 +605,14 @@ class CudaLocalKRRModel(BaseModel):
             with_gradients=need_gradients,
             repr_params=self.repr_params,
         )
-        t0 = _t(f"Step 1  compute_fchl19 (GPU, {'f32+grad' if need_gradients else 'f32'})", t0)
+        _t(f"Step 1  compute_fchl19 (GPU, {'f32+grad' if need_gradients else 'f32'})")
 
         nm = int(X_cuda.shape[0])
         max_atoms = int(X_cuda.shape[1])
         rep_size = int(X_cuda.shape[2])
         naq = int(np.sum(N) * 3) if need_gradients else 0
-        print(
-            f"  [CUDA]   nm={nm}  max_atoms={max_atoms}  rep={rep_size}  naq={naq}  BIG={nm + naq}"
+        logger.debug(
+            f"[CUDA] nm={nm}  max_atoms={max_atoms}  rep={rep_size}  naq={naq}  BIG={nm + naq}"
         )
 
         self._n_train = nm
@@ -630,22 +624,25 @@ class CudaLocalKRRModel(BaseModel):
 
         if mode == "energy_only":
             # ---- energy_only: build K_EE in RFP format directly ----
-            # Uses kernel_gaussian_symm_rfp (no nm*nm intermediate) + GPU
+            # Uses kernel_symm_rfp (no nm*nm intermediate) + GPU
             # Cholesky (rfp_potrf / rfp_potrs).  Training predictions are
             # recovered as y_pred = energies - l2 * alpha, which follows from
             # (K + l2*I) @ alpha = energies => K @ alpha = energies - l2*alpha.
-            from kernelforge import cuda_global_kernels as _gext  # rfp_potrf / rfp_potrs
+            from kernelforge._ext import cuda_global_kernels as _gext
 
             assert energies is not None  # noqa: S101
-            K_rfp = _ext.kernel_gaussian_symm_rfp(  # type: ignore[union-attr]
-                X_cuda, Q_cuda, N_cuda, float(self.sigma)
+            K_rfp = _ext.kernel_symm_rfp(
+                X_cuda,
+                Q_cuda,
+                N_cuda,
+                sigma=float(self.sigma),
             )
-            t0 = _t("Step 3  kernel_gaussian_symm_rfp (GPU, RFP)", t0)
+            _t("Step 3  kernel_symm_rfp (GPU, RFP)")
 
             rhs_gpu = torch.from_numpy(energies.astype(np.float32)).cuda().unsqueeze(-1)
-            t0 = _t("Step 4a build RHS + H2D", t0)
+            _t("Step 4a build RHS + H2D")
 
-            info = _gext.rfp_potrf(K_rfp, nm, float(self.l2))
+            info = _gext.rfp_potrf(K_rfp, nm, l2=float(self.l2))
             if info == 0:
                 # In-place triangular solve: rhs_gpu ← L⁻ᵀ L⁻¹ rhs_gpu
                 _gext.rfp_potrs(K_rfp, rhs_gpu)
@@ -654,25 +651,25 @@ class CudaLocalKRRModel(BaseModel):
                 del rhs_gpu
                 alpha_np: NDArray[np.float64] = alpha_f32_gpu.cpu().numpy().astype(np.float64)
                 y_pred_np = energies - float(self.l2) * alpha_np
-                t0 = _t("Step 4b rfp_potrf + rfp_potrs (GPU)", t0)
+                _t("Step 4b rfp_potrf + rfp_potrs (GPU)")
             else:
                 # Float32 Cholesky failed — fall back to CPU float64
                 del K_rfp, rhs_gpu
-                print(
-                    f"  [CUDA-local] float32 RFP Cholesky failed (info={info}), "
+                logger.warning(
+                    f"[CUDA-local] float32 RFP Cholesky failed (info={info}), "
                     "falling back to CPU float64"
                 )
-                from kernelforge import kernelmath
-                from kernelforge import local_kernels as _cpu_lk
+                from kernelforge import linalg
+                from kernelforge.kernels import local as _cpu_lk
 
                 X_cpu = X_cuda.cpu().numpy().astype(np.float64)
-                K_rfp_cpu = _cpu_lk.kernel_gaussian_symm_rfp(X_cpu, Q_krr, N, float(self.sigma))
+                K_rfp_cpu = _cpu_lk.kernel_symm_rfp(X_cpu, Q_krr, N, sigma=float(self.sigma))
                 del X_cpu
-                alpha_np = kernelmath.cho_solve_rfp(K_rfp_cpu, energies, l2=float(self.l2))
+                alpha_np = linalg.solve_cholesky_rfp(K_rfp_cpu, energies, l2=float(self.l2))
                 del K_rfp_cpu
                 y_pred_np = energies - float(self.l2) * alpha_np
                 alpha_f32_gpu = torch.from_numpy(alpha_np.astype(np.float32)).cuda()
-                t0 = _t("Step 4b CPU fallback cho_solve_rfp (f64)", t0)
+                _t("Step 4b CPU fallback solve_cholesky_rfp (f64)")
 
             # alpha_desc_F = zeros (no force coefficients)
             alpha_desc_F_cuda = torch.zeros(
@@ -686,7 +683,7 @@ class CudaLocalKRRModel(BaseModel):
             self._N_train_np = N.astype(np.int32)
             self._alpha_E_np = alpha_f32_gpu.cpu().numpy()
             self._alpha_desc_F_np = alpha_desc_F_cuda.cpu().numpy()
-            t0 = _t("Step 6  D2H download alpha", t0)
+            _t("Step 6  D2H download alpha")
 
             self._X_train_cuda = X_cuda
             self._dX_train_cuda = None  # not needed for energy_only
@@ -702,26 +699,30 @@ class CudaLocalKRRModel(BaseModel):
 
         else:
             # ---- energy_and_force: build K_full in RFP packed format ----
-            # Uses kernel_gaussian_full_symm_rfp (no dense BIGxBIG intermediate)
+            # Uses kernel_full_symm_rfp (no dense BIGxBIG intermediate)
             # + GPU float32 Cholesky (rfp_potrf / rfp_potrs).  Training
             # predictions are recovered as y_pred = y - l2*alpha (analogous
             # to the energy_only branch).  The ``solver`` constructor argument
             # is ignored in this RFP path; failure of rfp_potrf raises.
             assert forces is not None  # noqa: S101
-            from kernelforge import cuda_global_kernels as _gext  # rfp_potrf / rfp_potrs
+            from kernelforge._ext import cuda_global_kernels as _gext
 
-            K_rfp = _ext.kernel_gaussian_full_symm_rfp(  # type: ignore[union-attr]
-                X_cuda, dX_cuda, Q_cuda, N_cuda, float(self.sigma)
+            K_rfp = _ext.kernel_full_symm_rfp(
+                X_cuda,
+                dX_cuda,
+                Q_cuda,
+                N_cuda,
+                sigma=float(self.sigma),
             )
-            t0 = _t("Step 3  kernel_gaussian_full_symm_rfp (GPU, RFP)", t0)
+            _t("Step 3  kernel_full_symm_rfp (GPU, RFP)")
 
             BIG = nm + naq
-            F_neg = -forces
-            rhs_f32 = np.concatenate([energies, F_neg.ravel()]).astype(np.float32)
+            dY = -forces
+            rhs_f32 = np.concatenate([energies, dY.ravel()]).astype(np.float32)
             rhs_gpu = torch.from_numpy(rhs_f32).cuda().unsqueeze(-1)
-            t0 = _t("Step 4a build RHS + H2D", t0)
+            _t("Step 4a build RHS + H2D")
 
-            info = _gext.rfp_potrf(K_rfp, BIG, float(self.l2))
+            info = _gext.rfp_potrf(K_rfp, BIG, l2=float(self.l2))
             if info != 0:
                 raise RuntimeError(
                     f"GPU float32 RFP Cholesky failed (info={info}); "
@@ -733,15 +734,17 @@ class CudaLocalKRRModel(BaseModel):
             alpha_f32_gpu = rhs_gpu.squeeze(-1)
             del rhs_gpu
             alpha_np = alpha_f32_gpu.cpu().numpy().astype(np.float64)
-            rhs_f64 = np.concatenate([energies, F_neg.ravel()]).astype(np.float64)
+            rhs_f64 = np.concatenate([energies, dY.ravel()]).astype(np.float64)
             y_pred_train = rhs_f64 - float(self.l2) * alpha_np
-            t0 = _t("Step 4b rfp_potrf + rfp_potrs (GPU)", t0)
+            _t("Step 4b rfp_potrf + rfp_potrs (GPU)")
 
             alpha_F_cuda = alpha_f32_gpu[nm:]
-            alpha_desc_F_cuda = _ext.compute_alpha_desc(  # type: ignore[union-attr]
-                dX_cuda, N_cuda, alpha_F_cuda
+            alpha_desc_F_cuda = _ext.compute_alpha_desc(
+                dX_cuda,
+                N_cuda,
+                alpha_F_cuda,
             )
-            t0 = _t("Step 5  compute_alpha_desc (GPU)", t0)
+            _t("Step 5  compute_alpha_desc (GPU)")
 
             self._X_train_np = X_cuda.cpu().numpy()
             self._dX_train_np = dX_cuda.cpu().numpy()
@@ -749,7 +752,7 @@ class CudaLocalKRRModel(BaseModel):
             self._N_train_np = N.astype(np.int32)
             self._alpha_E_np = alpha_f32_gpu[:nm].cpu().numpy()
             self._alpha_desc_F_np = alpha_desc_F_cuda.cpu().numpy()
-            t0 = _t("Step 6  D2H download alpha + alpha_desc", t0)
+            _t("Step 6  D2H download alpha + alpha_desc")
 
             self._X_train_cuda = X_cuda
             self._dX_train_cuda = dX_cuda
@@ -763,27 +766,28 @@ class CudaLocalKRRModel(BaseModel):
             self._y_pred_train = y_pred_train
             del alpha_f32_gpu
 
-            # Precompute training-side matvec constants for fast MD inference
-            self._precompute_matvec_cache()
-            t0 = _t("Step 7  precompute_train (GPU cache)", t0)
+        # Training-side matvec constants for force prediction (and fast MD inference);
+        # an energy-only model uses them with zero force coefficients.
+        self._precompute_matvec_cache()
+        _t("Step 7  precompute matvec cache (GPU)")
 
     # ------------------------------------------------------------------
-    # Training-side matvec cache (energy_and_force only)
+    # Training-side matvec cache (energy_only and energy_and_force)
     # ------------------------------------------------------------------
 
     def _precompute_matvec_cache(self) -> None:
-        """Precompute fixed training-side constants for kernel_gaussian_full_matvec_cached.
+        """Precompute fixed training-side constants for kernel_full_matvec_cached.
 
         Stores four GPU tensors that depend only on X_train, alpha_E, and
         alpha_desc_F.  They are valid for the lifetime of the fitted model and
         can be reused across every MD step, avoiding repeated training-side
         preprocessing inside each inference call.
         """
-        if self.training_mode_ != "energy_and_force":
+        if self.training_mode_ not in ("energy_only", "energy_and_force"):
             return
         import torch  # noqa: F401 — ensure torch is available
 
-        norms_t, S_adF, alpha_E_t, combined_t = _ext.precompute_train(  # type: ignore[union-attr]
+        norms_t, S_adF, alpha_E_t, combined_t = _ext._precompute_train(
             self._X_train_cuda,
             self._Q_train_cuda,
             self._N_train_cuda,
@@ -795,160 +799,15 @@ class CudaLocalKRRModel(BaseModel):
         self._alpha_E_t_cuda = alpha_E_t
         self._combined_t_cuda = combined_t
 
-    def _reset_cached_graph(self) -> None:
-        self._cached_graph_state = None
-
-    def _build_query_group_tensors(
-        self,
-        Q_q: Any,  # noqa: ANN401
-        N_q: NDArray[np.int32],
-    ) -> tuple[list[Any], list[int]]:
-        import torch
-
-        Q_q_flat = Q_q.reshape(-1)
-        nm_q = int(Q_q.shape[0])
-        max_atoms_q = int(Q_q.shape[1])
-        active_mask_np = np.zeros(nm_q * max_atoms_q, dtype=np.bool_)
-        for m in range(nm_q):
-            start = m * max_atoms_q
-            active_mask_np[start : start + int(N_q[m])] = True
-
-        active_mask = torch.from_numpy(active_mask_np).to(device=Q_q.device)
-        query_indices_by_group: list[Any] = []
-        query_counts: list[int] = []
-        labels: list[int] = []
-        nm_t = int(self._Q_train_np.shape[0])
-        for m in range(nm_t):
-            for i in range(int(self._N_train_np[m])):
-                label = int(self._Q_train_np[m, i])
-                if label not in labels:
-                    labels.append(label)
-        flat_idx = torch.arange(nm_q * max_atoms_q, device=Q_q.device, dtype=torch.int32)
-        for label in labels:
-            idx = flat_idx[(Q_q_flat == label) & active_mask]
-            idx = idx.contiguous()
-            query_indices_by_group.append(idx)
-            query_counts.append(int(idx.numel()))
-
-        return query_indices_by_group, query_counts
-
-    def _get_or_create_cached_graph(
-        self,
-        X_q: Any,  # noqa: ANN401
-        dX_q: Any,  # noqa: ANN401
-        Q_q: Any,  # noqa: ANN401
-        N_q: NDArray[np.int32],
-    ) -> dict[str, Any] | None:
-        import torch
-
-        # Disabled for now: the current graph replay path can produce incorrect
-        # first-call outputs for fixed-shape nm==1 inference, which is unsafe for MD.
-        return None
-
-        if self.training_mode_ != "energy_and_force":
-            return None
-        if int(X_q.shape[0]) != 1:
-            return None
-
-        shape_key = (
-            tuple(int(v) for v in X_q.shape),
-            tuple(int(v) for v in dX_q.shape),
-            tuple(int(v) for v in Q_q.shape),
-            tuple(int(v) for v in N_q.tolist()),
-            tuple(int(v) for v in Q_q.reshape(-1).detach().cpu().tolist()),
-            X_q.device.index,
-        )
-        state = self._cached_graph_state
-        if state is not None and state.get("shape_key") == shape_key:
-            return state
-
-        self._reset_cached_graph()
-
-        X_buf = torch.empty_like(X_q)
-        dX_buf = torch.empty_like(dX_q)
-        Q_buf = torch.empty_like(Q_q)
-        N_buf = torch.from_numpy(np.ascontiguousarray(N_q, dtype=np.int32)).to(device=Q_q.device)
-        offs_q = np.zeros(int(N_q.shape[0]), dtype=np.int32)
-        acc = 0
-        for m, n_m in enumerate(N_q.tolist()):
-            offs_q[m] = acc
-            acc += 3 * int(n_m)
-        offs_buf = torch.from_numpy(offs_q).to(device=Q_q.device)
-        query_indices_by_group, query_counts_by_group = self._build_query_group_tensors(Q_q, N_q)
-        naq_q = 3 * int(np.sum(N_q))
-        E_buf = torch.zeros((int(X_q.shape[0]),), device=X_q.device, dtype=torch.float32)
-        F_buf = torch.zeros((naq_q,), device=X_q.device, dtype=torch.float32)
-
-        X_buf.copy_(X_q)
-        dX_buf.copy_(dX_q)
-        Q_buf.copy_(Q_q)
-
-        _ext.kernel_gaussian_full_matvec_cached_graph_with_offsets(  # type: ignore[union-attr]
-            X_buf,
-            dX_buf,
-            Q_buf,
-            N_buf,
-            offs_buf,
-            self._X_train_cuda,
-            self._Q_train_cuda,
-            self._N_train_cuda,
-            self._alpha_E_cuda,
-            self._alpha_desc_F_cuda,
-            self._norms_t_cuda,
-            self._S_adF_cuda,
-            self._alpha_E_t_cuda,
-            self._combined_t_cuda,
-            query_indices_by_group,
-            query_counts_by_group,
-            E_buf,
-            F_buf,
-            float(self.sigma),
-        )
-
-        torch.cuda.synchronize()
-        graph = torch.cuda.CUDAGraph()
-        with torch.cuda.graph(graph):
-            _ext.kernel_gaussian_full_matvec_cached_graph_with_offsets(  # type: ignore[union-attr]
-                X_buf,
-                dX_buf,
-                Q_buf,
-                N_buf,
-                offs_buf,
-                self._X_train_cuda,
-                self._Q_train_cuda,
-                self._N_train_cuda,
-                self._alpha_E_cuda,
-                self._alpha_desc_F_cuda,
-                self._norms_t_cuda,
-                self._S_adF_cuda,
-                self._alpha_E_t_cuda,
-                self._combined_t_cuda,
-                query_indices_by_group,
-                query_counts_by_group,
-                E_buf,
-                F_buf,
-                float(self.sigma),
-            )
-
-        state = {
-            "shape_key": shape_key,
-            "graph": graph,
-            "X_buf": X_buf,
-            "dX_buf": dX_buf,
-            "Q_buf": Q_buf,
-            "N_buf": N_buf,
-            "offs_buf": offs_buf,
-            "query_indices_by_group": query_indices_by_group,
-            "query_counts_by_group": query_counts_by_group,
-            "E_buf": E_buf,
-            "F_buf": F_buf,
-        }
-        self._cached_graph_state = state
-        return state
-
     # ------------------------------------------------------------------
     # predict
     # ------------------------------------------------------------------
+
+    def _device_context(self) -> AbstractContextManager[object]:
+        return device_context(self.device)
+
+    def _predict_context(self) -> AbstractContextManager[object]:
+        return no_grad()
 
     def _predict(
         self,
@@ -957,17 +816,8 @@ class CudaLocalKRRModel(BaseModel):
         compute_energy: bool = True,
         compute_forces: bool = True,
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-        import time as _time
 
-        import torch
-
-        def _tp(label: str, t0: float) -> float:
-            torch.cuda.synchronize()
-            dt = _time.perf_counter() - t0
-            print(f"  [predict] {label:<45s} {dt * 1000:8.2f} ms")
-            return _time.perf_counter()
-
-        t0 = _time.perf_counter()
+        _tp = StageTimer("[predict]", cuda=True)
 
         mode = self.training_mode_
         n_test = len(coords_list)
@@ -976,10 +826,10 @@ class CudaLocalKRRModel(BaseModel):
 
         # Gradients are only required when producing forces (EF energy-only uses
         # scalar + jac_T without query dX).
-        need_gradients = compute_forces and mode in ("force_only", "energy_and_force")
+        need_gradients = compute_forces
 
         if mode == "force_only":
-            from kernelforge import local_kernels as _cpu_lk
+            from kernelforge.kernels import local as _cpu_lk
 
             from .representations import compute_fchl19
 
@@ -990,45 +840,42 @@ class CudaLocalKRRModel(BaseModel):
                 with_gradients=compute_forces,
                 repr_params=self.repr_params,
             )
-            t0 = _tp(
-                f"compute_fchl19 (CPU f64{', + grad' if compute_forces else ''})",
-                t0,
-            )
+            _tp(f"compute_fchl19 (CPU f64{', + grad' if compute_forces else ''})")
             F_pred = np.empty(0, dtype=np.float64)
             if compute_forces:
                 if dX_te is None:
                     msg = "dX_te is None in force_only predict — internal error"
                     raise RuntimeError(msg)
-                F_pred = _cpu_lk.kernel_gaussian_local_hessian_matvec(
+                F_pred = -_cpu_lk.kernel_hessian_matvec(
                     X_te,
                     dX_te,
-                    self._X_tr_f64,
-                    self._alpha_desc_f64,
                     Q_te,
-                    self._Q_train_np,
                     N_te,
+                    self._X_tr_f64,
+                    self._Q_train_np,
                     self._N_train_np,
-                    float(self.sigma),
+                    self._alpha_desc_f64,
+                    sigma=float(self.sigma),
                 )
             if compute_energy:
-                E_pred = -_cpu_lk.kernel_gaussian_local_jacobian_t_matvec(
+                E_pred = _cpu_lk.kernel_jacobian_t_matvec(
                     X_te,
-                    self._X_tr_f64,
-                    self._alpha_desc_f64,
                     Q_te,
-                    self._Q_train_np,
                     N_te,
+                    self._X_tr_f64,
+                    self._Q_train_np,
                     self._N_train_np,
-                    float(self.sigma),
+                    self._alpha_desc_f64,
+                    sigma=float(self.sigma),
                 )
             else:
                 E_pred = np.zeros(n_test, dtype=np.float64)
-            t0 = _tp("hessian / jacobian_t matvec (CPU)", t0)
+            _tp("hessian / jacobian_t matvec (CPU)")
             return E_pred, F_pred
 
         if mode == "energy_and_force" and compute_energy and not compute_forces:
             # Skip Hessian/full matvec: scalar + jac_T match the full_matvec energy.
-            from kernelforge import local_kernels as _cpu_lk
+            from kernelforge.kernels import local as _cpu_lk
 
             from .representations import compute_fchl19
 
@@ -1044,20 +891,27 @@ class CudaLocalKRRModel(BaseModel):
             N_tr = self._N_train_np
             alpha_E = self._alpha_E_np.astype(np.float64, copy=False)
             alpha_desc = self._alpha_desc_F_np.astype(np.float64, copy=False)
-            E_pred = _cpu_lk.kernel_gaussian_local_matvec(
-                X_te, X_tr, alpha_E, Q_te, Q_tr, N_te, N_tr, float(self.sigma)
-            )
-            E_pred = E_pred + _cpu_lk.kernel_gaussian_local_jacobian_t_matvec(
+            E_pred = _cpu_lk.kernel_matvec(
                 X_te,
-                X_tr,
-                alpha_desc,
                 Q_te,
-                Q_tr,
                 N_te,
+                X_tr,
+                Q_tr,
                 N_tr,
-                float(self.sigma),
+                alpha_E,
+                sigma=float(self.sigma),
             )
-            t0 = _tp("EF energy-only (CPU scalar + jac_T)", t0)
+            E_pred = E_pred + _cpu_lk.kernel_jacobian_t_matvec(
+                X_te,
+                Q_te,
+                N_te,
+                X_tr,
+                Q_tr,
+                N_tr,
+                alpha_desc,
+                sigma=float(self.sigma),
+            )
+            _tp("EF energy-only (CPU scalar + jac_T)")
             return E_pred, np.empty(0, dtype=np.float64)
 
         X_te_cuda, dX_te_cuda, Q_te_cuda, _Q_te, N_te = _compute_fchl19_cuda(
@@ -1068,62 +922,50 @@ class CudaLocalKRRModel(BaseModel):
             repr_params=self.repr_params,
             deterministic=False,
         )
-        t0 = _tp(f"compute_fchl19 (GPU, {'grad' if need_gradients else 'no grad'})", t0)
+        _tp(f"compute_fchl19 (GPU, {'grad' if need_gradients else 'no grad'})")
 
         N_te_cuda = _to_cuda_i32(N_te)
 
-        if mode == "energy_only":
+        if mode == "energy_only" and not compute_forces:
             # Fast energy-only predict: K_EE_test @ alpha (no dX, no matvec)
             if compute_energy:
-                K_EE_test = _ext.kernel_gaussian_rect(  # type: ignore[union-attr]
+                K_EE_test = _ext.kernel(
                     X_te_cuda,
                     Q_te_cuda,
                     N_te_cuda,
                     self._X_train_cuda,
                     self._Q_train_cuda,
                     self._N_train_cuda,
-                    float(self.sigma),
+                    sigma=float(self.sigma),
                 )
                 E_cuda = K_EE_test @ self._alpha_E_cuda
-                t0 = _tp("kernel_gaussian_rect + E = K@alpha (GPU)", t0)
+                _tp("kernel + E = K@alpha (GPU)")
                 E_pred = E_cuda.cpu().numpy().astype(np.float64)
             else:
                 E_pred = np.zeros(n_test, dtype=np.float64)
-            # Energy-only never predicts physical forces; keep a zero placeholder for
-            # default callers, empty only when forces are explicitly disabled.
-            if compute_forces:
-                F_pred = np.zeros(int(np.sum(N_te) * 3), dtype=np.float64)
-            else:
-                F_pred = np.empty(0, dtype=np.float64)
-            return E_pred, F_pred
+            return E_pred, np.empty(0, dtype=np.float64)
 
-        if mode == "energy_and_force":
-            graph_state = self._get_or_create_cached_graph(X_te_cuda, dX_te_cuda, Q_te_cuda, N_te)
-            if graph_state is not None:
-                graph_state["X_buf"].copy_(X_te_cuda)
-                graph_state["dX_buf"].copy_(dX_te_cuda)
-                graph_state["Q_buf"].copy_(Q_te_cuda)
-                graph_state["graph"].replay()
-                E_cuda = graph_state["E_buf"]
-                F_cuda = graph_state["F_buf"]
-            else:
-                E_cuda, F_cuda = _ext.kernel_gaussian_full_matvec_cached(  # type: ignore[union-attr]
-                    X_te_cuda,
-                    dX_te_cuda,
-                    Q_te_cuda,
-                    N_te_cuda,
-                    self._X_train_cuda,
-                    self._Q_train_cuda,
-                    self._N_train_cuda,
-                    self._alpha_E_cuda,
-                    self._alpha_desc_F_cuda,
-                    self._norms_t_cuda,
-                    self._S_adF_cuda,
-                    self._alpha_E_t_cuda,
-                    self._combined_t_cuda,
-                    float(self.sigma),
-                )
-            t0 = _tp("kernel_gaussian_full_matvec_cached (GPU)", t0)
+        # energy_and_force, and energy_only with forces: the fused matvec. An energy-only
+        # model has zero force coefficients (alpha_desc_F), so the matvec returns the
+        # energy model and its gradient.
+        if mode in ("energy_only", "energy_and_force"):
+            E_cuda, F_cuda = _ext._kernel_full_matvec_cached(
+                X_te_cuda,
+                dX_te_cuda,
+                Q_te_cuda,
+                N_te_cuda,
+                self._X_train_cuda,
+                self._Q_train_cuda,
+                self._N_train_cuda,
+                self._alpha_E_cuda,
+                self._alpha_desc_F_cuda,
+                self._norms_t_cuda,
+                self._S_adF_cuda,
+                self._alpha_E_t_cuda,
+                self._combined_t_cuda,
+                float(self.sigma),
+            )
+            _tp("kernel_full_matvec_cached (GPU)")
 
             if compute_energy:
                 E_pred = E_cuda.cpu().numpy().astype(np.float64)
@@ -1147,8 +989,8 @@ class CudaLocalKRRModel(BaseModel):
         self,
     ) -> dict[str, tuple[NDArray[np.float64], NDArray[np.float64]]]:
         n = self._n_train
-        if self.training_mode_ == "force_only":
-            return {"force": (self._y_train, self._y_pred_train)}
+        if self.training_mode_ == "force_only":  # y_train = -F
+            return {"force": (-self._y_train, -self._y_pred_train)}
         result: dict[str, tuple[NDArray[np.float64], NDArray[np.float64]]] = {
             "energy": (self._y_train[:n], self._y_pred_train[:n]),
         }
@@ -1162,26 +1004,10 @@ class CudaLocalKRRModel(BaseModel):
 
     def _arrays_to_save(self) -> dict[str, object]:
         result: dict[str, object] = {
-            "model_class": "CudaLocalKRRModel",
-            "training_mode": self.training_mode_,
-            "sigma": self.sigma,
-            "l2": self.l2,
-            "solver": self.solver,
-            "preprocessing": self.preprocessing,
-            "spectral_rtol": self.spectral_rtol,
-            "spectral_atol": self.spectral_atol,
-            "spectral_max_rank": -1 if self.spectral_max_rank is None else self.spectral_max_rank,
-            "cg_rtol": self.cg_rtol,
-            "cg_atol": self.cg_atol,
-            "cg_max_iter": -1 if self.cg_max_iter is None else self.cg_max_iter,
-            "elements": np.array(self.elements, dtype=np.int32),
-            "repr_params": json.dumps(self.repr_params),
             "n_train": self._n_train,
             "max_atoms": self._max_atoms,
             "rep_size": self._rep_size,
             "naq_train": self._naq_train,
-            "baseline_elements": self.baseline_elements_,
-            "element_energies": self.element_energies_,
             "alpha": self._alpha,
             "y_train": self._y_train,
             "y_pred_train": self._y_pred_train,
@@ -1203,47 +1029,13 @@ class CudaLocalKRRModel(BaseModel):
         _require_cuda_ext()
         _require_torch()
 
-        self.sigma = float(data["sigma"])
-        self.l2 = float(data["l2"])
-        self.solver = str(data["solver"]) if "solver" in data else "eigh"
-        self.preprocessing = (
-            str(data["preprocessing"]) if "preprocessing" in data else "diagonal_scale"
-        )
-        self.spectral_rtol = float(data["spectral_rtol"]) if "spectral_rtol" in data else 3e-6
-        self.spectral_atol = float(data["spectral_atol"]) if "spectral_atol" in data else 0.0
-        self.spectral_max_rank = (
-            None
-            if "spectral_max_rank" not in data or int(data["spectral_max_rank"]) < 0
-            else int(data["spectral_max_rank"])
-        )
-        self.cg_rtol = float(data["cg_rtol"]) if "cg_rtol" in data else 2e-2
-        self.cg_atol = float(data["cg_atol"]) if "cg_atol" in data else 0.0
-        self.cg_max_iter = (
-            None
-            if "cg_max_iter" not in data or int(data["cg_max_iter"]) < 0
-            else int(data["cg_max_iter"])
-        )
-        self.elements = data["elements"].tolist()
-        self.repr_params = json.loads(str(data["repr_params"]))
-        self.training_mode_: TrainingMode = cast(TrainingMode, str(data["training_mode"]))
-        self.baseline_elements_ = data["baseline_elements"].astype(np.int32)
-        self.element_energies_ = data["element_energies"].astype(np.float64)
-
         self._n_train = int(data["n_train"])
         self._max_atoms = int(data["max_atoms"])
         self._rep_size = int(data["rep_size"])
         self._naq_train = int(data["naq_train"])
         self._alpha = data["alpha"].astype(np.float64)
-        self._y_train = (
-            data["y_train"].astype(np.float64)
-            if "y_train" in data
-            else np.array([], dtype=np.float64)
-        )
-        self._y_pred_train = (
-            data["y_pred_train"].astype(np.float64)
-            if "y_pred_train" in data
-            else self._y_train - self.l2 * self._alpha
-        )
+        self._y_train = data["y_train"].astype(np.float64)
+        self._y_pred_train = data["y_pred_train"].astype(np.float64)
 
         # Reconstruct numpy training state (always needed for re-save / inspect).
         self._X_train_np = data["X_train"].astype(np.float32)
@@ -1273,6 +1065,5 @@ class CudaLocalKRRModel(BaseModel):
         self._alpha_E_cuda = _to_cuda_f32(self._alpha_E_np)
         self._alpha_desc_F_cuda = _to_cuda_f32(self._alpha_desc_F_np)
 
-        # Rebuild precomputed matvec cache (energy_and_force models only)
+        # Rebuild the precomputed matvec cache (energy_only and energy_and_force)
         self._precompute_matvec_cache()
-        self._reset_cached_graph()

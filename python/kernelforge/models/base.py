@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
+import inspect
+import json
 from abc import ABC, abstractmethod
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, ClassVar, Literal
 
 import numpy as np
 from numpy.typing import NDArray
 
 TrainingMode = Literal["energy_only", "force_only", "energy_and_force"]
+
+#: Version of the ``.npz`` layout written by :meth:`BaseModel.save`.
+#: 2 = kernelforge 2.x: constructor parameters as JSON, no pickled objects.
+FORMAT_VERSION = 2
 
 
 @dataclass
@@ -40,6 +47,15 @@ class ModelScore:
             f"slope={self.slope:.6f}  intercept={self.intercept:.4f}"
         )
 
+    @classmethod
+    def from_predictions(
+        cls, y_ref: NDArray[np.floating], y_pred: NDArray[np.floating]
+    ) -> ModelScore:
+        """Score predictions against reference values (both flattened)."""
+        return _compute_score(
+            np.asarray(y_ref, dtype=np.float64), np.asarray(y_pred, dtype=np.float64)
+        )
+
 
 def _compute_score(y_ref: NDArray[np.float64], y_pred: NDArray[np.float64]) -> ModelScore:
     """Compute MAE, Pearson r, slope and intercept from flat reference/prediction arrays."""
@@ -60,8 +76,36 @@ class BaseModel(ABC):
       - Training mode inference from which of energies/forces are provided
       - Input validation and dtype coercion
       - Per-element energy baseline subtraction before fit, restored after predict
-      - The save/load interface (delegating array serialization to subclasses)
+      - The save/load interface: constructor parameters are stored as JSON and the
+        fitted state as plain arrays (subclasses provide the latter)
     """
+
+    #: Optional runtime requirements checked before loading a saved model (CUDA models
+    #: override this to raise ImportError when the GPU extensions are missing).
+    _requires: ClassVar[tuple[str, ...]] = ()
+
+    @property
+    def supports_forces(self) -> bool:
+        """Whether :meth:`predict` returns forces for this fitted model.
+
+        True for every model and training mode (energy-only models predict forces as
+        the negative gradient of the energy model), except where a subclass overrides it.
+        """
+        _check_fitted(self)
+        return True
+
+    def _predict_context(self) -> AbstractContextManager[object]:
+        """Context :meth:`predict` runs in (CUDA models disable autograd tracking)."""
+        return nullcontext()
+
+    def _device_context(self) -> AbstractContextManager[object]:
+        """Context fit / predict / load run in (CUDA models select their ``device``)."""
+        return nullcontext()
+
+    def get_params(self) -> dict[str, Any]:
+        """Constructor parameters of this model (scikit-learn style)."""
+        names = list(inspect.signature(type(self).__init__).parameters)[1:]
+        return {name: getattr(self, name) for name in names}
 
     # ------------------------------------------------------------------
     # Public interface
@@ -128,8 +172,9 @@ class BaseModel(ABC):
             self.baseline_elements_ = np.array([], dtype=np.int32)
             self.element_energies_ = np.array([], dtype=np.float64)
 
-        self._fit(coords_list, z_list, E, F)
-        self.train_score_: dict[str, ModelScore] = self._compute_train_score()
+        with self._device_context():
+            self._fit(coords_list, z_list, E, F)
+            self.train_score_: dict[str, ModelScore] = self._compute_train_score()
         self.is_fitted_ = True
         return self
 
@@ -161,19 +206,22 @@ class BaseModel(ABC):
         energies : ndarray, shape (M,)
             Predicted molecular energies in the same units as training data.
             Zeros if *compute_energy* is False.
-        forces : ndarray, shape (M, n_atoms*3)
-            Predicted physical forces F = -dE/dR.
-            Empty if *compute_forces* is False.
+        forces : ndarray, shape (3 * total_atoms,)
+            Predicted physical forces F = -dE/dR, flattened molecule by molecule
+            (``forces[3*k : 3*k+3]`` is atom *k* in the concatenated order).
+            Empty if *compute_forces* is False or the model does not predict forces
+            (see :attr:`supports_forces`).
         """
         _check_fitted(self)
         coords_list, z_list = _validate_geometry(coords_list, z_list)
 
-        E_pred, F_pred = self._predict(
-            coords_list,
-            z_list,
-            compute_energy=compute_energy,
-            compute_forces=compute_forces,
-        )
+        with self._device_context(), self._predict_context():
+            E_pred, F_pred = self._predict(
+                coords_list,
+                z_list,
+                compute_energy=compute_energy,
+                compute_forces=compute_forces,
+            )
 
         # Restore the per-element energy baseline (only when energy is needed).
         if compute_energy and len(self.baseline_elements_) > 0:
@@ -218,14 +266,22 @@ class BaseModel(ABC):
         ValueError
             If neither energies nor forces are provided.
         ValueError
-            If forces are requested but the model was trained in
-            ``energy_only`` mode (no force predictions available).
+            If forces are given but the model does not predict forces
+            (:attr:`supports_forces` is False).
         """
         if energies is None and forces is None:
             msg = "At least one of `energies` or `forces` must be provided to score()."
             raise ValueError(msg)
 
-        E_pred, F_pred = self.predict(coords_list, z_list)
+        if forces is not None and not self.supports_forces:
+            msg = f"Cannot score forces: this {type(self).__name__} does not predict forces."
+            raise ValueError(msg)
+        E_pred, F_pred = self.predict(
+            coords_list,
+            z_list,
+            compute_energy=energies is not None,
+            compute_forces=forces is not None,
+        )
         scores: dict[str, ModelScore] = {}
 
         if energies is not None:
@@ -233,49 +289,96 @@ class BaseModel(ABC):
             scores["energy"] = _compute_score(E_ref, E_pred)
 
         if forces is not None:
-            if self.training_mode_ == "energy_only":
-                msg = (
-                    "Cannot score forces: model was trained in energy_only mode "
-                    "and does not predict forces."
-                )
-                raise ValueError(msg)
             F_ref = _coerce_forces(forces)
             scores["force"] = _compute_score(F_ref, F_pred)
 
         return scores
 
     def save(self, path: str | Path) -> None:
-        """Save the trained model to a .npz file.
+        """Save the trained model to a ``.npz`` file (no pickled objects).
 
         Parameters
         ----------
         path:
-            Output file path. A `.npz` extension is added if absent.
+            Output file path. A ``.npz`` extension is added if absent.
         """
         _check_fitted(self)
         path = Path(path)
         if path.suffix != ".npz":
             path = path.with_suffix(".npz")
-        arrays = self._arrays_to_save()
-        np.savez(path, **arrays)  # type: ignore[ty:invalid-argument-type]
+        from kernelforge import __version__
+
+        arrays: dict[str, Any] = {
+            **self._arrays_to_save(),
+            "model_class": type(self).__name__,
+            "format_version": FORMAT_VERSION,
+            "kernelforge_version": __version__,
+            "params": json.dumps(self.get_params()),
+            "training_mode": self.training_mode_,
+            "baseline_elements": self.baseline_elements_,
+            "element_energies": self.element_energies_,
+        }
+        bad = [k for k, v in arrays.items() if v is None or np.asarray(v).dtype == object]
+        if bad:
+            msg = f"{type(self).__name__}._arrays_to_save returned non-array values: {bad}"
+            raise TypeError(msg)
+        np.savez(path, **arrays)
 
     @classmethod
-    def load(cls, path: str | Path) -> BaseModel:
-        """Load a trained model from a .npz file.
+    def load(cls, path: str | Path, **overrides: Any) -> BaseModel:  # noqa: ANN401
+        """Load a trained model saved with :meth:`save`.
+
+        Called on a concrete class, the file must hold that class; called as
+        ``BaseModel.load`` (or via :func:`kernelforge.models.load_model`), the class
+        is taken from the file.
 
         Parameters
         ----------
         path:
-            Path to the .npz file produced by :meth:`save`.
+            The ``.npz`` file written by :meth:`save`.
+        **overrides:
+            Constructor parameters that replace the saved ones, e.g.
+            ``device="cuda:0"`` to load a CUDA model saved on another GPU.
 
-        Returns
-        -------
-        model : instance of the calling class
+        Raises
+        ------
+        ValueError
+            If the file is not a kernelforge 2.x model file, holds another class, or
+            an override is not a constructor parameter of that class.
+        ImportError
+            If the model needs optional extensions (e.g. CUDA) that are not installed.
         """
+        from kernelforge.models.registry import get_model_class
+
         path = Path(path)
-        data = np.load(path, allow_pickle=True)
-        model = cls.__new__(cls)
-        model._load_from_arrays(data)
+        with np.load(path, allow_pickle=False) as data:
+            if "model_class" not in data or "params" not in data:
+                msg = f"{path} is not a kernelforge model file"
+                raise ValueError(msg)
+            version = int(data["format_version"]) if "format_version" in data else 1
+            if version != FORMAT_VERSION:
+                msg = (
+                    f"{path} uses model file format {version}; this kernelforge reads "
+                    f"format {FORMAT_VERSION}. Re-train and save the model with kernelforge 2."
+                )
+                raise ValueError(msg)
+            stored = str(data["model_class"])
+            target = get_model_class(stored)
+            if cls is not BaseModel and target is not cls:
+                msg = f"{path} holds a {stored}, not a {cls.__name__}"
+                raise ValueError(msg)
+            params = json.loads(str(data["params"]))
+            unknown = sorted(set(overrides) - set(params))
+            if unknown:
+                msg = f"{stored} has no parameter(s) {', '.join(unknown)}"
+                raise ValueError(msg)
+            params.update(overrides)
+            model = target(**params)  # validates parameters
+            model.training_mode_ = cast_mode(str(data["training_mode"]))
+            model.baseline_elements_ = data["baseline_elements"].astype(np.int32)
+            model.element_energies_ = data["element_energies"].astype(np.float64)
+            with model._device_context():
+                model._load_from_arrays(data)
         model.is_fitted_ = True
         return model
 
@@ -305,11 +408,16 @@ class BaseModel(ABC):
 
     @abstractmethod
     def _arrays_to_save(self) -> dict[str, object]:
-        """Return a dict of arrays/scalars suitable for np.savez."""
+        """Fitted state as numeric arrays/scalars for ``np.savez``.
+
+        Constructor parameters, the training mode and the energy baseline are saved
+        by :meth:`save` and must not be included. Ragged per-molecule data goes
+        through :func:`pack_ragged`.
+        """
 
     @abstractmethod
     def _load_from_arrays(self, data: np.lib.npyio.NpzFile) -> None:
-        """Reconstruct model state from np.load output."""
+        """Restore the fitted state on a freshly constructed model (see :meth:`load`)."""
 
     @abstractmethod
     def _training_labels_and_predictions(
@@ -338,6 +446,26 @@ class BaseModel(ABC):
 # ------------------------------------------------------------------
 # Helpers
 # ------------------------------------------------------------------
+
+
+def cast_mode(value: str) -> TrainingMode:
+    if value not in ("energy_only", "force_only", "energy_and_force"):
+        msg = f"invalid training mode {value!r}"
+        raise ValueError(msg)
+    return value
+
+
+def pack_ragged(arrays: list[NDArray[Any]], name: str) -> dict[str, NDArray[Any]]:
+    """Store a list of arrays with a common trailing shape as ``{name}`` + ``{name}_offsets``."""
+    offsets = np.cumsum([0] + [len(a) for a in arrays]).astype(np.int64)
+    flat = np.concatenate(arrays) if arrays else np.zeros((0,))
+    return {name: flat, f"{name}_offsets": offsets}
+
+
+def unpack_ragged(data: np.lib.npyio.NpzFile, name: str) -> list[NDArray[Any]]:
+    """Inverse of :func:`pack_ragged`."""
+    flat, off = data[name], data[f"{name}_offsets"]
+    return [flat[off[i] : off[i + 1]] for i in range(len(off) - 1)]
 
 
 def _infer_mode(

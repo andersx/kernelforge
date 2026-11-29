@@ -1,0 +1,578 @@
+{
+ "calls": [
+  {
+   "args": {
+    "W": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.W",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.X",
+     "kind": "tensor"
+    },
+    "b": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.b",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "rff_features",
+   "out": {
+    "dtype": "float32",
+    "key": "rff_features.default.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "W": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.W",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.X",
+     "kind": "tensor"
+    },
+    "Y": {
+     "dtype": "float32",
+     "key": "rff_gramian_symm_rfp.default.in.Y",
+     "kind": "tensor"
+    },
+    "b": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.b",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "rff_gramian_symm_rfp",
+   "out": {
+    "items": [
+     {
+      "dtype": "float32",
+      "key": "rff_gramian_symm_rfp.default.out.0",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float32",
+      "key": "rff_gramian_symm_rfp.default.out.1",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   },
+   "v1_defaults": {
+    "chunk_size": 256
+   }
+  },
+  {
+   "args": {
+    "F": {
+     "dtype": "float32",
+     "key": "rff_full_gramian_symm_rfp.default.in.F",
+     "kind": "tensor"
+    },
+    "W": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.W",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.X",
+     "kind": "tensor"
+    },
+    "Y": {
+     "dtype": "float32",
+     "key": "rff_gramian_symm_rfp.default.in.Y",
+     "kind": "tensor"
+    },
+    "b": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.b",
+     "kind": "tensor"
+    },
+    "dX": {
+     "dtype": "float32",
+     "key": "rff_full_gramian_symm_rfp.default.in.dX",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "rff_full_gramian_symm_rfp",
+   "out": {
+    "items": [
+     {
+      "dtype": "float32",
+      "key": "rff_full_gramian_symm_rfp.default.out.0",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float32",
+      "key": "rff_full_gramian_symm_rfp.default.out.1",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   },
+   "v1_defaults": {
+    "energy_chunk": 256,
+    "force_chunk": 64
+   }
+  },
+  {
+   "args": {
+    "W": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.W",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.X",
+     "kind": "tensor"
+    },
+    "b": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.b",
+     "kind": "tensor"
+    },
+    "weights": {
+     "dtype": "float32",
+     "key": "rff_predict_energy.default.in.weights",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "rff_predict_energy",
+   "out": {
+    "dtype": "float32",
+    "key": "rff_predict_energy.default.out",
+    "kind": "tensor"
+   },
+   "v1_defaults": {
+    "chunk_size": 256
+   }
+  },
+  {
+   "args": {
+    "W": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.W",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.X",
+     "kind": "tensor"
+    },
+    "b": {
+     "dtype": "float32",
+     "key": "rff_features.default.in.b",
+     "kind": "tensor"
+    },
+    "dX": {
+     "dtype": "float32",
+     "key": "rff_full_gramian_symm_rfp.default.in.dX",
+     "kind": "tensor"
+    },
+    "weights": {
+     "dtype": "float32",
+     "key": "rff_predict_energy.default.in.weights",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "rff_predict_force",
+   "out": {
+    "dtype": "float32",
+    "key": "rff_predict_force.default.out",
+    "kind": "tensor"
+   },
+   "v1_defaults": {
+    "chunk_size": 64
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.N",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.Q",
+     "kind": "tensor"
+    },
+    "W": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "tensor"
+    },
+    "b": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "rff_features_elemental",
+   "out": {
+    "dtype": "float32",
+    "key": "rff_features_elemental.default.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.N",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.Q",
+     "kind": "tensor"
+    },
+    "W": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "tensor"
+    },
+    "b": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "rff_features_elemental_col_major",
+   "out": {
+    "dtype": "float32",
+    "key": "rff_features_elemental_col_major.default.out",
+    "kind": "tensor"
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.N",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.Q",
+     "kind": "tensor"
+    },
+    "W": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "tensor"
+    },
+    "b": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "tensor"
+    },
+    "dX": {
+     "dtype": "float32",
+     "key": "rff_gradient_elemental.default.in.dX",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "rff_gradient_elemental",
+   "out": {
+    "dtype": "float32",
+    "key": "rff_gradient_elemental.default.out",
+    "kind": "tensor"
+   },
+   "v1_defaults": {
+    "chunk_size": 64
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.N",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.Q",
+     "kind": "tensor"
+    },
+    "W": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "tensor"
+    },
+    "b": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "tensor"
+    },
+    "dX": {
+     "dtype": "float32",
+     "key": "rff_gradient_elemental.default.in.dX",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "rff_gradient_elemental_col_major",
+   "out": {
+    "dtype": "float32",
+    "key": "rff_gradient_elemental_col_major.default.out",
+    "kind": "tensor"
+   },
+   "v1_defaults": {
+    "chunk_size": 64
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.N",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.Q",
+     "kind": "tensor"
+    },
+    "W": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "tensor"
+    },
+    "Y": {
+     "dtype": "float32",
+     "key": "rff_gramian_elemental_rfp.default.in.Y",
+     "kind": "tensor"
+    },
+    "b": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "rff_gramian_elemental_rfp",
+   "out": {
+    "items": [
+     {
+      "dtype": "float32",
+      "key": "rff_gramian_elemental_rfp.default.out.0",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float32",
+      "key": "rff_gramian_elemental_rfp.default.out.1",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   },
+   "v1_defaults": {
+    "chunk_size": 256
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.N",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.Q",
+     "kind": "tensor"
+    },
+    "W": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "tensor"
+    },
+    "b": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "tensor"
+    },
+    "weights": {
+     "dtype": "float32",
+     "key": "rff_predict_energy_elemental.default.in.weights",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "rff_predict_energy_elemental",
+   "out": {
+    "dtype": "float32",
+    "key": "rff_predict_energy_elemental.default.out",
+    "kind": "tensor"
+   },
+   "v1_defaults": {
+    "chunk_size": 256
+   }
+  },
+  {
+   "args": {
+    "F": {
+     "dtype": "float32",
+     "key": "rff_full_gramian_elemental_rfp.default.in.F",
+     "kind": "tensor"
+    },
+    "N": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.N",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.Q",
+     "kind": "tensor"
+    },
+    "W": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "tensor"
+    },
+    "Y": {
+     "dtype": "float32",
+     "key": "rff_gramian_elemental_rfp.default.in.Y",
+     "kind": "tensor"
+    },
+    "b": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "tensor"
+    },
+    "dX": {
+     "dtype": "float32",
+     "key": "rff_gradient_elemental.default.in.dX",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "rff_full_gramian_elemental_rfp",
+   "out": {
+    "items": [
+     {
+      "dtype": "float32",
+      "key": "rff_full_gramian_elemental_rfp.default.out.0",
+      "kind": "tensor"
+     },
+     {
+      "dtype": "float32",
+      "key": "rff_full_gramian_elemental_rfp.default.out.1",
+      "kind": "tensor"
+     }
+    ],
+    "kind": "tuple"
+   },
+   "v1_defaults": {
+    "energy_chunk": 256,
+    "force_chunk": 64
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.N",
+     "kind": "tensor"
+    },
+    "Q": {
+     "dtype": "int32",
+     "key": "rff_features_elemental.default.in.Q",
+     "kind": "tensor"
+    },
+    "W": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.W",
+     "kind": "tensor"
+    },
+    "X": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.X",
+     "kind": "tensor"
+    },
+    "b": {
+     "dtype": "float32",
+     "key": "rff_features_elemental.default.in.b",
+     "kind": "tensor"
+    },
+    "dX": {
+     "dtype": "float32",
+     "key": "rff_gradient_elemental.default.in.dX",
+     "kind": "tensor"
+    },
+    "weights": {
+     "dtype": "float32",
+     "key": "rff_predict_energy_elemental.default.in.weights",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "rff_predict_force_elemental",
+   "out": {
+    "dtype": "float32",
+    "key": "rff_predict_force_elemental.default.out",
+    "kind": "tensor"
+   },
+   "v1_defaults": {
+    "chunk_size": 64
+   }
+  }
+ ],
+ "module": "cuda_rff_features",
+ "skipped": {
+  "rff_predict_force_elemental_cached_topology.default": "internal topology cache inputs; covered by model goldens"
+ }
+}

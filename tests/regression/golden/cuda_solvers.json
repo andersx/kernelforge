@@ -1,0 +1,114 @@
+{
+ "calls": [
+  {
+   "args": {
+    "Z": {
+     "dtype": "float32",
+     "key": "cuda_solve_svd.default.in.Z",
+     "kind": "tensor"
+    },
+    "y": {
+     "dtype": "float32",
+     "key": "cuda_solve_svd.default.in.y",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "cuda_solve_svd",
+   "out": {
+    "dtype": "float32",
+    "key": "cuda_solve_svd.default.out",
+    "kind": "tensor"
+   },
+   "v1_defaults": {
+    "rcond": 0.0,
+    "z_col_major": false
+   }
+  },
+  {
+   "args": {
+    "Z": {
+     "dtype": "float32",
+     "key": "cuda_solve_svd.default.in.Z",
+     "kind": "tensor"
+    },
+    "k": {
+     "kind": "scalar",
+     "value": 3
+    },
+    "p": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "y": {
+     "dtype": "float32",
+     "key": "cuda_solve_svd.default.in.y",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "cuda_solve_svdr",
+   "out": {
+    "dtype": "float32",
+    "key": "cuda_solve_svdr.default.out",
+    "kind": "tensor"
+   },
+   "v1_defaults": {
+    "niters": 2,
+    "rcond": 0.0,
+    "z_col_major": false
+   }
+  },
+  {
+   "args": {
+    "Z": {
+     "dtype": "float32",
+     "key": "cuda_solve_svd.default.in.Z",
+     "kind": "tensor"
+    },
+    "y": {
+     "dtype": "float32",
+     "key": "cuda_solve_svd.default.in.y",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "cuda_solve_qr",
+   "out": {
+    "dtype": "float32",
+    "key": "cuda_solve_qr.default.out",
+    "kind": "tensor"
+   },
+   "v1_defaults": {
+    "z_col_major": false
+   }
+  },
+  {
+   "args": {
+    "Z": {
+     "dtype": "float32",
+     "key": "cuda_solve_svd.default.in.Z",
+     "kind": "tensor"
+    },
+    "y": {
+     "dtype": "float32",
+     "key": "cuda_solve_svd.default.in.y",
+     "kind": "tensor"
+    }
+   },
+   "case": "default",
+   "fn": "cuda_solve_gels",
+   "out": {
+    "dtype": "float32",
+    "key": "cuda_solve_gels.default.out",
+    "kind": "tensor"
+   },
+   "v1_defaults": {
+    "variant": "SS",
+    "z_col_major": false
+   }
+  }
+ ],
+ "module": "cuda_solvers",
+ "skipped": {}
+}

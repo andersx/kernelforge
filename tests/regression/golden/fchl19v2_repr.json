@@ -1,0 +1,464 @@
+{
+ "calls": [
+  {
+   "args": {
+    "nabasis": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "nbasis2": {
+     "kind": "scalar",
+     "value": 24
+    },
+    "nbasis3": {
+     "kind": "scalar",
+     "value": 20
+    },
+    "nelements": {
+     "kind": "scalar",
+     "value": 3
+    }
+   },
+   "case": "default",
+   "fn": "compute_rep_size",
+   "out": {
+    "kind": "scalar",
+    "value": 312
+   },
+   "v1_defaults": {
+    "nbasis3_minus": 0,
+    "three_body_type": "odd_fourier_rbar"
+   }
+  },
+  {
+   "args": {
+    "coords": {
+     "key": "generate.default.in.coords",
+     "kind": "array"
+    },
+    "elements": {
+     "kind": "scalar",
+     "value": [
+      1,
+      6,
+      8
+     ]
+    },
+    "nuclear_z": {
+     "key": "generate.default.in.nuclear_z",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "generate",
+   "out": {
+    "key": "generate.default.out",
+    "kind": "array"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nCosine": 0,
+    "nFourier": 1,
+    "nRs2": 24,
+    "nRs3": 20,
+    "nRs3_minus": 0,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
+   }
+  },
+  {
+   "args": {
+    "coords": {
+     "key": "generate.default.in.coords",
+     "kind": "array"
+    },
+    "elements": {
+     "kind": "scalar",
+     "value": [
+      1,
+      6,
+      8
+     ]
+    },
+    "nRs2": {
+     "kind": "scalar",
+     "value": 4
+    },
+    "nRs3": {
+     "kind": "scalar",
+     "value": 3
+    },
+    "nuclear_z": {
+     "key": "generate.default.in.nuclear_z",
+     "kind": "array"
+    }
+   },
+   "case": "small",
+   "fn": "generate",
+   "out": {
+    "key": "generate.small.out",
+    "kind": "array"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nCosine": 0,
+    "nFourier": 1,
+    "nRs3_minus": 0,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
+   }
+  },
+  {
+   "args": {
+    "coords": {
+     "key": "generate.default.in.coords",
+     "kind": "array"
+    },
+    "elements": {
+     "kind": "scalar",
+     "value": [
+      1,
+      6,
+      8
+     ]
+    },
+    "nRs2": {
+     "kind": "scalar",
+     "value": 4
+    },
+    "nRs3": {
+     "kind": "scalar",
+     "value": 3
+    },
+    "nRs3_minus": {
+     "kind": "scalar",
+     "value": 3
+    },
+    "nuclear_z": {
+     "key": "generate.default.in.nuclear_z",
+     "kind": "array"
+    }
+   },
+   "case": "minus",
+   "fn": "generate",
+   "out": {
+    "key": "generate.small.out",
+    "kind": "array"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nCosine": 0,
+    "nFourier": 1,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
+   }
+  },
+  {
+   "args": {
+    "coords": {
+     "key": "generate.default.in.coords",
+     "kind": "array"
+    },
+    "elements": {
+     "kind": "scalar",
+     "value": [
+      1,
+      6,
+      8
+     ]
+    },
+    "nCosine": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "nRs2": {
+     "kind": "scalar",
+     "value": 4
+    },
+    "nRs3": {
+     "kind": "scalar",
+     "value": 3
+    },
+    "nuclear_z": {
+     "key": "generate.default.in.nuclear_z",
+     "kind": "array"
+    }
+   },
+   "case": "cosine",
+   "fn": "generate",
+   "out": {
+    "key": "generate.cosine.out",
+    "kind": "array"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nFourier": 1,
+    "nRs3_minus": 0,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
+   }
+  },
+  {
+   "args": {
+    "coords": {
+     "key": "generate.default.in.coords",
+     "kind": "array"
+    },
+    "elements": {
+     "kind": "scalar",
+     "value": [
+      1,
+      6,
+      8
+     ]
+    },
+    "nuclear_z": {
+     "key": "generate.default.in.nuclear_z",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "generate_and_gradients",
+   "out": {
+    "items": [
+     {
+      "key": "generate_and_gradients.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "generate_and_gradients.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nCosine": 0,
+    "nFourier": 1,
+    "nRs2": 24,
+    "nRs3": 20,
+    "nRs3_minus": 0,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
+   }
+  },
+  {
+   "args": {
+    "coords": {
+     "key": "generate.default.in.coords",
+     "kind": "array"
+    },
+    "elements": {
+     "kind": "scalar",
+     "value": [
+      1,
+      6,
+      8
+     ]
+    },
+    "nRs2": {
+     "kind": "scalar",
+     "value": 4
+    },
+    "nRs3": {
+     "kind": "scalar",
+     "value": 3
+    },
+    "nuclear_z": {
+     "key": "generate.default.in.nuclear_z",
+     "kind": "array"
+    }
+   },
+   "case": "small",
+   "fn": "generate_and_gradients",
+   "out": {
+    "items": [
+     {
+      "key": "generate_and_gradients.small.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "generate_and_gradients.small.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nCosine": 0,
+    "nFourier": 1,
+    "nRs3_minus": 0,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
+   }
+  },
+  {
+   "args": {
+    "coords": {
+     "key": "generate.default.in.coords",
+     "kind": "array"
+    },
+    "elements": {
+     "kind": "scalar",
+     "value": [
+      1,
+      6,
+      8
+     ]
+    },
+    "nRs2": {
+     "kind": "scalar",
+     "value": 4
+    },
+    "nRs3": {
+     "kind": "scalar",
+     "value": 3
+    },
+    "nRs3_minus": {
+     "kind": "scalar",
+     "value": 3
+    },
+    "nuclear_z": {
+     "key": "generate.default.in.nuclear_z",
+     "kind": "array"
+    }
+   },
+   "case": "minus",
+   "fn": "generate_and_gradients",
+   "out": {
+    "items": [
+     {
+      "key": "generate_and_gradients.small.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "generate_and_gradients.small.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nCosine": 0,
+    "nFourier": 1,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
+   }
+  },
+  {
+   "args": {
+    "coords": {
+     "key": "generate.default.in.coords",
+     "kind": "array"
+    },
+    "elements": {
+     "kind": "scalar",
+     "value": [
+      1,
+      6,
+      8
+     ]
+    },
+    "nCosine": {
+     "kind": "scalar",
+     "value": 2
+    },
+    "nRs2": {
+     "kind": "scalar",
+     "value": 4
+    },
+    "nRs3": {
+     "kind": "scalar",
+     "value": 3
+    },
+    "nuclear_z": {
+     "key": "generate.default.in.nuclear_z",
+     "kind": "array"
+    }
+   },
+   "case": "cosine",
+   "fn": "generate_and_gradients",
+   "out": {
+    "items": [
+     {
+      "key": "generate_and_gradients.small.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "generate_and_gradients.small.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   },
+   "v1_defaults": {
+    "acut": 8.0,
+    "eta2": 0.32,
+    "eta3": 2.7,
+    "eta3_minus": 2.7,
+    "nFourier": 1,
+    "nRs3_minus": 0,
+    "rcut": 8.0,
+    "three_body_decay": 0.57,
+    "three_body_type": "odd_fourier_rbar",
+    "three_body_weight": 13.4,
+    "two_body_decay": 1.8,
+    "two_body_type": "log_normal"
+   }
+  }
+ ],
+ "module": "fchl19v2_repr",
+ "skipped": {}
+}

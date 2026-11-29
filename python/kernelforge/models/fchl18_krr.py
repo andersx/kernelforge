@@ -3,31 +3,21 @@
 from __future__ import annotations
 
 import json
-from typing import Any, cast
+from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
-import kernelforge.fchl18_kernel as fchl18_kernel
-import kernelforge.fchl18_repr as fchl18_repr
-from kernelforge import kernelmath
+from kernelforge import linalg
+from kernelforge.kernels import fchl18 as fchl18_kernel
+from kernelforge.kernels.fchl18 import DEFAULT_PARAMS
+from kernelforge.representations import fchl18 as fchl18_repr
 
-from .base import BaseModel, TrainingMode
+from .base import BaseModel, pack_ragged, unpack_ragged
 from .representations import compute_fchl18
 
-# Default FCHL18 kernel hyperparameters matching the examples
-_DEFAULT_KERNEL_PARAMS: dict[str, Any] = {
-    "two_body_scaling": np.sqrt(8),
-    "three_body_scaling": 1.6,
-    "two_body_width": 0.2,
-    "three_body_width": np.pi,
-    "two_body_power": 4.0,
-    "three_body_power": 2.0,
-    "cut_start": 1.0,
-    "cut_distance": 5.0,
-    "fourier_order": 1,
-    "use_atm": True,
-}
+# Defaults of the FCHL18 kernels themselves (kernelforge.kernels.fchl18.DEFAULT_PARAMS).
+_DEFAULT_KERNEL_PARAMS: dict[str, Any] = dict(DEFAULT_PARAMS)
 
 
 class FCHL18KRRModel(BaseModel):
@@ -72,7 +62,7 @@ class FCHL18KRRModel(BaseModel):
 
     # Trained dual coefficients. Annotated explicitly so that the mixed
     # return types of the solvers (np.linalg.solve vs.
-    # kernelmath.cho_solve_rfp) do not widen the inferred dtype union.
+    # linalg.solve_cholesky_rfp) do not widen the inferred dtype union.
     _alpha: NDArray[np.float64]
 
     def __init__(
@@ -131,10 +121,13 @@ class FCHL18KRRModel(BaseModel):
             if energies is None:
                 msg = "energies must be provided for energy_only mode"
                 raise ValueError(msg)
-            K_tr = fchl18_kernel.kernel_gaussian_symm(
-                x, n_atoms, n_neighbors, sigma=self.sigma, **kp
+            K_tr = fchl18_kernel.kernel_symm(
+                x,
+                n_atoms,
+                n_neighbors,
+                sigma=self.sigma,
+                **kp,
             )
-            # Use kernelmath Cholesky for consistency; fall back to np.linalg.solve on failure
             K_tr[np.diag_indices_from(K_tr)] += self.l2
             self._y_train = energies
             # np.linalg.solve is stubbed as returning dtype[floating[Any]];
@@ -145,12 +138,15 @@ class FCHL18KRRModel(BaseModel):
             if forces is None:
                 msg = "forces must be provided for force_only mode"
                 raise ValueError(msg)
-            F_flat = forces.ravel()
-            K_rfp = fchl18_kernel.kernel_gaussian_hessian_symm_rfp(
-                coords_f64, z_f64, sigma=self.sigma, **kp
+            dY = -forces.ravel()  # gradient labels: the Hessian rows are +d2k/dR dR'
+            K_rfp = fchl18_kernel.kernel_hessian_symm_rfp(
+                coords_f64,
+                z_f64,
+                sigma=self.sigma,
+                **kp,
             )
-            self._y_train = F_flat
-            self._alpha = kernelmath.cho_solve_rfp(K_rfp, F_flat, l2=self.l2)
+            self._y_train = dY
+            self._alpha = linalg.solve_cholesky_rfp(K_rfp, dY, l2=self.l2)
 
         else:  # energy_and_force
             if energies is None:
@@ -160,9 +156,9 @@ class FCHL18KRRModel(BaseModel):
                 msg = "forces must be provided for energy_and_force mode"
                 raise ValueError(msg)
             # Forces stored with negated sign: full kernel uses +dK/dR convention
-            F_neg = -forces  # (n_train, n_atoms*3)
-            y_tr = np.concatenate([energies, F_neg.ravel()])
-            K = fchl18_kernel.kernel_gaussian_full_symm(coords_f64, z_f64, sigma=self.sigma, **kp)
+            dY = -forces  # (n_train, n_atoms*3)
+            y_tr = np.concatenate([energies, dY.ravel()])
+            K = fchl18_kernel.kernel_full_symm(coords_f64, z_f64, sigma=self.sigma, **kp)
             K[np.diag_indices_from(K)] += self.l2
             self._y_train = y_tr
             self._alpha = np.linalg.solve(K, y_tr)
@@ -180,8 +176,8 @@ class FCHL18KRRModel(BaseModel):
         n = self._n_train
         if mode == "energy_only":
             return {"energy": (self._y_train, y_pred)}
-        elif mode == "force_only":
-            return {"force": (self._y_train, y_pred)}
+        elif mode == "force_only":  # y_train = -F
+            return {"force": (-self._y_train, -y_pred)}
         else:  # energy_and_force — y_train = [E; -F.ravel()], undo sign on forces
             return {
                 "energy": (self._y_train[:n], y_pred[:n]),
@@ -212,10 +208,20 @@ class FCHL18KRRModel(BaseModel):
         if mode == "energy_only":
             if compute_energy:
                 x_te, n_te, nn_te = fchl18_repr.generate(
-                    coords_te, z_te, max_size=self.max_size, cut_distance=cut_distance
+                    coords_te,
+                    z_te,
+                    max_size=self.max_size,
+                    cut_distance=cut_distance,
                 )
-                K_e = fchl18_kernel.kernel_gaussian(
-                    x_te, self._x_tr, n_te, self._n_tr, nn_te, self._nn_tr, sigma=self.sigma, **kp
+                K_e = fchl18_kernel.kernel(
+                    x_te,
+                    n_te,
+                    nn_te,
+                    self._x_tr,
+                    self._n_tr,
+                    self._nn_tr,
+                    sigma=self.sigma,
+                    **kp,
                 )
                 E_pred = K_e @ alpha
             else:
@@ -225,8 +231,14 @@ class FCHL18KRRModel(BaseModel):
                 # Per-molecule gradients keep peak memory O(n_atoms * n_train).
                 F_parts = []
                 for coords_A, z_A in zip(coords_te, z_te, strict=True):
-                    G = fchl18_kernel.kernel_gaussian_gradient(
-                        coords_A, z_A, self._x_tr, self._n_tr, self._nn_tr, sigma=self.sigma, **kp
+                    G = fchl18_kernel.kernel_gradient(
+                        coords_A,
+                        z_A,
+                        self._x_tr,
+                        self._n_tr,
+                        self._nn_tr,
+                        sigma=self.sigma,
+                        **kp,
                     )
                     F_parts.append(-(G @ alpha).ravel())
                 F_pred = np.concatenate(F_parts)
@@ -235,22 +247,32 @@ class FCHL18KRRModel(BaseModel):
 
         elif mode == "force_only":
             if compute_forces:
-                F_pred = fchl18_kernel.kernel_gaussian_hessian_matvec(
-                    coords_te, z_te, self._R_tr, self._Z_tr, alpha, sigma=self.sigma, **kp
+                F_pred = -fchl18_kernel.kernel_hessian_matvec(
+                    coords_te,
+                    z_te,
+                    self._R_tr,
+                    self._Z_tr,
+                    alpha,
+                    sigma=self.sigma,
+                    **kp,
                 )
             else:
                 F_pred = np.empty(0, dtype=np.float64)
 
             if compute_energy:
                 x_te, n_te, nn_te = fchl18_repr.generate(
-                    coords_te, z_te, max_size=self.max_size, cut_distance=cut_distance
+                    coords_te,
+                    z_te,
+                    max_size=self.max_size,
+                    cut_distance=cut_distance,
                 )
-                E_pred = fchl18_kernel.kernel_gaussian_jacobian_t_matvec(
-                    self._R_tr,
-                    self._Z_tr,
+                # Force training fits H alpha = -F, so E = J_t alpha up to a constant.
+                E_pred = fchl18_kernel.kernel_jacobian_t_matvec(
                     x_te,
                     n_te,
                     nn_te,
+                    self._R_tr,
+                    self._Z_tr,
                     alpha,
                     sigma=self.sigma,
                     **kp,
@@ -262,7 +284,7 @@ class FCHL18KRRModel(BaseModel):
             alpha_E = alpha[: self._n_train]
             alpha_F = alpha[self._n_train :]
             if compute_forces:
-                E_pred, F_block = fchl18_kernel.kernel_gaussian_full_matvec(
+                E_pred, F_block = fchl18_kernel.kernel_full_matvec(
                     coords_te,
                     z_te,
                     self._R_tr,
@@ -279,27 +301,30 @@ class FCHL18KRRModel(BaseModel):
                     E_pred = np.zeros(n_test, dtype=np.float64)
             elif compute_energy:
                 x_te, n_te, nn_te = fchl18_repr.generate(
-                    coords_te, z_te, max_size=self.max_size, cut_distance=cut_distance
+                    coords_te,
+                    z_te,
+                    max_size=self.max_size,
+                    cut_distance=cut_distance,
                 )
                 E_ee = (
-                    fchl18_kernel.kernel_gaussian(
+                    fchl18_kernel.kernel(
                         x_te,
-                        self._x_tr,
                         n_te,
-                        self._n_tr,
                         nn_te,
+                        self._x_tr,
+                        self._n_tr,
                         self._nn_tr,
                         sigma=self.sigma,
                         **kp,
                     )
                     @ alpha_E
                 )
-                E_ef = fchl18_kernel.kernel_gaussian_jacobian_t_matvec(
-                    self._R_tr,
-                    self._Z_tr,
+                E_ef = fchl18_kernel.kernel_jacobian_t_matvec(
                     x_te,
                     n_te,
                     nn_te,
+                    self._R_tr,
+                    self._Z_tr,
                     alpha_F,
                     sigma=self.sigma,
                     **kp,
@@ -317,48 +342,24 @@ class FCHL18KRRModel(BaseModel):
     # ------------------------------------------------------------------
 
     def _arrays_to_save(self) -> dict[str, object]:
-        # Serialize raw coord/charge lists as object arrays
-        R_arr = np.empty(len(self._R_tr), dtype=object)
-        Z_arr = np.empty(len(self._Z_tr), dtype=object)
-        for i, (r, z) in enumerate(zip(self._R_tr, self._Z_tr, strict=True)):
-            R_arr[i] = r
-            Z_arr[i] = z
-
         return {
-            "model_class": "FCHL18KRRModel",
-            "training_mode": self.training_mode_,
-            "sigma": self.sigma,
-            "l2": self.l2,
-            "max_size": self.max_size,
-            "kernel_params": json.dumps(self.kernel_params),
             "kp_fit": json.dumps(self._kp_fit),
-            "baseline_elements": self.baseline_elements_,
-            "element_energies": self.element_energies_,
             "alpha": self._alpha,
             "y_train": self._y_train,
             "x_tr": self._x_tr,
             "n_tr": self._n_tr,
             "nn_tr": self._nn_tr,
-            "R_tr": R_arr,
-            "Z_tr": Z_arr,
+            **pack_ragged(self._R_tr, "R_tr"),
+            **pack_ragged(self._Z_tr, "Z_tr"),
         }
 
     def _load_from_arrays(self, data: np.lib.npyio.NpzFile) -> None:
-        self.sigma = float(data["sigma"])
-        self.l2 = float(data["l2"])
-        self.max_size = int(data["max_size"])
-        self.kernel_params = json.loads(str(data["kernel_params"]))
         self._kp_fit = json.loads(str(data["kp_fit"]))
-        self.baseline_elements_ = data["baseline_elements"].astype(np.int32)
-        self.element_energies_ = data["element_energies"].astype(np.float64)
-        self.training_mode_: TrainingMode = cast(TrainingMode, str(data["training_mode"]))
         self._alpha = data["alpha"]
-        self._y_train = data["y_train"] if "y_train" in data else np.array([], dtype=np.float64)
+        self._y_train = data["y_train"]
         self._x_tr = data["x_tr"]
         self._n_tr = data["n_tr"]
         self._nn_tr = data["nn_tr"]
-        R_arr = data["R_tr"]
-        Z_arr = data["Z_tr"]
-        self._R_tr = [R_arr[i] for i in range(len(R_arr))]
-        self._Z_tr = [Z_arr[i] for i in range(len(Z_arr))]
+        self._R_tr = unpack_ragged(data, "R_tr")
+        self._Z_tr = unpack_ragged(data, "Z_tr")
         self._n_train = len(self._R_tr)

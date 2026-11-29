@@ -2,51 +2,36 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
-from typing import Any, Literal, cast
+from contextlib import AbstractContextManager
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 from numpy.typing import NDArray
 
-from .base import BaseModel, TrainingMode
+from kernelforge.cuda import ext
+from kernelforge.kernels.fchl18 import DEFAULT_PARAMS
+
+from ._cuda_utils import check_device, device_context, no_grad, require
+from .base import BaseModel, pack_ragged, unpack_ragged
+
+if TYPE_CHECKING:
+    import torch
 
 # --------------------------------------------------------------------------
 # Optional imports
 # --------------------------------------------------------------------------
-try:
-    import torch as _torch  # noqa: F401
 
-    _TORCH_AVAILABLE = True
-except ImportError:
-    _TORCH_AVAILABLE = False
+# The facade takes three_body_weight_mode per call (no thread-global state).
+with contextlib.suppress(ImportError):
+    from kernelforge.cuda.kernels import fchl18 as _cuda_kernel
 
-_CUDA_KERNEL_AVAILABLE = False
-try:
-    from kernelforge import cuda_fchl18_kernel as _cuda_kernel
-
-    _CUDA_KERNEL_AVAILABLE = True
-except ImportError:
-    pass
-
-_CUDA_REPR_AVAILABLE = False
-try:
-    from kernelforge import cuda_fchl18_repr as _cuda_repr
-
-    _CUDA_REPR_AVAILABLE = True
-except ImportError:
-    pass
+with contextlib.suppress(ImportError):
+    _cuda_repr = ext("cuda_fchl18_repr")
 
 _DEFAULT_KERNEL_PARAMS: dict[str, Any] = {
-    "two_body_scaling": np.sqrt(8),
-    "three_body_scaling": 1.6,
-    "two_body_width": 0.2,
-    "three_body_width": np.pi,
-    "two_body_power": 4.0,
-    "three_body_power": 2.0,
-    "cut_start": 1.0,
-    "cut_distance": 5.0,
-    "fourier_order": 1,
-    "use_atm": True,
+    **DEFAULT_PARAMS,
     # 0=product, 1=bond_norm_product, 2=bond_norm_exp_sum (see cuda_fchl18_kernel)
     "three_body_weight_mode": 0,
 }
@@ -80,11 +65,12 @@ def _normalize_three_body_weight_mode(value: str | int) -> int:
 
 
 def _cuda_kernel_kwargs(kernel_params: dict[str, Any]) -> dict[str, Any]:
-    """Apply host-side weight mode and strip it from kwargs for pybind calls."""
+    """Keyword arguments for kernelforge.cuda.kernels.fchl18 calls (weight mode normalised)."""
     _require_cuda_kernel()
     kp = dict(kernel_params)
-    mode = _normalize_three_body_weight_mode(kp.pop("three_body_weight_mode", 0))
-    _cuda_kernel.set_three_body_weight_mode(mode)
+    kp["three_body_weight_mode"] = _normalize_three_body_weight_mode(
+        kp.get("three_body_weight_mode", 0)
+    )
     return kp
 
 
@@ -99,25 +85,15 @@ def _check_dtype(name: str, value: str) -> DtypeName:
 
 
 def _require_torch() -> None:
-    if not _TORCH_AVAILABLE:
-        msg = "PyTorch is required for CudaFCHL18KRRModel. pip install torch"
-        raise ImportError(msg)
+    require()
 
 
 def _require_cuda_kernel() -> None:
-    if not _CUDA_KERNEL_AVAILABLE:
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
-
-        msg = f"cuda_fchl18_kernel is not available.\n{CUDA_EXT_HINT}"
-        raise ImportError(msg)
+    require("cuda_fchl18_kernel")
 
 
 def _require_cuda_repr() -> None:
-    if not _CUDA_REPR_AVAILABLE:
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
-
-        msg = f"cuda_fchl18_repr is not available.\n{CUDA_EXT_HINT}"
-        raise ImportError(msg)
+    require("cuda_fchl18_repr")
 
 
 def _pad_coords_z(
@@ -168,9 +144,9 @@ class CudaFCHL18KRRModel(BaseModel):
       still returned as float64 numpy arrays.
 
     Mirrors ``FCHL18KRRModel`` training modes:
-      - ``energy_only``      — ``kernel_gaussian_symm`` / ``_symm_rfp``
-      - ``force_only``       — ``kernel_gaussian_hessian_symm_rfp``
-      - ``energy_and_force`` — ``kernel_gaussian_full_symm_rfp``
+      - ``energy_only``      — ``kernel_symm`` / ``_symm_rfp``
+      - ``force_only``       — ``kernel_hessian_symm_rfp``
+      - ``energy_and_force`` — ``kernel_full_symm_rfp``
 
     ``kernel_params`` may include ``use_alchemy`` (default ``False``),
     ``alchemy_period_width`` and ``alchemy_group_width`` (both default ``1.6``)
@@ -178,6 +154,10 @@ class CudaFCHL18KRRModel(BaseModel):
     ``FCHL18KRRModel``). The fused matvec prediction path (used when there are
     more training than query molecules) is alchemy-aware, so alchemy needs no
     unfused fallback.
+
+    ``device`` (default ``"cuda"``) selects the CUDA device used for training and
+    prediction; it is saved with the model and can be overridden on load with
+    ``load(path, device=...)``.
     """
 
     def __init__(
@@ -189,6 +169,7 @@ class CudaFCHL18KRRModel(BaseModel):
         use_rfp: bool = True,
         dtype: DtypeName = "float64",
         infer_dtype: DtypeName = "float64",
+        device: str | torch.device = "cuda",
     ) -> None:
         _require_torch()
         _require_cuda_kernel()
@@ -199,6 +180,7 @@ class CudaFCHL18KRRModel(BaseModel):
         self.use_rfp = use_rfp
         self.dtype: DtypeName = _check_dtype("dtype", dtype)
         self.infer_dtype: DtypeName = _check_dtype("infer_dtype", infer_dtype)
+        self.device = check_device(device)
         self.kernel_params: dict[str, Any] = (
             kernel_params if kernel_params is not None else dict(_DEFAULT_KERNEL_PARAMS)
         )
@@ -275,7 +257,7 @@ class CudaFCHL18KRRModel(BaseModel):
         """
         import torch
 
-        from kernelforge import cuda_global_kernels as _gext
+        from kernelforge._ext import cuda_global_kernels as _gext
 
         if K_rfp.dtype == torch.float64:
             np_dt: type[np.floating[Any]] = np.float64
@@ -291,7 +273,7 @@ class CudaFCHL18KRRModel(BaseModel):
             .unsqueeze(-1)
             .contiguous()
         )
-        info = _gext.rfp_potrf(K_rfp, n, float(self.l2), uplo="U")
+        info = _gext.rfp_potrf(K_rfp, n, l2=float(self.l2), uplo="U")
         if info != 0:
             msg = (
                 f"rfp_potrf (CudaFCHL18KRRModel, dtype={self.dtype}): "
@@ -341,10 +323,10 @@ class CudaFCHL18KRRModel(BaseModel):
                 raise ValueError("energies must be provided for energy_only mode")
             self._y_train = np.asarray(energies, dtype=np.float64)
             if self.use_rfp:
-                K_rfp = _cuda_kernel.kernel_gaussian_symm_rfp(x, n, nn, sigma=self.sigma, **kp_cuda)
+                K_rfp = _cuda_kernel.kernel_symm_rfp(x, n, nn, sigma=self.sigma, **kp_cuda)
                 self._alpha = self._solve_rfp_gpu(K_rfp, self._y_train, self._n_train)
             else:
-                K = _cuda_kernel.kernel_gaussian_symm(x, n, nn, sigma=self.sigma, **kp_cuda)
+                K = _cuda_kernel.kernel_symm(x, n, nn, sigma=self.sigma, **kp_cuda)
                 K_np = K.detach().cpu().numpy().astype(np.float64)
                 K_np[np.diag_indices_from(K_np)] += self.l2
                 self._alpha = np.linalg.solve(K_np, self._y_train)
@@ -352,30 +334,49 @@ class CudaFCHL18KRRModel(BaseModel):
         elif mode == "force_only":
             if forces is None:
                 raise ValueError("forces must be provided for force_only mode")
-            F_flat = np.asarray(forces, dtype=np.float64).ravel()
-            self._y_train = F_flat
-            K_rfp = _cuda_kernel.kernel_gaussian_hessian_symm_rfp(
-                x, n, nn, coords, z, sigma=self.sigma, **kp_cuda
+            # Gradient labels: the Hessian rows are +d2k/dR dR'.
+            dY = -np.asarray(forces, dtype=np.float64).ravel()
+            self._y_train = dY
+            K_rfp = _cuda_kernel.kernel_hessian_symm_rfp(
+                x,
+                n,
+                nn,
+                coords,
+                z,
+                sigma=self.sigma,
+                **kp_cuda,
             )
-            n_force = int(F_flat.shape[0])
-            self._alpha = self._solve_rfp_gpu(K_rfp, F_flat, n_force)
+            n_force = int(dY.shape[0])
+            self._alpha = self._solve_rfp_gpu(K_rfp, dY, n_force)
 
         else:  # energy_and_force
             if energies is None:
                 raise ValueError("energies must be provided for energy_and_force mode")
             if forces is None:
                 raise ValueError("forces must be provided for energy_and_force mode")
-            F_neg = -np.asarray(forces, dtype=np.float64)
-            y_tr = np.concatenate([np.asarray(energies, dtype=np.float64), F_neg.ravel()])
+            dY = -np.asarray(forces, dtype=np.float64)
+            y_tr = np.concatenate([np.asarray(energies, dtype=np.float64), dY.ravel()])
             self._y_train = y_tr
             if self.use_rfp:
-                K_rfp = _cuda_kernel.kernel_gaussian_full_symm_rfp(
-                    x, n, nn, coords, z, sigma=self.sigma, **kp_cuda
+                K_rfp = _cuda_kernel.kernel_full_symm_rfp(
+                    x,
+                    n,
+                    nn,
+                    coords,
+                    z,
+                    sigma=self.sigma,
+                    **kp_cuda,
                 )
                 self._alpha = self._solve_rfp_gpu(K_rfp, y_tr, int(y_tr.shape[0]))
             else:
-                K = _cuda_kernel.kernel_gaussian_full_symm(
-                    x, n, nn, coords, z, sigma=self.sigma, **kp_cuda
+                K = _cuda_kernel.kernel_full_symm(
+                    x,
+                    n,
+                    nn,
+                    coords,
+                    z,
+                    sigma=self.sigma,
+                    **kp_cuda,
                 )
                 K_np = K.detach().cpu().numpy().astype(np.float64)
                 K_np[np.diag_indices_from(K_np)] += self.l2
@@ -391,12 +392,18 @@ class CudaFCHL18KRRModel(BaseModel):
         n = self._n_train
         if mode == "energy_only":
             return {"energy": (self._y_train, y_pred)}
-        if mode == "force_only":
-            return {"force": (self._y_train, y_pred)}
+        if mode == "force_only":  # y_train = -F
+            return {"force": (-self._y_train, -y_pred)}
         return {
             "energy": (self._y_train[:n], y_pred[:n]),
             "force": (-self._y_train[n:], -y_pred[n:]),
         }
+
+    def _device_context(self) -> AbstractContextManager[object]:
+        return device_context(self.device)
+
+    def _predict_context(self) -> AbstractContextManager[object]:
+        return no_grad()
 
     def _predict(
         self,
@@ -423,12 +430,12 @@ class CudaFCHL18KRRModel(BaseModel):
         if mode == "energy_only":
             if compute_energy:
                 E_pred = (
-                    _cuda_kernel.kernel_gaussian_matvec(
+                    _cuda_kernel.kernel_matvec(
                         x_te,
-                        x_tr,
                         n_te,
-                        n_tr,
                         nn_te,
+                        x_tr,
+                        n_tr,
                         nn_tr,
                         alpha_t,
                         sigma=self.sigma,
@@ -446,15 +453,15 @@ class CudaFCHL18KRRModel(BaseModel):
                 # Per-molecule gradients keep peak GPU memory O(n_atoms * n_train).
                 F_parts: list[NDArray[np.float64]] = []
                 for i in range(n_test):
-                    G = _cuda_kernel.kernel_gaussian_gradient(
+                    G = _cuda_kernel.kernel_gradient(
                         x_te[i : i + 1],
-                        x_tr,
                         n_te[i : i + 1],
-                        n_tr,
                         nn_te[i : i + 1],
-                        nn_tr,
                         coords_te[i : i + 1],
                         z_te[i : i + 1],
+                        x_tr,
+                        n_tr,
+                        nn_tr,
                         sigma=self.sigma,
                         **kp_cuda,
                     )
@@ -467,16 +474,16 @@ class CudaFCHL18KRRModel(BaseModel):
 
         elif mode == "force_only":
             if compute_forces:
-                F_pred = (
-                    _cuda_kernel.kernel_gaussian_hessian_matvec(
+                F_pred = -(
+                    _cuda_kernel.kernel_hessian_matvec(
                         x_te,
-                        x_tr,
                         n_te,
-                        n_tr,
                         nn_te,
-                        nn_tr,
                         coords_te,
                         z_te,
+                        x_tr,
+                        n_tr,
+                        nn_tr,
                         coords_tr,
                         z_tr,
                         alpha_t,
@@ -491,14 +498,15 @@ class CudaFCHL18KRRModel(BaseModel):
             else:
                 F_pred = np.empty(0, dtype=np.float64)
             if compute_energy:
+                # Force training fits H alpha = -F, so E = J_t alpha up to a constant.
                 E_pred = (
-                    _cuda_kernel.kernel_gaussian_jacobian_t_matvec(
-                        x_tr,
+                    _cuda_kernel.kernel_jacobian_t_matvec(
                         x_te,
-                        n_tr,
                         n_te,
-                        nn_tr,
                         nn_te,
+                        x_tr,
+                        n_tr,
+                        nn_tr,
                         coords_tr,
                         z_tr,
                         alpha_t,
@@ -517,15 +525,15 @@ class CudaFCHL18KRRModel(BaseModel):
             alpha_E = alpha_t[: self._n_train]
             alpha_F = alpha_t[self._n_train :]
             if compute_forces:
-                E_t, F_block = _cuda_kernel.kernel_gaussian_full_matvec(
+                E_t, F_block = _cuda_kernel.kernel_full_matvec(
                     x_te,
-                    x_tr,
                     n_te,
-                    n_tr,
                     nn_te,
-                    nn_tr,
                     coords_te,
                     z_te,
+                    x_tr,
+                    n_tr,
+                    nn_tr,
                     coords_tr,
                     z_tr,
                     alpha_E,
@@ -542,24 +550,24 @@ class CudaFCHL18KRRModel(BaseModel):
                 F_pred = -F_block.detach().cpu().numpy().astype(np.float64)
             elif compute_energy:
                 # Scalar + jacᵀ matvecs — skip Hessian work when forces are unused.
-                E_ee = _cuda_kernel.kernel_gaussian_matvec(
+                E_ee = _cuda_kernel.kernel_matvec(
                     x_te,
-                    x_tr,
                     n_te,
-                    n_tr,
                     nn_te,
+                    x_tr,
+                    n_tr,
                     nn_tr,
                     alpha_E,
                     sigma=self.sigma,
                     **kp_cuda,
                 )
-                E_ef = _cuda_kernel.kernel_gaussian_jacobian_t_matvec(
-                    x_tr,
+                E_ef = _cuda_kernel.kernel_jacobian_t_matvec(
                     x_te,
-                    n_tr,
                     n_te,
-                    nn_tr,
                     nn_te,
+                    x_tr,
+                    n_tr,
+                    nn_tr,
                     coords_tr,
                     z_tr,
                     alpha_F,
@@ -575,25 +583,8 @@ class CudaFCHL18KRRModel(BaseModel):
         return E_pred, F_pred
 
     def _arrays_to_save(self) -> dict[str, object]:
-        R_arr = np.empty(len(self._R_tr), dtype=object)
-        Z_arr = np.empty(len(self._Z_tr), dtype=object)
-        for i, (r, z) in enumerate(zip(self._R_tr, self._Z_tr, strict=True)):
-            R_arr[i] = r
-            Z_arr[i] = z
-
         return {
-            "model_class": "CudaFCHL18KRRModel",
-            "training_mode": self.training_mode_,
-            "sigma": self.sigma,
-            "l2": self.l2,
-            "max_size": self.max_size,
-            "use_rfp": self.use_rfp,
-            "dtype": self.dtype,
-            "infer_dtype": self.infer_dtype,
-            "kernel_params": json.dumps(self.kernel_params),
             "kp_fit": json.dumps(self._kp_fit),
-            "baseline_elements": self.baseline_elements_,
-            "element_energies": self.element_energies_,
             "alpha": self._alpha,
             "y_train": self._y_train,
             "x_tr": self._x_tr.detach().cpu().numpy(),
@@ -601,8 +592,8 @@ class CudaFCHL18KRRModel(BaseModel):
             "nn_tr": self._nn_tr.detach().cpu().numpy(),
             "coords_tr": self._coords_tr.detach().cpu().numpy(),
             "z_tr": self._z_tr.detach().cpu().numpy(),
-            "R_tr": R_arr,
-            "Z_tr": Z_arr,
+            **pack_ragged(self._R_tr, "R_tr"),
+            **pack_ragged(self._Z_tr, "Z_tr"),
         }
 
     def _load_from_arrays(self, data: np.lib.npyio.NpzFile) -> None:
@@ -611,33 +602,15 @@ class CudaFCHL18KRRModel(BaseModel):
         _require_torch()
         _require_cuda_kernel()
         _require_cuda_repr()
-        self.sigma = float(data["sigma"])
-        self.l2 = float(data["l2"])
-        self.max_size = int(data["max_size"])
-        self.use_rfp = bool(data["use_rfp"]) if "use_rfp" in data else True
-        raw_dtype = str(data["dtype"]) if "dtype" in data else "float64"
-        self.dtype = _check_dtype("dtype", raw_dtype)
-        raw_infer = str(data["infer_dtype"]) if "infer_dtype" in data else "float64"
-        self.infer_dtype = _check_dtype("infer_dtype", raw_infer)
-        self.kernel_params = json.loads(str(data["kernel_params"]))
         self._kp_fit = json.loads(str(data["kp_fit"]))
-        self.baseline_elements_ = data["baseline_elements"].astype(np.int32)
-        self.element_energies_ = data["element_energies"].astype(np.float64)
-        self.training_mode_: TrainingMode = cast(TrainingMode, str(data["training_mode"]))
         self._alpha = data["alpha"].astype(np.float64)
-        self._y_train = (
-            data["y_train"].astype(np.float64)
-            if "y_train" in data
-            else np.array([], dtype=np.float64)
-        )
+        self._y_train = data["y_train"].astype(np.float64)
         self._x_tr = torch.from_numpy(np.ascontiguousarray(data["x_tr"])).cuda()
         self._n_tr = torch.from_numpy(np.ascontiguousarray(data["n_tr"].astype(np.int32))).cuda()
         self._nn_tr = torch.from_numpy(np.ascontiguousarray(data["nn_tr"].astype(np.int32))).cuda()
         self._coords_tr = torch.from_numpy(np.ascontiguousarray(data["coords_tr"])).cuda()
         self._z_tr = torch.from_numpy(np.ascontiguousarray(data["z_tr"].astype(np.int32))).cuda()
-        R_arr = data["R_tr"]
-        Z_arr = data["Z_tr"]
-        self._R_tr = [R_arr[i] for i in range(len(R_arr))]
-        self._Z_tr = [Z_arr[i] for i in range(len(Z_arr))]
+        self._R_tr = unpack_ragged(data, "R_tr")
+        self._Z_tr = unpack_ragged(data, "Z_tr")
         self._n_train = len(self._R_tr)
         self._cache_infer_tensors()

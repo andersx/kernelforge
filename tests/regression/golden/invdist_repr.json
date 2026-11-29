@@ -1,0 +1,85 @@
+{
+ "calls": [
+  {
+   "args": {
+    "N": {
+     "kind": "scalar",
+     "value": 5
+    }
+   },
+   "case": "default",
+   "fn": "num_pairs",
+   "out": {
+    "kind": "scalar",
+    "value": 10
+   }
+  },
+  {
+   "args": {
+    "N": {
+     "kind": "scalar",
+     "value": 5
+    },
+    "i": {
+     "kind": "scalar",
+     "value": 1
+    },
+    "j": {
+     "kind": "scalar",
+     "value": 3
+    }
+   },
+   "case": "default",
+   "fn": "pair_to_index",
+   "out": {
+    "kind": "scalar",
+    "value": 4
+   }
+  },
+  {
+   "args": {
+    "R": {
+     "key": "inverse_distance_upper.default.in.R",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "inverse_distance_upper",
+   "out": {
+    "key": "inverse_distance_upper.default.out",
+    "kind": "array"
+   },
+   "v1_defaults": {
+    "eps": 1e-12
+   }
+  },
+  {
+   "args": {
+    "R": {
+     "key": "inverse_distance_upper.default.in.R",
+     "kind": "array"
+    }
+   },
+   "case": "default",
+   "fn": "inverse_distance_upper_and_jacobian",
+   "out": {
+    "items": [
+     {
+      "key": "inverse_distance_upper_and_jacobian.default.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "inverse_distance_upper_and_jacobian.default.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   },
+   "v1_defaults": {
+    "eps": 1e-12
+   }
+  }
+ ],
+ "module": "invdist_repr",
+ "skipped": {}
+}

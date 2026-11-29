@@ -5,6 +5,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Upload to PyPI (false = build and check only)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,6 +39,17 @@ jobs:
         run: |
           rm -rf dist/ build/ *.egg-info wheelhouse/
 
+      # The source tree leaves the cuda extra unversioned (so `uv lock` resolves before the
+      # companion is on PyPI); published artifacts require exactly the companion from this
+      # tag. The version is fixed first because the pin dirties the tree, which would
+      # otherwise make setuptools-scm report the next dev version.
+      - name: Pin the cuda extra to this release's companion
+        run: |
+          python -m pip install 'setuptools-scm>=8'
+          VERSION=$(python -m setuptools_scm)
+          python packaging/pin_cuda_extra.py pyproject.toml "$VERSION"
+          echo "SETUPTOOLS_SCM_PRETEND_VERSION=$VERSION" >> "$GITHUB_ENV"
+
       - name: Install GCC and OpenMP (macOS)
         if: runner.os == 'macOS'
         run: brew install gcc libomp
@@ -45,10 +61,8 @@ jobs:
         env:
           CIBW_BUILD: "cp311-* cp312-* cp313-* cp314-* cp315-*"
           CIBW_SKIP: "pp* *-musllinux_* cp*-manylinux_i686 cp31?t-*"
-          # examples/ is not shipped in the wheel; point tests at the checkout.
           CIBW_TEST_COMMAND: >-
-            env KERNELFORGE_EXAMPLES_DIR={project}/examples
-            pytest -q {project}/tests -k 'not slow' -x
+            pytest -q {project}/tests -m 'not slow and not integration' -x
           CIBW_TEST_EXTRAS: "test"
           CIBW_ENVIRONMENT: >
             OMP_NUM_THREADS=1
@@ -70,9 +84,10 @@ jobs:
             CMAKE_ARGS
             OPENBLAS_NUM_THREADS
             OMP_NUM_THREADS
+            SETUPTOOLS_SCM_PRETEND_VERSION
           CIBW_ENVIRONMENT_MACOS: >
             MACOSX_DEPLOYMENT_TARGET=26.0
-            CMAKE_ARGS="-DKF_WITH_CUDA=OFF -DBLAS_VENDOR=Apple
+            CMAKE_ARGS="-DKF_WITH_CUDA=OFF
               -DCMAKE_CXX_FLAGS=-I/opt/homebrew/opt/libomp/include
               -DCMAKE_C_FLAGS=-I/opt/homebrew/opt/libomp/include
               -DCMAKE_SHARED_LINKER_FLAGS=-L/opt/homebrew/opt/libomp/lib
@@ -85,6 +100,31 @@ jobs:
 
       - name: Build sdist
         run: python -m pip install build && python -m build --sdist -o wheelhouse
+
+      - name: Check version and cuda pin in the built metadata
+        run: |
+          python - <<'PY'
+          import glob, os, sys, tarfile, zipfile
+          version = os.environ["SETUPTOOLS_SCM_PRETEND_VERSION"]
+          pin = f"kernelforge-cuda=={version}"
+          wheels = sorted(glob.glob("wheelhouse/*.whl"))
+          sdists = sorted(glob.glob("wheelhouse/*.tar.gz"))
+          if not wheels or not sdists:
+              sys.exit("no wheels or sdist built")
+          for whl in wheels:
+              with zipfile.ZipFile(whl) as z:
+                  meta = next(n for n in z.namelist() if n.endswith(".dist-info/METADATA"))
+                  text = z.read(meta).decode()
+              if f"Version: {version}\n" not in text or pin not in text:
+                  sys.exit(f"{whl}: expected version {version} and {pin}")
+          for sd in sdists:
+              with tarfile.open(sd) as tf:
+                  name = next(n for n in tf.getnames() if n.count("/") == 1 and n.endswith("/pyproject.toml"))
+                  text = tf.extractfile(name).read().decode()
+              if pin not in text:
+                  sys.exit(f"{sd}: pyproject.toml lacks {pin}")
+          print(f"{len(wheels)} wheels + {len(sdists)} sdist(s) carry {pin}")
+          PY
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
@@ -120,6 +160,9 @@ jobs:
           CIBW_BUILD: "cp311-manylinux_x86_64 cp312-manylinux_x86_64 cp313-manylinux_x86_64 cp314-manylinux_x86_64 cp315-manylinux_x86_64"
           CIBW_SKIP: "pp* *-musllinux_* *i686* cp31?t-*"
           CIBW_ARCHS_LINUX: x86_64
+          # An isolated build would fetch its own (newest) torch from build-system.requires,
+          # which need not match the torch pin_torch.py pins the wheel to.
+          CIBW_BUILD_FRONTEND: "build; args: --no-isolation"
           # Companion has no in-tree tests; skip GPU pytest on hosted runners.
           CIBW_TEST_SKIP: "*"
           CIBW_BEFORE_ALL_LINUX: |
@@ -148,10 +191,12 @@ jobs:
               || yum -y --disablerepo='cuda*' --disablerepo='nvidia*' localinstall ./*.rpm
           CIBW_BEFORE_BUILD_LINUX: |
             python -m pip install --upgrade pip
-            # Prefer cu130 (matches manylinux_cuda 13.x). Fall back to PyPI
-            # torch 2.15 (CUDA) when the index lacks a build (e.g. some 3.15).
-            python -m pip install torch --index-url https://download.pytorch.org/whl/cu130 \
-              || python -m pip install 'torch==2.15.0'
+            # The build is not isolated (CIBW_BUILD_FRONTEND), so this torch is the one the
+            # extensions compile against, and pin_torch.py pins the wheel to it. PyPI's torch
+            # (CUDA 13.x) is what a plain `pip install torch` gives users.
+            python -m pip install 'torch==2.15.*' 'scikit-build-core>=0.9' 'setuptools-scm>=8.0' \
+              pybind11 'cmake>=3.26' ninja
+            python {package}/pin_torch.py {package}/pyproject.toml
           CIBW_ENVIRONMENT_LINUX: >
             OMP_NUM_THREADS=1
             OPENBLAS_NUM_THREADS=1
@@ -194,6 +239,23 @@ jobs:
             --exclude libgomp.so.1
         run: python -m cibuildwheel packaging/kernelforge-cuda --output-dir wheelhouse-cuda
 
+      # Install a companion with the torch its own metadata pins and check that the
+      # extensions were compiled against that torch (no GPU needed to import them).
+      - name: Check the companion's torch pin matches its build
+        run: |
+          python -m venv /tmp/pin-check
+          /tmp/pin-check/bin/pip install -q wheelhouse-cuda/kernelforge_cuda-*-cp314-*.whl
+          cd /tmp && /tmp/pin-check/bin/python - <<'PY'
+          import importlib
+          import torch
+          have = torch.__version__.split("+")[0].split(".")[:2]
+          for name in ["fchl18_kernel", "fchl18_repr", "fchl19_repr", "global_kernels",
+                       "invdist_repr", "linalg", "local_kernels", "rff"]:
+              built = importlib.import_module(f"kernelforge._ext.cuda_{name}").__torch_build_version__
+              assert built.split(".")[:2] == have, f"cuda_{name}: built {built}, installed {torch.__version__}"
+          print(f"companion built against and pinned to torch {'.'.join(have)}")
+          PY
+
       - name: Upload CUDA artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -203,7 +265,7 @@ jobs:
   publish:
     needs: [build-wheels, build-wheels-cuda]
     runs-on: ubuntu-26.04
-    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'release' || inputs.publish
     permissions:
       id-token: write
     steps:

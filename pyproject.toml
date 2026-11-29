@@ -1,5 +1,5 @@
 [build-system]
-requires = ["scikit-build-core>=0.9", "setuptools-scm>=8.0", "pybind11", "setuptools", "wheel"]
+requires = ["scikit-build-core>=0.9", "setuptools-scm>=8.0", "pybind11"]
 build-backend = "scikit_build_core.build"
 
 [project]
@@ -27,7 +27,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Chemistry",
 ]
 dependencies = [
-    "numpy>=2.00",
+    "numpy>=2.0",
 ]
 
 [project.optional-dependencies]
@@ -41,6 +41,13 @@ dev = [
 ase = [
     "ase>=3.28.0",
 ]
+# Run and test the notebooks in examples/notebooks/ (make test-notebooks).
+notebooks = [
+    "ipykernel>=6.29",
+    "nbclient>=0.10",
+    "nbformat>=5.10",
+    "matplotlib>=3.8",
+]
 # Linux-only optional deps for CUDA workflows. Pulls torch + the companion
 # package that drops cuda_*.so into site-packages/kernelforge/. No-op on
 # macOS/Windows. Companion wheels ship for CPython 3.11–3.15; the
@@ -49,13 +56,16 @@ ase = [
 # PyTorch separately if you need GPU execution.
 cuda = [
     "torch>=2.2; sys_platform == 'linux'",
-    "kernelforge-cuda>=0.3.0; sys_platform == 'linux' and python_version < '3.16'",
+    # Unversioned here so the lock resolves before a matching companion is on PyPI;
+    # release.yml pins it to ==<this version> (packaging/pin_cuda_extra.py), and
+    # kernelforge.cuda refuses a kernelforge-cuda whose version differs from kernelforge.
+    "kernelforge-cuda; sys_platform == 'linux' and python_version < '3.16'",
 ]
 
 [project.scripts]
-kernelbench = "kernelforge.cli:main"
-kernelcli = "kernelforge.kernelcli:main"
-kernelmd = "kernelforge.kernelmd:main"
+kernelbench = "kernelforge.cli.bench:main"
+kernelcli = "kernelforge.cli.train:main"
+kernelmd = "kernelforge.cli.md:main"
 
 [project.urls]
 Homepage = "https://github.com/andersx/kernelforge"
@@ -65,20 +75,16 @@ Issues = "https://github.com/andersx/kernelforge/issues"
 wheel.expand-macos-universal-tags = true
 wheel.packages = ["python/kernelforge"]
 cmake.build-type = "Release"
-build.verbose = true
 
 [tool.scikit-build.metadata.version]
 provider = "scikit_build_core.metadata.setuptools_scm"
-
-[tool.scikit-build.cmake.define]
-CMAKE_VERBOSE_MAKEFILE = "ON"
-CMAKE_BUILD_TYPE = "Release"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
     "integration: marks tests that require external datasets (deselect with '-m not integration')",
     "slow: marks tests that are slow to run",
+    "cuda: requires a CUDA GPU and the kernelforge-cuda extensions (auto-skipped otherwise)",
 ]
 
 [tool.setuptools_scm]
@@ -90,9 +96,8 @@ fallback_version = "0.0.0.dev0"
 
 [tool.ruff]
 line-length = 100
-target-version = "py310"
+target-version = "py311"
 src = ["python/"]
-extend-exclude = ["examples/"]
 
 [tool.ruff.lint]
 select = [
@@ -111,6 +116,7 @@ select = [
     "ERA",    # eradicate (commented code)
     "BLE",    # blind exception catching
     "ANN",    # type annotations
+    "T20",    # print: library code logs via logging.getLogger("kernelforge")
 ]
 ignore = [
     "S310",   # urllib.request.urlopen - needed for downloads
@@ -129,14 +135,42 @@ ignore = [
     "RUF002", # Unicode chars in docstrings fine in tests
     "SIM108", # Ternary operator not required in tests
     "F841",   # Unused variables fine in tests
+    "T201",   # print fine in tests
 ]
 
-"python/kernelforge/cli.py" = [
-    "T201",   # Print statements (CLI tool)
+"examples/**" = [
+    "T201",   # scripts report with print
+    "ANN",    # annotations optional in scripts
+    "S101",   # asserts used as sanity checks
+    "ERA001", # section-header comments
+    "N816",   # mixedCase constants mirror the maths
+    "E501",   # long result tables / formulas
+    "PTH",    # a few scripts keep os.path for brevity
+    "BLE001", # scripts catch-and-report
+    "RUF001", # σ, ×, Å in printed text
+    "RUF002",
+    "RUF003",
 ]
-"python/kernelforge/kernelcli.py" = [
-    "T201",   # Print statements (CLI tool)
+"python/kernelforge/_ext/*.pyi" = [
+    "RUF002", # generated from pybind11 docstrings (Greek letters, x signs)
+    "E501",
 ]
+"python/kernelforge/datasets/_download.py" = [
+    "E501", # SHA-256 table
+]
+"tools/*" = [
+    "T201",   # developer scripts print their output
+]
+"packaging/**" = [
+    "T201",   # build-time scripts print what they did
+]
+"python/kernelforge/cli/*" = [
+    "T201",   # command-line tools print their reports
+]
+
+[tool.ty.src]
+# capture_golden.py targets the v1.2.0 API and only runs against a v1 install.
+exclude = ["tests/regression/capture_golden.py"]
 
 [tool.ty.analysis]
 # Optional deps not present in CI / non-CUDA environments.

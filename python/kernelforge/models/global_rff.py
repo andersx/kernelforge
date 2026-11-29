@@ -2,23 +2,21 @@
 
 from __future__ import annotations
 
-from typing import cast
-
 import numpy as np
 from numpy.typing import NDArray
 
-from kernelforge import kernelmath
-from kernelforge.kitchen_sinks import (
-    rff_features,
-    rff_full,
-    rff_full_gramian_symm_rfp,
-    rff_gradient,
-    rff_gradient_gramian_symm_rfp,
-    rff_gramian_symm_rfp,
+from kernelforge import linalg
+from kernelforge._ext.rff import (
+    features,
+    full,
+    full_gramian_rfp,
+    gradient,
+    gradient_gramian_rfp,
+    gramian_rfp,
 )
 
-from .base import BaseModel, TrainingMode
-from .global_krr import _build_repr
+from .base import BaseModel
+from .representations import compute_invdist
 
 
 class GlobalRFFModel(BaseModel):
@@ -87,7 +85,7 @@ class GlobalRFFModel(BaseModel):
         mode = self.training_mode_
         needs_grad = mode in ("force_only", "energy_and_force")
 
-        X, dX = _build_repr(coords_list, self.eps, with_gradients=needs_grad)
+        X, dX = compute_invdist(coords_list, self.eps, with_gradients=needs_grad)
         self._n_train = len(coords_list)
 
         # Random Fourier Feature weights: W(M, d_rff), b(d_rff,)
@@ -102,10 +100,10 @@ class GlobalRFFModel(BaseModel):
             if energies is None:
                 msg = "energies must be provided for energy_only mode"
                 raise ValueError(msg)
-            ZtZ_rfp, ZtY = rff_gramian_symm_rfp(X, W, b, energies)
+            A_rfp, rhs = gramian_rfp(X, W, b, energies)
             self._y_train = energies
-            self._weights = kernelmath.cho_solve_rfp(ZtZ_rfp, ZtY, l2=self.l2)
-            Z_tr = rff_features(X, W, b)
+            self._weights = linalg.solve_cholesky_rfp(A_rfp, rhs, l2=self.l2)
+            Z_tr = features(X, W, b)
             self._y_pred_train = Z_tr @ self._weights
 
         elif mode == "force_only":
@@ -115,11 +113,12 @@ class GlobalRFFModel(BaseModel):
             if dX is None:
                 msg = "dX is None in force_only fit — internal error"
                 raise RuntimeError(msg)
-            F_flat = forces.ravel()
-            GtG_rfp, GtF = rff_gradient_gramian_symm_rfp(X, dX, W, b, F_flat)
-            self._y_train = F_flat
-            self._weights = kernelmath.cho_solve_rfp(GtG_rfp, GtF, l2=self.l2)
-            G_tr = rff_gradient(X, dX, W, b)  # (d_rff, N*D)
+            # Fit the gradient G^T w = dY = -F (G = +dPhi/dR), so E = Phi w.
+            dY = -forces.ravel()
+            A_rfp, rhs = gradient_gramian_rfp(X, dX, W, b, dY)
+            self._y_train = dY
+            self._weights = linalg.solve_cholesky_rfp(A_rfp, rhs, l2=self.l2)
+            G_tr = gradient(X, dX, W, b)  # (d_rff, N*D)
             self._y_pred_train = G_tr.T @ self._weights
 
         else:  # energy_and_force
@@ -132,15 +131,12 @@ class GlobalRFFModel(BaseModel):
             if dX is None:
                 msg = "dX is None in energy_and_force fit — internal error"
                 raise RuntimeError(msg)
-            F_flat = forces.ravel()
-            # rff_full's energy features produce predictions with a sign flip vs
-            # the gramian targets: rff_full @ w ≈ [-E; F].  Store y_train with the
-            # same sign convention ([-E; F]) so training scores compare correctly.
-            y_tr = np.concatenate([-energies, F_flat])
-            ZtZ_rfp, ZtY = rff_full_gramian_symm_rfp(X, dX, W, b, energies, F_flat)
-            self._y_train = y_tr
-            self._weights = kernelmath.cho_solve_rfp(ZtZ_rfp, ZtY, l2=self.l2)
-            Z_full_tr = rff_full(X, dX, W, b)  # (N*(1+D), d_rff)
+            # Fit [Phi; G^T] w = [E; dY] with dY = -F.
+            dY = -forces.ravel()
+            A_rfp, rhs = full_gramian_rfp(X, dX, W, b, energies, dY)
+            self._y_train = np.concatenate([energies, dY])
+            self._weights = linalg.solve_cholesky_rfp(A_rfp, rhs, l2=self.l2)
+            Z_full_tr = full(X, dX, W, b)  # (N*(1+D), d_rff)
             self._y_pred_train = Z_full_tr @ self._weights
 
     # ------------------------------------------------------------------
@@ -155,12 +151,12 @@ class GlobalRFFModel(BaseModel):
         if mode == "energy_only":
             return {"energy": (self._y_train, y_pred)}
         elif mode == "force_only":
-            return {"force": (self._y_train, y_pred)}
-        else:  # energy_and_force — y_train = [E; F] (no sign flip in RFF)
+            return {"force": (-self._y_train, -y_pred)}
+        else:  # energy_and_force — y_train = [E; -F]
             n_tr = self._n_train
             return {
                 "energy": (self._y_train[:n_tr], y_pred[:n_tr]),
-                "force": (self._y_train[n_tr:], y_pred[n_tr:]),
+                "force": (-self._y_train[n_tr:], -y_pred[n_tr:]),
             }
 
     # ------------------------------------------------------------------
@@ -177,7 +173,7 @@ class GlobalRFFModel(BaseModel):
         mode = self.training_mode_
         n_test = len(coords_list)
         need_gradients = compute_forces or mode in ("force_only", "energy_and_force")
-        X_te, dX_te = _build_repr(coords_list, self.eps, with_gradients=need_gradients)
+        X_te, dX_te = compute_invdist(coords_list, self.eps, with_gradients=need_gradients)
 
         W = self._W
         b = self._b
@@ -187,34 +183,34 @@ class GlobalRFFModel(BaseModel):
 
         if mode == "energy_only":
             if compute_energy:
-                E_pred = rff_features(X_te, W, b) @ w
+                E_pred = features(X_te, W, b) @ w
             if compute_forces:
                 if dX_te is None:
                     msg = "dX_te is None in predict — internal error"
                     raise RuntimeError(msg)
-                F_pred = -rff_gradient(X_te, dX_te, W, b).T @ w
+                F_pred = -gradient(X_te, dX_te, W, b).T @ w
 
         elif mode == "force_only":
             if dX_te is None:
                 msg = "dX_te is None in predict — internal error"
                 raise RuntimeError(msg)
             if compute_forces:
-                F_pred = rff_gradient(X_te, dX_te, W, b).T @ w
+                F_pred = -gradient(X_te, dX_te, W, b).T @ w
             if compute_energy:
-                E_pred = rff_features(X_te, W, b) @ w
+                # E = Phi w up to a constant (no energy labels fix it).
+                E_pred = features(X_te, W, b) @ w
 
         else:  # energy_and_force
             if compute_forces:
                 if dX_te is None:
                     msg = "dX_te is None in predict — internal error"
                     raise RuntimeError(msg)
-                y_pred = -rff_full(X_te, dX_te, W, b) @ w
+                y_pred = full(X_te, dX_te, W, b) @ w  # [E; dY]
                 if compute_energy:
                     E_pred = y_pred[:n_test]
                 F_pred = -y_pred[n_test:]
             elif compute_energy:
-                # Match energy block of ``-rff_full(...) @ w``.
-                E_pred = -(rff_features(X_te, W, b) @ w)
+                E_pred = features(X_te, W, b) @ w
 
         return E_pred, F_pred
 
@@ -224,15 +220,6 @@ class GlobalRFFModel(BaseModel):
 
     def _arrays_to_save(self) -> dict[str, object]:
         return {
-            "model_class": "GlobalRFFModel",
-            "training_mode": self.training_mode_,
-            "sigma": self.sigma,
-            "l2": self.l2,
-            "d_rff": self.d_rff,
-            "seed": self.seed,
-            "eps": self.eps,
-            "baseline_elements": self.baseline_elements_,
-            "element_energies": self.element_energies_,
             "weights": self._weights,
             "W": self._W,
             "b": self._b,
@@ -242,20 +229,9 @@ class GlobalRFFModel(BaseModel):
         }
 
     def _load_from_arrays(self, data: np.lib.npyio.NpzFile) -> None:
-        self.sigma = float(data["sigma"])
-        self.l2 = float(data["l2"])
-        self.d_rff = int(data["d_rff"])
-        self.seed = int(data["seed"])
-        self.eps = float(data["eps"]) if "eps" in data else 1e-12
-        self.baseline_elements_ = data["baseline_elements"].astype(np.int32)
-        self.element_energies_ = data["element_energies"].astype(np.float64)
-        self.training_mode_: TrainingMode = cast(TrainingMode, str(data["training_mode"]))
         self._weights = data["weights"]
         self._W = data["W"]
         self._b = data["b"]
-        self.d_rff = self._W.shape[1]
-        self._n_train = int(data["n_train"]) if "n_train" in data else 0
-        self._y_train = data["y_train"] if "y_train" in data else np.array([], dtype=np.float64)
-        self._y_pred_train = (
-            data["y_pred_train"] if "y_pred_train" in data else np.array([], dtype=np.float64)
-        )
+        self._n_train = int(data["n_train"])
+        self._y_train = data["y_train"]
+        self._y_pred_train = data["y_pred_train"]

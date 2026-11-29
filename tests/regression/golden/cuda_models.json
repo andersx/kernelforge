@@ -1,0 +1,2586 @@
+{
+ "calls": [
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 2.0, \"l2\": 1e-06, \"elements\": [1, 6, 8], \"repr_params\": {\"nRs2\": 4, \"nRs3\": 3}, \"solver\": \"cholesky\"}"
+    },
+    "energies": {
+     "key": "CudaLocalKRRModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "energy_only",
+   "fn": "CudaLocalKRRModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaLocalKRRModel.energy_only.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaLocalKRRModel.energy_only.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 2.0, \"l2\": 1e-06, \"elements\": [1, 6, 8], \"repr_params\": {\"nRs2\": 4, \"nRs3\": 3}, \"solver\": \"cholesky\"}"
+    },
+    "energies": {
+     "key": "CudaLocalKRRModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "force_only",
+   "fn": "CudaLocalKRRModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaLocalKRRModel.force_only.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaLocalKRRModel.force_only.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 2.0, \"l2\": 1e-06, \"elements\": [1, 6, 8], \"repr_params\": {\"nRs2\": 4, \"nRs3\": 3}, \"solver\": \"cholesky\"}"
+    },
+    "energies": {
+     "key": "CudaLocalKRRModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "energy_and_force",
+   "fn": "CudaLocalKRRModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaLocalKRRModel.energy_and_force.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaLocalKRRModel.energy_and_force.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 2.0, \"l2\": 0.001, \"elements\": [1, 6, 8], \"repr_params\": {\"nRs2\": 4, \"nRs3\": 3}, \"d_rff\": 64, \"seed\": 3}"
+    },
+    "energies": {
+     "key": "CudaLocalRFFModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "energy_only",
+   "fn": "CudaLocalRFFModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaLocalRFFModel.energy_only.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaLocalKRRModel.energy_only.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 2.0, \"l2\": 0.001, \"elements\": [1, 6, 8], \"repr_params\": {\"nRs2\": 4, \"nRs3\": 3}, \"d_rff\": 64, \"seed\": 3}"
+    },
+    "energies": {
+     "key": "CudaLocalRFFModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "force_only",
+   "fn": "CudaLocalRFFModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaLocalRFFModel.force_only.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaLocalRFFModel.force_only.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 2.0, \"l2\": 0.001, \"elements\": [1, 6, 8], \"repr_params\": {\"nRs2\": 4, \"nRs3\": 3}, \"d_rff\": 64, \"seed\": 3}"
+    },
+    "energies": {
+     "key": "CudaLocalRFFModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "energy_and_force",
+   "fn": "CudaLocalRFFModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaLocalRFFModel.energy_and_force.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaLocalRFFModel.energy_and_force.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 2.5, \"l2\": 1e-08}"
+    },
+    "energies": {
+     "key": "CudaLocalKRRModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "energy_only",
+   "fn": "CudaFCHL18KRRModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaFCHL18KRRModel.energy_only.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaFCHL18KRRModel.energy_only.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 2.5, \"l2\": 1e-08}"
+    },
+    "energies": {
+     "key": "CudaLocalKRRModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "force_only",
+   "fn": "CudaFCHL18KRRModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaFCHL18KRRModel.force_only.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaFCHL18KRRModel.force_only.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 2.5, \"l2\": 1e-08}"
+    },
+    "energies": {
+     "key": "CudaLocalKRRModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "energy_and_force",
+   "fn": "CudaFCHL18KRRModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaFCHL18KRRModel.energy_and_force.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaFCHL18KRRModel.energy_and_force.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 1.3, \"l2\": 1e-06}"
+    },
+    "energies": {
+     "key": "CudaLocalRFFModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "energy_only",
+   "fn": "CudaGlobalKRRModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaGlobalKRRModel.energy_only.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaGlobalKRRModel.energy_only.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 1.3, \"l2\": 1e-06}"
+    },
+    "energies": {
+     "key": "CudaLocalRFFModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "force_only",
+   "fn": "CudaGlobalKRRModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaGlobalKRRModel.force_only.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaGlobalKRRModel.force_only.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 1.3, \"l2\": 1e-06}"
+    },
+    "energies": {
+     "key": "CudaLocalRFFModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "energy_and_force",
+   "fn": "CudaGlobalKRRModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaGlobalKRRModel.energy_and_force.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaGlobalKRRModel.energy_and_force.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 1.3, \"l2\": 0.001, \"d_rff\": 64, \"seed\": 3}"
+    },
+    "energies": {
+     "key": "CudaLocalRFFModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "energy_only",
+   "fn": "CudaGlobalRFFModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaGlobalRFFModel.energy_only.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaGlobalRFFModel.energy_only.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 1.3, \"l2\": 0.001, \"d_rff\": 64, \"seed\": 3}"
+    },
+    "energies": {
+     "key": "CudaLocalRFFModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "force_only",
+   "fn": "CudaGlobalRFFModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaGlobalRFFModel.force_only.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaGlobalRFFModel.force_only.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  },
+  {
+   "args": {
+    "coords_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "coords_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.coords_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "ctor": {
+     "kind": "scalar",
+     "value": "{\"sigma\": 1.3, \"l2\": 0.001, \"d_rff\": 64, \"seed\": 3}"
+    },
+    "energies": {
+     "key": "CudaLocalRFFModel.energy_only.in.energies",
+     "kind": "array"
+    },
+    "forces": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.3",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.forces.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_test": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalKRRModel.energy_only.in.z_test.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_test.2",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    },
+    "z_train": {
+     "items": [
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.1",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.2",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.0",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.4",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.5",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.6",
+       "kind": "array"
+      },
+      {
+       "key": "CudaLocalRFFModel.energy_only.in.z_train.7",
+       "kind": "array"
+      }
+     ],
+     "kind": "list"
+    }
+   },
+   "case": "energy_and_force",
+   "fn": "CudaGlobalRFFModel",
+   "out": {
+    "items": [
+     {
+      "key": "CudaGlobalRFFModel.energy_and_force.out.0",
+      "kind": "array"
+     },
+     {
+      "key": "CudaGlobalRFFModel.energy_and_force.out.1",
+      "kind": "array"
+     }
+    ],
+    "kind": "tuple"
+   }
+  }
+ ],
+ "module": "cuda_models",
+ "skipped": {}
+}

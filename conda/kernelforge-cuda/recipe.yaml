@@ -10,9 +10,10 @@ schema_version: 1
 
 context:
   name: kernelforge-cuda
-  version: "1.1.0"
+  version: "2.0.0"
   build_number: 0
   # Same upstream tarball as CPU kernelforge (includes packaging/ + src/*.cu).
+  # Set to the sha256 of the PyPI sdist when the release is published.
   sha256: 93e6c71b0209218a4205ed3c4a5a10011f9b0c029d303db12abf2cb9d0994eb4
   torch_proc_type: cuda
   build_string_prefix: cuda${{ cuda_compiler_version | replace('.', '') }}
@@ -24,8 +25,6 @@ package:
 source:
   url: https://pypi.org/packages/source/k/kernelforge/kernelforge-${{ version }}.tar.gz
   sha256: ${{ sha256 }}
-  patches:
-    - patches/0001-conda-apple-cmake.patch
 
 build:
   number: ${{ build_number }}
@@ -112,7 +111,7 @@ requirements:
     - python
     - numpy >=2
     - libgomp
-    # CPU package must be present so cuda_*.so land beside kernelforge/.
+    # CPU package must be present so cuda_*.so land in kernelforge/_ext/.
     - kernelforge ==${{ version }}
     - pytorch * [build=${{ torch_proc_type }}*]
     - if: cuda_compiler_version != "None"
@@ -123,7 +122,7 @@ tests:
   - script:
       # Forge builders typically have no GPU / driver; only check the companion
       # modules were installed into site-packages/kernelforge/.
-      - python -c "from pathlib import Path; import kernelforge; root = Path(kernelforge.__file__).resolve().parent; so = sorted(root.glob('cuda_*.so')); print('cuda modules:', [p.name for p in so]); assert so, 'no cuda_*.so installed'"
+      - python -c "from pathlib import Path; import kernelforge; root = Path(kernelforge.__file__).resolve().parent / '_ext'; so = sorted(root.glob('cuda_*.so')); print('cuda modules:', [p.name for p in so]); assert so, 'no cuda_*.so installed'"
 
 about:
   homepage: https://github.com/andersx/kernelforge
@@ -133,7 +132,7 @@ about:
   summary: CUDA extensions for KernelForge (Linux)
   description: |
     Linux companion package that installs KernelForge CUDA extension modules
-    (cuda_*.so) into site-packages/kernelforge/. Requires the CPU kernelforge
+    (cuda_*.so) into site-packages/kernelforge/_ext/. Requires the CPU kernelforge
     package and a CUDA build of pytorch from conda-forge.
 
 extra:

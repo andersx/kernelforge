@@ -2,70 +2,47 @@
 
 from __future__ import annotations
 
-import json
+import contextlib
+from contextlib import AbstractContextManager
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
 from numpy.typing import NDArray
 
-from .base import BaseModel, TrainingMode
+from kernelforge.cuda import ext
+
+from ._cuda_utils import check_device, device_context, no_grad, require
+from ._utils import StageTimer, check_choice, check_min, logger
+from .base import BaseModel
+
+if TYPE_CHECKING:
+    import torch
 from .cuda_local_krr import _require_cuda_fchl19, _to_cuda_i32
-from .rff import _DEFAULT_ELEMENTS
+from .representations import DEFAULT_ELEMENTS
 
-try:
-    import torch as _torch  # noqa: F401
+with contextlib.suppress(ImportError):
+    _rff_ext = ext("cuda_rff")
 
-    _TORCH_AVAILABLE = True
-except ImportError:
-    _TORCH_AVAILABLE = False
+with contextlib.suppress(ImportError):
+    _kern_ext = ext("cuda_global_kernels")
 
-_CUDA_RFF_AVAILABLE = False
-try:
-    from kernelforge import cuda_rff_features as _rff_ext
+with contextlib.suppress(ImportError):
+    _solvers_ext = ext("cuda_linalg")
 
-    _CUDA_RFF_AVAILABLE = True
-except ImportError:
-    pass
 
-_CUDA_KERNELS_AVAILABLE = False
-try:
-    from kernelforge import cuda_global_kernels as _kern_ext
-
-    _CUDA_KERNELS_AVAILABLE = True
-except ImportError:
-    pass
-
-_CUDA_SOLVERS_AVAILABLE = False
-try:
-    from kernelforge import cuda_solvers as _solvers_ext
-
-    _CUDA_SOLVERS_AVAILABLE = True
-except ImportError:
-    pass
+#: Linear solvers of :class:`CudaLocalRFFModel` (``solver=``).
+RFFSolver = Literal["cholesky", "svd", "qr", "gels", "svdr"]
+#: cuSOLVER IRS precisions for ``solver="gels"`` (``gels_variant=``).
+GelsVariant = Literal["SS", "SH", "SB", "SX"]
 
 
 def _require_cuda() -> None:
-    if not _TORCH_AVAILABLE:
-        msg = "PyTorch is required for CudaLocalRFFModel."
-        raise ImportError(msg)
-    if not (_CUDA_RFF_AVAILABLE and _CUDA_KERNELS_AVAILABLE):
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
-
-        msg = (
-            "cuda_rff_features and cuda_global_kernels are required for "
-            f"CudaLocalRFFModel.\n{CUDA_EXT_HINT}"
-        )
-        raise ImportError(msg)
+    require("cuda_rff", "cuda_global_kernels")
 
 
-def _require_cuda_solvers() -> None:
-    _require_cuda()
-    if not _CUDA_SOLVERS_AVAILABLE:
-        from kernelforge._cuda_hints import CUDA_EXT_HINT
-
-        msg = f"cuda_solvers is required for solver='svd'/'qr'/'gels'.\n{CUDA_EXT_HINT}"
-        raise ImportError(msg)
+def _require_cuda_linalg() -> None:
+    require("cuda_linalg")
 
 
 def _to_cuda_f32(arr: NDArray[np.float32] | NDArray[np.float64]) -> Any:  # noqa: ANN401
@@ -75,7 +52,16 @@ def _to_cuda_f32(arr: NDArray[np.float32] | NDArray[np.float64]) -> Any:  # noqa
 
 
 def _compact_forces(forces: NDArray[np.float64], N: NDArray[np.int32]) -> NDArray[np.float64]:
-    F2 = np.asarray(forces, dtype=np.float64).reshape(len(N), -1)
+    """Flatten forces to (3 * sum(N),), dropping padding rows if present.
+
+    Accepts the compact layout produced by ``base._coerce_forces`` (1D concatenation
+    for variable-size molecules, (n_mol, 3 n_atoms) for fixed-size ones) as well as a
+    zero-padded (n_mol, 3 max_atoms) array.
+    """
+    F = np.asarray(forces, dtype=np.float64)
+    if F.size == 3 * int(np.sum(N)):
+        return F.reshape(-1)
+    F2 = F.reshape(len(N), -1)
     return np.concatenate([F2[i, : 3 * int(N[i])] for i in range(len(N))])
 
 
@@ -141,7 +127,7 @@ def _compute_fchl19_cuda_rff(
     _require_cuda_fchl19()
     import torch
 
-    from kernelforge import cuda_fchl19_repr as _cuda_fchl19
+    from kernelforge._ext import cuda_fchl19_repr as _cuda_fchl19
 
     elem_to_idx = {e: i for i, e in enumerate(elements)}
     nm = len(coords_list)
@@ -163,25 +149,25 @@ def _compute_fchl19_cuda_rff(
 
     if with_gradients:
         fchl19_grad_fn = (
-            _cuda_fchl19.generate_fchl_acsf_and_gradients_md_single
+            _cuda_fchl19._generate_with_gradients_md_single
             if nm == 1 and not deterministic
-            else _cuda_fchl19.generate_fchl_acsf_and_gradients
+            else _cuda_fchl19.generate_with_gradients
         )
         X_cuda, dX5_cuda = fchl19_grad_fn(
             coords_cuda,
             Q_idx_cuda,
             N_cuda,
-            nelements=len(elements),
+            n_elements=len(elements),
             deterministic=deterministic,
             **repr_params,
         )
         dX_cuda = dX5_cuda.reshape(nm, max_atoms, X_cuda.shape[2], max_atoms * 3).contiguous()
     else:
-        X_cuda = _cuda_fchl19.generate_fchl_acsf(
+        X_cuda = _cuda_fchl19.generate(
             coords_cuda,
             Q_idx_cuda,
             N_cuda,
-            nelements=len(elements),
+            len(elements),
             deterministic=deterministic,
             **repr_params,
         )
@@ -191,12 +177,17 @@ def _compute_fchl19_cuda_rff(
 
 
 class CudaLocalRFFModel(BaseModel):
-    """GPU Random Fourier Features model for FCHL19 local descriptors."""
+    """GPU Random Fourier Features model for FCHL19 local descriptors.
+
+    ``device`` (default ``"cuda"``) selects the CUDA device used for training and
+    prediction; it is saved with the model and can be overridden on load with
+    ``load(path, device=...)``.
+    """
 
     @classmethod
-    def load(cls, path: str | Path) -> CudaLocalRFFModel:  # type: ignore[override]
-        """Load a trained CudaLocalRFFModel from a .npz file."""
-        return cast(CudaLocalRFFModel, super().load(path))
+    def load(cls, path: str | Path, **overrides: Any) -> CudaLocalRFFModel:  # type: ignore[override]  # noqa: ANN401
+        """Load a trained CudaLocalRFFModel from a .npz file (see :meth:`BaseModel.load`)."""
+        return cast(CudaLocalRFFModel, super().load(path, **overrides))
 
     def __init__(
         self,
@@ -207,21 +198,24 @@ class CudaLocalRFFModel(BaseModel):
         elements: list[int] | None = None,
         repr_params: dict[str, Any] | None = None,
         chunk_size: int = 256,
-        solver: str = "cholesky",
+        solver: RFFSolver = "cholesky",
         rcond: float = -1.0,
-        gels_variant: str = "SS",
+        gels_variant: GelsVariant = "SS",
         svdr_rank: int = 256,
         svdr_p: int = 10,
         svdr_niters: int = 2,
         n_pca: int | None = None,
         pca_center: bool = False,
         pca_whiten: bool = False,
+        device: str | torch.device = "cuda",
     ) -> None:
         self.sigma = sigma
         self.l2 = l2
         self.d_rff = d_rff
         self.seed = seed
-        self.elements: list[int] = sorted(elements) if elements is not None else _DEFAULT_ELEMENTS
+        self.elements: list[int] = (
+            sorted(elements) if elements is not None else list(DEFAULT_ELEMENTS)
+        )
         self.repr_params: dict[str, Any] = repr_params if repr_params is not None else {}
         self.chunk_size = chunk_size
         self.solver = solver
@@ -233,6 +227,13 @@ class CudaLocalRFFModel(BaseModel):
         self.n_pca = n_pca
         self.pca_center = pca_center
         self.pca_whiten = pca_whiten
+        check_choice("solver", solver, RFFSolver)
+        check_choice("gels_variant", gels_variant, GelsVariant)
+        check_min("svdr_rank", svdr_rank, 0, strict=True)
+        check_min("svdr_p", svdr_p, 0)
+        check_min("svdr_niters", svdr_niters, 0)
+        check_min("n_pca", n_pca, 0, strict=True)
+        self.device = check_device(device)
         self.is_fitted_ = False
         self._cached_force_topology: dict[str, Any] | None = None
 
@@ -306,9 +307,8 @@ class CudaLocalRFFModel(BaseModel):
             z_label = self.elements[ei]
 
             if n_valid == 0:
-                print(
-                    f"  [PCA] element Z={z_label:2d}  WARNING: no training atoms; "
-                    "using identity projection."
+                logger.warning(
+                    f"[PCA] element Z={z_label:2d}  no training atoms; using identity projection."
                 )
                 P = torch.eye(rep_size, n_pca, dtype=torch.float32, device=X_cuda.device)
                 mean = torch.zeros(rep_size, dtype=torch.float32, device=X_cuda.device)
@@ -347,8 +347,8 @@ class CudaLocalRFFModel(BaseModel):
 
             total_var = (S**2).sum().item()
             explained_var = (S[:n_pca] ** 2).sum().item() / total_var * 100.0
-            print(
-                f"  [PCA] element Z={z_label:2d}  n_valid={n_valid:6d}  "
+            logger.debug(
+                f"[PCA] element Z={z_label:2d}  n_valid={n_valid:6d}  "
                 f"n_pca={n_pca:4d}/{rep_size:4d}  explained_var={explained_var:.1f}%"
             )
 
@@ -441,37 +441,19 @@ class CudaLocalRFFModel(BaseModel):
         forces: NDArray[np.float64] | None,
     ) -> None:
         _require_cuda()
-        import time as _time
 
         import torch
 
-        def _t(label: str, t0: float) -> float:
-            torch.cuda.synchronize()
-            dt = _time.perf_counter() - t0
-            print(f"  [CUDA-RFF-local] {label:<45s} {dt * 1000:8.2f} ms")
-            return _time.perf_counter()
+        _t = StageTimer("[CUDA-RFF-local]", cuda=True)
 
-        t0 = _time.perf_counter()
         mode = self.training_mode_
         if mode not in ("energy_only", "force_only", "energy_and_force"):
             msg = (
                 "CudaLocalRFFModel supports energy_only, force_only, and energy_and_force training."
             )
             raise NotImplementedError(msg)
-        if self.solver not in ("cholesky", "svd", "qr", "gels", "svdr"):
-            msg = (
-                f"CudaLocalRFFModel: unknown solver '{self.solver}'. "
-                "Use 'cholesky', 'svd', 'qr', 'gels', or 'svdr'."
-            )
-            raise ValueError(msg)
-        if self.solver == "gels" and self.gels_variant not in ("SS", "SH", "SB", "SX"):
-            msg = (
-                f"CudaLocalRFFModel: unknown gels_variant '{self.gels_variant}'. "
-                "Use 'SS', 'SH', 'SB', or 'SX'."
-            )
-            raise ValueError(msg)
         if self.solver in ("svd", "qr", "gels", "svdr"):
-            _require_cuda_solvers()
+            _require_cuda_linalg()
         if mode in ("energy_only", "energy_and_force") and energies is None:
             msg = f"energies must be provided for {mode} mode"
             raise ValueError(msg)
@@ -488,18 +470,15 @@ class CudaLocalRFFModel(BaseModel):
             repr_params=self.repr_params,
             deterministic=False,
         )
-        t0 = _t(
-            f"Step 1  compute_fchl19 (GPU, {'f32+grad' if need_gradients else 'f32'})",
-            t0,
-        )
+        _t(f"Step 1  compute_fchl19 (GPU, {'f32+grad' if need_gradients else 'f32'})")
         N_cuda = _to_cuda_i32(N_np)
         nmol = int(X_cuda.shape[0])
         max_atoms = int(X_cuda.shape[1])
         rep_size = int(X_cuda.shape[2])
         nelements = len(self.elements)
         naq = int(np.sum(N_np) * 3) if need_gradients else 0
-        print(
-            f"  [CUDA-RFF-local]   nmol={nmol}  max_atoms={max_atoms}  rep={rep_size}  "
+        logger.debug(
+            f"[CUDA-RFF-local] nmol={nmol}  max_atoms={max_atoms}  rep={rep_size}  "
             f"nelements={nelements}  d_rff={self.d_rff}  naq={naq}  chunk_size={self.chunk_size}"
         )
         self._n_train = nmol
@@ -513,7 +492,7 @@ class CudaLocalRFFModel(BaseModel):
                 dX_cuda = self._apply_pca_dX(dX_cuda, Q_idx_np, N_np)
             rep_size = self.n_pca
             self._rep_size = rep_size
-            t0 = _t(f"Step 1b fit+apply PCA  (n_pca={self.n_pca})", t0)
+            _t(f"Step 1b fit+apply PCA  (n_pca={self.n_pca})")
 
         rng = np.random.default_rng(self.seed)
         W_np: NDArray[np.float32] = (
@@ -525,11 +504,11 @@ class CudaLocalRFFModel(BaseModel):
         W_cuda = _to_cuda_f32(W_np)
         b_cuda = _to_cuda_f32(b_np)
         Y_cuda = _to_cuda_f32(energies.astype(np.float32)) if energies is not None else None
-        t0 = _t("Step 2  generate/upload RFF params + targets", t0)
+        _t("Step 2  generate/upload RFF params + targets")
 
         self._f_train: NDArray[np.float64] = np.array([], dtype=np.float64)
         self._f_pred_train: NDArray[np.float64] = np.array([], dtype=np.float64)
-        F_cuda = None
+        dY_cuda = None
         dX5_cuda = None
         F_flat64: NDArray[np.float64] | None = None
 
@@ -539,25 +518,33 @@ class CudaLocalRFFModel(BaseModel):
             k_eff: int,
         ) -> Any:  # noqa: ANN401
             if self.solver == "svd":
-                return _solvers_ext.cuda_solve_svd(  # type: ignore[union-attr]
-                    feat_cuda, target_cuda, float(self.rcond), True
-                ).cuda()
-            if self.solver == "svdr":
-                return _solvers_ext.cuda_solve_svdr(  # type: ignore[union-attr]
+                return _solvers_ext.solve_svd(
                     feat_cuda,
                     target_cuda,
-                    float(self.rcond),
-                    k_eff,
-                    self.svdr_p,
-                    self.svdr_niters,
-                    True,
+                    rcond=float(self.rcond),
+                    col_major=True,
+                ).cuda()
+            if self.solver == "svdr":
+                return _solvers_ext.solve_svdr(
+                    feat_cuda,
+                    target_cuda,
+                    rcond=float(self.rcond),
+                    k=k_eff,
+                    p=self.svdr_p,
+                    niters=self.svdr_niters,
+                    col_major=True,
                 ).cuda()
             if self.solver == "gels":
-                return _solvers_ext.cuda_solve_gels(  # type: ignore[union-attr]
-                    feat_cuda, target_cuda, True, self.gels_variant
+                return _solvers_ext.solve_gels(
+                    feat_cuda,
+                    target_cuda,
+                    col_major=True,
+                    variant=self.gels_variant,
                 ).cuda()
-            return _solvers_ext.cuda_solve_qr(  # type: ignore[union-attr]
-                feat_cuda, target_cuda, True
+            return _solvers_ext.solve_qr(
+                feat_cuda,
+                target_cuda,
+                col_major=True,
             ).cuda()
 
         if self.solver in ("svd", "qr", "gels", "svdr"):
@@ -579,19 +566,19 @@ class CudaLocalRFFModel(BaseModel):
                     raise RuntimeError(msg)
                 dX5_cuda = dX_cuda.reshape(nmol, max_atoms, rep_size, max_atoms, 3).contiguous()
                 F_flat64 = _compact_forces(forces, N_np)
-                F_cuda = _to_cuda_f32(F_flat64.astype(np.float32))
-                G_cuda = _rff_ext.rff_gradient_elemental_col_major(  # type: ignore[union-attr]
+                dY_cuda = _to_cuda_f32(-F_flat64.astype(np.float32))  # dY = -F: G = +dPhi/dR
+                G_cuda = _rff_ext._gradient_elemental_col_major(
                     X_cuda,
                     dX5_cuda,
                     Q_idx_cuda,
                     N_cuda,
                     W_cuda,
                     b_cuda,
-                    int(self.chunk_size),
+                    chunk_size=int(self.chunk_size),
                 )
-                t0 = _t("Step 3  rff_gradient_elemental (G col-major)", t0)
-                weights_cuda = _solve_direct(G_cuda, F_cuda, k_eff)
-                t0 = _t(f"Step 4  cuda_solve_{self.solver} (force_only)", t0)
+                _t("Step 3  gradient_elemental (G col-major)")
+                weights_cuda = _solve_direct(G_cuda, dY_cuda, k_eff)
+                _t(f"Step 4  cuda.linalg.solve_{self.solver} (force_only)")
                 del G_cuda
             elif mode == "energy_and_force":
                 if forces is None or dX_cuda is None or Y_cuda is None:
@@ -599,38 +586,46 @@ class CudaLocalRFFModel(BaseModel):
                     raise RuntimeError(msg)
                 dX5_cuda = dX_cuda.reshape(nmol, max_atoms, rep_size, max_atoms, 3).contiguous()
                 F_flat64 = _compact_forces(forces, N_np)
-                F_cuda = _to_cuda_f32(F_flat64.astype(np.float32))
-                Z_cuda = _rff_ext.rff_features_elemental_col_major(  # type: ignore[union-attr]
-                    X_cuda, Q_idx_cuda, N_cuda, W_cuda, b_cuda
+                dY_cuda = _to_cuda_f32(-F_flat64.astype(np.float32))  # dY = -F: G = +dPhi/dR
+                Z_cuda = _rff_ext._features_elemental_col_major(
+                    X_cuda,
+                    Q_idx_cuda,
+                    N_cuda,
+                    W_cuda,
+                    b_cuda,
                 )
-                t0 = _t("Step 3a rff_features_elemental (Z col-major)", t0)
-                G_cuda = _rff_ext.rff_gradient_elemental_col_major(  # type: ignore[union-attr]
+                _t("Step 3a features_elemental (Z col-major)")
+                G_cuda = _rff_ext._gradient_elemental_col_major(
                     X_cuda,
                     dX5_cuda,
                     Q_idx_cuda,
                     N_cuda,
                     W_cuda,
                     b_cuda,
-                    int(self.chunk_size),
+                    chunk_size=int(self.chunk_size),
                 )
-                t0 = _t("Step 3b rff_gradient_elemental (G col-major)", t0)
+                _t("Step 3b gradient_elemental (G col-major)")
                 ZG_cuda = torch.cat([Z_cuda, G_cuda], dim=1)
-                EF_cuda = torch.cat([Y_cuda, F_cuda], dim=0)
+                EdY_cuda = torch.cat([Y_cuda, dY_cuda], dim=0)
                 del Z_cuda, G_cuda
-                t0 = _t("Step 3c cat [Z;G] col-major and [E;F]", t0)
-                weights_cuda = _solve_direct(ZG_cuda, EF_cuda, k_eff)
-                t0 = _t(f"Step 4  cuda_solve_{self.solver} (E+F)", t0)
-                del ZG_cuda, EF_cuda
+                _t("Step 3c cat [Z;G] col-major and [E;F]")
+                weights_cuda = _solve_direct(ZG_cuda, EdY_cuda, k_eff)
+                _t(f"Step 4  cuda.linalg.solve_{self.solver} (E+F)")
+                del ZG_cuda, EdY_cuda
             else:
                 if Y_cuda is None:
                     msg = "Y_cuda is None in energy_only fit — internal error"
                     raise RuntimeError(msg)
-                Z_cuda = _rff_ext.rff_features_elemental_col_major(  # type: ignore[union-attr]
-                    X_cuda, Q_idx_cuda, N_cuda, W_cuda, b_cuda
+                Z_cuda = _rff_ext._features_elemental_col_major(
+                    X_cuda,
+                    Q_idx_cuda,
+                    N_cuda,
+                    W_cuda,
+                    b_cuda,
                 )
-                t0 = _t("Step 3  rff_features_elemental (materialize Z col-major)", t0)
+                _t("Step 3  features_elemental (materialize Z col-major)")
                 weights_cuda = _solve_direct(Z_cuda, Y_cuda, k_eff)
-                t0 = _t(f"Step 4  cuda_solve_{self.solver} (energy_only)", t0)
+                _t(f"Step 4  cuda.linalg.solve_{self.solver} (energy_only)")
                 del Z_cuda
         elif mode == "force_only":
             if forces is None or dX_cuda is None:
@@ -638,26 +633,26 @@ class CudaLocalRFFModel(BaseModel):
                 raise RuntimeError(msg)
             dX5_cuda = dX_cuda.reshape(nmol, max_atoms, rep_size, max_atoms, 3).contiguous()
             F_flat64 = _compact_forces(forces, N_np)
-            F_cuda = _to_cuda_f32(F_flat64.astype(np.float32))
+            dY_cuda = _to_cuda_f32(-F_flat64.astype(np.float32))  # dY = -F: G = +dPhi/dR
             # No CUDA gradient-gramian RFP yet: materialize G and form normal equations.
-            G_cuda = _rff_ext.rff_gradient_elemental_col_major(  # type: ignore[union-attr]
+            G_cuda = _rff_ext._gradient_elemental_col_major(
                 X_cuda,
                 dX5_cuda,
                 Q_idx_cuda,
                 N_cuda,
                 W_cuda,
                 b_cuda,
-                int(self.chunk_size),
+                chunk_size=int(self.chunk_size),
             )
-            t0 = _t("Step 3  rff_gradient_elemental (G col-major)", t0)
-            GtG = G_cuda @ G_cuda.mT
-            GtG.diagonal().add_(float(self.l2))
-            GtF = G_cuda @ F_cuda
+            _t("Step 3  gradient_elemental (G col-major)")
+            A = G_cuda @ G_cuda.mT
+            A.diagonal().add_(float(self.l2))
+            rhs = G_cuda @ dY_cuda
             del G_cuda
-            L = torch.linalg.cholesky(GtG)
-            weights_cuda = torch.cholesky_solve(GtF.unsqueeze(-1), L).squeeze(-1).contiguous()
-            del GtG, GtF, L
-            t0 = _t("Step 4  cholesky solve GtG (force_only, GPU)", t0)
+            L = torch.linalg.cholesky(A)
+            weights_cuda = torch.cholesky_solve(rhs.unsqueeze(-1), L).squeeze(-1).contiguous()
+            del A, rhs, L
+            _t("Step 4  cholesky solve (force_only, GPU)")
         elif mode == "energy_and_force":
             if forces is None or dX_cuda is None or Y_cuda is None:
                 msg = "forces/dX/Y missing in energy_and_force fit — internal error"
@@ -665,8 +660,8 @@ class CudaLocalRFFModel(BaseModel):
             dX5_cuda = dX_cuda.reshape(nmol, max_atoms, rep_size, max_atoms, 3).contiguous()
             F_flat64 = _compact_forces(forces, N_np)
             F_flat = F_flat64.astype(np.float32)
-            F_cuda = _to_cuda_f32(F_flat)
-            ZtZ_rfp, ZtY = _rff_ext.rff_full_gramian_elemental_rfp(  # type: ignore[union-attr]
+            dY_cuda = _to_cuda_f32(-F_flat)  # dY = -F: G = +dPhi/dR
+            A_rfp, rhs = _rff_ext.full_gramian_elemental_rfp(
                 X_cuda,
                 dX5_cuda,
                 Q_idx_cuda,
@@ -674,52 +669,64 @@ class CudaLocalRFFModel(BaseModel):
                 W_cuda,
                 b_cuda,
                 Y_cuda,
-                F_cuda,
-                int(self.chunk_size),
-                int(self.chunk_size),
+                dY_cuda,
+                energy_chunk=int(self.chunk_size),
+                gradient_chunk=int(self.chunk_size),
             )
-            t0 = _t("Step 3  rff_full_gramian_elemental_rfp", t0)
-            rhs = ZtY.unsqueeze(-1)
-            t0 = _t("Step 4a build RHS view", t0)
-            info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), float(self.l2))  # type: ignore[union-attr]
+            _t("Step 3  full_gramian_elemental_rfp")
+            rhs = rhs.unsqueeze(-1)
+            _t("Step 4a build RHS view")
+            info = _kern_ext.rfp_potrf(A_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
             if info != 0:
                 msg = (
                     f"rfp_potrf (CudaLocalRFFModel {mode}): Cholesky factorization failed "
                     f"(info={info}). Try increasing l2."
                 )
                 raise RuntimeError(msg)
-            _kern_ext.rfp_potrs(ZtZ_rfp, rhs)  # type: ignore[union-attr]
-            t0 = _t("Step 4b rfp_potrf + rfp_potrs (GPU)", t0)
+            _kern_ext.rfp_potrs(A_rfp, rhs)  # type: ignore[union-attr]
+            _t("Step 4b rfp_potrf + rfp_potrs (GPU)")
             weights_cuda = rhs.squeeze(-1).contiguous()
         else:
             if Y_cuda is None:
                 msg = "Y_cuda is None in energy_only fit — internal error"
                 raise RuntimeError(msg)
-            ZtZ_rfp, ZtY = _rff_ext.rff_gramian_elemental_rfp(  # type: ignore[union-attr]
-                X_cuda, Q_idx_cuda, N_cuda, W_cuda, b_cuda, Y_cuda, int(self.chunk_size)
+            A_rfp, rhs = _rff_ext.gramian_elemental_rfp(
+                X_cuda,
+                Q_idx_cuda,
+                N_cuda,
+                W_cuda,
+                b_cuda,
+                Y_cuda,
+                chunk_size=int(self.chunk_size),
             )
-            t0 = _t("Step 3  rff_gramian_elemental_rfp", t0)
-            rhs = ZtY.unsqueeze(-1)
-            t0 = _t("Step 4a build RHS view", t0)
-            info = _kern_ext.rfp_potrf(ZtZ_rfp, int(self.d_rff), float(self.l2))  # type: ignore[union-attr]
+            _t("Step 3  gramian_elemental_rfp")
+            rhs = rhs.unsqueeze(-1)
+            _t("Step 4a build RHS view")
+            info = _kern_ext.rfp_potrf(A_rfp, int(self.d_rff), l2=float(self.l2))  # type: ignore[union-attr]
             if info != 0:
                 msg = (
                     f"rfp_potrf (CudaLocalRFFModel {mode}): Cholesky factorization failed "
                     f"(info={info}). Try increasing l2."
                 )
                 raise RuntimeError(msg)
-            _kern_ext.rfp_potrs(ZtZ_rfp, rhs)  # type: ignore[union-attr]
-            t0 = _t("Step 4b rfp_potrf + rfp_potrs (GPU)", t0)
+            _kern_ext.rfp_potrs(A_rfp, rhs)  # type: ignore[union-attr]
+            _t("Step 4b rfp_potrf + rfp_potrs (GPU)")
             weights_cuda = rhs.squeeze(-1).contiguous()
 
         if mode == "force_only":
             self._y_train = np.array([], dtype=np.float64)
             self._y_pred_train = np.array([], dtype=np.float64)
         else:
-            y_pred_cuda = _rff_ext.rff_predict_energy_elemental(  # type: ignore[union-attr]
-                X_cuda, Q_idx_cuda, N_cuda, W_cuda, b_cuda, weights_cuda, int(self.chunk_size)
+            y_pred_cuda = _rff_ext.predict_energy_elemental(
+                X_cuda,
+                Q_idx_cuda,
+                N_cuda,
+                W_cuda,
+                b_cuda,
+                weights_cuda,
+                chunk_size=int(self.chunk_size),
             )
-            t0 = _t("Step 5a train energy prediction (GPU)", t0)
+            _t("Step 5a train energy prediction (GPU)")
             assert energies is not None  # noqa: S101
             self._y_train = energies
             self._y_pred_train = y_pred_cuda.cpu().numpy().astype(np.float64)
@@ -728,7 +735,7 @@ class CudaLocalRFFModel(BaseModel):
             if F_flat64 is None:
                 msg = "F_flat64 is None in force training score — internal error"
                 raise RuntimeError(msg)
-            f_pred_cuda = _rff_ext.rff_predict_force_elemental(  # type: ignore[union-attr]
+            f_pred_cuda = _rff_ext.predict_force_elemental(
                 X_cuda,
                 dX5_cuda,
                 Q_idx_cuda,
@@ -736,11 +743,11 @@ class CudaLocalRFFModel(BaseModel):
                 W_cuda,
                 b_cuda,
                 weights_cuda,
-                int(self.chunk_size),
+                chunk_size=int(self.chunk_size),
             )
             self._f_train = F_flat64
             self._f_pred_train = f_pred_cuda.cpu().numpy().astype(np.float64)
-            t0 = _t("Step 5b train force prediction + D2H", t0)
+            _t("Step 5b train force prediction + D2H")
 
         self._W_np = W_np
         self._b_np = b_np
@@ -751,9 +758,9 @@ class CudaLocalRFFModel(BaseModel):
         self._reset_cached_force_topology()
         self._Q_train_np = Q_idx_np.astype(np.int32)
         self._N_train_np = N_np.astype(np.int32)
-        t0 = _t("Step 6  D2H train outputs + store state", t0)
+        _t("Step 6  D2H train outputs + store state")
 
-        del X_cuda, dX_cuda, Q_idx_cuda, N_cuda, Y_cuda, F_cuda
+        del X_cuda, dX_cuda, Q_idx_cuda, N_cuda, Y_cuda, dY_cuda
 
     def _training_labels_and_predictions(
         self,
@@ -767,6 +774,12 @@ class CudaLocalRFFModel(BaseModel):
             }
         return {"energy": (self._y_train, self._y_pred_train)}
 
+    def _device_context(self) -> AbstractContextManager[object]:
+        return device_context(self.device)
+
+    def _predict_context(self) -> AbstractContextManager[object]:
+        return no_grad()
+
     def _predict(
         self,
         coords_list: list[NDArray[np.float64]],
@@ -775,21 +788,11 @@ class CudaLocalRFFModel(BaseModel):
         compute_forces: bool = True,
     ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         _require_cuda()
-        import time as _time
 
-        import torch
+        _tp = StageTimer("[predict]", cuda=True)
 
-        def _tp(label: str, t0: float) -> float:
-            torch.cuda.synchronize()
-            dt = _time.perf_counter() - t0
-            print(f"  [predict] {label:<45s} {dt * 1000:8.2f} ms")
-            return _time.perf_counter()
-
-        t0 = _time.perf_counter()
-        need_gradients = compute_forces and self.training_mode_ in (
-            "force_only",
-            "energy_and_force",
-        )
+        # E = phi . w in every mode, so forces are -d(phi . w)/dR in every mode too.
+        need_gradients = compute_forces
         X_cuda, dX_cuda, Q_idx_cuda, _Q_idx_np, N_np = _compute_fchl19_cuda_rff(
             coords_list,
             z_list,
@@ -798,24 +801,24 @@ class CudaLocalRFFModel(BaseModel):
             repr_params=self.repr_params,
             deterministic=False,
         )
-        t0 = _tp(f"compute_fchl19 (GPU, {'grad' if need_gradients else 'no grad'})", t0)
+        _tp(f"compute_fchl19 (GPU, {'grad' if need_gradients else 'no grad'})")
         N_cuda = _to_cuda_i32(N_np)
         if self.n_pca is not None:
             X_cuda = self._apply_pca_X(X_cuda, _Q_idx_np, N_np)
             if dX_cuda is not None:
                 dX_cuda = self._apply_pca_dX(dX_cuda, _Q_idx_np, N_np)
-            t0 = _tp(f"apply PCA  (n_pca={self.n_pca})", t0)
+            _tp(f"apply PCA  (n_pca={self.n_pca})")
         if compute_energy:
-            E_cuda = _rff_ext.rff_predict_energy_elemental(  # type: ignore[union-attr]
+            E_cuda = _rff_ext.predict_energy_elemental(
                 X_cuda,
                 Q_idx_cuda,
                 N_cuda,
                 self._W_cuda,
                 self._b_cuda,
                 self._weights_cuda,
-                int(self.chunk_size),
+                chunk_size=int(self.chunk_size),
             )
-            t0 = _tp("rff_predict_energy_elemental (GPU)", t0)
+            _tp("predict_energy_elemental (GPU)")
             E_pred: NDArray[np.float64] = E_cuda.cpu().numpy().astype(np.float64)
         else:
             E_pred = np.zeros(len(coords_list), dtype=np.float64)
@@ -829,7 +832,7 @@ class CudaLocalRFFModel(BaseModel):
                 len(coords_list), max_atoms, rep_size, max_atoms, 3
             ).contiguous()
             force_topology = self._get_or_create_force_topology_cache(_Q_idx_np, N_np)
-            F_cuda = _rff_ext.rff_predict_force_elemental_cached_topology(  # type: ignore[union-attr]
+            F_cuda = _rff_ext._predict_force_elemental_cached_topology(
                 X_cuda,
                 dX5_cuda,
                 Q_idx_cuda,
@@ -842,37 +845,17 @@ class CudaLocalRFFModel(BaseModel):
                 force_topology["row_meta"],
                 force_topology["total_rows_host"],
                 int(force_topology["total_grads"]),
-                int(self.chunk_size),
+                chunk_size=int(self.chunk_size),
             )
-            t0 = _tp("rff_predict_force_elemental (GPU)", t0)
+            _tp("predict_force_elemental (GPU)")
             F_pred = F_cuda.cpu().numpy().astype(np.float64)
-        elif compute_forces:
-            # Energy-only: zero placeholder for default callers (legacy shape contract).
-            F_pred = np.zeros(int(np.sum(N_np) * 3), dtype=np.float64)
         else:
             F_pred = np.empty(0, dtype=np.float64)
-        t0 = _tp("D2H predictions", t0)
+        _tp("D2H predictions")
         return E_pred, F_pred
 
     def _arrays_to_save(self) -> dict[str, object]:
         result: dict[str, object] = {
-            "model_class": "CudaLocalRFFModel",
-            "training_mode": self.training_mode_,
-            "sigma": self.sigma,
-            "l2": self.l2,
-            "d_rff": self.d_rff,
-            "seed": self.seed,
-            "elements": np.array(self.elements, dtype=np.int32),
-            "repr_params": json.dumps(self.repr_params),
-            "chunk_size": self.chunk_size,
-            "solver": self.solver,
-            "rcond": self.rcond,
-            "gels_variant": self.gels_variant,
-            "n_pca": self.n_pca if self.n_pca is not None else -1,
-            "pca_center": self.pca_center,
-            "pca_whiten": self.pca_whiten,
-            "baseline_elements": self.baseline_elements_,
-            "element_energies": self.element_energies_,
             "weights": self._weights_cuda.cpu().numpy(),
             "W": self._W_cuda.cpu().numpy(),
             "b": self._b_cuda.cpu().numpy(),
@@ -894,23 +877,6 @@ class CudaLocalRFFModel(BaseModel):
 
     def _load_from_arrays(self, data: np.lib.npyio.NpzFile) -> None:
         _require_cuda()
-        self.sigma = float(data["sigma"])
-        self.l2 = float(data["l2"])
-        self.d_rff = int(data["d_rff"])
-        self.seed = int(data["seed"])
-        self.elements = data["elements"].astype(np.int32).tolist()
-        self.repr_params = json.loads(str(data["repr_params"]))
-        self.chunk_size = int(data["chunk_size"]) if "chunk_size" in data else 256
-        self.solver = str(data["solver"]) if "solver" in data else "cholesky"
-        self.rcond = float(data["rcond"]) if "rcond" in data else -1.0
-        self.gels_variant = str(data["gels_variant"]) if "gels_variant" in data else "SS"
-        n_pca_val = int(data["n_pca"]) if "n_pca" in data else -1
-        self.n_pca = n_pca_val if n_pca_val > 0 else None
-        self.pca_center = bool(data["pca_center"]) if "pca_center" in data else False
-        self.pca_whiten = bool(data["pca_whiten"]) if "pca_whiten" in data else False
-        self.baseline_elements_ = data["baseline_elements"].astype(np.int32)
-        self.element_energies_ = data["element_energies"].astype(np.float64)
-        self.training_mode_: TrainingMode = cast(TrainingMode, str(data["training_mode"]))
         self._n_train = int(data["n_train"])
         self._max_atoms = int(data["max_atoms"])
         self._rep_size = int(data["rep_size"])
@@ -918,10 +884,8 @@ class CudaLocalRFFModel(BaseModel):
         self._N_train_np = data["N_train"].astype(np.int32)
         self._y_train = data["y_train"].astype(np.float64)
         self._y_pred_train = data["y_pred_train"].astype(np.float64)
-        self._f_train = data["f_train"].astype(np.float64) if "f_train" in data else np.array([])
-        self._f_pred_train = (
-            data["f_pred_train"].astype(np.float64) if "f_pred_train" in data else np.array([])
-        )
+        self._f_train = data["f_train"].astype(np.float64)
+        self._f_pred_train = data["f_pred_train"].astype(np.float64)
         self._W_np = data["W"].astype(np.float32)
         self._b_np = data["b"].astype(np.float32)
         self._weights_np = data["weights"].astype(np.float32)

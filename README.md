@@ -86,6 +86,12 @@ Notes:
 
 - The ``kernelforge-cuda`` companion wheel is **Linux manylinux** only
   (CPython 3.11–3.15, same as CPU).
+- ``kernelforge`` and ``kernelforge-cuda`` are released together from one tag and
+  must have the same version: ``kernelforge[cuda]`` pins it, and
+  ``kernelforge.cuda`` refuses a mismatched companion at import. Each companion
+  wheel also requires the torch minor version it was built against. After
+  ``pip install -U kernelforge``, upgrade the companion too
+  (``pip install -U 'kernelforge[cuda]'``).
 - Default-index ``torch`` may be CPU-only. For GPU runs, install a CUDA build
   of PyTorch (e.g. from the PyTorch CUDA wheel index) and an NVIDIA driver
   compatible with that build.
@@ -127,6 +133,55 @@ CC=icx CXX=icpx uv pip install -e .[test] --verbose
 
 **Note**: In practice, GCC/G++ with OpenBLAS performs similarly to (or better than) Intel compilers with MKL. On macOS, LLVM with Accelerate framework is highly optimized for Apple Silicon.
 
+# Usage
+
+## Models
+
+```python
+from kernelforge import LocalKRRModel, datasets
+
+train, test = datasets.load_small_mols_mini(n_train=200, n_test=100)  # bundled, no download
+model = LocalKRRModel(sigma=2.0, l2=1e-8, elements=[1, 6, 7, 8])
+model.fit(train.coords, train.z, energies=train.energies, forces=train.forces)
+
+energies, forces = model.predict(test.coords, test.z)
+print(model.score(test.coords, test.z, energies=test.energies, forces=test.forces))
+model.save("model.npz")  # kernelforge.models.load_model("model.npz") restores it
+```
+
+All models share this interface: `LocalKRRModel`, `LocalRFFModel`, `FCHL18KRRModel`,
+`GlobalKRRModel`, `GlobalRFFModel` and their GPU counterparts `Cuda*Model`.
+
+## Kernels and representations
+
+```python
+from kernelforge.kernels import global_
+from kernelforge.linalg import solve_cholesky
+from kernelforge.representations import invdist
+
+X = invdist.generate(R)  # R: (n_mol, n_atoms, 3) -> X: (n_mol, n_pairs)
+K = global_.kernel_symm(X, sigma=2.0)  # (n_mol, n_mol)
+alpha = solve_cholesky(K, y, l2=1e-8)
+y_pred = global_.kernel(X_test, X, sigma=2.0) @ alpha
+```
+
+Names follow one scheme in every module (`kernel`, `kernel_symm`, `kernel_jacobian`,
+`kernel_hessian`, `kernel_full`, `..._rfp`, `..._matvec`); see
+[`docs/conventions.md`](docs/conventions.md). The GPU versions live under
+`kernelforge.cuda` with the same names and take torch tensors
+(`pip install 'kernelforge[cuda]'`, Linux).
+
+## Command-line tools
+
+- `kernelcli` — train and evaluate a model on rMD17 / QM7b / QM9 / small_mols_mini
+  (`kernelcli --dataset small_mols_mini --regressor krr -v`)
+- `kernelmd` — molecular dynamics with a saved model (below)
+- `kernelbench [suite]` — benchmark suites (`kernelbench --help` lists them)
+
+Datasets download on first use to `$KERNELFORGE_DATA_DIR` (default
+`~/.kernelforge/datasets`). Examples are in [`examples/`](examples/README.md); upgrading
+from 1.x: see the migration table in [`CHANGELOG.md`](CHANGELOG.md).
+
 ## ASE molecular dynamics
 
 Install the optional ASE extra:
@@ -135,7 +190,7 @@ Install the optional ASE extra:
 pip install 'kernelforge[ase]'
 ```
 
-Wrap a fitted force-capable model (for example ``CudaLocalKRRModel``) with
+Wrap any fitted model that predicts forces (``model.supports_forces``) with
 ``KernelForgeCalculator``, or use ``run_md()`` / the ``kernelmd`` CLI:
 
 ```bash
@@ -143,7 +198,7 @@ kernelmd --model model.npz --structure start.xyz --steps 5000 --dt 0.5 \
          --temperature 300 --output traj.extxyz
 ```
 
-See ``examples/run_md_rmd17_*.py`` and ``examples/run_opt_rmd17_*.py``.
+See ``examples/md/``.
 
 ## Timings
 I've rewritten a few of the kernels from the original QML code completely in C++.
