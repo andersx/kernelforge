@@ -56,8 +56,9 @@ The CUDA recipe:
 - tests that all 8 extensions import without a GPU, match the `kernelforge`
   version and were compiled against the installed torch
 
-The CPU recipe raises the macOS deployment target to 13.3
-(`conda_build_config.yaml`), which Accelerate's new LAPACK interface needs, and
+The CPU recipe raises the macOS deployment target and SDK to 13.3
+(`conda_build_config.yaml`) to build against Accelerate's current LAPACK interface, as the
+PyPI wheels do (the default 11.0 SDK only has the deprecated one), and
 its tests run the same `pytest` suite as the PyPI wheels.
 
 ## Version bumps
