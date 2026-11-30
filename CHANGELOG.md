@@ -3,6 +3,17 @@
 All notable changes to this project are documented here
 (format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)).
 
+## 2.0.1 — 2026-11-30
+
+### Fixed
+
+- The 2.0.0 release published the CUDA companion as `kernelforge-cuda` 2.0.1.dev0, so
+  `pip install 'kernelforge[cuda]==2.0.0'` could not resolve (it requires
+  `kernelforge-cuda==2.0.0`). The torch pin dirtied the source tree before the build, and
+  setuptools-scm then reported the next dev version. The companion's version is now fixed
+  from the clean checkout, and the publish job refuses to upload unless every file carries
+  the release tag's version.
+
 ## 2.0.0 — 2026-11-29
 
 A clean-break release: one naming and calling convention across CPU and GPU

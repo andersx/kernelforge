@@ -148,6 +148,14 @@ jobs:
       - name: Clean wheelhouse
         run: rm -rf wheelhouse-cuda/
 
+      # pin_torch.py (CIBW_BEFORE_BUILD_LINUX) edits the companion's pyproject.toml, and on a
+      # dirty tree setuptools-scm reports the next dev version (v2.0.0 shipped the companion
+      # as 2.0.1.dev0). Fix the version from the clean checkout, as build-wheels does.
+      - name: Fix the version before the torch pin dirties the tree
+        run: |
+          python -m pip install 'setuptools-scm>=8'
+          echo "SETUPTOOLS_SCM_PRETEND_VERSION=$(python -m setuptools_scm)" >> "$GITHUB_ENV"
+
       - name: Install cibuildwheel
         run: python -m pip install cibuildwheel==4.3.4
 
@@ -215,6 +223,7 @@ jobs:
             CFLAGS
             LD_LIBRARY_PATH
             CMAKE_ARGS
+            SETUPTOOLS_SCM_PRETEND_VERSION
           # Do not vendor CUDA/Torch shared libs; users provide them via torch + driver.
           CIBW_REPAIR_WHEEL_COMMAND_LINUX: >
             auditwheel repair -w {dest_dir} {wheel}
@@ -241,8 +250,10 @@ jobs:
 
       # Install a companion with the torch its own metadata pins and check that the
       # extensions were compiled against that torch (no GPU needed to import them).
-      - name: Check the companion's torch pin matches its build
+      - name: Check the companion's version and torch pin
         run: |
+          n=$(ls wheelhouse-cuda/kernelforge_cuda-"$SETUPTOOLS_SCM_PRETEND_VERSION"-*.whl | wc -l)
+          test "$n" -eq 5 || { ls wheelhouse-cuda; echo "expected 5 wheels at $SETUPTOOLS_SCM_PRETEND_VERSION"; exit 1; }
           python -m venv /tmp/pin-check
           /tmp/pin-check/bin/pip install -q wheelhouse-cuda/kernelforge_cuda-*-cp314-*.whl
           cd /tmp && /tmp/pin-check/bin/python - <<'PY'
@@ -291,6 +302,35 @@ jobs:
           find dist -name '*.tar.gz' -exec cp {} dist/flat/ \;
           echo "Publishing packages:"
           ls -la dist/flat
+
+      # Both packages must carry one version, and on a release the tag's version, because
+      # kernelforge[cuda] requires kernelforge-cuda at exactly its own version.
+      - name: Check every file carries the release version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, sys
+          versions, names = {}, set()
+          for f in sorted(pathlib.Path("dist/flat").iterdir()):
+              if f.name.endswith(".whl"):
+                  name, ver = f.name.split("-")[:2]
+              elif f.name.endswith(".tar.gz"):
+                  name, ver = f.name.removesuffix(".tar.gz").rsplit("-", 1)
+              else:
+                  sys.exit(f"unexpected file {f.name}")
+              versions.setdefault(ver, []).append(f.name)
+              names.add(name.replace("-", "_").lower())
+          if names != {"kernelforge", "kernelforge_cuda"}:
+              sys.exit(f"expected kernelforge and kernelforge_cuda, got {sorted(names)}")
+          if len(versions) != 1:
+              sys.exit(f"files carry different versions: {versions}")
+          (version,) = versions
+          tag = os.environ["TAG"]
+          if tag and version != tag.removeprefix("v"):
+              sys.exit(f"files carry {version}, release tag is {tag}")
+          print(f"all {len(versions[version])} files carry {version}")
+          PY
 
       - uses: pypa/gh-action-pypi-publish@v1.14.3
         with:
