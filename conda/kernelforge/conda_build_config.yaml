@@ -1,0 +1,5 @@
+# macOS links Accelerate with ACCELERATE_NEW_LAPACK (CMakeLists.txt), whose symbols exist
+# from macOS 13.3. At conda-forge's default target (11.0) they would be weak-linked and
+# crash when called on older macOS.
+c_stdlib_version:  # [osx]
+  - "13.3"         # [osx]
