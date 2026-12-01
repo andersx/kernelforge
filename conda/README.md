@@ -18,7 +18,7 @@ builds them after the staged-recipes PR merges and creates the feedstock(s).
 
    ```bash
    mkdir -p /path/to/staged-recipes/recipes/kernelforge
-   cp conda/kernelforge/recipe.yaml conda/kernelforge/build.sh \
+   cp conda/kernelforge/{recipe.yaml,build.sh,conda_build_config.yaml} \
      /path/to/staged-recipes/recipes/kernelforge/
    ```
 
@@ -38,18 +38,28 @@ There is no separate PyPI sdist for the companion; the recipe builds from the
 **`kernelforge` sdist** (`packaging/kernelforge-cuda/`).
 
 1. Prefer waiting until `kernelforge` is installable from `conda-forge`.
-2. Copy `conda/kernelforge-cuda/{recipe.yaml,build.sh,conda_build_config.yaml}`
+2. Copy `conda/kernelforge-cuda/{recipe.yaml,build.sh}`
    into `staged-recipes/recipes/kernelforge-cuda/`.
 3. Open a staged-recipes PR (or add the folder alongside CPU in one PR).
-4. Reviewers may adjust `conda_build_config.yaml` CUDA versions to match the
-   current conda-forge pytorch/CUDA matrix.
+
+CUDA versions come from conda-forge-pinning, not the recipe. conda-forge's
+`pytorch` pins its minor version through `run_exports`, so each build only runs
+with the torch it was compiled against.
 
 The CUDA recipe:
 
 - skips non-Linux and `cuda_compiler_version == "None"`
 - builds with `KF_WITH_CUDA=ON` / `KF_CUDA_ONLY=ON` against conda-forge `pytorch`
-- sets `TORCH_CUDA_ARCH_LIST` from `CF_TORCH_CUDA_ARCH_LIST`
+- sets a short `TORCH_CUDA_ARCH_LIST` (staged-recipes agents run out of memory
+  on the full list); `build.sh` falls back to `CF_TORCH_CUDA_ARCH_LIST`
 - depends on `kernelforge` at the same version at runtime
+- tests that all 8 extensions import without a GPU, match the `kernelforge`
+  version and were compiled against the installed torch
+
+The CPU recipe raises the macOS deployment target and SDK to 13.3
+(`conda_build_config.yaml`) to build against Accelerate's current LAPACK interface, as the
+PyPI wheels do (the default 11.0 SDK only has the deprecated one), and
+its tests run the same `pytest` suite as the PyPI wheels.
 
 ## Version bumps
 
