@@ -14,6 +14,7 @@ from kernelforge.cuda import ext
 from kernelforge.kernels.fchl18 import DEFAULT_PARAMS
 
 from ._cuda_utils import check_device, device_context, no_grad, require
+from ._utils import logger
 from .base import BaseModel, pack_ragged, unpack_ragged
 
 if TYPE_CHECKING:
@@ -136,7 +137,10 @@ class CudaFCHL18KRRModel(BaseModel):
 
     - ``dtype`` (default ``"float64"``) is used to assemble the kernel and
       solve for ``alpha``.  With ``use_rfp=True`` the fit stays on GPU for
-      both float32 and float64 (``rfp_potrf`` / ``rfp_potrs``, UPLO=U).
+      both float32 and float64 (``rfp_potrf`` / ``rfp_potrs``, UPLO=U; for
+      float64 with ``n >= 1024`` and cuBLAS >= 13.7, ``rfp_potrf`` uses
+      Ozaki-II FP64 emulation automatically, falling back to native FP64
+      otherwise).
       Dense ``np.linalg.solve`` is used when ``use_rfp=False`` (float64 only).
     - ``infer_dtype`` (default ``"float64"``) is used by ``predict`` / MD.
       Training tensors and ``alpha`` are cast once after fit and cached on
@@ -253,7 +257,9 @@ class CudaFCHL18KRRModel(BaseModel):
     def _solve_rfp_gpu(self, K_rfp: Any, y: NDArray[np.float64], n: int) -> NDArray[np.float64]:  # noqa: ANN401
         """GPU RFP Cholesky solve (FCHL18 packing: TRANSR=N, UPLO=U).
 
-        Uses the dtype of ``K_rfp`` (float32 or float64).
+        Uses the dtype of ``K_rfp`` (float32 or float64). For ``float64`` with
+        ``n >= 1024`` and cuBLAS >= 13.7, ``rfp_potrf`` automatically uses
+        Ozaki-II emulated FP64 GEMMs, falling back to native FP64 otherwise.
         """
         import torch
 
@@ -262,6 +268,12 @@ class CudaFCHL18KRRModel(BaseModel):
         if K_rfp.dtype == torch.float64:
             np_dt: type[np.floating[Any]] = np.float64
             torch_dt = torch.float64
+            use_oz = n >= 1024 and bool(_gext.oz_available())
+            logger.debug(
+                "CudaFCHL18KRRModel._solve_rfp_gpu: n=%d dtype=float64 ozaki=%s",
+                n,
+                use_oz,
+            )
         else:
             if K_rfp.dtype != torch.float32:
                 K_rfp = K_rfp.float()

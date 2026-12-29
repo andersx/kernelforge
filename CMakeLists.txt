@@ -132,12 +132,54 @@ endif()
 if(KF_WITH_CUDA)
   include(KfTorch)
 
-  # cuRFP: Rectangular Full Packed Cholesky on cuBLAS/cuSOLVER (plain C API).
-  file(GLOB _kf_curfp_sources CONFIGURE_DEPENDS "${KF_SRC_DIR}/cuda/curfp/*.cpp")
+  # cuRFP: Rectangular Full Packed Cholesky on cuBLAS/cuSOLVER (plain C API)
+  # plus Ozaki-II emulated FP64 routines (cuBLASLt, compiled on CUDA >= 13.1).
+  set(_kf_curfp_sources
+    src/cuda/curfp/curfp_handle.cpp
+    src/cuda/curfp/curfp_pftrf.cpp
+    src/cuda/curfp/curfp_pftrs.cpp
+    src/cuda/curfp/curfp_potrf_info.cu
+    src/cuda/curfp/curfp_ssfr2.cpp
+    src/cuda/curfp/curfp_ssfrk.cpp)
+  if(KF_CURFP_HAS_OZAKI)
+    list(APPEND _kf_curfp_sources
+      src/cuda/curfp/curfp_oz_engine.cu
+      src/cuda/curfp/curfp_dpftrf_oz.cu
+      src/cuda/curfp/curfp_dpftrs_oz.cpp)
+  endif()
   add_library(kf_curfp STATIC ${_kf_curfp_sources})
   target_include_directories(kf_curfp PUBLIC ${KF_SRC_DIR})
-  target_link_libraries(kf_curfp PUBLIC CUDA::cublas CUDA::cusolver)
-  target_compile_options(kf_curfp PRIVATE -O3)
+  target_link_libraries(kf_curfp PUBLIC
+    CUDA::cublas CUDA::cublasLt CUDA::cusolver CUDA::cudart)
+  target_compile_definitions(kf_curfp PUBLIC
+    KF_CURFP_HAS_OZAKI=$<BOOL:${KF_CURFP_HAS_OZAKI}>)
+  # Do NOT enable --use_fast_math on kf_curfp: curfp_potrf_info relies on IEEE
+  # NaN checks and curfp_oz_engine operates on exact FP64 values.
+  target_compile_options(kf_curfp PRIVATE
+    $<$<COMPILE_LANGUAGE:CXX>:-O3>
+    $<$<COMPILE_LANGUAGE:CUDA>:-O3>)
+  set(_kf_curfp_cuda_archs "${CMAKE_CUDA_ARCHITECTURES}")
+  if(NOT _kf_curfp_cuda_archs)
+    if(DEFINED ENV{TORCH_CUDA_ARCH_LIST} AND NOT "$ENV{TORCH_CUDA_ARCH_LIST}" STREQUAL "")
+      string(REPLACE " " ";" _kf_torch_archs "$ENV{TORCH_CUDA_ARCH_LIST}")
+      set(_kf_curfp_cuda_archs "")
+      foreach(_arch IN LISTS _kf_torch_archs)
+        string(REGEX REPLACE "\\+PTX$" "" _arch_clean "${_arch}")
+        string(REPLACE "." "" _arch_num "${_arch_clean}")
+        if(_arch_num MATCHES "^[0-9]+$")
+          list(APPEND _kf_curfp_cuda_archs "${_arch_num}")
+        endif()
+      endforeach()
+    endif()
+    if(NOT _kf_curfp_cuda_archs)
+      set(_kf_curfp_cuda_archs 75)
+    endif()
+  endif()
+  set_target_properties(kf_curfp PROPERTIES
+    CXX_STANDARD 17
+    CUDA_STANDARD 17
+    CUDA_STANDARD_REQUIRED ON
+    CUDA_ARCHITECTURES "${_kf_curfp_cuda_archs}")
 
   kf_add_cuda_module(cuda_global_kernels
     SOURCES src/cuda/kernels/global_kernels.cu src/bindings/cuda/global_kernels.cpp
