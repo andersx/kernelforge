@@ -30,7 +30,7 @@ jobs:
           python-version: "3.14"
 
       - name: Install code quality tools
-        run: uv pip install --system ruff==0.17.2 ty==0.0.91 clang-format==19.1.6 "numpy>=2" pytest
+        run: uv pip install --system ruff==0.17.6 ty==0.0.112 clang-format==19.1.6 "numpy>=2" pytest
 
       - name: Check formatting with Ruff
         run: ruff format --check python/ tests/ examples/ tools/ packaging/
