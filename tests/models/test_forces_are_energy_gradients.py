@@ -61,7 +61,7 @@ def test_forces_are_minus_energy_gradient(name: str, mode: str) -> None:
         energy(R), E_full[0], rtol=0, atol=(2e-2 if cuda else 1e-8) * max(abs(E_full[0]), 1)
     )
     dE = fd_jacobian(energy, R, eps=1e-2 if cuda else 1e-4)
-    scale = max(np.abs(dE).max(), 1e-8)
+    scale = max(float(np.max(np.abs(dE))), 1e-8)
     np.testing.assert_allclose(
         np.ravel(F), -dE.ravel(), rtol=0, atol=(5e-2 if cuda else 1e-4) * scale
     )
