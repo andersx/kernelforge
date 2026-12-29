@@ -125,7 +125,7 @@ def test_round_trip(name: str, mode: str, tmp_path: Path) -> None:
         rel = 1e-4 if name.startswith("Cuda") else 1e-10
         for new, old in ((E2, E), (F2, F)):
             np.testing.assert_allclose(
-                new, old, rtol=0, atol=rel * max(np.abs(old).max(initial=0), 1)
+                new, old, rtol=0, atol=rel * max(float(np.max(np.abs(old), initial=0)), 1)
             )
     assert model.supports_forces == (F.size > 0)
 

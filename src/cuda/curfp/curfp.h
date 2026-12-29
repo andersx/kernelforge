@@ -64,6 +64,18 @@ curfpStatus_t curfpSetStream(curfpHandle_t handle, cudaStream_t stream);
 curfpStatus_t curfpGetStream(curfpHandle_t handle, cudaStream_t *stream);
 
 /* ---------------------------------------------------------------------------
+ * curfpSetEmulationMode — enable/disable cuBLAS/cuSOLVER FP64 fixed-point
+ * emulation on this handle (requires CUDA 13.1+).
+ * ---------------------------------------------------------------------------*/
+curfpStatus_t curfpSetEmulationMode(curfpHandle_t handle, int enable, int eager, int mantissa_bits);
+
+/* ---------------------------------------------------------------------------
+ * curfpGetCublasVersion — version of cuBLAS loaded at run time (e.g. 131100
+ * for 13.11.0). Ozaki-II requires 130700 (CUDA 13.4) or later.
+ * ---------------------------------------------------------------------------*/
+curfpStatus_t curfpGetCublasVersion(curfpHandle_t handle, int *version);
+
+/* ---------------------------------------------------------------------------
  * curfpSsfrk — Symmetric Rank-K update in RFP format (single precision)
  *
  * Computes:
@@ -352,6 +364,96 @@ curfpStatus_t curfpDsfrk(
  * ---------------------------------------------------------------------------*/
 curfpStatus_t curfpDpftrf(
     curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, double *A, int *info
+);
+
+/* ---------------------------------------------------------------------------
+ * curfpDpftrfOz / curfpDpftrsOz — double-blocked RFP Cholesky and triangular
+ * solve with Ozaki-II (FP64 fixed-point) emulated GEMMs via cuBLASLt.
+ *
+ * Requires CUDA >= 13.1 to compile and cuBLAS >= 13.7 (CUDA 13.4+) at run time
+ * for Ozaki-II. Pass opts = NULL for defaults.
+ * ---------------------------------------------------------------------------*/
+typedef enum {
+    CURFP_OZ_DIAG_SYRK_EMU = 0,    /* cublasDsyrk, FP64-emulated math mode          */
+    CURFP_OZ_DIAG_GEMM_TRI = 1,    /* emulated GEMM into scratch + lower-tri add    */
+    CURFP_OZ_DIAG_SYRK_NATIVE = 2, /* cublasDsyrk, native FP64                      */
+    CURFP_OZ_DIAG_TILED = 3,       /* off-diag tiles in place, diag tiles GEMM_TRI  */
+    CURFP_OZ_DIAG_RECURSIVE = 4    /* recursive halving                             */
+} curfpOzDiagMode_t;
+
+typedef enum {
+    CURFP_OZ_TRSM_NATIVE = 0,    /* cublasDtrsm, native FP64                       */
+    CURFP_OZ_TRSM_RECURSIVE = 1, /* recursive split: emulated GEMM + native leaves */
+    CURFP_OZ_TRSM_INVERSE = 2,   /* native TRTRI of diag block + emulated GEMM     */
+    CURFP_OZ_TRSM_EMU = 3,       /* cublasDtrsm in FP64-emulated math mode         */
+    CURFP_OZ_TRSM_FUSED = 4      /* INVERSE fused with inner panel update          */
+} curfpOzTrsmMode_t;
+
+enum {
+    CURFP_OZ_T_GEMM_OUTER = 0,
+    CURFP_OZ_T_DIAG_OUTER,
+    CURFP_OZ_T_GEMM_INNER,
+    CURFP_OZ_T_DIAG_INNER,
+    CURFP_OZ_T_POTRF,
+    CURFP_OZ_T_TRSM_GEMM,
+    CURFP_OZ_T_TRSM,
+    CURFP_OZ_T_TRTRI,
+    CURFP_OZ_T_AUX,
+    CURFP_OZ_T_COUNT
+};
+
+typedef struct {
+    double seconds[CURFP_OZ_T_COUNT];
+    double flops[CURFP_OZ_T_COUNT];
+    int calls[CURFP_OZ_T_COUNT];
+    int emu_fallbacks;
+    int gemm_splits;
+    int emu_slow_calls;
+    int emu_bits_min, emu_bits_max;
+    double emu_bits_avg[CURFP_OZ_T_COUNT];
+    double total_seconds;
+    size_t workspace_bytes;
+    size_t scratch_bytes;
+} curfpOzStats_t;
+
+typedef struct {
+    int outer_nb;
+    int inner_nb;
+    int diag_mode;
+    int diag_tile;
+    int trsm_mode;
+    int trsm_leaf;
+    int inner_right;
+    int emulate;
+    int eager;
+    size_t workspace_bytes;
+    size_t mem_budget_bytes;
+    int gemm_chunk_m;
+    int gemm_chunk_k;
+    int lookahead;
+    int small_n;
+    int mantissa_bits;
+    int mantissa_bit_offset;
+    int syrk_chunk_k;
+    int min_rhs;
+    curfpOzStats_t *stats;
+} curfpOzOpts_t;
+
+void curfpOzOptsDefault(curfpOzOpts_t *opts);
+
+curfpStatus_t curfpOzSetMantissaBits(curfpHandle_t handle, int bits);
+curfpStatus_t curfpOzGetMantissaBits(curfpHandle_t handle, int *bits);
+curfpStatus_t curfpOzReleaseCache(curfpHandle_t handle);
+curfpStatus_t curfpOzGetCacheSize(curfpHandle_t handle, size_t *bytes);
+
+curfpStatus_t curfpDpftrfOz(
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, double *A,
+    int *info, const curfpOzOpts_t *opts
+);
+
+curfpStatus_t curfpDpftrsOz(
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, int nrhs,
+    const double *A, double *B, int ldb, const curfpOzOpts_t *opts
 );
 
 /* ---------------------------------------------------------------------------

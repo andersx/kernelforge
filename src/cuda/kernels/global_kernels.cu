@@ -23,30 +23,105 @@
 
 #include <cuda_runtime.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <mutex>
 
 #include "cuda/common/cuda_check.cuh"
 #include "cuda/common/device.cuh"
 #include <cublas_v2.h>
 
 // ============================================================================
-// Module-level cuBLAS handle (lazily initialised, shared across all calls)
+// Per-device cuRFP handle (lazily initialised, mutex-guarded per device)
 // ============================================================================
 
-// ============================================================================
-// Module-level cuRFP handle (lazily initialised, shared across all calls)
-// ============================================================================
+namespace {
 
-static curfpHandle_t s_curfp = nullptr;
+constexpr int kMaxCurfpDevices = 64;
+constexpr int kOzMinCublasVersion = 130700;  // cuBLAS 13.7 (CUDA 13.4+)
 
-static void ensure_curfp() {
-    if (!s_curfp) {
-        KF_CURFP_CHECK(curfpCreate(&s_curfp));
-    }
-    KF_CURFP_CHECK(curfpSetStream(s_curfp, kf::cuda::current_stream()));
+curfpHandle_t s_curfp[kMaxCurfpDevices] = {};
+std::mutex s_curfp_mu[kMaxCurfpDevices];
+
+int current_curfp_device() {
+    int dev = 0;
+    KF_CUDA_CHECK(cudaGetDevice(&dev));
+    TORCH_CHECK(dev >= 0 && dev < kMaxCurfpDevices, "unsupported CUDA device index ", dev);
+    return dev;
 }
+
+// Caller must hold s_curfp_mu[dev].
+curfpHandle_t get_curfp_locked(int dev) {
+    if (!s_curfp[dev]) {
+        KF_CURFP_CHECK(curfpCreate(&s_curfp[dev]));
+    }
+    KF_CURFP_CHECK(curfpSetStream(s_curfp[dev], kf::cuda::current_stream()));
+    return s_curfp[dev];
+}
+
+int get_cublas_version_locked(curfpHandle_t h) {
+    int ver = 0;
+    KF_CURFP_CHECK(curfpGetCublasVersion(h, &ver));
+    return ver;
+}
+
+void require_oz_locked(curfpHandle_t h) {
+#if !(defined(KF_CURFP_HAS_OZAKI) && KF_CURFP_HAS_OZAKI)
+    (void)h;
+    TORCH_CHECK(false, "Ozaki-II routines require building kernelforge with CUDA Toolkit >= 13.1");
+#else
+    const int ver = get_cublas_version_locked(h);
+    if (ver < kOzMinCublasVersion) {
+        const int major = ver / 10000;
+        const int minor = (ver / 100) % 100;
+        const int patch = ver % 100;
+        TORCH_CHECK(
+            false,
+            "Ozaki-II routines require cuBLAS >= 13.7 (CUDA 13.4+), but cuBLAS ",
+            major,
+            ".",
+            minor,
+            ".",
+            patch,
+            " is loaded. Install a PyTorch build shipping CUDA >= 13.4 (e.g. cu135)."
+        );
+    }
+#endif
+}
+
+// Release PyTorch's cached GPU memory if free VRAM + existing cuRFP Ozaki cache
+// is smaller than the workspace + margin required by curfpD*Oz.
+void ensure_oz_memory_locked(
+    curfpHandle_t h, int N, size_t workspace_bytes, size_t mem_budget_bytes
+) {
+    constexpr size_t kGiB = static_cast<size_t>(1) << 30;
+    const size_t default_ws = (N <= 16384) ? kGiB : (2 * kGiB);
+    const size_t want = std::max({workspace_bytes, mem_budget_bytes, default_ws}) + kGiB;
+    size_t free_b = 0, total_b = 0, cache_b = 0;
+    KF_CUDA_CHECK(cudaMemGetInfo(&free_b, &total_b));
+    KF_CURFP_CHECK(curfpOzGetCacheSize(h, &cache_b));
+    if (free_b + cache_b < want) {
+        c10::cuda::CUDACachingAllocator::emptyCache();
+    }
+}
+
+void check_oz_status(curfpStatus_t st, const char *fn_name) {
+    if (st == CURFP_STATUS_SUCCESS) return;
+    if (st == CURFP_STATUS_ALLOC_FAILED) {
+        TORCH_CHECK(
+            false,
+            fn_name,
+            ": not enough free GPU memory for the Ozaki-II emulation workspace "
+            "(try freeing GPU tensors, calling release_oz_cache(), or setting "
+            "workspace_bytes / mem_budget_bytes)"
+        );
+    }
+    TORCH_CHECK(false, fn_name, " failed with cuRFP status ", static_cast<int>(st));
+}
+
+}  // namespace
 
 // ============================================================================
 // CUDA device kernels (all file-static)
@@ -831,7 +906,9 @@ void kernel_full_matvec(
 //   N, M   : dimensions
 // ---------------------------------------------------------------------------
 void kernel_symm_rfp(const float *d_X, float *d_K_rfp, float sigma, int N, int M) {
-    ensure_curfp();
+    const int dev = current_curfp_device();
+    std::lock_guard<std::mutex> lock(s_curfp_mu[dev]);
+    curfpHandle_t h = get_curfp_locked(dev);
 
     float inv_s2 = 1.0f / (sigma * sigma);
     float neg2 = -2.0f;
@@ -858,7 +935,7 @@ void kernel_symm_rfp(const float *d_X, float *d_K_rfp, float sigma, int N, int M
 
     /* Phase 2: d_K_rfp = -2 * X^T * X  (in RFP, TRANSR=N, UPLO=U, trans=T) */
     KF_CURFP_CHECK(curfpSsfrk(
-        s_curfp,
+        h,
         CURFP_OP_N,            /* transr = N */
         CURFP_FILL_MODE_UPPER, /* uplo   = U */
         CURFP_OP_T,            /* trans  = T: C = alpha * A^T * A + beta * C */
@@ -877,7 +954,7 @@ void kernel_symm_rfp(const float *d_X, float *d_K_rfp, float sigma, int N, int M
     {
         float one = 1.0f;
         KF_CURFP_CHECK(curfpSsfr2(
-            s_curfp,
+            h,
             CURFP_OP_N,            /* transr = N */
             CURFP_FILL_MODE_UPPER, /* uplo   = U */
             N,
@@ -909,23 +986,26 @@ void kernel_symm_rfp(const float *d_X, float *d_K_rfp, float sigma, int N, int M
 // *info: 0 = success, >0 = leading minor of order *info is not positive definite.
 // ---------------------------------------------------------------------------
 void rfp_potrf(float *d_K_rfp, int N, float l2, int *info, bool uplo_upper) {
-    ensure_curfp();
+    const int dev = current_curfp_device();
+    std::lock_guard<std::mutex> lock(s_curfp_mu[dev]);
+    curfpHandle_t h = get_curfp_locked(dev);
 
     /* Add l2 to diagonal */
-    if (l2 != 0.0f) {
+    if (l2 != 0.0f && N > 0) {
         if (uplo_upper)
             add_l2_diag_rfp_upper_kernel<float>
                 <<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_K_rfp, l2, N);
         else
             add_l2_diag_rfp_kernel<float>
                 <<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_K_rfp, l2, N);
+        KF_CUDA_LAUNCH_CHECK();
     }
 
     const curfpFillMode_t uplo = uplo_upper ? CURFP_FILL_MODE_UPPER : CURFP_FILL_MODE_LOWER;
 
     /* Cholesky factorisation in-place */
     KF_CURFP_CHECK(curfpSpftrf(
-        s_curfp,
+        h,
         CURFP_OP_N, /* transr = N */
         uplo,
         N,
@@ -935,27 +1015,64 @@ void rfp_potrf(float *d_K_rfp, int N, float l2, int *info, bool uplo_upper) {
 }
 
 void rfp_potrf(double *d_K_rfp, int N, double l2, int *info, bool uplo_upper) {
-    ensure_curfp();
+    const int dev = current_curfp_device();
+    std::lock_guard<std::mutex> lock(s_curfp_mu[dev]);
+    curfpHandle_t h = get_curfp_locked(dev);
 
-    if (l2 != 0.0) {
+    if (l2 != 0.0 && N > 0) {
         if (uplo_upper)
             add_l2_diag_rfp_upper_kernel<double>
                 <<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_K_rfp, l2, N);
         else
             add_l2_diag_rfp_kernel<double>
                 <<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_K_rfp, l2, N);
+        KF_CUDA_LAUNCH_CHECK();
     }
 
     const curfpFillMode_t uplo = uplo_upper ? CURFP_FILL_MODE_UPPER : CURFP_FILL_MODE_LOWER;
 
     KF_CURFP_CHECK(curfpDpftrf(
-        s_curfp,
+        h,
         CURFP_OP_N, /* transr = N */
         uplo,
         N,
         d_K_rfp,
         info
     ));
+}
+
+// ---------------------------------------------------------------------------
+// rfp_potrf_oz
+// ---------------------------------------------------------------------------
+void rfp_potrf_oz(
+    double *d_K_rfp, int N, double l2, int *info, bool uplo_upper, int mantissa_bits,
+    size_t workspace_bytes, size_t mem_budget_bytes
+) {
+    const int dev = current_curfp_device();
+    std::lock_guard<std::mutex> lock(s_curfp_mu[dev]);
+    curfpHandle_t h = get_curfp_locked(dev);
+    require_oz_locked(h);
+
+    if (l2 != 0.0 && N > 0) {
+        if (uplo_upper)
+            add_l2_diag_rfp_upper_kernel<double>
+                <<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_K_rfp, l2, N);
+        else
+            add_l2_diag_rfp_kernel<double>
+                <<<(N + 255) / 256, 256, 0, kf::cuda::current_stream()>>>(d_K_rfp, l2, N);
+        KF_CUDA_LAUNCH_CHECK();
+    }
+
+    ensure_oz_memory_locked(h, N, workspace_bytes, mem_budget_bytes);
+
+    curfpOzOpts_t opts;
+    curfpOzOptsDefault(&opts);
+    opts.mantissa_bits = mantissa_bits;
+    opts.workspace_bytes = workspace_bytes;
+    opts.mem_budget_bytes = mem_budget_bytes;
+
+    const curfpFillMode_t uplo = uplo_upper ? CURFP_FILL_MODE_UPPER : CURFP_FILL_MODE_LOWER;
+    check_oz_status(curfpDpftrfOz(h, CURFP_OP_N, uplo, N, d_K_rfp, info, &opts), "rfp_potrf_oz");
 }
 
 // ---------------------------------------------------------------------------
@@ -969,10 +1086,12 @@ void rfp_potrf(double *d_K_rfp, int N, double l2, int *info, bool uplo_upper) {
 // Convention: TRANSR=N; uplo_upper must match rfp_potrf.
 // ---------------------------------------------------------------------------
 void rfp_potrs(const float *d_L_rfp, float *d_B, int N, int nrhs, bool uplo_upper) {
-    ensure_curfp();
+    const int dev = current_curfp_device();
+    std::lock_guard<std::mutex> lock(s_curfp_mu[dev]);
+    curfpHandle_t h = get_curfp_locked(dev);
     const curfpFillMode_t uplo = uplo_upper ? CURFP_FILL_MODE_UPPER : CURFP_FILL_MODE_LOWER;
     KF_CURFP_CHECK(curfpSpftrs(
-        s_curfp,
+        h,
         CURFP_OP_N, /* transr = N */
         uplo,
         N,
@@ -984,10 +1103,12 @@ void rfp_potrs(const float *d_L_rfp, float *d_B, int N, int nrhs, bool uplo_uppe
 }
 
 void rfp_potrs(const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo_upper) {
-    ensure_curfp();
+    const int dev = current_curfp_device();
+    std::lock_guard<std::mutex> lock(s_curfp_mu[dev]);
+    curfpHandle_t h = get_curfp_locked(dev);
     const curfpFillMode_t uplo = uplo_upper ? CURFP_FILL_MODE_UPPER : CURFP_FILL_MODE_LOWER;
     KF_CURFP_CHECK(curfpDpftrs(
-        s_curfp,
+        h,
         CURFP_OP_N, /* transr = N */
         uplo,
         N,
@@ -996,6 +1117,80 @@ void rfp_potrs(const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo_up
         d_B,
         N
     ));
+}
+
+// ---------------------------------------------------------------------------
+// rfp_potrs_oz
+// ---------------------------------------------------------------------------
+void rfp_potrs_oz(
+    const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo_upper, int min_rhs,
+    int mantissa_bits, size_t workspace_bytes, size_t mem_budget_bytes
+) {
+    const int dev = current_curfp_device();
+    std::lock_guard<std::mutex> lock(s_curfp_mu[dev]);
+    curfpHandle_t h = get_curfp_locked(dev);
+    require_oz_locked(h);
+
+    const int eff_min_rhs = (min_rhs >= 0) ? min_rhs : 48;
+    if (nrhs >= eff_min_rhs) {
+        ensure_oz_memory_locked(h, N, workspace_bytes, mem_budget_bytes);
+    }
+
+    curfpOzOpts_t opts;
+    curfpOzOptsDefault(&opts);
+    opts.min_rhs = min_rhs;
+    opts.mantissa_bits = mantissa_bits;
+    opts.workspace_bytes = workspace_bytes;
+    opts.mem_budget_bytes = mem_budget_bytes;
+
+    const curfpFillMode_t uplo = uplo_upper ? CURFP_FILL_MODE_UPPER : CURFP_FILL_MODE_LOWER;
+    check_oz_status(
+        curfpDpftrsOz(h, CURFP_OP_N, uplo, N, nrhs, d_L_rfp, d_B, N, &opts),
+        "rfp_potrs_oz"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// Ozaki-II capability, precision and cache helpers
+// ---------------------------------------------------------------------------
+int cublas_version() {
+    const int dev = current_curfp_device();
+    std::lock_guard<std::mutex> lock(s_curfp_mu[dev]);
+    curfpHandle_t h = get_curfp_locked(dev);
+    return get_cublas_version_locked(h);
+}
+
+bool oz_available() {
+#if defined(KF_CURFP_HAS_OZAKI) && KF_CURFP_HAS_OZAKI
+    return cublas_version() >= kOzMinCublasVersion;
+#else
+    return false;
+#endif
+}
+
+void set_oz_mantissa_bits(int bits) {
+    TORCH_CHECK_VALUE(bits >= 0, "bits must be >= 0, got ", bits);
+    const int dev = current_curfp_device();
+    std::lock_guard<std::mutex> lock(s_curfp_mu[dev]);
+    curfpHandle_t h = get_curfp_locked(dev);
+    KF_CURFP_CHECK(curfpOzSetMantissaBits(h, bits));
+}
+
+int get_oz_mantissa_bits() {
+    const int dev = current_curfp_device();
+    std::lock_guard<std::mutex> lock(s_curfp_mu[dev]);
+    curfpHandle_t h = get_curfp_locked(dev);
+    int bits = 0;
+    KF_CURFP_CHECK(curfpOzGetMantissaBits(h, &bits));
+    return bits;
+}
+
+void release_oz_cache() {
+    const int dev = current_curfp_device();
+    std::lock_guard<std::mutex> lock(s_curfp_mu[dev]);
+    if (s_curfp[dev]) {
+        KF_CURFP_CHECK(curfpOzReleaseCache(s_curfp[dev]));
+    }
 }
 
 // ---------------------------------------------------------------------------

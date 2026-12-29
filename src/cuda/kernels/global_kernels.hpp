@@ -14,6 +14,8 @@
 //   this convention: sizes are stated in the cuBLAS (rows, cols) sense.
 #pragma once
 
+#include <cstddef>
+
 namespace kf::cuda::global {
 
 // ---------------------------------------------------------------------------
@@ -101,6 +103,20 @@ void rfp_potrf(float *d_K_rfp, int N, float l2, int *info, bool uplo_upper = fal
 void rfp_potrf(double *d_K_rfp, int N, double l2, int *info, bool uplo_upper = false);
 
 // ---------------------------------------------------------------------------
+// rfp_potrf_oz
+//
+// Adds l2 to the diagonal of a float64 RFP matrix, then Cholesky-factorises
+// in-place using cuRFP's Ozaki-II FP64-emulated GEMMs (cuBLASLt).
+// Requires building with CUDA >= 13.1 and runtime cuBLAS >= 13.7 (CUDA 13.4+).
+// mantissa_bits: -1 = handle default (0 = automatic), 0 = automatic, >0 = fixed.
+// workspace_bytes / mem_budget_bytes: 0 = automatic.
+// ---------------------------------------------------------------------------
+void rfp_potrf_oz(
+    double *d_K_rfp, int N, double l2, int *info, bool uplo_upper = true, int mantissa_bits = -1,
+    size_t workspace_bytes = 0, size_t mem_budget_bytes = 0
+);
+
+// ---------------------------------------------------------------------------
 // rfp_potrs
 //
 // Triangular solve with Cholesky factor from rfp_potrf.
@@ -110,5 +126,26 @@ void rfp_potrf(double *d_K_rfp, int N, double l2, int *info, bool uplo_upper = f
 // ---------------------------------------------------------------------------
 void rfp_potrs(const float *d_L_rfp, float *d_B, int N, int nrhs, bool uplo_upper = false);
 void rfp_potrs(const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo_upper = false);
+
+// ---------------------------------------------------------------------------
+// rfp_potrs_oz
+//
+// Triangular solve with a float64 RFP Cholesky factor using Ozaki-II emulated
+// GEMMs (falls back to native curfpDpftrs when nrhs < min_rhs).
+// min_rhs: -1 = automatic (128 dynamic / 64 fixed), 0 = never fall back.
+// ---------------------------------------------------------------------------
+void rfp_potrs_oz(
+    const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo_upper = true, int min_rhs = -1,
+    int mantissa_bits = -1, size_t workspace_bytes = 0, size_t mem_budget_bytes = 0
+);
+
+// ---------------------------------------------------------------------------
+// Ozaki-II capability, precision and cache helpers (current CUDA device).
+// ---------------------------------------------------------------------------
+int cublas_version();
+bool oz_available();
+void set_oz_mantissa_bits(int bits);
+int get_oz_mantissa_bits();
+void release_oz_cache();
 
 }  // namespace kf::cuda::global

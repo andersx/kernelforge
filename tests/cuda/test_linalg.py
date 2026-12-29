@@ -118,3 +118,149 @@ def test_rfp_potrf_fp64_matches_cpu_cho_solve_rfp() -> None:
     assert cuda_linalg.rfp_potrf(K_cuda, n, l2=l2, uplo="U") == 0
     cuda_linalg.rfp_potrs(K_cuda, rhs, uplo="U")
     np.testing.assert_allclose(rhs.squeeze(-1).cpu().numpy(), ref, rtol=1e-12, atol=1e-12)
+
+
+# ---------------------------------------------------------------------------
+# Ozaki-II emulated FP64 RFP Cholesky & triangular solve
+# ---------------------------------------------------------------------------
+
+
+def _spd_cuda_f64(n: int, seed: int = 0) -> torch.Tensor:
+    g = torch.Generator(device="cuda").manual_seed(seed)
+    A = torch.randn(n, n, generator=g, dtype=torch.float64, device="cuda")
+    return A @ A.T / n + torch.eye(n, dtype=torch.float64, device="cuda")
+
+
+def _pack_rfp_f64(S: torch.Tensor, uplo: str = "U") -> torch.Tensor:
+    K_rfp = linalg.full_to_rfp(S.cpu().numpy(), uplo=uplo)
+    return torch.from_numpy(np.ascontiguousarray(K_rfp, dtype=np.float64)).cuda()
+
+
+def test_oz_version_and_validation() -> None:
+    ver = cuda_linalg.cublas_version()
+    assert isinstance(ver, tuple)
+    assert len(ver) == 3
+    assert all(isinstance(v, int) for v in ver)
+    assert isinstance(cuda_linalg.oz_available(), bool)
+
+    K32 = torch.ones(6, dtype=torch.float32, device="cuda")
+    B32 = torch.ones(3, 1, dtype=torch.float32, device="cuda")
+    assert cuda_linalg.rfp_potrf(K32.clone(), 3, l2=1.0, ozaki="auto") == 0
+
+    with pytest.raises(ValueError, match="float64"):
+        cuda_linalg.rfp_potrf(K32, 3, ozaki=True)
+    with pytest.raises(ValueError, match="float64"):
+        cuda_linalg.rfp_potrf_oz(K32, 3)
+    with pytest.raises(ValueError, match="float64"):
+        cuda_linalg.rfp_potrs(K32, B32, ozaki=True)
+    with pytest.raises(ValueError, match="float64"):
+        cuda_linalg.rfp_potrs_oz(K32, B32)
+
+    K64 = torch.ones(6, dtype=torch.float64, device="cuda")
+    with pytest.raises(ValueError, match="ozaki"):
+        cuda_linalg.rfp_potrf(K64, 3, ozaki="invalid")
+    with pytest.raises(ValueError, match="mantissa_bits"):
+        cuda_linalg.rfp_potrf(K64, 3, mantissa_bits=-1)
+    with pytest.raises(ValueError, match="workspace_bytes"):
+        cuda_linalg.rfp_potrf(K64, 3, workspace_bytes=-1)
+    with pytest.raises(ValueError, match="bits"):
+        cuda_linalg.set_oz_mantissa_bits(-1)
+
+
+@pytest.mark.parametrize("mantissa_bits", [None, 55], ids=["auto_bits", "55bits"])
+@pytest.mark.parametrize("uplo", ["U", "L"])
+@pytest.mark.parametrize("n", [7, 8, 1100, 1501])
+def test_rfp_potrf_oz_and_potrs_oz_matches_native(
+    n: int, uplo: str, mantissa_bits: int | None
+) -> None:
+    if not cuda_linalg.oz_available():
+        pytest.skip(f"Ozaki-II requires cuBLAS >= 13.7 (loaded {cuda_linalg.cublas_version()})")
+
+    l2 = 1e-4
+    S = _spd_cuda_f64(n, seed=42)
+    K_rfp = _pack_rfp_f64(S, uplo=uplo)
+
+    ref_L = K_rfp.clone()
+    assert cuda_linalg.rfp_potrf(ref_L, n, l2=l2, uplo=uplo, ozaki=False) == 0
+
+    oz_L = K_rfp.clone()
+    assert cuda_linalg.rfp_potrf_oz(oz_L, n, l2=l2, uplo=uplo, mantissa_bits=mantissa_bits) == 0
+    torch.testing.assert_close(oz_L, ref_L, rtol=1e-10, atol=1e-10)
+
+    S_reg = S + l2 * torch.eye(n, dtype=torch.float64, device="cuda")
+    g = torch.Generator(device="cuda").manual_seed(7)
+    for nrhs, min_rhs in [(1, None), (2, 0), (200, None)]:
+        B = torch.randn(n, nrhs, generator=g, dtype=torch.float64, device="cuda")
+        X = B.clone()
+        cuda_linalg.rfp_potrs_oz(oz_L, X, uplo=uplo, min_rhs=min_rhs, mantissa_bits=mantissa_bits)
+        resid = (S_reg @ X - B).abs().max().item()
+        scale = max(1.0, B.abs().max().item())
+        assert resid <= 1e-10 * scale
+
+
+def test_rfp_potrf_auto_dispatch_matches_native() -> None:
+    if not cuda_linalg.oz_available():
+        pytest.skip(f"Ozaki-II requires cuBLAS >= 13.7 (loaded {cuda_linalg.cublas_version()})")
+
+    n, l2 = 1100, 1e-5
+    S = _spd_cuda_f64(n, seed=19)
+    K_rfp = _pack_rfp_f64(S, uplo="U")
+    K_auto = K_rfp.clone()
+    K_native = K_rfp.clone()
+
+    assert cuda_linalg.rfp_potrf(K_auto, n, l2=l2, uplo="U", ozaki="auto") == 0
+    assert cuda_linalg.rfp_potrf(K_native, n, l2=l2, uplo="U", ozaki=False) == 0
+    torch.testing.assert_close(K_auto, K_native, rtol=1e-10, atol=1e-10)
+
+    g = torch.Generator(device="cuda").manual_seed(23)
+    B = torch.randn(n, 160, generator=g, dtype=torch.float64, device="cuda")
+    X_auto = B.clone()
+    X_native = B.clone()
+    cuda_linalg.rfp_potrs(K_auto, X_auto, uplo="U", ozaki="auto")
+    cuda_linalg.rfp_potrs(K_native, X_native, uplo="U", ozaki=False)
+    torch.testing.assert_close(X_auto, X_native, rtol=1e-10, atol=1e-10)
+
+
+def test_rfp_potrf_oz_not_positive_definite() -> None:
+    if not cuda_linalg.oz_available():
+        pytest.skip(f"Ozaki-II requires cuBLAS >= 13.7 (loaded {cuda_linalg.cublas_version()})")
+
+    n = 1100
+    S = _spd_cuda_f64(n, seed=5)
+    S[700, 700] = -1.0
+    K_rfp = _pack_rfp_f64(S, uplo="U")
+
+    assert cuda_linalg.rfp_potrf_oz(K_rfp.clone(), n, uplo="U") == 701
+    assert cuda_linalg.rfp_potrf(K_rfp.clone(), n, uplo="U", ozaki=False) == 701
+
+
+def test_oz_handle_controls_and_torch_cache_eviction() -> None:
+    if not cuda_linalg.oz_available():
+        pytest.skip(f"Ozaki-II requires cuBLAS >= 13.7 (loaded {cuda_linalg.cublas_version()})")
+
+    prev = cuda_linalg.get_oz_mantissa_bits()
+    try:
+        cuda_linalg.set_oz_mantissa_bits(55)
+        assert cuda_linalg.get_oz_mantissa_bits() == 55
+        cuda_linalg.set_oz_mantissa_bits(0)
+        assert cuda_linalg.get_oz_mantissa_bits() == 0
+    finally:
+        cuda_linalg.set_oz_mantissa_bits(prev)
+
+    # Free cached Ozaki memory, occupy VRAM via PyTorch, allocate the matrix in a
+    # separate small segment, verify OOM while pad is held, then release pad back
+    # to PyTorch's cache and verify rfp_potrf_oz reclaims it instead of OOMing.
+    cuda_linalg.release_oz_cache()
+    torch.cuda.empty_cache()
+    free_bytes = torch.cuda.mem_get_info()[0]
+    pad = torch.empty(max(free_bytes - (700 << 20), 0), dtype=torch.uint8, device="cuda")
+
+    n = 1200
+    S = _spd_cuda_f64(n, seed=9)
+    K_rfp = _pack_rfp_f64(S, uplo="U")
+    with pytest.raises(RuntimeError, match="not enough free GPU memory"):
+        cuda_linalg.rfp_potrf_oz(K_rfp.clone(), n, uplo="U")
+
+    del pad  # now reserved in PyTorch's caching allocator, not free to CUDA driver
+    assert cuda_linalg.rfp_potrf_oz(K_rfp, n, uplo="U") == 0
+    cuda_linalg.release_oz_cache()

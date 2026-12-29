@@ -24,7 +24,13 @@
 
 #include "bindings/cuda/binding_utils.hpp"
 
+#include <cstdint>
+#include <optional>
 #include <string>
+#include <tuple>
+#include <variant>
+
+#include <pybind11/stl.h>
 
 #include <c10/cuda/CUDAStream.h>
 #include <torch/extension.h>
@@ -240,29 +246,130 @@ static void check_cuda_float(const torch::Tensor &t, const char *name) {
     TORCH_CHECK_VALUE(t.is_contiguous(), name, " must be contiguous");
 }
 
-int py_rfp_potrf(torch::Tensor K_rfp, int N, double l2, const std::string &uplo) {
+static void check_cuda_float64(const torch::Tensor &t, const char *name) {
+    TORCH_CHECK_VALUE(t.is_cuda(), name, " must be a CUDA tensor");
+    TORCH_CHECK_VALUE(t.scalar_type() == torch::kFloat64, name, " must be float64");
+    TORCH_CHECK_VALUE(t.is_contiguous(), name, " must be contiguous");
+}
+
+enum class OzakiMode { Auto, ForceOn, ForceOff };
+
+static OzakiMode parse_ozaki_mode(const std::variant<bool, std::string> &ozaki) {
+    if (const auto *b = std::get_if<bool>(&ozaki)) {
+        return *b ? OzakiMode::ForceOn : OzakiMode::ForceOff;
+    }
+    const auto &s = std::get<std::string>(ozaki);
+    if (s == "auto") return OzakiMode::Auto;
+    TORCH_CHECK_VALUE(false, "ozaki must be 'auto', True, or False, got '", s, "'");
+    return OzakiMode::Auto;
+}
+
+static int parse_mantissa_bits(const std::optional<int> &mantissa_bits) {
+    if (!mantissa_bits.has_value()) return -1;
+    TORCH_CHECK_VALUE(
+        *mantissa_bits >= 0,
+        "mantissa_bits must be None or >= 0, got ",
+        *mantissa_bits
+    );
+    return *mantissa_bits;
+}
+
+static size_t parse_nonneg_bytes(int64_t v, const char *name) {
+    TORCH_CHECK_VALUE(v >= 0, name, " must be >= 0, got ", v);
+    return static_cast<size_t>(v);
+}
+
+static constexpr int kOzAutoPotrfMinN = 1024;
+static constexpr int kOzAutoPotrsMinRhs = 64;
+
+int py_rfp_potrf(
+    torch::Tensor K_rfp, int N, double l2, const std::string &uplo,
+    const std::variant<bool, std::string> &ozaki, std::optional<int> mantissa_bits,
+    int64_t workspace_bytes, int64_t mem_budget_bytes
+) {
     check_cuda_float(K_rfp, "K_rfp");
     TORCH_CHECK_VALUE(K_rfp.dim() == 1, "K_rfp must be 1-D");
+    TORCH_CHECK_VALUE(N >= 0, "n must be >= 0, got ", N);
     TORCH_CHECK_VALUE(
         K_rfp.size(0) == (long long)N * (N + 1) / 2,
         "K_rfp.size(0) must equal N*(N+1)/2"
     );
 
     const bool uplo_upper = parse_uplo_upper(uplo);
+    const OzakiMode mode = parse_ozaki_mode(ozaki);
+    const int bits = parse_mantissa_bits(mantissa_bits);
+    const size_t ws_bytes = parse_nonneg_bytes(workspace_bytes, "workspace_bytes");
+    const size_t budget_bytes = parse_nonneg_bytes(mem_budget_bytes, "mem_budget_bytes");
+
     int info = 0;
     if (K_rfp.scalar_type() == torch::kFloat64) {
-        kf::cuda::global::rfp_potrf(K_rfp.data_ptr<double>(), N, l2, &info, uplo_upper);
+        const bool use_oz =
+            (mode == OzakiMode::ForceOn) ||
+            (mode == OzakiMode::Auto && N >= kOzAutoPotrfMinN && kf::cuda::global::oz_available());
+        if (use_oz) {
+            kf::cuda::global::rfp_potrf_oz(
+                K_rfp.data_ptr<double>(),
+                N,
+                l2,
+                &info,
+                uplo_upper,
+                bits,
+                ws_bytes,
+                budget_bytes
+            );
+        } else {
+            kf::cuda::global::rfp_potrf(K_rfp.data_ptr<double>(), N, l2, &info, uplo_upper);
+        }
     } else {
+        TORCH_CHECK_VALUE(
+            mode != OzakiMode::ForceOn,
+            "ozaki=True requires a float64 tensor (got float32)"
+        );
         kf::cuda::global::rfp_potrf(K_rfp.data_ptr<float>(), N, (float)l2, &info, uplo_upper);
     }
     return info;
 }
 
+int py_rfp_potrf_oz(
+    torch::Tensor K_rfp, int N, double l2, const std::string &uplo,
+    std::optional<int> mantissa_bits, int64_t workspace_bytes, int64_t mem_budget_bytes
+) {
+    check_cuda_float64(K_rfp, "K_rfp");
+    TORCH_CHECK_VALUE(K_rfp.dim() == 1, "K_rfp must be 1-D");
+    TORCH_CHECK_VALUE(N >= 0, "n must be >= 0, got ", N);
+    TORCH_CHECK_VALUE(
+        K_rfp.size(0) == (long long)N * (N + 1) / 2,
+        "K_rfp.size(0) must equal N*(N+1)/2"
+    );
+
+    const bool uplo_upper = parse_uplo_upper(uplo);
+    const int bits = parse_mantissa_bits(mantissa_bits);
+    const size_t ws_bytes = parse_nonneg_bytes(workspace_bytes, "workspace_bytes");
+    const size_t budget_bytes = parse_nonneg_bytes(mem_budget_bytes, "mem_budget_bytes");
+
+    int info = 0;
+    kf::cuda::global::rfp_potrf_oz(
+        K_rfp.data_ptr<double>(),
+        N,
+        l2,
+        &info,
+        uplo_upper,
+        bits,
+        ws_bytes,
+        budget_bytes
+    );
+    return info;
+}
+
 // ---------------------------------------------------------------------------
-// py_rfp_potrs
+// py_rfp_potrs / py_rfp_potrs_oz
 // ---------------------------------------------------------------------------
 
-void py_rfp_potrs(torch::Tensor L_rfp, torch::Tensor B, const std::string &uplo) {
+void py_rfp_potrs(
+    torch::Tensor L_rfp, torch::Tensor B, const std::string &uplo,
+    const std::variant<bool, std::string> &ozaki, std::optional<int> min_rhs,
+    std::optional<int> mantissa_bits, int64_t workspace_bytes, int64_t mem_budget_bytes
+) {
     check_cuda_float(L_rfp, "L_rfp");
     check_cuda_float(B, "B");
     TORCH_CHECK_VALUE(
@@ -281,11 +388,45 @@ void py_rfp_potrs(torch::Tensor L_rfp, torch::Tensor B, const std::string &uplo)
     );
 
     const bool uplo_upper = parse_uplo_upper(uplo);
+    const OzakiMode mode = parse_ozaki_mode(ozaki);
+    const int bits = parse_mantissa_bits(mantissa_bits);
+    const size_t ws_bytes = parse_nonneg_bytes(workspace_bytes, "workspace_bytes");
+    const size_t budget_bytes = parse_nonneg_bytes(mem_budget_bytes, "mem_budget_bytes");
+    const int eff_min_rhs = min_rhs.has_value() ? *min_rhs : -1;
+    if (min_rhs.has_value()) {
+        TORCH_CHECK_VALUE(*min_rhs >= 0, "min_rhs must be None or >= 0, got ", *min_rhs);
+    }
+
+    const bool is_f64 = (L_rfp.scalar_type() == torch::kFloat64);
+    if (!is_f64) {
+        TORCH_CHECK_VALUE(
+            mode != OzakiMode::ForceOn,
+            "ozaki=True requires float64 tensors (got float32)"
+        );
+    }
+    const int auto_thresh = (eff_min_rhs >= 0) ? eff_min_rhs : kOzAutoPotrsMinRhs;
+    const bool use_oz =
+        is_f64 &&
+        ((mode == OzakiMode::ForceOn) ||
+         (mode == OzakiMode::Auto && nrhs >= auto_thresh && kf::cuda::global::oz_available()));
+
     // curfp*pftrs expects column-major (N, nrhs) with LDA=N. A contiguous Torch
     // (N, nrhs) tensor is row-major; for nrhs==1 the layouts coincide, but for
     // nrhs>1 we must solve in a transposed contiguous workspace and copy back.
     if (nrhs == 1) {
-        if (L_rfp.scalar_type() == torch::kFloat64) {
+        if (use_oz) {
+            kf::cuda::global::rfp_potrs_oz(
+                L_rfp.data_ptr<double>(),
+                B.data_ptr<double>(),
+                N,
+                nrhs,
+                uplo_upper,
+                eff_min_rhs,
+                bits,
+                ws_bytes,
+                budget_bytes
+            );
+        } else if (is_f64) {
             kf::cuda::global::rfp_potrs(
                 L_rfp.data_ptr<double>(),
                 B.data_ptr<double>(),
@@ -306,10 +447,19 @@ void py_rfp_potrs(torch::Tensor L_rfp, torch::Tensor B, const std::string &uplo)
     }
 
     auto B_cm = B.transpose(0, 1).contiguous();  // (nrhs, N) row-major ≡ (N, nrhs) col-major
-    // contiguous() packs on the current Torch stream; cuRFP uses its handle stream
-    // (default). Synchronize so the solve cannot read B_cm before packing finishes.
-    c10::cuda::getCurrentCUDAStream().synchronize();
-    if (L_rfp.scalar_type() == torch::kFloat64) {
+    if (use_oz) {
+        kf::cuda::global::rfp_potrs_oz(
+            L_rfp.data_ptr<double>(),
+            B_cm.data_ptr<double>(),
+            N,
+            nrhs,
+            uplo_upper,
+            eff_min_rhs,
+            bits,
+            ws_bytes,
+            budget_bytes
+        );
+    } else if (is_f64) {
         kf::cuda::global::rfp_potrs(
             L_rfp.data_ptr<double>(),
             B_cm.data_ptr<double>(),
@@ -327,6 +477,36 @@ void py_rfp_potrs(torch::Tensor L_rfp, torch::Tensor B, const std::string &uplo)
         );
     }
     B.copy_(B_cm.transpose(0, 1));
+}
+
+void py_rfp_potrs_oz(
+    torch::Tensor L_rfp, torch::Tensor B, const std::string &uplo, std::optional<int> min_rhs,
+    std::optional<int> mantissa_bits, int64_t workspace_bytes, int64_t mem_budget_bytes
+) {
+    check_cuda_float64(L_rfp, "L_rfp");
+    check_cuda_float64(B, "B");
+    py_rfp_potrs(L_rfp, B, uplo, true, min_rhs, mantissa_bits, workspace_bytes, mem_budget_bytes);
+}
+
+std::tuple<int, int, int> py_cublas_version() {
+    const int v = kf::cuda::global::cublas_version();
+    return {v / 10000, (v / 100) % 100, v % 100};
+}
+
+bool py_oz_available() {
+    return kf::cuda::global::oz_available();
+}
+
+void py_set_oz_mantissa_bits(int bits) {
+    kf::cuda::global::set_oz_mantissa_bits(bits);
+}
+
+int py_get_oz_mantissa_bits() {
+    return kf::cuda::global::get_oz_mantissa_bits();
+}
+
+void py_release_oz_cache() {
+    kf::cuda::global::release_oz_cache();
 }
 
 // ---------------------------------------------------------------------------
@@ -453,20 +633,73 @@ K_rfp : torch.Tensor, shape (n (n + 1) / 2,)
         py::kw_only(),
         py::arg("l2") = 0.0,
         py::arg("uplo") = "U",
+        py::arg("ozaki") = std::variant<bool, std::string>(std::string("auto")),
+        py::arg("mantissa_bits") = std::nullopt,
+        py::arg("workspace_bytes") = int64_t{0},
+        py::arg("mem_budget_bytes") = int64_t{0},
         py::call_guard<py::gil_scoped_release>(),
         R"pbdoc(
 In-place Cholesky factorisation of ``K + l2 I`` in RFP storage.
 
 All tensors on one CUDA device (float32 or float64).
 
+For ``float64`` tensors, ``ozaki='auto'`` (default) uses cuRFP's Ozaki-II
+FP64-emulated GEMM factorization when cuBLAS >= 13.7 (CUDA 13.4+) is loaded and
+``n >= 1024``, falling back transparently to native FP64 otherwise.
+
 Parameters
 ----------
 K_rfp : torch.Tensor, shape (n (n + 1) / 2,), float32 or float64
     Overwritten by the factor.
 n : int
-l2 : float
+l2 : float, default 0.0
 uplo : {'U', 'L'}, default 'U'
     LAPACK flag; 'U' is the layout of every KernelForge RFP kernel.
+ozaki : {'auto', True, False}, default 'auto'
+    Select Ozaki-II FP64 emulation for float64 inputs.
+mantissa_bits : int or None, default None
+    Mantissa precision for Ozaki-II (None = handle default, 0 = automatic,
+    > 0 = fixed bits such as 55).
+workspace_bytes : int, default 0
+    cuBLASLt emulation workspace size in bytes (0 = automatic).
+mem_budget_bytes : int, default 0
+    Target total extra GPU memory in bytes when ``workspace_bytes == 0``.
+
+Returns
+-------
+info : int
+    0 on success, > 0 if not positive definite.
+)pbdoc"
+    );
+
+    m.def(
+        "rfp_potrf_oz",
+        kf::cuda::bindings::entry(&py_rfp_potrf_oz),
+        py::arg("K_rfp"),
+        py::arg("n"),
+        py::kw_only(),
+        py::arg("l2") = 0.0,
+        py::arg("uplo") = "U",
+        py::arg("mantissa_bits") = std::nullopt,
+        py::arg("workspace_bytes") = int64_t{0},
+        py::arg("mem_budget_bytes") = int64_t{0},
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+In-place FP64 Cholesky factorisation of ``K + l2 I`` in RFP storage using Ozaki-II.
+
+Requires a float64 CUDA tensor and cuBLAS >= 13.7 (CUDA 13.4+) at run time.
+
+Parameters
+----------
+K_rfp : torch.Tensor, shape (n (n + 1) / 2,), float64
+    Overwritten by the factor.
+n : int
+l2 : float, default 0.0
+uplo : {'U', 'L'}, default 'U'
+mantissa_bits : int or None, default None
+    None = handle default, 0 = automatic dynamic precision, > 0 = fixed bits.
+workspace_bytes : int, default 0
+mem_budget_bytes : int, default 0
 
 Returns
 -------
@@ -482,9 +715,14 @@ info : int
         py::arg("B"),
         py::kw_only(),
         py::arg("uplo") = "U",
+        py::arg("ozaki") = std::variant<bool, std::string>(std::string("auto")),
+        py::arg("min_rhs") = std::nullopt,
+        py::arg("mantissa_bits") = std::nullopt,
+        py::arg("workspace_bytes") = int64_t{0},
+        py::arg("mem_budget_bytes") = int64_t{0},
         py::call_guard<py::gil_scoped_release>(),
         R"pbdoc(
-Solve with a factor from ``py_rfp_potrf``; ``B`` is overwritten by the solution.
+Solve with a factor from ``rfp_potrf``; ``B`` is overwritten by the solution.
 
 All tensors on one CUDA device (float32 or float64).
 
@@ -493,10 +731,98 @@ Parameters
 L_rfp : torch.Tensor
 B : torch.Tensor, shape (n, nrhs)
 uplo : {'U', 'L'}, default 'U'
+ozaki : {'auto', True, False}, default 'auto'
+    Use Ozaki-II FP64 emulation for float64 inputs with many right-hand sides.
+min_rhs : int or None, default None
+    Minimum number of right-hand sides for Ozaki-II solve (None = automatic).
+mantissa_bits : int or None, default None
+workspace_bytes : int, default 0
+mem_budget_bytes : int, default 0
 
 Returns
 -------
 None
+)pbdoc"
+    );
+
+    m.def(
+        "rfp_potrs_oz",
+        kf::cuda::bindings::entry(&py_rfp_potrs_oz),
+        py::arg("L_rfp"),
+        py::arg("B"),
+        py::kw_only(),
+        py::arg("uplo") = "U",
+        py::arg("min_rhs") = std::nullopt,
+        py::arg("mantissa_bits") = std::nullopt,
+        py::arg("workspace_bytes") = int64_t{0},
+        py::arg("mem_budget_bytes") = int64_t{0},
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Solve with a float64 RFP Cholesky factor using Ozaki-II emulated GEMMs.
+
+``B`` is overwritten by the solution. Below ``min_rhs`` right-hand sides
+(default automatic: 128 dynamic / 64 fixed; 0 = never) the native FP64 solve
+is used because it is faster for few right-hand sides.
+
+Parameters
+----------
+L_rfp : torch.Tensor, float64
+B : torch.Tensor, shape (n, nrhs), float64
+uplo : {'U', 'L'}, default 'U'
+min_rhs : int or None, default None
+mantissa_bits : int or None, default None
+workspace_bytes : int, default 0
+mem_budget_bytes : int, default 0
+
+Returns
+-------
+None
+)pbdoc"
+    );
+
+    m.def(
+        "oz_available",
+        kf::cuda::bindings::entry(&py_oz_available),
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Return True if the build and loaded cuBLAS support Ozaki-II FP64 emulation (>= 13.7).
+)pbdoc"
+    );
+
+    m.def(
+        "cublas_version",
+        kf::cuda::bindings::entry(&py_cublas_version),
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Return the runtime cuBLAS version as ``(major, minor, patch)``.
+)pbdoc"
+    );
+
+    m.def(
+        "set_oz_mantissa_bits",
+        kf::cuda::bindings::entry(&py_set_oz_mantissa_bits),
+        py::arg("bits") = 0,
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Set default Ozaki-II mantissa precision on the current CUDA device (0 = automatic).
+)pbdoc"
+    );
+
+    m.def(
+        "get_oz_mantissa_bits",
+        kf::cuda::bindings::entry(&py_get_oz_mantissa_bits),
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Return the default Ozaki-II mantissa precision on the current CUDA device (0 = automatic).
+)pbdoc"
+    );
+
+    m.def(
+        "release_oz_cache",
+        kf::cuda::bindings::entry(&py_release_oz_cache),
+        py::call_guard<py::gil_scoped_release>(),
+        R"pbdoc(
+Release cached Ozaki-II workspace and scratch GPU memory on the current CUDA device.
 )pbdoc"
     );
 }

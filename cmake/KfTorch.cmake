@@ -40,6 +40,7 @@ set(KF_TORCH_VERSION "${Torch_VERSION}")
 unset(CUDAToolkit_FOUND)
 unset(CUDA_cusolver_LIBRARY CACHE)
 unset(CUDA_cublas_LIBRARY CACHE)
+unset(CUDA_cublasLt_LIBRARY CACHE)
 unset(CUDA_cudart_LIBRARY CACHE)
 unset(CUDA_nvrtc_LIBRARY CACHE)
 if(DEFINED ENV{CUDA_HOME} AND NOT "$ENV{CUDA_HOME}" STREQUAL "")
@@ -53,6 +54,20 @@ if(NOT TARGET CUDA::cusolver)
     "find_package(CUDAToolkit) succeeded but CUDA::cusolver is missing. "
     "Install cuda-libraries-devel for this CUDA toolkit.")
 endif()
+if(NOT TARGET CUDA::cublasLt)
+  message(FATAL_ERROR
+    "find_package(CUDAToolkit) succeeded but CUDA::cublasLt is missing. "
+    "Install libcublas-devel for this CUDA toolkit.")
+endif()
+
+# cuBLAS FP64 fixed-point emulation controls arrived in CUDA 13.1 (Ozaki-II in
+# cuBLAS >= 13.7 / CUDA 13.4 at runtime). Guard compilation so CUDA 12 builds
+# still succeed without Ozaki support.
+if(CUDAToolkit_VERSION VERSION_GREATER_EQUAL "13.1")
+  set(KF_CURFP_HAS_OZAKI ON)
+else()
+  set(KF_CURFP_HAS_OZAKI OFF)
+endif()
 
 # libtorch_python provides the pybind11 type_caster<at::Tensor> specialisations;
 # without it the modules fail to load at runtime.
@@ -62,4 +77,5 @@ find_library(KF_LIBTORCH_PYTHON torch_python
   REQUIRED)
 
 message(STATUS
-  "CUDA ${CMAKE_CUDA_COMPILER_VERSION} + Torch ${KF_TORCH_VERSION} — building CUDA extensions")
+  "CUDA ${CMAKE_CUDA_COMPILER_VERSION} + Torch ${KF_TORCH_VERSION} "
+  "(cuRFP Ozaki-II: ${KF_CURFP_HAS_OZAKI}) — building CUDA extensions")
