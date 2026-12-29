@@ -50,16 +50,25 @@ endif
 ifeq ($(NATIVE),1)
 CMAKE_ARGS_BASE += -DKF_USE_NATIVE=ON
 endif
+CCACHE_ENV :=
 ifneq ($(shell command -v ccache 2>/dev/null),)
-CMAKE_ARGS_BASE += -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_CUDA_COMPILER_LAUNCHER=ccache
+CMAKE_ARGS_BASE += -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_CUDA_COMPILER_LAUNCHER=ccache
+# Disable CWD hashing and normalize paths under $(CURDIR) so ccache hits across
+# clean/ephemeral build dirs and sibling checkouts; ignore unpacked header mtimes.
+CCACHE_ENV := CCACHE_NOHASHDIR=1 CCACHE_BASEDIR="$(CURDIR)" CCACHE_SLOPPINESS=include_file_mtime,include_file_ctime
 endif
 ifneq ($(shell command -v ninja 2>/dev/null),)
 CMAKE_ARGS_BASE += -G Ninja
 endif
 CUDA_CMAKE_ARGS := -DKF_WITH_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native
+BUILD_DIR := build/$(BLAS)-ilp64_$(ILP64)-cuda_$(CUDA)-native_$(NATIVE)
 
 # Probe the local GPU arch only inside CUDA recipes (never at parse time).
 TORCH_ARCH_PROBE = $${TORCH_CUDA_ARCH_LIST:-$$($(UV_RUN) python -c "import torch; print('%d.%d' % torch.cuda.get_device_capability(0))" 2>/dev/null || echo 12.0)}
+
+define ensure_build_deps
+	@uv pip install 'scikit-build-core>=0.9' 'setuptools-scm>=8' pybind11
+endef
 
 define require_cuda_torch
 	@uv pip install 'torch>=2.2' || { echo "error: could not install torch (needed for CUDA=1)."; exit 1; }
@@ -71,18 +80,23 @@ all: environment
 
 environment:
 	uv venv --python $(PYTHON_VERSION)
-	uv pip install scikit-build-core pybind11
+	uv pip install 'scikit-build-core>=0.9' 'setuptools-scm>=8' pybind11
 
 # ---- Install --------------------------------------------------------------------
 install:
+	$(ensure_build_deps)
 ifeq ($(CUDA),1)
 	$(require_cuda_torch)
+	$(CCACHE_ENV) SKBUILD_BUILD_DIR="$(BUILD_DIR)" \
 	CC=$(CC_BIN) CXX=$(CXX_BIN) CUDA_HOME="$${CUDA_HOME:-/usr/local/cuda}" PATH="$${CUDA_HOME:-/usr/local/cuda}/bin:$${PATH}" \
 	TORCH_CUDA_ARCH_LIST="$(TORCH_ARCH_PROBE)" CMAKE_BUILD_PARALLEL_LEVEL="$(NPROC)" \
-	CMAKE_ARGS="$(CMAKE_ARGS_BASE) $(CUDA_CMAKE_ARGS)" uv pip install -e .[$(EXTRAS)] --verbose
+	CMAKE_ARGS="$(CMAKE_ARGS_BASE) $(CUDA_CMAKE_ARGS)" \
+	uv pip install --no-build-isolation-package kernelforge -e .[$(EXTRAS)] --verbose
 else
+	$(CCACHE_ENV) SKBUILD_BUILD_DIR="$(BUILD_DIR)" \
 	CC=$(CC_BIN) CXX=$(CXX_BIN) CMAKE_BUILD_PARALLEL_LEVEL="$(NPROC)" \
-	CMAKE_ARGS="$(CMAKE_ARGS_BASE)" uv pip install -e .[$(EXTRAS)] --verbose
+	CMAKE_ARGS="$(CMAKE_ARGS_BASE)" \
+	uv pip install --no-build-isolation-package kernelforge -e .[$(EXTRAS)] --verbose
 endif
 
 # Named shortcuts (kept for muscle memory and docs).
@@ -100,12 +114,13 @@ install-macos-ilp64:          ; $(MAKE) install ILP64=1 CC_BIN=/opt/homebrew/opt
 # ---- Wheels ---------------------------------------------------------------------
 # CPU wheel + companion CUDA wheel into dist/ (split PyPI layout).
 wheel-cpu:
-	CMAKE_ARGS="-DKF_WITH_CUDA=OFF" uv build --wheel -o dist
+	$(CCACHE_ENV) CMAKE_ARGS="$(CMAKE_ARGS_BASE) -DKF_WITH_CUDA=OFF" uv build --wheel -o dist
 
 wheel-cuda:
-	uv pip install 'setuptools-scm>=8' scikit-build-core pybind11
+	$(ensure_build_deps)
 	$(UV_RUN) python packaging/kernelforge-cuda/pin_torch.py
 	cd packaging/kernelforge-cuda && \
+	$(CCACHE_ENV) \
 	TORCH_CUDA_ARCH_LIST="$(TORCH_ARCH_PROBE)" CMAKE_BUILD_PARALLEL_LEVEL="$(NPROC)" \
 	CMAKE_ARGS="$(CMAKE_ARGS_BASE) $(CUDA_CMAKE_ARGS) -DKF_CUDA_ONLY=ON" \
 	uv build --wheel --no-build-isolation --python $(CURDIR)/.venv/bin/python -o ../../dist
