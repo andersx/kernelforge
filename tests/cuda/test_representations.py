@@ -31,12 +31,15 @@ ELEMENTS = [1, 6, 7, 8]
 
 
 def _fchl19_batch(
-    coords_list: list[np.ndarray], z_list: list[np.ndarray], elements: list[int]
+    coords_list: list[np.ndarray],
+    z_list: list[np.ndarray],
+    elements: list[int],
+    dtype: np.dtype[Any] | type[np.floating[Any]] = np.float32,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Pad coordinates and element indices into (nm, max_atoms, ...) CUDA tensors."""
     idx = {z: i for i, z in enumerate(elements)}
     nm, max_atoms = len(z_list), max(len(z) for z in z_list)
-    coords = np.zeros((nm, max_atoms, 3), dtype=np.float32)
+    coords = np.zeros((nm, max_atoms, 3), dtype=dtype)
     Q = np.zeros((nm, max_atoms), dtype=np.int32)
     for m, (c, z) in enumerate(zip(coords_list, z_list, strict=True)):
         coords[m, : len(z)] = c
@@ -116,6 +119,64 @@ def test_fchl19_md_single_path_matches_default() -> None:
     )
     torch.testing.assert_close(rep, ref_rep, rtol=2e-5, atol=2e-6)
     torch.testing.assert_close(grad, ref_grad, rtol=5e-4, atol=5e-5)
+
+
+def test_fchl19_fp64_matches_cpu_and_is_deterministic() -> None:
+    """FP64 GPU FCHL19 (generate, grad, md_single, nFourier>1, near-collinear) matches CPU FP64."""
+    tr, _ = load_small_mols_mini(n_train=10)
+    batch = _fchl19_batch(tr.coords, tr.z, ELEMENTS, dtype=np.float64)
+
+    rep_fwd = cuda_fchl19_repr.generate(*batch, len(ELEMENTS), deterministic=True, **FCHL19_PARAMS)
+    assert rep_fwd.dtype == torch.float64
+
+    rep_g, grad_g = cuda_fchl19_repr.generate_with_gradients(
+        *batch, len(ELEMENTS), deterministic=True, **FCHL19_PARAMS
+    )
+    assert rep_g.dtype == torch.float64
+    assert grad_g.dtype == torch.float64
+    torch.testing.assert_close(rep_fwd, rep_g, rtol=1e-13, atol=1e-14)
+
+    # Bit-for-bit determinism across repeated calls
+    rep_g2, grad_g2 = cuda_fchl19_repr.generate_with_gradients(
+        *batch, len(ELEMENTS), deterministic=True, **FCHL19_PARAMS
+    )
+    assert torch.equal(rep_g, rep_g2)
+    assert torch.equal(grad_g, grad_g2)
+
+    rep_np = rep_g.cpu().numpy()
+    grad_np = grad_g.cpu().numpy()
+    for m, (c, z) in enumerate(zip(tr.coords, tr.z, strict=True)):
+        na = len(z)
+        ref_rep, ref_grad = cpu_fchl19.generate_with_gradients(
+            c, z, elements=ELEMENTS, **FCHL19_PARAMS
+        )
+        np.testing.assert_allclose(rep_np[m, :na], ref_rep, rtol=1e-12, atol=1e-13)
+        np.testing.assert_allclose(
+            grad_np[m, :na, :, :na], ref_grad.reshape(na, -1, na, 3), rtol=1e-12, atol=1e-13
+        )
+        assert np.all(rep_np[m, na:] == 0.0)
+        assert np.all(grad_np[m, na:] == 0.0)
+        assert np.all(grad_np[m, :, :, na:] == 0.0)
+
+    # Near-collinear CO2 + nFourier=2 + md_single in FP64
+    bend = math.radians(1e-4)
+    r = 1.16
+    c_co2 = np.array(
+        [[0.0, 0.0, 0.0], [r, 0.0, 0.0], [-r * math.cos(bend), r * math.sin(bend), 0.0]],
+        dtype=np.float64,
+    )
+    z_co2 = np.array([6, 8, 8], dtype=np.int32)
+    kw_hi: dict[str, Any] = {**FCHL19_PARAMS, "nRs2": 40, "nRs3": 20, "nFourier": 2, "zeta": 0.6}
+    co2_batch = _fchl19_batch([c_co2], [z_co2], [6, 8], dtype=np.float64)
+    ref_r, ref_g = cpu_fchl19.generate_with_gradients(c_co2, z_co2, elements=[6, 8], **kw_hi)
+    gpu_r, gpu_g = cuda_fchl19_repr.generate_with_gradients(*co2_batch, 2, **kw_hi)
+    md_r, md_g = cuda_fchl19_repr._generate_with_gradients_md_single(*co2_batch, 2, **kw_hi)
+    np.testing.assert_allclose(gpu_r[0].cpu().numpy(), ref_r, rtol=1e-12, atol=1e-13)
+    np.testing.assert_allclose(
+        gpu_g[0].cpu().numpy(), ref_g.reshape(3, -1, 3, 3), rtol=1e-12, atol=1e-13
+    )
+    torch.testing.assert_close(md_r, gpu_r, rtol=1e-12, atol=1e-13)
+    torch.testing.assert_close(md_g, gpu_g, rtol=1e-12, atol=1e-13)
 
 
 def _invdist_coords(nm: int = 8, n_atoms: int = 9) -> np.ndarray:

@@ -430,7 +430,7 @@ static void two_body_forward(
 
 // ==================== Two-body gradient implementations ====================
 
-// T1: LogNormal gradient (ported from existing fchl19_repr.cpp)
+// T1: LogNormal gradient (simplified exact derivative, no exp(s2)/pow(3/4))
 static void two_body_log_normal_grad(
     std::size_t natoms, std::size_t nbasis2, const double *coords, const std::vector<double> &D,
     const std::vector<double> &rdecay2, const std::vector<double> &Rs2, double eta2,
@@ -444,68 +444,74 @@ static void two_body_log_normal_grad(
         inv_Rs2[k] = 1.0 / Rs2[k];
     }
 
+    const double inv_rcut = (rcut > 0.0) ? 1.0 / rcut : 0.0;
+
     for (std::size_t i = 0; i < natoms; ++i) {
         const int elem_i = elem_of_atom[i];
         for (std::size_t j = i + 1; j < natoms; ++j) {
             const int elem_j = elem_of_atom[j];
             const double rij = D[idx2(i, j, natoms)];
             if (rij > rcut) continue;
+            const double rij2 = rij * rij;
             const double invr = 1.0 / rij;
             const double invr2 = invr * invr;
-            const double s2 = std::log1p(eta2 * invr2);  // sigma^2
+            const double s2 = std::log1p(eta2 * invr2);
             const double sigma = std::sqrt(std::max(s2, 0.0));
             if (sigma < kf::EPS) continue;
+            const double inv_s2 = 1.0 / s2;
             const double mu = std::log(rij) - 0.5 * s2;
             const double decay_ij = rdecay2[idx2(i, j, natoms)];
             const double scaling = std::pow(rij, -two_body_decay);
-            const double inv_pref_common = 1.0 / (sigma * std::sqrt(2.0 * M_PI));
+            const double inv_pref_common = 1.0 / (sigma * kf::SQRT_2PI);
 
-            std::vector<double> radial_base(nbasis2), radial(nbasis2), exp_ln(nbasis2);
-            for (std::size_t k = 0; k < nbasis2; ++k) {
-                const double dlog = log_Rs2[k] - mu;
-                const double g = std::exp(-0.5 * dlog * dlog / s2);
-                exp_ln[k] = g * std::sqrt(2.0);
-                radial_base[k] = (inv_pref_common / Rs2[k]) * g;
-                radial[k] = radial_base[k] * scaling * decay_ij;
-            }
+            const double ddecay_dr =
+                (rcut > 0.0) ? (-0.5 * M_PI * inv_rcut * std::sin(M_PI * rij * inv_rcut)) : 0.0;
+            const double dscal_dr = -two_body_decay * scaling * invr;
+            const double pref_dr_common = ddecay_dr * scaling + decay_ij * dscal_dr;
+            const double decay_scaling = decay_ij * scaling;
+            const double inv_r_r2_eta2_s2 = invr / ((rij2 + eta2) * s2);
+            const double r2_2eta2 = rij2 + 2.0 * eta2;
+
+            const double ux0 = (coords[3 * i + 0] - coords[3 * j + 0]) * invr;
+            const double ux1 = (coords[3 * i + 1] - coords[3 * j + 1]) * invr;
+            const double ux2 = (coords[3 * i + 2] - coords[3 * j + 2]) * invr;
 
             const std::size_t ch_j = static_cast<std::size_t>(elem_j) * nbasis2;
             const std::size_t ch_i = static_cast<std::size_t>(elem_i) * nbasis2;
+
             for (std::size_t k = 0; k < nbasis2; ++k) {
-                rep[idx2(i, ch_j + k, rep_size)] += radial[k];
-                rep[idx2(j, ch_i + k, rep_size)] += radial[k];
-            }
+                const double dk = log_Rs2[k] - mu;
+                const double dk2_inv_s2 = dk * dk * inv_s2;
+                const double g_k = (inv_pref_common * inv_Rs2[k]) * std::exp(-0.5 * dk2_inv_s2);
+                const double val = decay_scaling * g_k;
 
-            const double exp_s2 = std::exp(s2);
-            const double sqrt_exp_s2 = std::sqrt(exp_s2);
-            for (int t = 0; t < 3; ++t) {
-                const double dx = -(coords[3 * i + t] - coords[3 * j + t]);
-                const double dscal = two_body_decay * dx * std::pow(rij, -(two_body_decay + 2.0));
-                const double ddecay = dx * 0.5 * M_PI *
-                                      std::sin(M_PI * rij * (rcut > 0 ? 1.0 / rcut : 0.0)) *
-                                      (rcut > 0 ? 1.0 / rcut : 0.0) * invr;
+                rep[idx2(i, ch_j + k, rep_size)] += val;
+                rep[idx2(j, ch_i + k, rep_size)] += val;
 
-                for (std::size_t k = 0; k < nbasis2; ++k) {
-                    const double L = log_Rs2[k] - mu;
-                    const double term1 =
-                        L * (-dx * (rij * rij * exp_s2 + eta2) / std::pow(rij * sqrt_exp_s2, 3)) *
-                        (sqrt_exp_s2 / (s2 * rij));
-                    const double term2 =
-                        (L * L) * eta2 * dx / ((s2 * s2) * std::pow(rij, 4) * exp_s2);
-                    const double A =
-                        (term1 + term2) * (exp_ln[k] / (Rs2[k] * sigma * std::sqrt(M_PI) * 2.0)) -
-                        (exp_ln[k] * eta2 * dx) / (Rs2[k] * (s2 * std::sqrt(M_PI)) * sigma *
-                                                   std::pow(rij, 4) * exp_s2 * 2.0);
-                    double part = A * scaling * decay_ij + radial_base[k] * dscal * decay_ij +
-                                  radial_base[k] * scaling * ddecay;
+                const double dg_dr =
+                    g_k * (dk * r2_2eta2 - eta2 * (dk2_inv_s2 - 1.0)) * inv_r_r2_eta2_s2;
+                const double dval_dr = pref_dr_common * g_k + decay_scaling * dg_dr;
 
-                    std::size_t feat_i = ch_j + k;
-                    std::size_t feat_j = ch_i + k;
-                    grad[gidx(i, feat_i, i, (std::size_t)t, rep_size, natoms)] += part;
-                    grad[gidx(i, feat_i, j, (std::size_t)t, rep_size, natoms)] -= part;
-                    grad[gidx(j, feat_j, j, (std::size_t)t, rep_size, natoms)] -= part;
-                    grad[gidx(j, feat_j, i, (std::size_t)t, rep_size, natoms)] += part;
-                }
+                const double p0 = dval_dr * ux0;
+                const double p1 = dval_dr * ux1;
+                const double p2 = dval_dr * ux2;
+
+                const std::size_t feat_i = ch_j + k;
+                const std::size_t feat_j = ch_i + k;
+                grad[gidx(i, feat_i, i, 0, rep_size, natoms)] += p0;
+                grad[gidx(i, feat_i, j, 0, rep_size, natoms)] -= p0;
+                grad[gidx(j, feat_j, j, 0, rep_size, natoms)] -= p0;
+                grad[gidx(j, feat_j, i, 0, rep_size, natoms)] += p0;
+
+                grad[gidx(i, feat_i, i, 1, rep_size, natoms)] += p1;
+                grad[gidx(i, feat_i, j, 1, rep_size, natoms)] -= p1;
+                grad[gidx(j, feat_j, j, 1, rep_size, natoms)] -= p1;
+                grad[gidx(j, feat_j, i, 1, rep_size, natoms)] += p1;
+
+                grad[gidx(i, feat_i, i, 2, rep_size, natoms)] += p2;
+                grad[gidx(i, feat_i, j, 2, rep_size, natoms)] -= p2;
+                grad[gidx(j, feat_j, j, 2, rep_size, natoms)] -= p2;
+                grad[gidx(j, feat_j, i, 2, rep_size, natoms)] += p2;
             }
         }
     }
@@ -889,11 +895,8 @@ static void three_body_a1_forward(
 
     // Precompute angular weights
     std::vector<double> ang_w(n_harm);
-    std::vector<int> ang_o(n_harm);
     for (std::size_t l = 0; l < n_harm; ++l) {
-        int o = static_cast<int>(2 * l + 1);
-        ang_o[l] = o;
-        double t = zeta * static_cast<double>(o);
+        const double t = zeta * static_cast<double>(2 * l + 1);
         ang_w[l] = 2.0 * std::exp(-0.5 * t * t);
     }
 
@@ -942,31 +945,9 @@ static void three_body_a1_forward(
                 const double ksi3 =
                     (1.0 + 3.0 * cos_i * cos_j * cos_k) * (three_body_weight / denom);
 
-                // Angular basis via Chebyshev recurrence
-                const double sin_i = std::sqrt(std::max(0.0, 1.0 - cos_i * cos_i));
-                angular[0] = ang_w[0] * cos_i;
-                if (nabasis > 1) angular[1] = ang_w[0] * sin_i;
-
-                if (n_harm > 1) {
-                    const double two_cos = 2.0 * cos_i;
-                    double cn_2 = 1.0, sn_2 = 0.0;
-                    double cn_1 = cos_i, sn_1 = sin_i;
-                    std::size_t harm_stored = 1;
-                    const int max_o = ang_o[n_harm - 1];
-                    for (int n = 2; n <= max_o; ++n) {
-                        const double cn = two_cos * cn_1 - cn_2;
-                        const double sn = two_cos * sn_1 - sn_2;
-                        cn_2 = cn_1;
-                        sn_2 = sn_1;
-                        cn_1 = cn;
-                        sn_1 = sn;
-                        if (n == ang_o[harm_stored]) {
-                            angular[2 * harm_stored] = ang_w[harm_stored] * cn;
-                            angular[2 * harm_stored + 1] = ang_w[harm_stored] * sn;
-                            if (++harm_stored >= n_harm) break;
-                        }
-                    }
-                }
+                // Angular basis via cross-product sin(theta) + Chebyshev recurrence
+                const double sin_i = sin_from_unit_vectors(eij0, eij1, eij2, eik0, eik1, eik2);
+                eval_odd_fourier_values(cos_i, sin_i, ang_w, nabasis, angular);
 
                 const std::size_t pair_idx = pair_index(nelements, elem_j, elem_k);
                 const std::size_t base = three_offset + pair_idx * (nbasis3 * nabasis);
@@ -1090,11 +1071,8 @@ static void three_body_a3_forward(
 
     // Precompute angular weights (same as A1)
     std::vector<double> ang_w(n_harm);
-    std::vector<int> ang_o(n_harm);
     for (std::size_t l = 0; l < n_harm; ++l) {
-        int o = static_cast<int>(2 * l + 1);
-        ang_o[l] = o;
-        double t = zeta * static_cast<double>(o);
+        const double t = zeta * static_cast<double>(2 * l + 1);
         ang_w[l] = 2.0 * std::exp(-0.5 * t * t);
     }
 
@@ -1143,31 +1121,9 @@ static void three_body_a3_forward(
                 const double ksi3 =
                     (1.0 + 3.0 * cos_i * cos_j * cos_k) * (three_body_weight / denom);
 
-                // OddFourier angular basis (same as A1)
-                const double sin_i = std::sqrt(std::max(0.0, 1.0 - cos_i * cos_i));
-                angular[0] = ang_w[0] * cos_i;
-                if (nabasis > 1) angular[1] = ang_w[0] * sin_i;
-
-                if (n_harm > 1) {
-                    const double two_cos = 2.0 * cos_i;
-                    double cn_2 = 1.0, sn_2 = 0.0;
-                    double cn_1 = cos_i, sn_1 = sin_i;
-                    std::size_t harm_stored = 1;
-                    const int max_o = ang_o[n_harm - 1];
-                    for (int n = 2; n <= max_o; ++n) {
-                        const double cn = two_cos * cn_1 - cn_2;
-                        const double sn = two_cos * sn_1 - sn_2;
-                        cn_2 = cn_1;
-                        sn_2 = sn_1;
-                        cn_1 = cn;
-                        sn_1 = sn;
-                        if (n == ang_o[harm_stored]) {
-                            angular[2 * harm_stored] = ang_w[harm_stored] * cn;
-                            angular[2 * harm_stored + 1] = ang_w[harm_stored] * sn;
-                            if (++harm_stored >= n_harm) break;
-                        }
-                    }
-                }
+                // OddFourier angular basis (cross-product sin_i + Chebyshev)
+                const double sin_i = sin_from_unit_vectors(eij0, eij1, eij2, eik0, eik1, eik2);
+                eval_odd_fourier_values(cos_i, sin_i, ang_w, nabasis, angular);
 
                 const std::size_t pair_idx = pair_index(nelements, elem_j, elem_k);
                 const std::size_t base =
@@ -1490,22 +1446,25 @@ static void three_body_forward(
 
 // ==================== Three-body gradient (A1 baseline only for now) ====================
 
-// A1: OddFourier + Rbar + ATM gradient (ported from existing fchl19_repr.cpp)
+// A1: OddFourier + Rbar + ATM gradient
 static void three_body_a1_grad(
     std::size_t natoms, std::size_t nelements, std::size_t nbasis2, std::size_t nbasis3,
     std::size_t nabasis, const double *coords, const std::vector<double> &D,
-    const std::vector<double> &D2, const std::vector<double> &invD,
-    const std::vector<double> &invD2, const std::vector<double> &rdecay3,
+    const std::vector<double> & /* D2 */, const std::vector<double> &invD,
+    const std::vector<double> & /* invD2 */, const std::vector<double> &rdecay3,
     const std::vector<double> &Rs3, double eta3, double zeta, double acut, double three_body_decay,
     double three_body_weight, const std::vector<int> &elem_of_atom, std::size_t rep_size,
     std::vector<double> &rep, std::vector<double> &grad
 ) {
     const std::size_t three_offset = nelements * nbasis2;
     const std::size_t three_block_size = rep_size - three_offset;
-    const double inv_acut = (acut > 0) ? 1.0 / acut : 0.0;
-    const double ang_w_pre = std::exp(-0.5 * zeta * zeta) * 2.0;
-    const double tbd_over_w_pre =
-        (three_body_weight != 0.0) ? (three_body_decay / three_body_weight) : 0.0;
+    const double inv_acut = (acut > 0.0) ? 1.0 / acut : 0.0;
+    const std::size_t n_harm = nabasis / 2;
+    std::vector<double> ang_w(n_harm);
+    for (std::size_t l = 0; l < n_harm; ++l) {
+        const double t = zeta * static_cast<double>(2 * l + 1);
+        ang_w[l] = 2.0 * std::exp(-0.5 * t * t);
+    }
 
 #pragma omp parallel for schedule(dynamic)
     for (std::size_t i = 0; i < natoms; ++i) {
@@ -1520,9 +1479,7 @@ static void three_body_a1_grad(
             if (j == i) continue;
             const double rij = D[idx2(i, j, natoms)];
             if (rij > acut) continue;
-            const double rij2 = D2[idx2(i, j, natoms)];
             const double invrij = invD[idx2(i, j, natoms)];
-            const double invrij2 = invD2[idx2(i, j, natoms)];
             const int elem_j = elem_of_atom[j];
             const double *ra = &coords[3 * j];
             const double Ax = ra[0], Ay = ra[1], Az = ra[2];
@@ -1531,15 +1488,18 @@ static void three_body_a1_grad(
             const double eij1 = (Ay - By) * invrij;
             const double eij2 = (Az - Bz) * invrij;
 
-            const double s_ij = -M_PI * std::sin(M_PI * rij * inv_acut) * 0.5 * invrij * inv_acut;
+            const double decay_ij = rdecay3[idx2(i, j, natoms)];
+            const double s_ij =
+                (acut > 0.0) ? (0.5 * M_PI * inv_acut * std::sin(M_PI * rij * inv_acut)) : 0.0;
+            const double d_ijd0 = s_ij * eij0;
+            const double d_ijd1 = s_ij * eij1;
+            const double d_ijd2 = s_ij * eij2;
 
             for (std::size_t k = j + 1; k < natoms; ++k) {
                 if (k == i) continue;
                 const double rik = D[idx2(i, k, natoms)];
                 if (rik > acut) continue;
-                const double rik2 = D2[idx2(i, k, natoms)];
                 const double invrik = invD[idx2(i, k, natoms)];
-                const double invrik2 = invD2[idx2(i, k, natoms)];
                 const double invrjk = invD[idx2(j, k, natoms)];
                 const int elem_k = elem_of_atom[k];
                 const double *rc = &coords[3 * k];
@@ -1552,13 +1512,11 @@ static void three_body_a1_grad(
                 const double ejk1 = (Cy - Ay) * invrjk;
                 const double ejk2 = (Cz - Az) * invrjk;
 
-                double cos_i = eij0 * eik0 + eij1 * eik1 + eij2 * eik2;
-                cos_i = std::max(-1.0, std::min(1.0, cos_i));
+                const TripletAngleGeom ag =
+                    compute_triplet_angle_geom(eij0, eij1, eij2, eik0, eik1, eik2, invrij, invrik);
+                const double cos_i = ag.cos_i;
                 const double cos_j = -(eij0 * ejk0 + eij1 * ejk1 + eij2 * ejk2);
                 const double cos_k = eik0 * ejk0 + eik1 * ejk1 + eik2 * ejk2;
-
-                const double dot =
-                    (Ax - Bx) * (Cx - Bx) + (Ay - By) * (Cy - By) + (Az - Bz) * (Cz - Bz);
 
                 for (std::size_t l = 0; l < nbasis3; ++l) {
                     const double rbar = 0.5 * (rij + rik) - Rs3[l];
@@ -1567,144 +1525,21 @@ static void three_body_a1_grad(
                     radial[l] = base;
                 }
 
-                const double sin_i = std::sqrt(std::max(0.0, 1.0 - cos_i * cos_i));
-                angular[0] = ang_w_pre * cos_i;
-                d_angular[0] = ang_w_pre * sin_i;
-                if (nabasis >= 2) {
-                    angular[1] = ang_w_pre * sin_i;
-                    d_angular[1] = -ang_w_pre * cos_i;
-                }
+                eval_odd_fourier_values_and_derivs(
+                    cos_i,
+                    ag.sin_i,
+                    ang_w,
+                    nabasis,
+                    angular,
+                    d_angular
+                );
 
-                const double denom_ang = std::sqrt(std::max(1e-10, rij2 * rik2 - dot * dot));
-                const double d_ang_d_j0 = Cx - Bx + dot * ((Bx - Ax) * invrij2);
-                const double d_ang_d_j1 = Cy - By + dot * ((By - Ay) * invrij2);
-                const double d_ang_d_j2 = Cz - Bz + dot * ((Bz - Az) * invrij2);
-                const double d_ang_d_k0 = Ax - Bx + dot * ((Bx - Cx) * invrik2);
-                const double d_ang_d_k1 = Ay - By + dot * ((By - Cy) * invrik2);
-                const double d_ang_d_k2 = Az - Bz + dot * ((Bz - Cz) * invrik2);
-                const double d_ang_d_i0 = -(d_ang_d_j0 + d_ang_d_k0);
-                const double d_ang_d_i1 = -(d_ang_d_j1 + d_ang_d_k1);
-                const double d_ang_d_i2 = -(d_ang_d_j2 + d_ang_d_k2);
-
-                const double decay_ij = rdecay3[idx2(i, j, natoms)];
                 const double decay_ik = rdecay3[idx2(i, k, natoms)];
-                const double d_ijd0 = s_ij * (Bx - Ax), d_ijd1 = s_ij * (By - Ay),
-                             d_ijd2 = s_ij * (Bz - Az);
                 const double s_ik =
-                    -M_PI * std::sin(M_PI * rik * inv_acut) * 0.5 * invrik * inv_acut;
-                const double d_ikd0 = s_ik * (Bx - Cx), d_ikd1 = s_ik * (By - Cy),
-                             d_ikd2 = s_ik * (Bz - Cz);
-
-                const double invr_atm = std::pow(invrij * invrjk * invrik, three_body_decay);
-                const double atm =
-                    (1.0 + 3.0 * cos_i * cos_j * cos_k) * invr_atm * three_body_weight;
-                const double atm_i = (3.0 * cos_j * cos_k) * invr_atm * invrij * invrik;
-                const double atm_j = (3.0 * cos_k * cos_i) * invr_atm * invrij * invrjk;
-                const double atm_k = (3.0 * cos_i * cos_j) * invr_atm * invrjk * invrik;
-
-                const double vi = dot;
-                const double vj =
-                    (Cx - Ax) * (Bx - Ax) + (Cy - Ay) * (By - Ay) + (Cz - Az) * (Bz - Az);
-                const double vk =
-                    (Bx - Cx) * (Ax - Cx) + (By - Cy) * (Ay - Cy) + (Bz - Cz) * (Az - Cz);
-
-                const double d_atm_ii0 =
-                    2 * Bx - Ax - Cx - vi * ((Bx - Ax) * invrij2 + (Bx - Cx) * invrik2);
-                const double d_atm_ii1 =
-                    2 * By - Ay - Cy - vi * ((By - Ay) * invrij2 + (By - Cy) * invrik2);
-                const double d_atm_ii2 =
-                    2 * Bz - Az - Cz - vi * ((Bz - Az) * invrij2 + (Bz - Cz) * invrik2);
-                const double d_atm_ij0 = Cx - Ax - vj * (Bx - Ax) * invrij2;
-                const double d_atm_ij1 = Cy - Ay - vj * (By - Ay) * invrij2;
-                const double d_atm_ij2 = Cz - Az - vj * (Bz - Az) * invrij2;
-                const double d_atm_ik0 = Ax - Cx - vk * (Bx - Cx) * invrik2;
-                const double d_atm_ik1 = Ay - Cy - vk * (By - Cy) * invrik2;
-                const double d_atm_ik2 = Az - Cz - vk * (Bz - Cz) * invrik2;
-
-                const double d_atm_ji0 = Cx - Bx - vi * (Ax - Bx) * invrij2;
-                const double d_atm_ji1 = Cy - By - vi * (Ay - By) * invrij2;
-                const double d_atm_ji2 = Cz - Bz - vi * (Az - Bz) * invrij2;
-                const double d_atm_jj0 =
-                    2 * Ax - Bx - Cx - vj * ((Ax - Bx) * invrij2 + (Ax - Cx) * invrjk * invrjk);
-                const double d_atm_jj1 =
-                    2 * Ay - By - Cy - vj * ((Ay - By) * invrij2 + (Ay - Cy) * invrjk * invrjk);
-                const double d_atm_jj2 =
-                    2 * Az - Bz - Cz - vj * ((Az - Bz) * invrij2 + (Az - Cz) * invrjk * invrjk);
-                const double d_atm_jk0 = Bx - Cx - vk * (Ax - Cx) * invrjk * invrjk;
-                const double d_atm_jk1 = By - Cy - vk * (Ay - Cy) * invrjk * invrjk;
-                const double d_atm_jk2 = Bz - Cz - vk * (Az - Cz) * invrjk * invrjk;
-
-                const double d_atm_ki0 = Ax - Bx - vi * (Cx - Bx) * invrik2;
-                const double d_atm_ki1 = Ay - By - vi * (Cy - By) * invrik2;
-                const double d_atm_ki2 = Az - Bz - vi * (Cz - Bz) * invrik2;
-                const double d_atm_kj0 = Bx - Ax - vj * (Cx - Ax) * invrjk * invrjk;
-                const double d_atm_kj1 = By - Ay - vj * (Cy - Ay) * invrjk * invrjk;
-                const double d_atm_kj2 = Bz - Az - vj * (Cz - Az) * invrjk * invrjk;
-                const double d_atm_kk0 =
-                    2 * Cx - Ax - Bx - vk * ((Cx - Ax) * invrjk * invrjk + (Cx - Bx) * invrik2);
-                const double d_atm_kk1 =
-                    2 * Cy - Ay - By - vk * ((Cy - Ay) * invrjk * invrjk + (Cy - By) * invrik2);
-                const double d_atm_kk2 =
-                    2 * Cz - Az - Bz - vk * ((Cz - Az) * invrjk * invrjk + (Cz - Bz) * invrik2);
-
-                const double atm_tbd = atm * tbd_over_w_pre;
-                const double d_extra_i0 = ((Ax - Bx) * invrij2 + (Cx - Bx) * invrik2) * atm_tbd;
-                const double d_extra_i1 = ((Ay - By) * invrij2 + (Cy - By) * invrik2) * atm_tbd;
-                const double d_extra_i2 = ((Az - Bz) * invrij2 + (Cz - Bz) * invrik2) * atm_tbd;
-                const double d_extra_j0 =
-                    ((Bx - Ax) * invrij2 + (Cx - Ax) * invrjk * invrjk) * atm_tbd;
-                const double d_extra_j1 =
-                    ((By - Ay) * invrij2 + (Cy - Ay) * invrjk * invrjk) * atm_tbd;
-                const double d_extra_j2 =
-                    ((Bz - Az) * invrij2 + (Cz - Az) * invrjk * invrjk) * atm_tbd;
-                const double d_extra_k0 =
-                    ((Ax - Cx) * invrjk * invrjk + (Bx - Cx) * invrik2) * atm_tbd;
-                const double d_extra_k1 =
-                    ((Ay - Cy) * invrjk * invrjk + (By - Cy) * invrik2) * atm_tbd;
-                const double d_extra_k2 =
-                    ((Az - Cz) * invrjk * invrjk + (Bz - Cz) * invrik2) * atm_tbd;
-
-                const std::size_t pair_idx0 = pair_index(nelements, elem_j, elem_k);
-                const std::size_t base = pair_idx0 * (nbasis3 * nabasis);
-
-                const double inv_denom_ang = 1.0 / denom_ang;
-                const double dai0 = d_ang_d_i0 * inv_denom_ang;
-                const double dai1 = d_ang_d_i1 * inv_denom_ang;
-                const double dai2 = d_ang_d_i2 * inv_denom_ang;
-                const double daj0 = d_ang_d_j0 * inv_denom_ang;
-                const double daj1 = d_ang_d_j1 * inv_denom_ang;
-                const double daj2 = d_ang_d_j2 * inv_denom_ang;
-                const double dak0 = d_ang_d_k0 * inv_denom_ang;
-                const double dak1 = d_ang_d_k1 * inv_denom_ang;
-                const double dak2 = d_ang_d_k2 * inv_denom_ang;
-
-                const double atmi0 =
-                    (atm_i * d_atm_ii0 + atm_j * d_atm_ij0 + atm_k * d_atm_ik0 + d_extra_i0) *
-                    three_body_weight;
-                const double atmi1 =
-                    (atm_i * d_atm_ii1 + atm_j * d_atm_ij1 + atm_k * d_atm_ik1 + d_extra_i1) *
-                    three_body_weight;
-                const double atmi2 =
-                    (atm_i * d_atm_ii2 + atm_j * d_atm_ij2 + atm_k * d_atm_ik2 + d_extra_i2) *
-                    three_body_weight;
-                const double atmj0 =
-                    (atm_i * d_atm_ji0 + atm_j * d_atm_jj0 + atm_k * d_atm_jk0 + d_extra_j0) *
-                    three_body_weight;
-                const double atmj1 =
-                    (atm_i * d_atm_ji1 + atm_j * d_atm_jj1 + atm_k * d_atm_jk1 + d_extra_j1) *
-                    three_body_weight;
-                const double atmj2 =
-                    (atm_i * d_atm_ji2 + atm_j * d_atm_jj2 + atm_k * d_atm_jk2 + d_extra_j2) *
-                    three_body_weight;
-                const double atmk0 =
-                    (atm_i * d_atm_ki0 + atm_j * d_atm_kj0 + atm_k * d_atm_kk0 + d_extra_k0) *
-                    three_body_weight;
-                const double atmk1 =
-                    (atm_i * d_atm_ki1 + atm_j * d_atm_kj1 + atm_k * d_atm_kk1 + d_extra_k1) *
-                    three_body_weight;
-                const double atmk2 =
-                    (atm_i * d_atm_ki2 + atm_j * d_atm_kj2 + atm_k * d_atm_kk2 + d_extra_k2) *
-                    three_body_weight;
+                    (acut > 0.0) ? (0.5 * M_PI * inv_acut * std::sin(M_PI * rik * inv_acut)) : 0.0;
+                const double d_ikd0 = s_ik * eik0;
+                const double d_ikd1 = s_ik * eik1;
+                const double d_ikd2 = s_ik * eik2;
 
                 const double dec_i0 = d_ijd0 * decay_ik + decay_ij * d_ikd0;
                 const double dec_i1 = d_ijd1 * decay_ik + decay_ij * d_ikd1;
@@ -1716,84 +1551,104 @@ static void three_body_a1_grad(
                 const double dec_k1 = -decay_ij * d_ikd1;
                 const double dec_k2 = -decay_ij * d_ikd2;
 
-                const double BmA0 = (Bx - Ax) * invrij, BmA1 = (By - Ay) * invrij,
-                             BmA2 = (Bz - Az) * invrij;
-                const double BmC0 = (Bx - Cx) * invrik, BmC1 = (By - Cy) * invrik,
-                             BmC2 = (Bz - Cz) * invrik;
+                const double invr_atm = std::pow(invrij * invrjk * invrik, three_body_decay);
+                const double atm =
+                    (1.0 + 3.0 * cos_i * cos_j * cos_k) * invr_atm * three_body_weight;
+                const AtmGrad atm_g = compute_atm_grad_rel(
+                    eij0,
+                    eij1,
+                    eij2,
+                    eik0,
+                    eik1,
+                    eik2,
+                    ejk0,
+                    ejk1,
+                    ejk2,
+                    invrij,
+                    invrik,
+                    invrjk,
+                    cos_i,
+                    cos_j,
+                    cos_k,
+                    ag,
+                    three_body_decay,
+                    three_body_weight,
+                    invr_atm,
+                    atm
+                );
 
+                const std::size_t pair_idx0 = pair_index(nelements, elem_j, elem_k);
+                const std::size_t base = pair_idx0 * (nbasis3 * nabasis);
                 const double decay_prod = decay_ij * decay_ik;
+                const double atm_decay = atm * decay_prod;
 
                 for (std::size_t l = 0; l < nbasis3; ++l) {
-                    const double scale_val = radial[l] * atm * decay_prod;
-                    const double scale_ang = decay_prod * radial[l];
+                    const double rad_l = radial[l];
                     const double d_rad_l = d_radial[l];
+                    const double scale_val = rad_l * atm_decay;
                     const std::size_t z0 = base + l * nabasis;
 
                     for (std::size_t aidx = 0; aidx < nabasis; ++aidx) {
                         atom_rep[z0 + aidx] += angular[aidx] * scale_val;
                     }
 
-                    const double dri0 = d_rad_l * (-(BmA0 + BmC0));
-                    const double dri1 = d_rad_l * (-(BmA1 + BmC1));
-                    const double dri2 = d_rad_l * (-(BmA2 + BmC2));
-                    const double drj0 = d_rad_l * BmA0;
-                    const double drj1 = d_rad_l * BmA1;
-                    const double drj2 = d_rad_l * BmA2;
-                    const double drk0 = d_rad_l * BmC0;
-                    const double drk1 = d_rad_l * BmC1;
-                    const double drk2 = d_rad_l * BmC2;
+                    const double dri0 = d_rad_l * (eij0 + eik0);
+                    const double dri1 = d_rad_l * (eij1 + eik1);
+                    const double dri2 = d_rad_l * (eij2 + eik2);
+                    const double drj0 = -d_rad_l * eij0;
+                    const double drj1 = -d_rad_l * eij1;
+                    const double drj2 = -d_rad_l * eij2;
+                    const double drk0 = -d_rad_l * eik0;
+                    const double drk1 = -d_rad_l * eik1;
+                    const double drk2 = -d_rad_l * eik2;
 
-                    const double rad_l = radial[l];
+                    const double ci0 =
+                        dri0 * atm_decay + rad_l * (atm_g.i0 * decay_prod + dec_i0 * atm);
+                    const double ci1 =
+                        dri1 * atm_decay + rad_l * (atm_g.i1 * decay_prod + dec_i1 * atm);
+                    const double ci2 =
+                        dri2 * atm_decay + rad_l * (atm_g.i2 * decay_prod + dec_i2 * atm);
+
+                    const double cj0 =
+                        drj0 * atm_decay + rad_l * (atm_g.j0 * decay_prod + dec_j0 * atm);
+                    const double cj1 =
+                        drj1 * atm_decay + rad_l * (atm_g.j1 * decay_prod + dec_j1 * atm);
+                    const double cj2 =
+                        drj2 * atm_decay + rad_l * (atm_g.j2 * decay_prod + dec_j2 * atm);
+
+                    const double ck0 =
+                        drk0 * atm_decay + rad_l * (atm_g.k0 * decay_prod + dec_k0 * atm);
+                    const double ck1 =
+                        drk1 * atm_decay + rad_l * (atm_g.k1 * decay_prod + dec_k1 * atm);
+                    const double ck2 =
+                        drk2 * atm_decay + rad_l * (atm_g.k2 * decay_prod + dec_k2 * atm);
 
                     for (std::size_t aidx = 0; aidx < nabasis; ++aidx) {
                         const double ang = angular[aidx];
-                        const double dang = d_angular[aidx];
+                        const double dang_s = d_angular[aidx] * scale_val;
+                        const bool is_cos = ((aidx & 1u) == 0u);
+                        const std::size_t feat = z0 + aidx;
 
-                        // dim 0
-                        {
-                            const double gi =
-                                dang * dai0 * scale_ang * atm + ang * dri0 * atm * decay_prod +
-                                ang * rad_l * atmi0 * decay_prod + ang * rad_l * dec_i0 * atm;
-                            const double gj =
-                                dang * daj0 * scale_ang * atm + ang * drj0 * atm * decay_prod +
-                                ang * rad_l * atmj0 * decay_prod + ang * rad_l * dec_j0 * atm;
-                            const double gk =
-                                dang * dak0 * scale_ang * atm + ang * drk0 * atm * decay_prod +
-                                ang * rad_l * atmk0 * decay_prod + ang * rad_l * dec_k0 * atm;
-                            atom_grad[((z0 + aidx) * natoms + i) * 3 + 0] += gi;
-                            atom_grad[((z0 + aidx) * natoms + j) * 3 + 0] += gj;
-                            atom_grad[((z0 + aidx) * natoms + k) * 3 + 0] += gk;
-                        }
-                        // dim 1
-                        {
-                            const double gi =
-                                dang * dai1 * scale_ang * atm + ang * dri1 * atm * decay_prod +
-                                ang * rad_l * atmi1 * decay_prod + ang * rad_l * dec_i1 * atm;
-                            const double gj =
-                                dang * daj1 * scale_ang * atm + ang * drj1 * atm * decay_prod +
-                                ang * rad_l * atmj1 * decay_prod + ang * rad_l * dec_j1 * atm;
-                            const double gk =
-                                dang * dak1 * scale_ang * atm + ang * drk1 * atm * decay_prod +
-                                ang * rad_l * atmk1 * decay_prod + ang * rad_l * dec_k1 * atm;
-                            atom_grad[((z0 + aidx) * natoms + i) * 3 + 1] += gi;
-                            atom_grad[((z0 + aidx) * natoms + j) * 3 + 1] += gj;
-                            atom_grad[((z0 + aidx) * natoms + k) * 3 + 1] += gk;
-                        }
-                        // dim 2
-                        {
-                            const double gi =
-                                dang * dai2 * scale_ang * atm + ang * dri2 * atm * decay_prod +
-                                ang * rad_l * atmi2 * decay_prod + ang * rad_l * dec_i2 * atm;
-                            const double gj =
-                                dang * daj2 * scale_ang * atm + ang * drj2 * atm * decay_prod +
-                                ang * rad_l * atmj2 * decay_prod + ang * rad_l * dec_j2 * atm;
-                            const double gk =
-                                dang * dak2 * scale_ang * atm + ang * drk2 * atm * decay_prod +
-                                ang * rad_l * atmk2 * decay_prod + ang * rad_l * dec_k2 * atm;
-                            atom_grad[((z0 + aidx) * natoms + i) * 3 + 2] += gi;
-                            atom_grad[((z0 + aidx) * natoms + j) * 3 + 2] += gj;
-                            atom_grad[((z0 + aidx) * natoms + k) * 3 + 2] += gk;
-                        }
+                        atom_grad[(feat * natoms + i) * 3 + 0] +=
+                            dang_s * (is_cos ? ag.dcos_i0 : ag.gperp_i0) + ang * ci0;
+                        atom_grad[(feat * natoms + j) * 3 + 0] +=
+                            dang_s * (is_cos ? ag.dcos_j0 : ag.gperp_j0) + ang * cj0;
+                        atom_grad[(feat * natoms + k) * 3 + 0] +=
+                            dang_s * (is_cos ? ag.dcos_k0 : ag.gperp_k0) + ang * ck0;
+
+                        atom_grad[(feat * natoms + i) * 3 + 1] +=
+                            dang_s * (is_cos ? ag.dcos_i1 : ag.gperp_i1) + ang * ci1;
+                        atom_grad[(feat * natoms + j) * 3 + 1] +=
+                            dang_s * (is_cos ? ag.dcos_j1 : ag.gperp_j1) + ang * cj1;
+                        atom_grad[(feat * natoms + k) * 3 + 1] +=
+                            dang_s * (is_cos ? ag.dcos_k1 : ag.gperp_k1) + ang * ck1;
+
+                        atom_grad[(feat * natoms + i) * 3 + 2] +=
+                            dang_s * (is_cos ? ag.dcos_i2 : ag.gperp_i2) + ang * ci2;
+                        atom_grad[(feat * natoms + j) * 3 + 2] +=
+                            dang_s * (is_cos ? ag.dcos_j2 : ag.gperp_j2) + ang * cj2;
+                        atom_grad[(feat * natoms + k) * 3 + 2] +=
+                            dang_s * (is_cos ? ag.dcos_k2 : ag.gperp_k2) + ang * ck2;
                     }
                 }
             }
@@ -1816,110 +1671,19 @@ static void three_body_a1_grad(
 
 // ==================== Three-body gradient helpers (A2-A5) ====================
 
-// Shared ATM gradient computation (used by A2/A3/A4; not used by A5)
-// Returns the pre-multiplied ATM gradient vectors for atoms i,j,k given the
-// triangle geometry.  Caller multiplies by the appropriate radial*decay product.
-struct AtmGrad {
-    double i0, i1, i2;
-    double j0, j1, j2;
-    double k0, k1, k2;
-};
-
-static inline AtmGrad compute_atm_grad(
-    double Ax, double Ay, double Az, double Bx, double By, double Bz, double Cx, double Cy,
-    double Cz, double invrij, double invrik, double invrjk, double invrij2, double invrik2,
-    double cos_i, double cos_j, double cos_k, double three_body_decay, double three_body_weight,
-    double atm  // pre-computed ATM value (including weight)
-) {
-    const double invrjk2 = invrjk * invrjk;
-
-    const double atm_i =
-        (3.0 * cos_j * cos_k) * (atm / three_body_weight) * invrij * invrik /
-        ((atm / three_body_weight) > 0 ? 1.0 : 1.0);  // just use the ratios directly
-
-    // Recompute partial cos derivatives from the vectors
-    // vi = dot(B->A, B->C), vj = dot(A->B, A->C), vk = dot(C->A, C->B) ... using coordinates
-    const double vi = (Ax - Bx) * (Cx - Bx) + (Ay - By) * (Cy - By) + (Az - Bz) * (Cz - Bz);
-    const double vj = (Cx - Ax) * (Bx - Ax) + (Cy - Ay) * (By - Ay) + (Cz - Az) * (Bz - Az);
-    const double vk = (Bx - Cx) * (Ax - Cx) + (By - Cy) * (Ay - Cy) + (Bz - Cz) * (Az - Cz);
-
-    // invr_atm = (rij*rik*rjk)^-decay
-    const double invr_atm_raw = std::pow(invrij * invrik * invrjk, three_body_decay);
-    const double a_i = (3.0 * cos_j * cos_k) * invr_atm_raw * invrij * invrik;
-    const double a_j = (3.0 * cos_k * cos_i) * invr_atm_raw * invrij * invrjk;
-    const double a_k = (3.0 * cos_i * cos_j) * invr_atm_raw * invrjk * invrik;
-
-    const double tbd_over_w = three_body_decay / three_body_weight;
-    const double atm_val = atm;  // includes weight
-
-    // d_atm matrices (same as A1)
-    const double d_atm_ii0 = 2 * Bx - Ax - Cx - vi * ((Bx - Ax) * invrij2 + (Bx - Cx) * invrik2);
-    const double d_atm_ii1 = 2 * By - Ay - Cy - vi * ((By - Ay) * invrij2 + (By - Cy) * invrik2);
-    const double d_atm_ii2 = 2 * Bz - Az - Cz - vi * ((Bz - Az) * invrij2 + (Bz - Cz) * invrik2);
-    const double d_atm_ij0 = Cx - Ax - vj * (Bx - Ax) * invrij2;
-    const double d_atm_ij1 = Cy - Ay - vj * (By - Ay) * invrij2;
-    const double d_atm_ij2 = Cz - Az - vj * (Bz - Az) * invrij2;
-    const double d_atm_ik0 = Ax - Cx - vk * (Bx - Cx) * invrik2;
-    const double d_atm_ik1 = Ay - Cy - vk * (By - Cy) * invrik2;
-    const double d_atm_ik2 = Az - Cz - vk * (Bz - Cz) * invrik2;
-
-    const double d_atm_ji0 = Cx - Bx - vi * (Ax - Bx) * invrij2;
-    const double d_atm_ji1 = Cy - By - vi * (Ay - By) * invrij2;
-    const double d_atm_ji2 = Cz - Bz - vi * (Az - Bz) * invrij2;
-    const double d_atm_jj0 = 2 * Ax - Bx - Cx - vj * ((Ax - Bx) * invrij2 + (Ax - Cx) * invrjk2);
-    const double d_atm_jj1 = 2 * Ay - By - Cy - vj * ((Ay - By) * invrij2 + (Ay - Cy) * invrjk2);
-    const double d_atm_jj2 = 2 * Az - Bz - Cz - vj * ((Az - Bz) * invrij2 + (Az - Cz) * invrjk2);
-    const double d_atm_jk0 = Bx - Cx - vk * (Ax - Cx) * invrjk2;
-    const double d_atm_jk1 = By - Cy - vk * (Ay - Cy) * invrjk2;
-    const double d_atm_jk2 = Bz - Cz - vk * (Az - Cz) * invrjk2;
-
-    const double d_atm_ki0 = Ax - Bx - vi * (Cx - Bx) * invrik2;
-    const double d_atm_ki1 = Ay - By - vi * (Cy - By) * invrik2;
-    const double d_atm_ki2 = Az - Bz - vi * (Cz - Bz) * invrik2;
-    const double d_atm_kj0 = Bx - Ax - vj * (Cx - Ax) * invrjk2;
-    const double d_atm_kj1 = By - Ay - vj * (Cy - Ay) * invrjk2;
-    const double d_atm_kj2 = Bz - Az - vj * (Cz - Az) * invrjk2;
-    const double d_atm_kk0 = 2 * Cx - Ax - Bx - vk * ((Cx - Ax) * invrjk2 + (Cx - Bx) * invrik2);
-    const double d_atm_kk1 = 2 * Cy - Ay - By - vk * ((Cy - Ay) * invrjk2 + (Cy - By) * invrik2);
-    const double d_atm_kk2 = 2 * Cz - Az - Bz - vk * ((Cz - Az) * invrjk2 + (Cz - Bz) * invrik2);
-
-    const double atm_tbd = atm_val * tbd_over_w;
-    const double d_extra_i0 = ((Ax - Bx) * invrij2 + (Cx - Bx) * invrik2) * atm_tbd;
-    const double d_extra_i1 = ((Ay - By) * invrij2 + (Cy - By) * invrik2) * atm_tbd;
-    const double d_extra_i2 = ((Az - Bz) * invrij2 + (Cz - Bz) * invrik2) * atm_tbd;
-    const double d_extra_j0 = ((Bx - Ax) * invrij2 + (Cx - Ax) * invrjk2) * atm_tbd;
-    const double d_extra_j1 = ((By - Ay) * invrij2 + (Cy - Ay) * invrjk2) * atm_tbd;
-    const double d_extra_j2 = ((Bz - Az) * invrij2 + (Cz - Az) * invrjk2) * atm_tbd;
-    const double d_extra_k0 = ((Ax - Cx) * invrjk2 + (Bx - Cx) * invrik2) * atm_tbd;
-    const double d_extra_k1 = ((Ay - Cy) * invrjk2 + (By - Cy) * invrik2) * atm_tbd;
-    const double d_extra_k2 = ((Az - Cz) * invrjk2 + (Bz - Cz) * invrik2) * atm_tbd;
-
-    AtmGrad ag;
-    ag.i0 = (a_i * d_atm_ii0 + a_j * d_atm_ij0 + a_k * d_atm_ik0 + d_extra_i0) * three_body_weight;
-    ag.i1 = (a_i * d_atm_ii1 + a_j * d_atm_ij1 + a_k * d_atm_ik1 + d_extra_i1) * three_body_weight;
-    ag.i2 = (a_i * d_atm_ii2 + a_j * d_atm_ij2 + a_k * d_atm_ik2 + d_extra_i2) * three_body_weight;
-    ag.j0 = (a_i * d_atm_ji0 + a_j * d_atm_jj0 + a_k * d_atm_jk0 + d_extra_j0) * three_body_weight;
-    ag.j1 = (a_i * d_atm_ji1 + a_j * d_atm_jj1 + a_k * d_atm_jk1 + d_extra_j1) * three_body_weight;
-    ag.j2 = (a_i * d_atm_ji2 + a_j * d_atm_jj2 + a_k * d_atm_jk2 + d_extra_j2) * three_body_weight;
-    ag.k0 = (a_i * d_atm_ki0 + a_j * d_atm_kj0 + a_k * d_atm_kk0 + d_extra_k0) * three_body_weight;
-    ag.k1 = (a_i * d_atm_ki1 + a_j * d_atm_kj1 + a_k * d_atm_kk1 + d_extra_k1) * three_body_weight;
-    ag.k2 = (a_i * d_atm_ki2 + a_j * d_atm_kj2 + a_k * d_atm_kk2 + d_extra_k2) * three_body_weight;
-    return ag;
-}
-
 // A2 gradient: CosineSeries_Rbar + ATM
 static void three_body_a2_grad(
     std::size_t natoms, std::size_t nelements, std::size_t nbasis2, std::size_t nbasis3,
     std::size_t nabasis, const double *coords, const std::vector<double> &D,
-    const std::vector<double> &D2, const std::vector<double> &invD,
-    const std::vector<double> &invD2, const std::vector<double> &rdecay3,
+    const std::vector<double> & /* D2 */, const std::vector<double> &invD,
+    const std::vector<double> & /* invD2 */, const std::vector<double> &rdecay3,
     const std::vector<double> &Rs3, double eta3, double acut, double three_body_decay,
     double three_body_weight, const std::vector<int> &elem_of_atom, std::size_t rep_size,
     std::vector<double> &rep, std::vector<double> &grad
 ) {
     const std::size_t three_offset = nelements * nbasis2;
     const std::size_t three_block_size = rep_size - three_offset;
-    const double inv_acut = (acut > 0) ? 1.0 / acut : 0.0;
+    const double inv_acut = (acut > 0.0) ? 1.0 / acut : 0.0;
 
 #pragma omp parallel for schedule(dynamic)
     for (std::size_t i = 0; i < natoms; ++i) {
@@ -1935,9 +1699,7 @@ static void three_body_a2_grad(
             if (j == i) continue;
             const double rij = D[idx2(i, j, natoms)];
             if (rij > acut) continue;
-            const double rij2 = D2[idx2(i, j, natoms)];
             const double invrij = invD[idx2(i, j, natoms)];
-            const double invrij2 = invD2[idx2(i, j, natoms)];
             const int elem_j = elem_of_atom[j];
             const double *ra = &coords[3 * j];
             const double Ax = ra[0], Ay = ra[1], Az = ra[2];
@@ -1945,15 +1707,18 @@ static void three_body_a2_grad(
             const double eij0 = (Ax - Bx) * invrij;
             const double eij1 = (Ay - By) * invrij;
             const double eij2 = (Az - Bz) * invrij;
-            const double s_ij = -M_PI * std::sin(M_PI * rij * inv_acut) * 0.5 * invrij * inv_acut;
+            const double decay_ij = rdecay3[idx2(i, j, natoms)];
+            const double s_ij =
+                (acut > 0.0) ? (0.5 * M_PI * inv_acut * std::sin(M_PI * rij * inv_acut)) : 0.0;
+            const double d_ijd0 = s_ij * eij0;
+            const double d_ijd1 = s_ij * eij1;
+            const double d_ijd2 = s_ij * eij2;
 
             for (std::size_t k = j + 1; k < natoms; ++k) {
                 if (k == i) continue;
                 const double rik = D[idx2(i, k, natoms)];
                 if (rik > acut) continue;
-                const double rik2 = D2[idx2(i, k, natoms)];
                 const double invrik = invD[idx2(i, k, natoms)];
-                const double invrik2 = invD2[idx2(i, k, natoms)];
                 const double invrjk = invD[idx2(j, k, natoms)];
                 const int elem_k = elem_of_atom[k];
                 const double *rc = &coords[3 * k];
@@ -1966,96 +1731,46 @@ static void three_body_a2_grad(
                 const double ejk1 = (Cy - Ay) * invrjk;
                 const double ejk2 = (Cz - Az) * invrjk;
 
-                double cos_i = eij0 * eik0 + eij1 * eik1 + eij2 * eik2;
-                cos_i = std::max(-1.0, std::min(1.0, cos_i));
+                const TripletAngleGeom ag =
+                    compute_triplet_angle_geom(eij0, eij1, eij2, eik0, eik1, eik2, invrij, invrik);
+                const double cos_i = ag.cos_i;
                 const double cos_j = -(eij0 * ejk0 + eij1 * ejk1 + eij2 * ejk2);
                 const double cos_k = eik0 * ejk0 + eik1 * ejk1 + eik2 * ejk2;
 
-                const double dot =
-                    (Ax - Bx) * (Cx - Bx) + (Ay - By) * (Cy - By) + (Az - Bz) * (Cz - Bz);
-                const double denom_ang = std::sqrt(std::max(1e-10, rij2 * rik2 - dot * dot));
-                const double inv_denom_ang = 1.0 / denom_ang;
-
-                // d(cos_i)/d(atom positions) -- same formula as A1
-                const double d_ang_d_j0 = Cx - Bx + dot * ((Bx - Ax) * invrij2);
-                const double d_ang_d_j1 = Cy - By + dot * ((By - Ay) * invrij2);
-                const double d_ang_d_j2 = Cz - Bz + dot * ((Bz - Az) * invrij2);
-                const double d_ang_d_k0 = Ax - Bx + dot * ((Bx - Cx) * invrik2);
-                const double d_ang_d_k1 = Ay - By + dot * ((By - Cy) * invrik2);
-                const double d_ang_d_k2 = Az - Bz + dot * ((Bz - Cz) * invrik2);
-                const double d_ang_d_i0 = -(d_ang_d_j0 + d_ang_d_k0);
-                const double d_ang_d_i1 = -(d_ang_d_j1 + d_ang_d_k1);
-                const double d_ang_d_i2 = -(d_ang_d_j2 + d_ang_d_k2);
-                const double dai0 = d_ang_d_i0 * inv_denom_ang;
-                const double dai1 = d_ang_d_i1 * inv_denom_ang;
-                const double dai2 = d_ang_d_i2 * inv_denom_ang;
-                const double daj0 = d_ang_d_j0 * inv_denom_ang;
-                const double daj1 = d_ang_d_j1 * inv_denom_ang;
-                const double daj2 = d_ang_d_j2 * inv_denom_ang;
-                const double dak0 = d_ang_d_k0 * inv_denom_ang;
-                const double dak1 = d_ang_d_k1 * inv_denom_ang;
-                const double dak2 = d_ang_d_k2 * inv_denom_ang;
-
-                // Cosine series (Chebyshev T_m) angular basis + analytic derivative
-                // Parametrized same as A1: d_angular[m] = dT_m/d(theta_i)
-                //   = dT_m/d(cos_i) * d(cos_i)/d(theta_i) = m * U_{m-1}(cos_i) * sin(theta_i)
-                // so that  d(angular[m])/d(pos) = d_angular[m] * da?0 / sin_i  (cancels sin_i)
-                //         = m * U_{m-1} * d(cos_i)/d(pos)  ✓
-                const double sin_i = std::sqrt(std::max(0.0, 1.0 - cos_i * cos_i));
-                if (nabasis > 0) {
-                    angular[0] = 1.0;
-                    d_angular[0] = 0.0;
-                }
-                if (nabasis > 1) {
-                    angular[1] = cos_i;
-                    d_angular[1] = sin_i;
-                }
-                {
-                    double Um2 = 1.0, Um1 = 2.0 * cos_i;  // U_0, U_1
-                    for (std::size_t m = 2; m < nabasis; ++m) {
-                        angular[m] = 2.0 * cos_i * angular[m - 1] - angular[m - 2];
-                        d_angular[m] = static_cast<double>(m) * Um1 * sin_i;
-                        double Um = 2.0 * cos_i * Um1 - Um2;
-                        Um2 = Um1;
-                        Um1 = Um;
-                    }
-                }
+                eval_cosine_series_values_and_derivs(cos_i, nabasis, angular, d_angular);
 
                 const double invr_atm = std::pow(invrij * invrjk * invrik, three_body_decay);
                 const double atm =
                     (1.0 + 3.0 * cos_i * cos_j * cos_k) * invr_atm * three_body_weight;
-
-                AtmGrad ag = compute_atm_grad(
-                    Ax,
-                    Ay,
-                    Az,
-                    Bx,
-                    By,
-                    Bz,
-                    Cx,
-                    Cy,
-                    Cz,
+                const AtmGrad atm_g = compute_atm_grad_rel(
+                    eij0,
+                    eij1,
+                    eij2,
+                    eik0,
+                    eik1,
+                    eik2,
+                    ejk0,
+                    ejk1,
+                    ejk2,
                     invrij,
                     invrik,
                     invrjk,
-                    invrij2,
-                    invrik2,
                     cos_i,
                     cos_j,
                     cos_k,
+                    ag,
                     three_body_decay,
                     three_body_weight,
+                    invr_atm,
                     atm
                 );
 
-                const double decay_ij = rdecay3[idx2(i, j, natoms)];
                 const double decay_ik = rdecay3[idx2(i, k, natoms)];
                 const double s_ik =
-                    -M_PI * std::sin(M_PI * rik * inv_acut) * 0.5 * invrik * inv_acut;
-                const double d_ijd0 = s_ij * (Bx - Ax), d_ijd1 = s_ij * (By - Ay),
-                             d_ijd2 = s_ij * (Bz - Az);
-                const double d_ikd0 = s_ik * (Bx - Cx), d_ikd1 = s_ik * (By - Cy),
-                             d_ikd2 = s_ik * (Bz - Cz);
+                    (acut > 0.0) ? (0.5 * M_PI * inv_acut * std::sin(M_PI * rik * inv_acut)) : 0.0;
+                const double d_ikd0 = s_ik * eik0;
+                const double d_ikd1 = s_ik * eik1;
+                const double d_ikd2 = s_ik * eik2;
                 const double dec_i0 = d_ijd0 * decay_ik + decay_ij * d_ikd0;
                 const double dec_i1 = d_ijd1 * decay_ik + decay_ij * d_ikd1;
                 const double dec_i2 = d_ijd2 * decay_ik + decay_ij * d_ikd2;
@@ -2066,11 +1781,8 @@ static void three_body_a2_grad(
                 const double dec_k1 = -decay_ij * d_ikd1;
                 const double dec_k2 = -decay_ij * d_ikd2;
 
-                const double BmA0 = (Bx - Ax) * invrij, BmA1 = (By - Ay) * invrij,
-                             BmA2 = (Bz - Az) * invrij;
-                const double BmC0 = (Bx - Cx) * invrik, BmC1 = (By - Cy) * invrik,
-                             BmC2 = (Bz - Cz) * invrik;
                 const double decay_prod = decay_ij * decay_ik;
+                const double atm_decay = atm * decay_prod;
 
                 const std::size_t pair_idx = pair_index(nelements, elem_j, elem_k);
                 const std::size_t base = pair_idx * (nbasis3 * nabasis);
@@ -2083,59 +1795,59 @@ static void three_body_a2_grad(
                 }
 
                 for (std::size_t l = 0; l < nbasis3; ++l) {
-                    const double scale_val = radial[l] * atm * decay_prod;
+                    const double rad_l = radial[l];
+                    const double d_rad_l = d_radial[l];
+                    const double scale_val = rad_l * atm_decay;
                     const std::size_t z0 = base + l * nabasis;
 
                     for (std::size_t aidx = 0; aidx < nabasis; ++aidx)
                         atom_rep[z0 + aidx] += angular[aidx] * scale_val;
 
-                    const double d_rad_l = d_radial[l];
-                    const double dri0 = d_rad_l * (-(BmA0 + BmC0));
-                    const double dri1 = d_rad_l * (-(BmA1 + BmC1));
-                    const double dri2 = d_rad_l * (-(BmA2 + BmC2));
-                    const double drj0 = d_rad_l * BmA0;
-                    const double drj1 = d_rad_l * BmA1;
-                    const double drj2 = d_rad_l * BmA2;
-                    const double drk0 = d_rad_l * BmC0;
-                    const double drk1 = d_rad_l * BmC1;
-                    const double drk2 = d_rad_l * BmC2;
-                    const double rad_l = radial[l];
-                    const double scale_ang = decay_prod * rad_l;
+                    const double dri0 = d_rad_l * (eij0 + eik0);
+                    const double dri1 = d_rad_l * (eij1 + eik1);
+                    const double dri2 = d_rad_l * (eij2 + eik2);
+                    const double drj0 = -d_rad_l * eij0;
+                    const double drj1 = -d_rad_l * eij1;
+                    const double drj2 = -d_rad_l * eij2;
+                    const double drk0 = -d_rad_l * eik0;
+                    const double drk1 = -d_rad_l * eik1;
+                    const double drk2 = -d_rad_l * eik2;
+
+                    const double ci0 =
+                        dri0 * atm_decay + rad_l * (atm_g.i0 * decay_prod + dec_i0 * atm);
+                    const double ci1 =
+                        dri1 * atm_decay + rad_l * (atm_g.i1 * decay_prod + dec_i1 * atm);
+                    const double ci2 =
+                        dri2 * atm_decay + rad_l * (atm_g.i2 * decay_prod + dec_i2 * atm);
+                    const double cj0 =
+                        drj0 * atm_decay + rad_l * (atm_g.j0 * decay_prod + dec_j0 * atm);
+                    const double cj1 =
+                        drj1 * atm_decay + rad_l * (atm_g.j1 * decay_prod + dec_j1 * atm);
+                    const double cj2 =
+                        drj2 * atm_decay + rad_l * (atm_g.j2 * decay_prod + dec_j2 * atm);
+                    const double ck0 =
+                        drk0 * atm_decay + rad_l * (atm_g.k0 * decay_prod + dec_k0 * atm);
+                    const double ck1 =
+                        drk1 * atm_decay + rad_l * (atm_g.k1 * decay_prod + dec_k1 * atm);
+                    const double ck2 =
+                        drk2 * atm_decay + rad_l * (atm_g.k2 * decay_prod + dec_k2 * atm);
 
                     for (std::size_t aidx = 0; aidx < nabasis; ++aidx) {
                         const double ang = angular[aidx];
-                        const double dang = d_angular[aidx];
+                        const double dang_s = d_angular[aidx] * scale_val;
                         const std::size_t feat = z0 + aidx;
 
-                        atom_grad[(feat * natoms + i) * 3 + 0] +=
-                            dang * dai0 * scale_ang * atm + ang * dri0 * atm * decay_prod +
-                            ang * rad_l * ag.i0 * decay_prod + ang * rad_l * dec_i0 * atm;
-                        atom_grad[(feat * natoms + j) * 3 + 0] +=
-                            dang * daj0 * scale_ang * atm + ang * drj0 * atm * decay_prod +
-                            ang * rad_l * ag.j0 * decay_prod + ang * rad_l * dec_j0 * atm;
-                        atom_grad[(feat * natoms + k) * 3 + 0] +=
-                            dang * dak0 * scale_ang * atm + ang * drk0 * atm * decay_prod +
-                            ang * rad_l * ag.k0 * decay_prod + ang * rad_l * dec_k0 * atm;
+                        atom_grad[(feat * natoms + i) * 3 + 0] += dang_s * ag.dcos_i0 + ang * ci0;
+                        atom_grad[(feat * natoms + j) * 3 + 0] += dang_s * ag.dcos_j0 + ang * cj0;
+                        atom_grad[(feat * natoms + k) * 3 + 0] += dang_s * ag.dcos_k0 + ang * ck0;
 
-                        atom_grad[(feat * natoms + i) * 3 + 1] +=
-                            dang * dai1 * scale_ang * atm + ang * dri1 * atm * decay_prod +
-                            ang * rad_l * ag.i1 * decay_prod + ang * rad_l * dec_i1 * atm;
-                        atom_grad[(feat * natoms + j) * 3 + 1] +=
-                            dang * daj1 * scale_ang * atm + ang * drj1 * atm * decay_prod +
-                            ang * rad_l * ag.j1 * decay_prod + ang * rad_l * dec_j1 * atm;
-                        atom_grad[(feat * natoms + k) * 3 + 1] +=
-                            dang * dak1 * scale_ang * atm + ang * drk1 * atm * decay_prod +
-                            ang * rad_l * ag.k1 * decay_prod + ang * rad_l * dec_k1 * atm;
+                        atom_grad[(feat * natoms + i) * 3 + 1] += dang_s * ag.dcos_i1 + ang * ci1;
+                        atom_grad[(feat * natoms + j) * 3 + 1] += dang_s * ag.dcos_j1 + ang * cj1;
+                        atom_grad[(feat * natoms + k) * 3 + 1] += dang_s * ag.dcos_k1 + ang * ck1;
 
-                        atom_grad[(feat * natoms + i) * 3 + 2] +=
-                            dang * dai2 * scale_ang * atm + ang * dri2 * atm * decay_prod +
-                            ang * rad_l * ag.i2 * decay_prod + ang * rad_l * dec_i2 * atm;
-                        atom_grad[(feat * natoms + j) * 3 + 2] +=
-                            dang * daj2 * scale_ang * atm + ang * drj2 * atm * decay_prod +
-                            ang * rad_l * ag.j2 * decay_prod + ang * rad_l * dec_j2 * atm;
-                        atom_grad[(feat * natoms + k) * 3 + 2] +=
-                            dang * dak2 * scale_ang * atm + ang * drk2 * atm * decay_prod +
-                            ang * rad_l * ag.k2 * decay_prod + ang * rad_l * dec_k2 * atm;
+                        atom_grad[(feat * natoms + i) * 3 + 2] += dang_s * ag.dcos_i2 + ang * ci2;
+                        atom_grad[(feat * natoms + j) * 3 + 2] += dang_s * ag.dcos_j2 + ang * cj2;
+                        atom_grad[(feat * natoms + k) * 3 + 2] += dang_s * ag.dcos_k2 + ang * ck2;
                     }
                 }
             }
@@ -2153,7 +1865,7 @@ static void three_body_a2_grad(
 }
 
 // Helper: gradient of SplitR radial basis wrt rij, rik
-// r_plus = rij + rik, r_minus = |rij - rik| (smoothed with eps)
+// r_plus = rij + rik, r_minus = |rij - rik| (exact derivative; symmetric subgradient 0 at diff=0)
 struct SplitRRadGrad {
     double d_phi_d_rij;
     double d_phi_d_rik;
@@ -2165,23 +1877,16 @@ static inline SplitRRadGrad splitr_radial_grad(
 ) {
     const double dp = rij + rik - Rs3_plus;
     const double diff = rij - rik;
-    // smoothed |diff|: use sqrt(diff^2 + eps) to avoid discontinuity at diff=0
-    const double eps_rm = 1e-8;
-    const double abs_diff = std::sqrt(diff * diff + eps_rm);
+    const double abs_diff = std::abs(diff);
     const double dm = abs_diff - Rs3_minus_val;
+    const double sign_ij = (diff > 0.0) ? 1.0 : ((diff < 0.0) ? -1.0 : 0.0);
 
-    // d(phi_p)/d(rij) = phi_p * (-2*eta3*(rij+rik-Rs3_plus)) * 1
-    // d(phi_p)/d(rik) = same
     const double dphi_p_dp = phi_p * (-2.0 * eta3 * dp);
-
-    // d(abs_diff)/d(rij) = (rij-rik)/abs_diff
-    // d(abs_diff)/d(rik) = -(rij-rik)/abs_diff
-    const double sign_ij = diff / abs_diff;
     const double dphi_m_dm = phi_m * (-2.0 * eta3_minus * dm);
 
     SplitRRadGrad g;
     g.d_phi_d_rij = dphi_p_dp * phi_m + phi_p * dphi_m_dm * sign_ij;
-    g.d_phi_d_rik = dphi_p_dp * phi_m + phi_p * dphi_m_dm * (-sign_ij);
+    g.d_phi_d_rik = dphi_p_dp * phi_m - phi_p * dphi_m_dm * sign_ij;
     return g;
 }
 
@@ -2189,27 +1894,23 @@ static inline SplitRRadGrad splitr_radial_grad(
 static void three_body_a3_grad(
     std::size_t natoms, std::size_t nelements, std::size_t nbasis2, std::size_t nbasis3,
     std::size_t nbasis3_minus, std::size_t nabasis, const double *coords,
-    const std::vector<double> &D, const std::vector<double> &D2, const std::vector<double> &invD,
-    const std::vector<double> &invD2, const std::vector<double> &rdecay3,
-    const std::vector<double> &Rs3, const std::vector<double> &Rs3_minus, double eta3,
-    double eta3_minus, double zeta, double acut, double three_body_decay, double three_body_weight,
-    const std::vector<int> &elem_of_atom, std::size_t rep_size, std::vector<double> &rep,
-    std::vector<double> &grad
+    const std::vector<double> &D, const std::vector<double> & /* D2 */,
+    const std::vector<double> &invD, const std::vector<double> & /* invD2 */,
+    const std::vector<double> &rdecay3, const std::vector<double> &Rs3,
+    const std::vector<double> &Rs3_minus, double eta3, double eta3_minus, double zeta, double acut,
+    double three_body_decay, double three_body_weight, const std::vector<int> &elem_of_atom,
+    std::size_t rep_size, std::vector<double> &rep, std::vector<double> &grad
 ) {
     const std::size_t three_offset = nelements * nbasis2;
     const std::size_t three_block_size = rep_size - three_offset;
-    const double inv_acut = (acut > 0) ? 1.0 / acut : 0.0;
+    const double inv_acut = (acut > 0.0) ? 1.0 / acut : 0.0;
     const std::size_t n_harm = nabasis / 2;
 
     std::vector<double> ang_w(n_harm);
-    std::vector<int> ang_o(n_harm);
     for (std::size_t l = 0; l < n_harm; ++l) {
-        int o = static_cast<int>(2 * l + 1);
-        ang_o[l] = o;
-        double t = zeta * static_cast<double>(o);
+        const double t = zeta * static_cast<double>(2 * l + 1);
         ang_w[l] = 2.0 * std::exp(-0.5 * t * t);
     }
-    const double ang_w_pre = (n_harm > 0) ? ang_w[0] : 1.0;
 
 #pragma omp parallel for schedule(dynamic)
     for (std::size_t i = 0; i < natoms; ++i) {
@@ -2224,9 +1925,7 @@ static void three_body_a3_grad(
             if (j == i) continue;
             const double rij = D[idx2(i, j, natoms)];
             if (rij > acut) continue;
-            const double rij2 = D2[idx2(i, j, natoms)];
             const double invrij = invD[idx2(i, j, natoms)];
-            const double invrij2 = invD2[idx2(i, j, natoms)];
             const int elem_j = elem_of_atom[j];
             const double *ra = &coords[3 * j];
             const double Ax = ra[0], Ay = ra[1], Az = ra[2];
@@ -2234,15 +1933,18 @@ static void three_body_a3_grad(
             const double eij0 = (Ax - Bx) * invrij;
             const double eij1 = (Ay - By) * invrij;
             const double eij2 = (Az - Bz) * invrij;
-            const double s_ij = -M_PI * std::sin(M_PI * rij * inv_acut) * 0.5 * invrij * inv_acut;
+            const double decay_ij = rdecay3[idx2(i, j, natoms)];
+            const double s_ij =
+                (acut > 0.0) ? (0.5 * M_PI * inv_acut * std::sin(M_PI * rij * inv_acut)) : 0.0;
+            const double d_ijd0 = s_ij * eij0;
+            const double d_ijd1 = s_ij * eij1;
+            const double d_ijd2 = s_ij * eij2;
 
             for (std::size_t k = j + 1; k < natoms; ++k) {
                 if (k == i) continue;
                 const double rik = D[idx2(i, k, natoms)];
                 if (rik > acut) continue;
-                const double rik2 = D2[idx2(i, k, natoms)];
                 const double invrik = invD[idx2(i, k, natoms)];
-                const double invrik2 = invD2[idx2(i, k, natoms)];
                 const double invrjk = invD[idx2(j, k, natoms)];
                 const int elem_k = elem_of_atom[k];
                 const double *rc = &coords[3 * k];
@@ -2255,100 +1957,53 @@ static void three_body_a3_grad(
                 const double ejk1 = (Cy - Ay) * invrjk;
                 const double ejk2 = (Cz - Az) * invrjk;
 
-                double cos_i = eij0 * eik0 + eij1 * eik1 + eij2 * eik2;
-                cos_i = std::max(-1.0, std::min(1.0, cos_i));
+                const TripletAngleGeom ag =
+                    compute_triplet_angle_geom(eij0, eij1, eij2, eik0, eik1, eik2, invrij, invrik);
+                const double cos_i = ag.cos_i;
                 const double cos_j = -(eij0 * ejk0 + eij1 * ejk1 + eij2 * ejk2);
                 const double cos_k = eik0 * ejk0 + eik1 * ejk1 + eik2 * ejk2;
 
-                const double dot =
-                    (Ax - Bx) * (Cx - Bx) + (Ay - By) * (Cy - By) + (Az - Bz) * (Cz - Bz);
-                const double denom_ang = std::sqrt(std::max(1e-10, rij2 * rik2 - dot * dot));
-                const double inv_denom_ang = 1.0 / denom_ang;
-
-                const double d_ang_d_j0 = Cx - Bx + dot * ((Bx - Ax) * invrij2);
-                const double d_ang_d_j1 = Cy - By + dot * ((By - Ay) * invrij2);
-                const double d_ang_d_j2 = Cz - Bz + dot * ((Bz - Az) * invrij2);
-                const double d_ang_d_k0 = Ax - Bx + dot * ((Bx - Cx) * invrik2);
-                const double d_ang_d_k1 = Ay - By + dot * ((By - Cy) * invrik2);
-                const double d_ang_d_k2 = Az - Bz + dot * ((Bz - Cz) * invrik2);
-                const double d_ang_d_i0 = -(d_ang_d_j0 + d_ang_d_k0);
-                const double d_ang_d_i1 = -(d_ang_d_j1 + d_ang_d_k1);
-                const double d_ang_d_i2 = -(d_ang_d_j2 + d_ang_d_k2);
-                const double dai0 = d_ang_d_i0 * inv_denom_ang;
-                const double dai1 = d_ang_d_i1 * inv_denom_ang;
-                const double dai2 = d_ang_d_i2 * inv_denom_ang;
-                const double daj0 = d_ang_d_j0 * inv_denom_ang;
-                const double daj1 = d_ang_d_j1 * inv_denom_ang;
-                const double daj2 = d_ang_d_j2 * inv_denom_ang;
-                const double dak0 = d_ang_d_k0 * inv_denom_ang;
-                const double dak1 = d_ang_d_k1 * inv_denom_ang;
-                const double dak2 = d_ang_d_k2 * inv_denom_ang;
-
-                // OddFourier angular + d_angular (same as A1)
-                const double sin_i = std::sqrt(std::max(0.0, 1.0 - cos_i * cos_i));
-                angular[0] = ang_w_pre * cos_i;
-                d_angular[0] = ang_w_pre * sin_i;
-                if (nabasis >= 2) {
-                    angular[1] = ang_w_pre * sin_i;
-                    d_angular[1] = -ang_w_pre * cos_i;
-                }
-                if (n_harm > 1) {
-                    const double two_cos = 2.0 * cos_i;
-                    double cn_2 = 1.0, sn_2 = 0.0, cn_1 = cos_i, sn_1 = sin_i;
-                    std::size_t harm_stored = 1;
-                    const int max_o = ang_o[n_harm - 1];
-                    for (int n = 2; n <= max_o; ++n) {
-                        const double cn = two_cos * cn_1 - cn_2;
-                        const double sn = two_cos * sn_1 - sn_2;
-                        cn_2 = cn_1;
-                        sn_2 = sn_1;
-                        cn_1 = cn;
-                        sn_1 = sn;
-                        if (n == ang_o[harm_stored]) {
-                            angular[2 * harm_stored] = ang_w[harm_stored] * cn;
-                            angular[2 * harm_stored + 1] = ang_w[harm_stored] * sn;
-                            d_angular[2 * harm_stored] = ang_w[harm_stored] * sn;
-                            d_angular[2 * harm_stored + 1] = -ang_w[harm_stored] * cn;
-                            if (++harm_stored >= n_harm) break;
-                        }
-                    }
-                }
+                eval_odd_fourier_values_and_derivs(
+                    cos_i,
+                    ag.sin_i,
+                    ang_w,
+                    nabasis,
+                    angular,
+                    d_angular
+                );
 
                 const double invr_atm = std::pow(invrij * invrjk * invrik, three_body_decay);
                 const double atm =
                     (1.0 + 3.0 * cos_i * cos_j * cos_k) * invr_atm * three_body_weight;
-
-                AtmGrad ag = compute_atm_grad(
-                    Ax,
-                    Ay,
-                    Az,
-                    Bx,
-                    By,
-                    Bz,
-                    Cx,
-                    Cy,
-                    Cz,
+                const AtmGrad atm_g = compute_atm_grad_rel(
+                    eij0,
+                    eij1,
+                    eij2,
+                    eik0,
+                    eik1,
+                    eik2,
+                    ejk0,
+                    ejk1,
+                    ejk2,
                     invrij,
                     invrik,
                     invrjk,
-                    invrij2,
-                    invrik2,
                     cos_i,
                     cos_j,
                     cos_k,
+                    ag,
                     three_body_decay,
                     three_body_weight,
+                    invr_atm,
                     atm
                 );
 
-                const double decay_ij = rdecay3[idx2(i, j, natoms)];
                 const double decay_ik = rdecay3[idx2(i, k, natoms)];
                 const double s_ik =
-                    -M_PI * std::sin(M_PI * rik * inv_acut) * 0.5 * invrik * inv_acut;
-                const double d_ijd0 = s_ij * (Bx - Ax), d_ijd1 = s_ij * (By - Ay),
-                             d_ijd2 = s_ij * (Bz - Az);
-                const double d_ikd0 = s_ik * (Bx - Cx), d_ikd1 = s_ik * (By - Cy),
-                             d_ikd2 = s_ik * (Bz - Cz);
+                    (acut > 0.0) ? (0.5 * M_PI * inv_acut * std::sin(M_PI * rik * inv_acut)) : 0.0;
+                const double d_ikd0 = s_ik * eik0;
+                const double d_ikd1 = s_ik * eik1;
+                const double d_ikd2 = s_ik * eik2;
                 const double dec_i0 = d_ijd0 * decay_ik + decay_ij * d_ikd0;
                 const double dec_i1 = d_ijd1 * decay_ik + decay_ij * d_ikd1;
                 const double dec_i2 = d_ijd2 * decay_ik + decay_ij * d_ikd2;
@@ -2360,12 +2015,6 @@ static void three_body_a3_grad(
                 const double dec_k2 = -decay_ij * d_ikd2;
                 const double decay_prod = decay_ij * decay_ik;
 
-                // dr/dx_i components: rij depends on i,j; rik depends on i,k
-                const double BmA0 = (Bx - Ax) * invrij, BmA1 = (By - Ay) * invrij,
-                             BmA2 = (Bz - Az) * invrij;
-                const double BmC0 = (Bx - Cx) * invrik, BmC1 = (By - Cy) * invrik,
-                             BmC2 = (Bz - Cz) * invrik;
-
                 const std::size_t pair_idx = pair_index(nelements, elem_j, elem_k);
                 const std::size_t base = pair_idx * (nbasis3 * nbasis3_minus * nabasis);
 
@@ -2373,17 +2022,17 @@ static void three_body_a3_grad(
                     const double dp = rij + rik - Rs3[l1];
                     const double phi_p = std::exp(-eta3 * dp * dp);
                     for (std::size_t l2 = 0; l2 < nbasis3_minus; ++l2) {
-                        const double phi_m_base = std::exp(
-                            -eta3_minus * std::pow(std::abs(rij - rik) - Rs3_minus[l2], 2)
-                        );
-                        const double radial_val = phi_p * phi_m_base * decay_prod;
+                        const double dm = std::abs(rij - rik) - Rs3_minus[l2];
+                        const double phi_m_base = std::exp(-eta3_minus * dm * dm);
+                        const double phi_val = phi_p * phi_m_base;
+                        const double radial_val = phi_val * decay_prod;
                         const double scale_val = radial_val * atm;
                         const std::size_t z0 = base + (l1 * nbasis3_minus + l2) * nabasis;
 
                         for (std::size_t aidx = 0; aidx < nabasis; ++aidx)
                             atom_rep[z0 + aidx] += angular[aidx] * scale_val;
 
-                        SplitRRadGrad srg = splitr_radial_grad(
+                        const SplitRRadGrad srg = splitr_radial_grad(
                             rij,
                             rik,
                             Rs3[l1],
@@ -2393,71 +2042,66 @@ static void three_body_a3_grad(
                             phi_p,
                             phi_m_base
                         );
-                        // d(radial)/d(rij) = (d(phi_p*phi_m)/d(rij))*decay_prod
-                        // d(radial)/d(rik) = (d(phi_p*phi_m)/d(rik))*decay_prod
                         const double drad_drij = srg.d_phi_d_rij * decay_prod;
                         const double drad_drik = srg.d_phi_d_rik * decay_prod;
 
-                        // d(rij)/d(pos_a) vectors (unit vector from j to i via center i)
-                        // dr_ij/d(B) = BmA (B is atom i center)
-                        // dr_ij/d(A) = -BmA
-                        // dr_ik/d(B) = BmC
-                        // dr_ik/d(C) = -BmC
-                        const double drad_i0 = drad_drij * BmA0 + drad_drik * BmC0;
-                        const double drad_i1 = drad_drij * BmA1 + drad_drik * BmC1;
-                        const double drad_i2 = drad_drij * BmA2 + drad_drik * BmC2;
-                        const double drad_j0 = drad_drij * (-BmA0);
-                        const double drad_j1 = drad_drij * (-BmA1);
-                        const double drad_j2 = drad_drij * (-BmA2);
-                        const double drad_k0 = drad_drik * (-BmC0);
-                        const double drad_k1 = drad_drik * (-BmC1);
-                        const double drad_k2 = drad_drik * (-BmC2);
+                        // nabla_i rij = -eij, nabla_j rij = +eij; nabla_i rik = -eik, nabla_k rik =
+                        // +eik
+                        const double drad_i0 = -drad_drij * eij0 - drad_drik * eik0;
+                        const double drad_i1 = -drad_drij * eij1 - drad_drik * eik1;
+                        const double drad_i2 = -drad_drij * eij2 - drad_drik * eik2;
+                        const double drad_j0 = drad_drij * eij0;
+                        const double drad_j1 = drad_drij * eij1;
+                        const double drad_j2 = drad_drij * eij2;
+                        const double drad_k0 = drad_drik * eik0;
+                        const double drad_k1 = drad_drik * eik1;
+                        const double drad_k2 = drad_drik * eik2;
 
-                        const double scale_ang = radial_val;
+                        const double ci0 =
+                            (drad_i0 + phi_val * dec_i0) * atm + radial_val * atm_g.i0;
+                        const double ci1 =
+                            (drad_i1 + phi_val * dec_i1) * atm + radial_val * atm_g.i1;
+                        const double ci2 =
+                            (drad_i2 + phi_val * dec_i2) * atm + radial_val * atm_g.i2;
+                        const double cj0 =
+                            (drad_j0 + phi_val * dec_j0) * atm + radial_val * atm_g.j0;
+                        const double cj1 =
+                            (drad_j1 + phi_val * dec_j1) * atm + radial_val * atm_g.j1;
+                        const double cj2 =
+                            (drad_j2 + phi_val * dec_j2) * atm + radial_val * atm_g.j2;
+                        const double ck0 =
+                            (drad_k0 + phi_val * dec_k0) * atm + radial_val * atm_g.k0;
+                        const double ck1 =
+                            (drad_k1 + phi_val * dec_k1) * atm + radial_val * atm_g.k1;
+                        const double ck2 =
+                            (drad_k2 + phi_val * dec_k2) * atm + radial_val * atm_g.k2;
 
                         for (std::size_t aidx = 0; aidx < nabasis; ++aidx) {
                             const double ang = angular[aidx];
-                            const double dang = d_angular[aidx];
+                            const double dang_s = d_angular[aidx] * scale_val;
+                            const bool is_cos = ((aidx & 1u) == 0u);
                             const std::size_t feat = z0 + aidx;
 
                             atom_grad[(feat * natoms + i) * 3 + 0] +=
-                                dang * dai0 * scale_ang * atm + ang * drad_i0 * atm +
-                                ang * radial_val * ag.i0 +
-                                ang * radial_val * dec_i0 * atm / decay_prod;
+                                dang_s * (is_cos ? ag.dcos_i0 : ag.gperp_i0) + ang * ci0;
                             atom_grad[(feat * natoms + j) * 3 + 0] +=
-                                dang * daj0 * scale_ang * atm + ang * drad_j0 * atm +
-                                ang * radial_val * ag.j0 +
-                                ang * radial_val * dec_j0 * atm / decay_prod;
+                                dang_s * (is_cos ? ag.dcos_j0 : ag.gperp_j0) + ang * cj0;
                             atom_grad[(feat * natoms + k) * 3 + 0] +=
-                                dang * dak0 * scale_ang * atm + ang * drad_k0 * atm +
-                                ang * radial_val * ag.k0 +
-                                ang * radial_val * dec_k0 * atm / decay_prod;
+                                dang_s * (is_cos ? ag.dcos_k0 : ag.gperp_k0) + ang * ck0;
 
                             atom_grad[(feat * natoms + i) * 3 + 1] +=
-                                dang * dai1 * scale_ang * atm + ang * drad_i1 * atm +
-                                ang * radial_val * ag.i1 +
-                                ang * radial_val * dec_i1 * atm / decay_prod;
+                                dang_s * (is_cos ? ag.dcos_i1 : ag.gperp_i1) + ang * ci1;
                             atom_grad[(feat * natoms + j) * 3 + 1] +=
-                                dang * daj1 * scale_ang * atm + ang * drad_j1 * atm +
-                                ang * radial_val * ag.j1 +
-                                ang * radial_val * dec_j1 * atm / decay_prod;
+                                dang_s * (is_cos ? ag.dcos_j1 : ag.gperp_j1) + ang * cj1;
                             atom_grad[(feat * natoms + k) * 3 + 1] +=
-                                dang * dak1 * scale_ang * atm + ang * drad_k1 * atm +
-                                ang * radial_val * ag.k1 +
-                                ang * radial_val * dec_k1 * atm / decay_prod;
+                                dang_s * (is_cos ? ag.dcos_k1 : ag.gperp_k1) + ang * ck1;
 
                             atom_grad[(feat * natoms + i) * 3 + 2] +=
-                                dang * dai2 * scale_ang * atm + ang * drad_i2 * atm +
-                                ang * radial_val * ag.i2 +
-                                ang * radial_val * dec_i2 * atm / decay_prod;
+                                dang_s * (is_cos ? ag.dcos_i2 : ag.gperp_i2) + ang * ci2;
                             atom_grad[(feat * natoms + j) * 3 + 2] +=
-                                dang * daj2 * scale_ang * atm + ang * drad_j2 * atm +
-                                ang * radial_val * ag.j2 +
-                                ang * radial_val * dec_j2 * atm / decay_prod;
+                                dang_s * (is_cos ? ag.dcos_j2 : ag.gperp_j2) + ang * cj2;
                             atom_grad[(feat * natoms + k) * 3 + 2] +=
-                                dang * dak2 * scale_ang * atm + ang * drad_k2 * atm +
-                                ang * radial_val * ag.k2 +
-                                ang * radial_val * dec_k2 * atm / decay_prod;
+                                dang_s * (is_cos ? ag.dcos_k2 : ag.gperp_k2) + ang * ck2;
                         }
                     }
                 }
@@ -2476,20 +2120,19 @@ static void three_body_a3_grad(
 }
 
 // A4 gradient: CosineSeries_SplitR + ATM
-// Identical structure to A3 gradient but with cosine angular basis instead of OddFourier
 static void three_body_a4_grad(
     std::size_t natoms, std::size_t nelements, std::size_t nbasis2, std::size_t nbasis3,
     std::size_t nbasis3_minus, std::size_t nabasis, const double *coords,
-    const std::vector<double> &D, const std::vector<double> &D2, const std::vector<double> &invD,
-    const std::vector<double> &invD2, const std::vector<double> &rdecay3,
-    const std::vector<double> &Rs3, const std::vector<double> &Rs3_minus, double eta3,
-    double eta3_minus, double acut, double three_body_decay, double three_body_weight,
-    const std::vector<int> &elem_of_atom, std::size_t rep_size, std::vector<double> &rep,
-    std::vector<double> &grad
+    const std::vector<double> &D, const std::vector<double> & /* D2 */,
+    const std::vector<double> &invD, const std::vector<double> & /* invD2 */,
+    const std::vector<double> &rdecay3, const std::vector<double> &Rs3,
+    const std::vector<double> &Rs3_minus, double eta3, double eta3_minus, double acut,
+    double three_body_decay, double three_body_weight, const std::vector<int> &elem_of_atom,
+    std::size_t rep_size, std::vector<double> &rep, std::vector<double> &grad
 ) {
     const std::size_t three_offset = nelements * nbasis2;
     const std::size_t three_block_size = rep_size - three_offset;
-    const double inv_acut = (acut > 0) ? 1.0 / acut : 0.0;
+    const double inv_acut = (acut > 0.0) ? 1.0 / acut : 0.0;
 
 #pragma omp parallel for schedule(dynamic)
     for (std::size_t i = 0; i < natoms; ++i) {
@@ -2504,9 +2147,7 @@ static void three_body_a4_grad(
             if (j == i) continue;
             const double rij = D[idx2(i, j, natoms)];
             if (rij > acut) continue;
-            const double rij2 = D2[idx2(i, j, natoms)];
             const double invrij = invD[idx2(i, j, natoms)];
-            const double invrij2 = invD2[idx2(i, j, natoms)];
             const int elem_j = elem_of_atom[j];
             const double *ra = &coords[3 * j];
             const double Ax = ra[0], Ay = ra[1], Az = ra[2];
@@ -2514,15 +2155,18 @@ static void three_body_a4_grad(
             const double eij0 = (Ax - Bx) * invrij;
             const double eij1 = (Ay - By) * invrij;
             const double eij2 = (Az - Bz) * invrij;
-            const double s_ij = -M_PI * std::sin(M_PI * rij * inv_acut) * 0.5 * invrij * inv_acut;
+            const double decay_ij = rdecay3[idx2(i, j, natoms)];
+            const double s_ij =
+                (acut > 0.0) ? (0.5 * M_PI * inv_acut * std::sin(M_PI * rij * inv_acut)) : 0.0;
+            const double d_ijd0 = s_ij * eij0;
+            const double d_ijd1 = s_ij * eij1;
+            const double d_ijd2 = s_ij * eij2;
 
             for (std::size_t k = j + 1; k < natoms; ++k) {
                 if (k == i) continue;
                 const double rik = D[idx2(i, k, natoms)];
                 if (rik > acut) continue;
-                const double rik2 = D2[idx2(i, k, natoms)];
                 const double invrik = invD[idx2(i, k, natoms)];
-                const double invrik2 = invD2[idx2(i, k, natoms)];
                 const double invrjk = invD[idx2(j, k, natoms)];
                 const int elem_k = elem_of_atom[k];
                 const double *rc = &coords[3 * k];
@@ -2535,92 +2179,46 @@ static void three_body_a4_grad(
                 const double ejk1 = (Cy - Ay) * invrjk;
                 const double ejk2 = (Cz - Az) * invrjk;
 
-                double cos_i = eij0 * eik0 + eij1 * eik1 + eij2 * eik2;
-                cos_i = std::max(-1.0, std::min(1.0, cos_i));
+                const TripletAngleGeom ag =
+                    compute_triplet_angle_geom(eij0, eij1, eij2, eik0, eik1, eik2, invrij, invrik);
+                const double cos_i = ag.cos_i;
                 const double cos_j = -(eij0 * ejk0 + eij1 * ejk1 + eij2 * ejk2);
                 const double cos_k = eik0 * ejk0 + eik1 * ejk1 + eik2 * ejk2;
 
-                const double dot =
-                    (Ax - Bx) * (Cx - Bx) + (Ay - By) * (Cy - By) + (Az - Bz) * (Cz - Bz);
-                const double denom_ang = std::sqrt(std::max(1e-10, rij2 * rik2 - dot * dot));
-                const double inv_denom_ang = 1.0 / denom_ang;
-
-                const double d_ang_d_j0 = Cx - Bx + dot * ((Bx - Ax) * invrij2);
-                const double d_ang_d_j1 = Cy - By + dot * ((By - Ay) * invrij2);
-                const double d_ang_d_j2 = Cz - Bz + dot * ((Bz - Az) * invrij2);
-                const double d_ang_d_k0 = Ax - Bx + dot * ((Bx - Cx) * invrik2);
-                const double d_ang_d_k1 = Ay - By + dot * ((By - Cy) * invrik2);
-                const double d_ang_d_k2 = Az - Bz + dot * ((Bz - Cz) * invrik2);
-                const double d_ang_d_i0 = -(d_ang_d_j0 + d_ang_d_k0);
-                const double d_ang_d_i1 = -(d_ang_d_j1 + d_ang_d_k1);
-                const double d_ang_d_i2 = -(d_ang_d_j2 + d_ang_d_k2);
-                const double dai0 = d_ang_d_i0 * inv_denom_ang;
-                const double dai1 = d_ang_d_i1 * inv_denom_ang;
-                const double dai2 = d_ang_d_i2 * inv_denom_ang;
-                const double daj0 = d_ang_d_j0 * inv_denom_ang;
-                const double daj1 = d_ang_d_j1 * inv_denom_ang;
-                const double daj2 = d_ang_d_j2 * inv_denom_ang;
-                const double dak0 = d_ang_d_k0 * inv_denom_ang;
-                const double dak1 = d_ang_d_k1 * inv_denom_ang;
-                const double dak2 = d_ang_d_k2 * inv_denom_ang;
-
-                // Cosine series + Chebyshev derivative (same as A2):
-                // d_angular[m] = m * U_{m-1}(cos_i) * sin(theta_i)
-                const double sin_i4 = std::sqrt(std::max(0.0, 1.0 - cos_i * cos_i));
-                if (nabasis > 0) {
-                    angular[0] = 1.0;
-                    d_angular[0] = 0.0;
-                }
-                if (nabasis > 1) {
-                    angular[1] = cos_i;
-                    d_angular[1] = sin_i4;
-                }
-                {
-                    double Um2 = 1.0, Um1 = 2.0 * cos_i;
-                    for (std::size_t m = 2; m < nabasis; ++m) {
-                        angular[m] = 2.0 * cos_i * angular[m - 1] - angular[m - 2];
-                        d_angular[m] = static_cast<double>(m) * Um1 * sin_i4;
-                        double Um = 2.0 * cos_i * Um1 - Um2;
-                        Um2 = Um1;
-                        Um1 = Um;
-                    }
-                }
+                eval_cosine_series_values_and_derivs(cos_i, nabasis, angular, d_angular);
 
                 const double invr_atm = std::pow(invrij * invrjk * invrik, three_body_decay);
                 const double atm =
                     (1.0 + 3.0 * cos_i * cos_j * cos_k) * invr_atm * three_body_weight;
-
-                AtmGrad ag = compute_atm_grad(
-                    Ax,
-                    Ay,
-                    Az,
-                    Bx,
-                    By,
-                    Bz,
-                    Cx,
-                    Cy,
-                    Cz,
+                const AtmGrad atm_g = compute_atm_grad_rel(
+                    eij0,
+                    eij1,
+                    eij2,
+                    eik0,
+                    eik1,
+                    eik2,
+                    ejk0,
+                    ejk1,
+                    ejk2,
                     invrij,
                     invrik,
                     invrjk,
-                    invrij2,
-                    invrik2,
                     cos_i,
                     cos_j,
                     cos_k,
+                    ag,
                     three_body_decay,
                     three_body_weight,
+                    invr_atm,
                     atm
                 );
 
-                const double decay_ij = rdecay3[idx2(i, j, natoms)];
                 const double decay_ik = rdecay3[idx2(i, k, natoms)];
                 const double s_ik =
-                    -M_PI * std::sin(M_PI * rik * inv_acut) * 0.5 * invrik * inv_acut;
-                const double d_ijd0 = s_ij * (Bx - Ax), d_ijd1 = s_ij * (By - Ay),
-                             d_ijd2 = s_ij * (Bz - Az);
-                const double d_ikd0 = s_ik * (Bx - Cx), d_ikd1 = s_ik * (By - Cy),
-                             d_ikd2 = s_ik * (Bz - Cz);
+                    (acut > 0.0) ? (0.5 * M_PI * inv_acut * std::sin(M_PI * rik * inv_acut)) : 0.0;
+                const double d_ikd0 = s_ik * eik0;
+                const double d_ikd1 = s_ik * eik1;
+                const double d_ikd2 = s_ik * eik2;
                 const double dec_i0 = d_ijd0 * decay_ik + decay_ij * d_ikd0;
                 const double dec_i1 = d_ijd1 * decay_ik + decay_ij * d_ikd1;
                 const double dec_i2 = d_ijd2 * decay_ik + decay_ij * d_ikd2;
@@ -2632,11 +2230,6 @@ static void three_body_a4_grad(
                 const double dec_k2 = -decay_ij * d_ikd2;
                 const double decay_prod = decay_ij * decay_ik;
 
-                const double BmA0 = (Bx - Ax) * invrij, BmA1 = (By - Ay) * invrij,
-                             BmA2 = (Bz - Az) * invrij;
-                const double BmC0 = (Bx - Cx) * invrik, BmC1 = (By - Cy) * invrik,
-                             BmC2 = (Bz - Cz) * invrik;
-
                 const std::size_t pair_idx = pair_index(nelements, elem_j, elem_k);
                 const std::size_t base = pair_idx * (nbasis3 * nbasis3_minus * nabasis);
 
@@ -2644,17 +2237,17 @@ static void three_body_a4_grad(
                     const double dp = rij + rik - Rs3[l1];
                     const double phi_p = std::exp(-eta3 * dp * dp);
                     for (std::size_t l2 = 0; l2 < nbasis3_minus; ++l2) {
-                        const double phi_m_base = std::exp(
-                            -eta3_minus * std::pow(std::abs(rij - rik) - Rs3_minus[l2], 2)
-                        );
-                        const double radial_val = phi_p * phi_m_base * decay_prod;
+                        const double dm = std::abs(rij - rik) - Rs3_minus[l2];
+                        const double phi_m_base = std::exp(-eta3_minus * dm * dm);
+                        const double phi_val = phi_p * phi_m_base;
+                        const double radial_val = phi_val * decay_prod;
                         const double scale_val = radial_val * atm;
                         const std::size_t z0 = base + (l1 * nbasis3_minus + l2) * nabasis;
 
                         for (std::size_t aidx = 0; aidx < nabasis; ++aidx)
                             atom_rep[z0 + aidx] += angular[aidx] * scale_val;
 
-                        SplitRRadGrad srg = splitr_radial_grad(
+                        const SplitRRadGrad srg = splitr_radial_grad(
                             rij,
                             rik,
                             Rs3[l1],
@@ -2667,61 +2260,60 @@ static void three_body_a4_grad(
                         const double drad_drij = srg.d_phi_d_rij * decay_prod;
                         const double drad_drik = srg.d_phi_d_rik * decay_prod;
 
-                        const double drad_i0 = drad_drij * BmA0 + drad_drik * BmC0;
-                        const double drad_i1 = drad_drij * BmA1 + drad_drik * BmC1;
-                        const double drad_i2 = drad_drij * BmA2 + drad_drik * BmC2;
-                        const double drad_j0 = drad_drij * (-BmA0);
-                        const double drad_j1 = drad_drij * (-BmA1);
-                        const double drad_j2 = drad_drij * (-BmA2);
-                        const double drad_k0 = drad_drik * (-BmC0);
-                        const double drad_k1 = drad_drik * (-BmC1);
-                        const double drad_k2 = drad_drik * (-BmC2);
+                        const double drad_i0 = -drad_drij * eij0 - drad_drik * eik0;
+                        const double drad_i1 = -drad_drij * eij1 - drad_drik * eik1;
+                        const double drad_i2 = -drad_drij * eij2 - drad_drik * eik2;
+                        const double drad_j0 = drad_drij * eij0;
+                        const double drad_j1 = drad_drij * eij1;
+                        const double drad_j2 = drad_drij * eij2;
+                        const double drad_k0 = drad_drik * eik0;
+                        const double drad_k1 = drad_drik * eik1;
+                        const double drad_k2 = drad_drik * eik2;
 
-                        const double scale_ang = radial_val;
+                        const double ci0 =
+                            (drad_i0 + phi_val * dec_i0) * atm + radial_val * atm_g.i0;
+                        const double ci1 =
+                            (drad_i1 + phi_val * dec_i1) * atm + radial_val * atm_g.i1;
+                        const double ci2 =
+                            (drad_i2 + phi_val * dec_i2) * atm + radial_val * atm_g.i2;
+                        const double cj0 =
+                            (drad_j0 + phi_val * dec_j0) * atm + radial_val * atm_g.j0;
+                        const double cj1 =
+                            (drad_j1 + phi_val * dec_j1) * atm + radial_val * atm_g.j1;
+                        const double cj2 =
+                            (drad_j2 + phi_val * dec_j2) * atm + radial_val * atm_g.j2;
+                        const double ck0 =
+                            (drad_k0 + phi_val * dec_k0) * atm + radial_val * atm_g.k0;
+                        const double ck1 =
+                            (drad_k1 + phi_val * dec_k1) * atm + radial_val * atm_g.k1;
+                        const double ck2 =
+                            (drad_k2 + phi_val * dec_k2) * atm + radial_val * atm_g.k2;
 
                         for (std::size_t aidx = 0; aidx < nabasis; ++aidx) {
                             const double ang = angular[aidx];
-                            const double dang = d_angular[aidx];
+                            const double dang_s = d_angular[aidx] * scale_val;
                             const std::size_t feat = z0 + aidx;
 
                             atom_grad[(feat * natoms + i) * 3 + 0] +=
-                                dang * dai0 * scale_ang * atm + ang * drad_i0 * atm +
-                                ang * radial_val * ag.i0 +
-                                ang * radial_val * dec_i0 * atm / decay_prod;
+                                dang_s * ag.dcos_i0 + ang * ci0;
                             atom_grad[(feat * natoms + j) * 3 + 0] +=
-                                dang * daj0 * scale_ang * atm + ang * drad_j0 * atm +
-                                ang * radial_val * ag.j0 +
-                                ang * radial_val * dec_j0 * atm / decay_prod;
+                                dang_s * ag.dcos_j0 + ang * cj0;
                             atom_grad[(feat * natoms + k) * 3 + 0] +=
-                                dang * dak0 * scale_ang * atm + ang * drad_k0 * atm +
-                                ang * radial_val * ag.k0 +
-                                ang * radial_val * dec_k0 * atm / decay_prod;
+                                dang_s * ag.dcos_k0 + ang * ck0;
 
                             atom_grad[(feat * natoms + i) * 3 + 1] +=
-                                dang * dai1 * scale_ang * atm + ang * drad_i1 * atm +
-                                ang * radial_val * ag.i1 +
-                                ang * radial_val * dec_i1 * atm / decay_prod;
+                                dang_s * ag.dcos_i1 + ang * ci1;
                             atom_grad[(feat * natoms + j) * 3 + 1] +=
-                                dang * daj1 * scale_ang * atm + ang * drad_j1 * atm +
-                                ang * radial_val * ag.j1 +
-                                ang * radial_val * dec_j1 * atm / decay_prod;
+                                dang_s * ag.dcos_j1 + ang * cj1;
                             atom_grad[(feat * natoms + k) * 3 + 1] +=
-                                dang * dak1 * scale_ang * atm + ang * drad_k1 * atm +
-                                ang * radial_val * ag.k1 +
-                                ang * radial_val * dec_k1 * atm / decay_prod;
+                                dang_s * ag.dcos_k1 + ang * ck1;
 
                             atom_grad[(feat * natoms + i) * 3 + 2] +=
-                                dang * dai2 * scale_ang * atm + ang * drad_i2 * atm +
-                                ang * radial_val * ag.i2 +
-                                ang * radial_val * dec_i2 * atm / decay_prod;
+                                dang_s * ag.dcos_i2 + ang * ci2;
                             atom_grad[(feat * natoms + j) * 3 + 2] +=
-                                dang * daj2 * scale_ang * atm + ang * drad_j2 * atm +
-                                ang * radial_val * ag.j2 +
-                                ang * radial_val * dec_j2 * atm / decay_prod;
+                                dang_s * ag.dcos_j2 + ang * cj2;
                             atom_grad[(feat * natoms + k) * 3 + 2] +=
-                                dang * dak2 * scale_ang * atm + ang * drad_k2 * atm +
-                                ang * radial_val * ag.k2 +
-                                ang * radial_val * dec_k2 * atm / decay_prod;
+                                dang_s * ag.dcos_k2 + ang * ck2;
                         }
                     }
                 }
@@ -2743,15 +2335,16 @@ static void three_body_a4_grad(
 static void three_body_a5_grad(
     std::size_t natoms, std::size_t nelements, std::size_t nbasis2, std::size_t nbasis3,
     std::size_t nbasis3_minus, std::size_t nabasis, const double *coords,
-    const std::vector<double> &D, const std::vector<double> &D2, const std::vector<double> &invD,
-    const std::vector<double> &invD2, const std::vector<double> &rdecay3,
-    const std::vector<double> &Rs3, const std::vector<double> &Rs3_minus, double eta3,
-    double eta3_minus, double acut, double three_body_weight, const std::vector<int> &elem_of_atom,
-    std::size_t rep_size, std::vector<double> &rep, std::vector<double> &grad
+    const std::vector<double> &D, const std::vector<double> & /* D2 */,
+    const std::vector<double> &invD, const std::vector<double> & /* invD2 */,
+    const std::vector<double> &rdecay3, const std::vector<double> &Rs3,
+    const std::vector<double> &Rs3_minus, double eta3, double eta3_minus, double acut,
+    double three_body_weight, const std::vector<int> &elem_of_atom, std::size_t rep_size,
+    std::vector<double> &rep, std::vector<double> &grad
 ) {
     const std::size_t three_offset = nelements * nbasis2;
     const std::size_t three_block_size = rep_size - three_offset;
-    const double inv_acut = (acut > 0) ? 1.0 / acut : 0.0;
+    const double inv_acut = (acut > 0.0) ? 1.0 / acut : 0.0;
 
 #pragma omp parallel for schedule(dynamic)
     for (std::size_t i = 0; i < natoms; ++i) {
@@ -2766,9 +2359,7 @@ static void three_body_a5_grad(
             if (j == i) continue;
             const double rij = D[idx2(i, j, natoms)];
             if (rij > acut) continue;
-            const double rij2 = D2[idx2(i, j, natoms)];
             const double invrij = invD[idx2(i, j, natoms)];
-            const double invrij2 = invD2[idx2(i, j, natoms)];
             const int elem_j = elem_of_atom[j];
             const double *ra = &coords[3 * j];
             const double Ax = ra[0], Ay = ra[1], Az = ra[2];
@@ -2776,15 +2367,18 @@ static void three_body_a5_grad(
             const double eij0 = (Ax - Bx) * invrij;
             const double eij1 = (Ay - By) * invrij;
             const double eij2 = (Az - Bz) * invrij;
-            const double s_ij = -M_PI * std::sin(M_PI * rij * inv_acut) * 0.5 * invrij * inv_acut;
+            const double decay_ij = rdecay3[idx2(i, j, natoms)];
+            const double s_ij =
+                (acut > 0.0) ? (0.5 * M_PI * inv_acut * std::sin(M_PI * rij * inv_acut)) : 0.0;
+            const double d_ijd0 = s_ij * eij0;
+            const double d_ijd1 = s_ij * eij1;
+            const double d_ijd2 = s_ij * eij2;
 
             for (std::size_t k = j + 1; k < natoms; ++k) {
                 if (k == i) continue;
                 const double rik = D[idx2(i, k, natoms)];
                 if (rik > acut) continue;
-                const double rik2 = D2[idx2(i, k, natoms)];
                 const double invrik = invD[idx2(i, k, natoms)];
-                const double invrik2 = invD2[idx2(i, k, natoms)];
                 const int elem_k = elem_of_atom[k];
                 const double *rc = &coords[3 * k];
                 const double Cx = rc[0], Cy = rc[1], Cz = rc[2];
@@ -2793,63 +2387,17 @@ static void three_body_a5_grad(
                 const double eik1 = (Cy - By) * invrik;
                 const double eik2 = (Cz - Bz) * invrik;
 
-                double cos_i = eij0 * eik0 + eij1 * eik1 + eij2 * eik2;
-                cos_i = std::max(-1.0, std::min(1.0, cos_i));
+                const TripletAngleGeom ag =
+                    compute_triplet_angle_geom(eij0, eij1, eij2, eik0, eik1, eik2, invrij, invrik);
 
-                const double dot =
-                    (Ax - Bx) * (Cx - Bx) + (Ay - By) * (Cy - By) + (Az - Bz) * (Cz - Bz);
-                const double denom_ang = std::sqrt(std::max(1e-10, rij2 * rik2 - dot * dot));
-                const double inv_denom_ang = 1.0 / denom_ang;
+                eval_cosine_series_values_and_derivs(ag.cos_i, nabasis, angular, d_angular);
 
-                const double d_ang_d_j0 = Cx - Bx + dot * ((Bx - Ax) * invrij2);
-                const double d_ang_d_j1 = Cy - By + dot * ((By - Ay) * invrij2);
-                const double d_ang_d_j2 = Cz - Bz + dot * ((Bz - Az) * invrij2);
-                const double d_ang_d_k0 = Ax - Bx + dot * ((Bx - Cx) * invrik2);
-                const double d_ang_d_k1 = Ay - By + dot * ((By - Cy) * invrik2);
-                const double d_ang_d_k2 = Az - Bz + dot * ((Bz - Cz) * invrik2);
-                const double d_ang_d_i0 = -(d_ang_d_j0 + d_ang_d_k0);
-                const double d_ang_d_i1 = -(d_ang_d_j1 + d_ang_d_k1);
-                const double d_ang_d_i2 = -(d_ang_d_j2 + d_ang_d_k2);
-                const double dai0 = d_ang_d_i0 * inv_denom_ang;
-                const double dai1 = d_ang_d_i1 * inv_denom_ang;
-                const double dai2 = d_ang_d_i2 * inv_denom_ang;
-                const double daj0 = d_ang_d_j0 * inv_denom_ang;
-                const double daj1 = d_ang_d_j1 * inv_denom_ang;
-                const double daj2 = d_ang_d_j2 * inv_denom_ang;
-                const double dak0 = d_ang_d_k0 * inv_denom_ang;
-                const double dak1 = d_ang_d_k1 * inv_denom_ang;
-                const double dak2 = d_ang_d_k2 * inv_denom_ang;
-
-                // Cosine series + Chebyshev derivative (same as A2):
-                // d_angular[m] = m * U_{m-1}(cos_i) * sin(theta_i)
-                const double sin_i5 = std::sqrt(std::max(0.0, 1.0 - cos_i * cos_i));
-                if (nabasis > 0) {
-                    angular[0] = 1.0;
-                    d_angular[0] = 0.0;
-                }
-                if (nabasis > 1) {
-                    angular[1] = cos_i;
-                    d_angular[1] = sin_i5;
-                }
-                {
-                    double Um2 = 1.0, Um1 = 2.0 * cos_i;
-                    for (std::size_t m = 2; m < nabasis; ++m) {
-                        angular[m] = 2.0 * cos_i * angular[m - 1] - angular[m - 2];
-                        d_angular[m] = static_cast<double>(m) * Um1 * sin_i5;
-                        double Um = 2.0 * cos_i * Um1 - Um2;
-                        Um2 = Um1;
-                        Um1 = Um;
-                    }
-                }
-
-                const double decay_ij = rdecay3[idx2(i, j, natoms)];
                 const double decay_ik = rdecay3[idx2(i, k, natoms)];
                 const double s_ik =
-                    -M_PI * std::sin(M_PI * rik * inv_acut) * 0.5 * invrik * inv_acut;
-                const double d_ijd0 = s_ij * (Bx - Ax), d_ijd1 = s_ij * (By - Ay),
-                             d_ijd2 = s_ij * (Bz - Az);
-                const double d_ikd0 = s_ik * (Bx - Cx), d_ikd1 = s_ik * (By - Cy),
-                             d_ikd2 = s_ik * (Bz - Cz);
+                    (acut > 0.0) ? (0.5 * M_PI * inv_acut * std::sin(M_PI * rik * inv_acut)) : 0.0;
+                const double d_ikd0 = s_ik * eik0;
+                const double d_ikd1 = s_ik * eik1;
+                const double d_ikd2 = s_ik * eik2;
                 const double dec_i0 = d_ijd0 * decay_ik + decay_ij * d_ikd0;
                 const double dec_i1 = d_ijd1 * decay_ik + decay_ij * d_ikd1;
                 const double dec_i2 = d_ijd2 * decay_ik + decay_ij * d_ikd2;
@@ -2861,11 +2409,6 @@ static void three_body_a5_grad(
                 const double dec_k2 = -decay_ij * d_ikd2;
                 const double decay_prod = decay_ij * decay_ik;
 
-                const double BmA0 = (Bx - Ax) * invrij, BmA1 = (By - Ay) * invrij,
-                             BmA2 = (Bz - Az) * invrij;
-                const double BmC0 = (Bx - Cx) * invrik, BmC1 = (By - Cy) * invrik,
-                             BmC2 = (Bz - Cz) * invrik;
-
                 const std::size_t pair_idx = pair_index(nelements, elem_j, elem_k);
                 const std::size_t base = pair_idx * (nbasis3 * nbasis3_minus * nabasis);
 
@@ -2873,16 +2416,16 @@ static void three_body_a5_grad(
                     const double dp = rij + rik - Rs3[l1];
                     const double phi_p = std::exp(-eta3 * dp * dp);
                     for (std::size_t l2 = 0; l2 < nbasis3_minus; ++l2) {
-                        const double phi_m_base = std::exp(
-                            -eta3_minus * std::pow(std::abs(rij - rik) - Rs3_minus[l2], 2)
-                        );
-                        const double radial_val = phi_p * phi_m_base * decay_prod;
+                        const double dm = std::abs(rij - rik) - Rs3_minus[l2];
+                        const double phi_m_base = std::exp(-eta3_minus * dm * dm);
+                        const double phi_val = phi_p * phi_m_base;
+                        const double radial_val = phi_val * decay_prod;
                         const std::size_t z0 = base + (l1 * nbasis3_minus + l2) * nabasis;
 
                         for (std::size_t aidx = 0; aidx < nabasis; ++aidx)
                             atom_rep[z0 + aidx] += angular[aidx] * radial_val * three_body_weight;
 
-                        SplitRRadGrad srg = splitr_radial_grad(
+                        const SplitRRadGrad srg = splitr_radial_grad(
                             rij,
                             rik,
                             Rs3[l1],
@@ -2895,64 +2438,47 @@ static void three_body_a5_grad(
                         const double drad_drij = srg.d_phi_d_rij * decay_prod;
                         const double drad_drik = srg.d_phi_d_rik * decay_prod;
 
-                        const double drad_i0 = drad_drij * BmA0 + drad_drik * BmC0;
-                        const double drad_i1 = drad_drij * BmA1 + drad_drik * BmC1;
-                        const double drad_i2 = drad_drij * BmA2 + drad_drik * BmC2;
-                        const double drad_j0 = drad_drij * (-BmA0);
-                        const double drad_j1 = drad_drij * (-BmA1);
-                        const double drad_j2 = drad_drij * (-BmA2);
-                        const double drad_k0 = drad_drik * (-BmC0);
-                        const double drad_k1 = drad_drik * (-BmC1);
-                        const double drad_k2 = drad_drik * (-BmC2);
+                        const double total_drad_i0 =
+                            -drad_drij * eij0 - drad_drik * eik0 + phi_val * dec_i0;
+                        const double total_drad_i1 =
+                            -drad_drij * eij1 - drad_drik * eik1 + phi_val * dec_i1;
+                        const double total_drad_i2 =
+                            -drad_drij * eij2 - drad_drik * eik2 + phi_val * dec_i2;
+                        const double total_drad_j0 = drad_drij * eij0 + phi_val * dec_j0;
+                        const double total_drad_j1 = drad_drij * eij1 + phi_val * dec_j1;
+                        const double total_drad_j2 = drad_drij * eij2 + phi_val * dec_j2;
+                        const double total_drad_k0 = drad_drik * eik0 + phi_val * dec_k0;
+                        const double total_drad_k1 = drad_drik * eik1 + phi_val * dec_k1;
+                        const double total_drad_k2 = drad_drik * eik2 + phi_val * dec_k2;
+
+                        const double w = three_body_weight;
+                        const double w_rad = w * radial_val;
 
                         for (std::size_t aidx = 0; aidx < nabasis; ++aidx) {
                             const double ang = angular[aidx];
-                            const double dang = d_angular[aidx];
+                            const double dang_s = d_angular[aidx] * w_rad;
                             const std::size_t feat = z0 + aidx;
-                            const double w = three_body_weight;
-
-                            // No ATM: d(ang * radial * w) = dang*d(cos_i) * radial * w
-                            //                              + ang * d(radial) * w
-                            // d(radial) includes d(decay) and d(phi) contributions
-                            // For decay: d(decay_prod)/d(atom) = dec_X / decay_prod * radial
-                            //   but simpler: radial = phi*decay_prod, so
-                            //   d(radial)/d(pos) = dphi * decay_prod * drij/dpos
-                            //                    + phi * d(decay_prod)/dpos
-                            // We incorporate d(decay)/dpos via dec_X which are
-                            // d(decay_prod)/d(rij) * drij/dpos etc.
-                            // Actually dec_X = d(decay_ij * decay_ik)/d(pos_X) already
-                            // Let total_rad_i = drad_i (phi part only) + phi_p*phi_m*dec_i
-                            const double phi_val = phi_p * phi_m_base;
-                            const double total_drad_i0 = drad_i0 + phi_val * dec_i0;
-                            const double total_drad_i1 = drad_i1 + phi_val * dec_i1;
-                            const double total_drad_i2 = drad_i2 + phi_val * dec_i2;
-                            const double total_drad_j0 = drad_j0 + phi_val * dec_j0;
-                            const double total_drad_j1 = drad_j1 + phi_val * dec_j1;
-                            const double total_drad_j2 = drad_j2 + phi_val * dec_j2;
-                            const double total_drad_k0 = drad_k0 + phi_val * dec_k0;
-                            const double total_drad_k1 = drad_k1 + phi_val * dec_k1;
-                            const double total_drad_k2 = drad_k2 + phi_val * dec_k2;
 
                             atom_grad[(feat * natoms + i) * 3 + 0] +=
-                                w * (dang * dai0 * radial_val + ang * total_drad_i0);
+                                dang_s * ag.dcos_i0 + w * ang * total_drad_i0;
                             atom_grad[(feat * natoms + j) * 3 + 0] +=
-                                w * (dang * daj0 * radial_val + ang * total_drad_j0);
+                                dang_s * ag.dcos_j0 + w * ang * total_drad_j0;
                             atom_grad[(feat * natoms + k) * 3 + 0] +=
-                                w * (dang * dak0 * radial_val + ang * total_drad_k0);
+                                dang_s * ag.dcos_k0 + w * ang * total_drad_k0;
 
                             atom_grad[(feat * natoms + i) * 3 + 1] +=
-                                w * (dang * dai1 * radial_val + ang * total_drad_i1);
+                                dang_s * ag.dcos_i1 + w * ang * total_drad_i1;
                             atom_grad[(feat * natoms + j) * 3 + 1] +=
-                                w * (dang * daj1 * radial_val + ang * total_drad_j1);
+                                dang_s * ag.dcos_j1 + w * ang * total_drad_j1;
                             atom_grad[(feat * natoms + k) * 3 + 1] +=
-                                w * (dang * dak1 * radial_val + ang * total_drad_k1);
+                                dang_s * ag.dcos_k1 + w * ang * total_drad_k1;
 
                             atom_grad[(feat * natoms + i) * 3 + 2] +=
-                                w * (dang * dai2 * radial_val + ang * total_drad_i2);
+                                dang_s * ag.dcos_i2 + w * ang * total_drad_i2;
                             atom_grad[(feat * natoms + j) * 3 + 2] +=
-                                w * (dang * daj2 * radial_val + ang * total_drad_j2);
+                                dang_s * ag.dcos_j2 + w * ang * total_drad_j2;
                             atom_grad[(feat * natoms + k) * 3 + 2] +=
-                                w * (dang * dak2 * radial_val + ang * total_drad_k2);
+                                dang_s * ag.dcos_k2 + w * ang * total_drad_k2;
                         }
                     }
                 }
