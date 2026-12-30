@@ -7,7 +7,6 @@ from typing import Any
 import numpy as np
 import pytest
 import torch
-from scipy.linalg import block_diag
 
 from kernelforge import linalg
 from kernelforge.cuda.kernels import local
@@ -24,6 +23,10 @@ from kernelforge.representations.packing import (
 
 SIGMA = 2.0
 N_MOL = 12
+
+
+def _block_diag(*blocks: np.ndarray) -> np.ndarray:
+    return torch.block_diag(*(torch.as_tensor(b) for b in blocks)).numpy()
 
 
 @pytest.fixture(scope="module")
@@ -51,7 +54,7 @@ def _reference(m: dict[str, Any], projected: bool) -> tuple[PackedLocal, np.ndar
     """Packed training set and its dense CPU kernel."""
     if not projected:
         return pack_local(m["X"], m["dX"], m["Z"]), m["K"]
-    B = block_diag(np.eye(N_MOL), *m["U"])
+    B = _block_diag(np.eye(N_MOL), *m["U"])
     return pack_local(m["X"], m["dX"], m["Z"], m["U"]), B.T @ m["K"] @ B
 
 

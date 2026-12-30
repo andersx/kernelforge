@@ -7,7 +7,6 @@ import math
 import numpy as np
 import pytest
 import torch
-from scipy.linalg import block_diag
 
 from kernelforge import linalg
 from kernelforge.cuda.kernels import sgdml
@@ -30,6 +29,10 @@ ATOM_PERMS = np.array(
         for q in ([3, 4], [4, 3])
     ]
 )
+
+
+def _block_diag(*blocks: np.ndarray) -> np.ndarray:
+    return torch.block_diag(*(torch.as_tensor(b) for b in blocks)).numpy()
 
 
 def _geometries(n: int, seed: int) -> np.ndarray:
@@ -122,7 +125,7 @@ def test_projection_and_matvec(projected: bool, radial: sgdml.Radial) -> None:
     X, dX = _descriptors(R)
     perms = torch.from_numpy(pair_permutations(ATOM_PERMS))
     U = [internal_basis(r) if projected else np.eye(D) for r in R]
-    B = block_diag(np.eye(N_MOL), *U)
+    B = _block_diag(np.eye(N_MOL), *U)
     dP = np.array([u.T @ j for u, j in zip(U, dX, strict=True)])
     K = _dense(
         sgdml.kernel_full_symm_rfp(*_cuda(X, dX), sigma=SIGMA, perms=perms, radial=radial), len(B)
