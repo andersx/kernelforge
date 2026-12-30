@@ -108,8 +108,8 @@ def test_matvec_with_cancelling_weights(
     query = pack_local(list(m.x[:, None]), list(m.dx[:, None]), [[1]] * len(m.x))
     E, dY = PackedMatvec(m.x_train, ones, ones, m.weight, m.alpha_desc, sigma=sigma)(query)
     ref_E, ref_dY = exact_prediction(m, sigma)
-    np.testing.assert_allclose(E, ref_E.astype(float), rtol=0, atol=atol_E)
-    np.testing.assert_allclose(dY, ref_dY.astype(float).ravel(), rtol=0, atol=atol_dY)
+    np.testing.assert_allclose(E, ref_E, rtol=0, atol=atol_E)
+    np.testing.assert_allclose(dY, ref_dY.ravel(), rtol=0, atol=atol_dY)
 
 
 def test_matvec_ignores_labels_missing_from_training() -> None:

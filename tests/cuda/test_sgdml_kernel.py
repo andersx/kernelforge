@@ -14,6 +14,7 @@ from kernelforge.kernels import global_
 from kernelforge.representations import invdist
 from kernelforge.representations.packing import internal_basis
 from kernelforge.representations.symmetry import pair_permutations
+from tests._cancelling import cancelling_model, exact_prediction
 from tests._fd import fd_jacobian_batched
 from tests._geometries import HARD
 
@@ -187,3 +188,27 @@ def test_gradients_of_hard_geometries(name: str, radial: sgdml.Radial) -> None:
                 lambda r, a=sE, b=sF: model(r, a, b)[0], query, step * shortest
             )
             np.testing.assert_allclose(model(query[None], sE, sF)[1], fd, atol=tol * size, rtol=0)
+
+
+@pytest.mark.parametrize(
+    ("radial", "spread", "sigma", "atol_E", "atol_dY"),
+    [
+        ("gaussian", 0.05, 20.0, 2e-7, 4e-8),  # kernel close to 1
+        ("matern52", 0.05, 20.0, 2e-7, 4e-8),
+        ("gaussian", 3.0, 0.3, 1e-12, 1e-11),  # and close to 0
+        ("matern52", 3.0, 0.3, 1e-9, 1e-8),
+    ],
+)
+def test_matvec_with_cancelling_weights(
+    radial: sgdml.Radial, spread: float, sigma: float, atol_E: float, atol_dY: float
+) -> None:
+    m = cancelling_model(spread)
+    perms = np.array([[0, 1, 2, 3, 4, 5], [1, 0, 2, 3, 5, 4]])
+    x_train, weight, alpha_desc = _cuda(m.x_train, m.weight, m.alpha_desc)
+    matvec = sgdml.Matvec(
+        x_train, weight, alpha_desc, sigma=sigma, perms=torch.from_numpy(perms), radial=radial
+    )
+    E, dY = matvec(*_cuda(m.x, m.dx.transpose(0, 2, 1)))
+    ref_E, ref_dY = exact_prediction(m, sigma, perms, radial)
+    np.testing.assert_allclose(E.cpu().numpy(), ref_E, rtol=0, atol=atol_E)
+    np.testing.assert_allclose(dY.cpu().numpy(), ref_dY.ravel(), rtol=0, atol=atol_dY)

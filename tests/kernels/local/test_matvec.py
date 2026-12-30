@@ -131,10 +131,10 @@ def test_energy_sums_with_cancelling_weights() -> None:
 
     E = _kernels.kernel_matvec(*sets, m.weight, sigma=5.0)
     ref, _ = exact_prediction(m._replace(alpha_desc=0 * m.alpha_desc), 5.0)
-    np.testing.assert_allclose(E, ref.astype(float), rtol=0, atol=4e-6)
+    np.testing.assert_allclose(E, ref, rtol=0, atol=4e-6)
 
     E, _ = _kernels.kernel_full_matvec(
         sets[0], m.dx[:, None], *sets[1:], m.weight, m.alpha_desc[:, None], sigma=5.0
     )
     ref, _ = exact_prediction(m, 5.0)
-    np.testing.assert_allclose(E, ref.astype(float), rtol=0, atol=4e-6)
+    np.testing.assert_allclose(E, ref, rtol=0, atol=4e-6)
