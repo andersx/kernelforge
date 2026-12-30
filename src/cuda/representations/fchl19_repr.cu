@@ -36,6 +36,7 @@
 #include <stdexcept>
 #include <string>
 #include <tuple>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
@@ -92,18 +93,16 @@ __device__ __forceinline__ double kf_eps<double>() {
     return 1e-12;
 }
 
-// Threshold on sin(theta) = ||e_ij x e_ik|| below which the non-smooth cusp
-// gradient of sin(o*theta) (nabla theta) is set to zero (symmetric subgradient).
-// Cosine harmonics T_o(cos theta) never divide by sin(theta) and stay exact everywhere.
+// Rounding error of sin(theta) = ||e_ij x e_ik|| for a collinear triplet. The unit vectors come
+// from differences of stored coordinates, so the error grows with the distance from the origin
+// (coord_max: largest |coordinate| of the centre) relative to the bond lengths. At or below it
+// the direction of the plane normal is noise, and the gradient of sin(o*theta), which has a
+// cusp at 0 and pi, is set to zero (symmetric subgradient). Cosine harmonics T_o(cos theta)
+// never divide by sin(theta) and need no threshold.
 template <typename T>
-__device__ __forceinline__ T kf_sin_eps();
-template <>
-__device__ __forceinline__ float kf_sin_eps<float>() {
-    return 5e-7f;
-}
-template <>
-__device__ __forceinline__ double kf_sin_eps<double>() {
-    return 1e-15;
+__device__ __forceinline__ T sin_rounding_error_dev(T coord_max, T invrij, T invrik) {
+    constexpr T eps = std::is_same_v<T, double> ? T(2.220446049250313e-16) : T(1.1920929e-7);
+    return T(2) * eps * (T(3) + coord_max * (invrij + invrik));
 }
 
 __device__ __forceinline__ float kf_sqrt(float x) {
@@ -153,6 +152,13 @@ __device__ __forceinline__ float kf_pow(float x, float y) {
 }
 __device__ __forceinline__ double kf_pow(double x, double y) {
     return pow(x, y);
+}
+
+__device__ __forceinline__ float kf_abs(float x) {
+    return fabsf(x);
+}
+__device__ __forceinline__ double kf_abs(double x) {
+    return fabs(x);
 }
 
 __device__ __forceinline__ float kf_max(float a, float b) {
@@ -214,7 +220,7 @@ struct TripletAngleGeomDev {
 
 template <typename T>
 __device__ __forceinline__ TripletAngleGeomDev<T> compute_triplet_angle_geom_dev(
-    T eij0, T eij1, T eij2, T eik0, T eik1, T eik2, T invrij, T invrik
+    T eij0, T eij1, T eij2, T eik0, T eik1, T eik2, T invrij, T invrik, T coord_max
 ) {
     TripletAngleGeomDev<T> g;
     g.cos_i = kf_max(T(-1), kf_min(T(1), eij0 * eik0 + eij1 * eik1 + eij2 * eik2));
@@ -238,7 +244,7 @@ __device__ __forceinline__ TripletAngleGeomDev<T> compute_triplet_angle_geom_dev
     g.dcos_i1 = -(g.dcos_j1 + g.dcos_k1);
     g.dcos_i2 = -(g.dcos_j2 + g.dcos_k2);
 
-    if (g.sin_i > kf_sin_eps<T>()) {
+    if (g.sin_i > sin_rounding_error_dev(coord_max, invrij, invrik)) {
         const T inv_sin = T(1) / g.sin_i;
         const T chx = cx * inv_sin;
         const T chy = cy * inv_sin;
@@ -681,6 +687,7 @@ __global__ void fchl19_grad_kernel(
     const T Bx = sh_coords[i * 3 + 0];
     const T By = sh_coords[i * 3 + 1];
     const T Bz = sh_coords[i * 3 + 2];
+    const T coord_max = kf_max(kf_abs(Bx), kf_max(kf_abs(By), kf_abs(Bz)));
 
     for (int j = threadIdx.x; j < natoms; j += blockDim.x) {
         if (j == i) continue;
@@ -720,8 +727,17 @@ __global__ void fchl19_grad_kernel(
             const T ejk1 = (Cy - Ay) * invrjk;
             const T ejk2 = (Cz - Az) * invrjk;
 
-            const TripletAngleGeomDev<T> ag =
-                compute_triplet_angle_geom_dev(eij0, eij1, eij2, eik0, eik1, eik2, invrij, invrik);
+            const TripletAngleGeomDev<T> ag = compute_triplet_angle_geom_dev(
+                eij0,
+                eij1,
+                eij2,
+                eik0,
+                eik1,
+                eik2,
+                invrij,
+                invrik,
+                coord_max
+            );
             const T cos_i = ag.cos_i;
             const T cos_j = -(eij0 * ejk0 + eij1 * ejk1 + eij2 * ejk2);
             const T cos_k = eik0 * ejk0 + eik1 * ejk1 + eik2 * ejk2;
@@ -1009,6 +1025,7 @@ __global__ void fchl19_md_single_three_body_grad_kernel(
                 const T Bx = sh_coords[i * 3 + 0];
                 const T By = sh_coords[i * 3 + 1];
                 const T Bz = sh_coords[i * 3 + 2];
+                const T coord_max = kf_max(kf_abs(Bx), kf_max(kf_abs(By), kf_abs(Bz)));
                 const T Ax = sh_coords[j * 3 + 0];
                 const T Ay = sh_coords[j * 3 + 1];
                 const T Az = sh_coords[j * 3 + 2];
@@ -1034,7 +1051,8 @@ __global__ void fchl19_md_single_three_body_grad_kernel(
                     eik1,
                     eik2,
                     invrij,
-                    invrik
+                    invrik,
+                    coord_max
                 );
                 const T cos_i = ag.cos_i;
                 const T cos_j = -(eij0 * ejk0 + eij1 * ejk1 + eij2 * ejk2);

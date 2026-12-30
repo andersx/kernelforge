@@ -1475,6 +1475,7 @@ static void three_body_a1_grad(
 
         const double *rb = &coords[3 * i];
         const double Bx = rb[0], By = rb[1], Bz = rb[2];
+        const double coord_max = std::max({std::abs(Bx), std::abs(By), std::abs(Bz)});
         for (std::size_t j = 0; j + 1 < natoms; ++j) {
             if (j == i) continue;
             const double rij = D[idx2(i, j, natoms)];
@@ -1512,8 +1513,17 @@ static void three_body_a1_grad(
                 const double ejk1 = (Cy - Ay) * invrjk;
                 const double ejk2 = (Cz - Az) * invrjk;
 
-                const TripletAngleGeom ag =
-                    compute_triplet_angle_geom(eij0, eij1, eij2, eik0, eik1, eik2, invrij, invrik);
+                const TripletAngleGeom ag = compute_triplet_angle_geom(
+                    eij0,
+                    eij1,
+                    eij2,
+                    eik0,
+                    eik1,
+                    eik2,
+                    invrij,
+                    invrik,
+                    coord_max
+                );
                 const double cos_i = ag.cos_i;
                 const double cos_j = -(eij0 * ejk0 + eij1 * ejk1 + eij2 * ejk2);
                 const double cos_k = eik0 * ejk0 + eik1 * ejk1 + eik2 * ejk2;
@@ -1694,6 +1704,7 @@ static void three_body_a2_grad(
 
         const double *rb = &coords[3 * i];
         const double Bx = rb[0], By = rb[1], Bz = rb[2];
+        const double coord_max = std::max({std::abs(Bx), std::abs(By), std::abs(Bz)});
 
         for (std::size_t j = 0; j + 1 < natoms; ++j) {
             if (j == i) continue;
@@ -1731,8 +1742,17 @@ static void three_body_a2_grad(
                 const double ejk1 = (Cy - Ay) * invrjk;
                 const double ejk2 = (Cz - Az) * invrjk;
 
-                const TripletAngleGeom ag =
-                    compute_triplet_angle_geom(eij0, eij1, eij2, eik0, eik1, eik2, invrij, invrik);
+                const TripletAngleGeom ag = compute_triplet_angle_geom(
+                    eij0,
+                    eij1,
+                    eij2,
+                    eik0,
+                    eik1,
+                    eik2,
+                    invrij,
+                    invrik,
+                    coord_max
+                );
                 const double cos_i = ag.cos_i;
                 const double cos_j = -(eij0 * ejk0 + eij1 * ejk1 + eij2 * ejk2);
                 const double cos_k = eik0 * ejk0 + eik1 * ejk1 + eik2 * ejk2;
@@ -1920,6 +1940,7 @@ static void three_body_a3_grad(
 
         const double *rb = &coords[3 * i];
         const double Bx = rb[0], By = rb[1], Bz = rb[2];
+        const double coord_max = std::max({std::abs(Bx), std::abs(By), std::abs(Bz)});
 
         for (std::size_t j = 0; j + 1 < natoms; ++j) {
             if (j == i) continue;
@@ -1957,8 +1978,17 @@ static void three_body_a3_grad(
                 const double ejk1 = (Cy - Ay) * invrjk;
                 const double ejk2 = (Cz - Az) * invrjk;
 
-                const TripletAngleGeom ag =
-                    compute_triplet_angle_geom(eij0, eij1, eij2, eik0, eik1, eik2, invrij, invrik);
+                const TripletAngleGeom ag = compute_triplet_angle_geom(
+                    eij0,
+                    eij1,
+                    eij2,
+                    eik0,
+                    eik1,
+                    eik2,
+                    invrij,
+                    invrik,
+                    coord_max
+                );
                 const double cos_i = ag.cos_i;
                 const double cos_j = -(eij0 * ejk0 + eij1 * ejk1 + eij2 * ejk2);
                 const double cos_k = eik0 * ejk0 + eik1 * ejk1 + eik2 * ejk2;
@@ -2142,6 +2172,7 @@ static void three_body_a4_grad(
 
         const double *rb = &coords[3 * i];
         const double Bx = rb[0], By = rb[1], Bz = rb[2];
+        const double coord_max = std::max({std::abs(Bx), std::abs(By), std::abs(Bz)});
 
         for (std::size_t j = 0; j + 1 < natoms; ++j) {
             if (j == i) continue;
@@ -2179,8 +2210,17 @@ static void three_body_a4_grad(
                 const double ejk1 = (Cy - Ay) * invrjk;
                 const double ejk2 = (Cz - Az) * invrjk;
 
-                const TripletAngleGeom ag =
-                    compute_triplet_angle_geom(eij0, eij1, eij2, eik0, eik1, eik2, invrij, invrik);
+                const TripletAngleGeom ag = compute_triplet_angle_geom(
+                    eij0,
+                    eij1,
+                    eij2,
+                    eik0,
+                    eik1,
+                    eik2,
+                    invrij,
+                    invrik,
+                    coord_max
+                );
                 const double cos_i = ag.cos_i;
                 const double cos_j = -(eij0 * ejk0 + eij1 * ejk1 + eij2 * ejk2);
                 const double cos_k = eik0 * ejk0 + eik1 * ejk1 + eik2 * ejk2;
@@ -2354,6 +2394,7 @@ static void three_body_a5_grad(
 
         const double *rb = &coords[3 * i];
         const double Bx = rb[0], By = rb[1], Bz = rb[2];
+        const double coord_max = std::max({std::abs(Bx), std::abs(By), std::abs(Bz)});
 
         for (std::size_t j = 0; j + 1 < natoms; ++j) {
             if (j == i) continue;
@@ -2387,8 +2428,17 @@ static void three_body_a5_grad(
                 const double eik1 = (Cy - By) * invrik;
                 const double eik2 = (Cz - Bz) * invrik;
 
-                const TripletAngleGeom ag =
-                    compute_triplet_angle_geom(eij0, eij1, eij2, eik0, eik1, eik2, invrij, invrik);
+                const TripletAngleGeom ag = compute_triplet_angle_geom(
+                    eij0,
+                    eij1,
+                    eij2,
+                    eik0,
+                    eik1,
+                    eik2,
+                    invrij,
+                    invrik,
+                    coord_max
+                );
 
                 eval_cosine_series_values_and_derivs(ag.cos_i, nabasis, angular, d_angular);
 

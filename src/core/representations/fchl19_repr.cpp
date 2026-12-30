@@ -382,6 +382,7 @@ void generate_fchl_acsf_and_gradients(
 
         const double *rb = &coords[3 * i];
         const double Bx = rb[0], By = rb[1], Bz = rb[2];
+        const double coord_max = std::max({std::abs(Bx), std::abs(By), std::abs(Bz)});
         for (size_t j = 0; j + 1 < natoms; ++j) {
             if (j == i) continue;
             const double rij = D[idx2(i, j, natoms)];
@@ -422,8 +423,17 @@ void generate_fchl_acsf_and_gradients(
                 const double ejk2 = (Cz - Az) * invrjk;
 
                 // Triplet angle geometry (cross-product sin_i, singularity-free dcos & gperp)
-                const TripletAngleGeom ag =
-                    compute_triplet_angle_geom(eij0, eij1, eij2, eik0, eik1, eik2, invrij, invrik);
+                const TripletAngleGeom ag = compute_triplet_angle_geom(
+                    eij0,
+                    eij1,
+                    eij2,
+                    eik0,
+                    eik1,
+                    eik2,
+                    invrij,
+                    invrik,
+                    coord_max
+                );
                 const double cos_i = ag.cos_i;
                 const double cos_j = -(eij0 * ejk0 + eij1 * ejk1 + eij2 * ejk2);
                 const double cos_k = eik0 * ejk0 + eik1 * ejk1 + eik2 * ejk2;
