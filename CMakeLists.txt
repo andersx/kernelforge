@@ -186,7 +186,9 @@ if(KF_WITH_CUDA)
     LIBS    kf_curfp)
 
   kf_add_cuda_module(cuda_local_kernels
-    SOURCES src/cuda/kernels/local_kernels.cu src/bindings/cuda/local_kernels.cpp
+    SOURCES src/cuda/kernels/local_kernels.cu
+            src/cuda/kernels/local_packed_kernels.cu
+            src/bindings/cuda/local_kernels.cpp
     LIBS    CUDA::cublas)
 
   kf_add_cuda_module(cuda_fchl18_kernel

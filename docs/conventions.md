@@ -14,6 +14,7 @@ follow it; reviews should point here instead of re-litigating style.
 | `n_atoms` | Atom count of a single molecule | `int` |
 | `X` | Descriptors | global: `(n, rep_size)`; local: `(n_mol, max_atoms, rep_size)` |
 | `dX` | Descriptor Jacobians dX/dR | global: `(n, n_coords, rep_size)`; local: `(n_mol, max_atoms, rep_size, max_atoms, 3)` |
+| `D` | Derivative directions per molecule in packed (unpadded) inputs: `3 N`, or `3 N - 6` for projected forces | int32 `(n_mol,)` |
 | `NN` | Neighbour count per atom (FCHL18 only) | int32 `(n_mol, max_atoms)` |
 | `sigma` | Gaussian kernel width; kernels compute `exp(-‖x−y‖² / (2σ²))` | `float` |
 | `l2` | Ridge / Tikhonov regularisation added to the diagonal | `float` |
@@ -114,11 +115,20 @@ lower triangle of the row-major (NumPy) matrix. `linalg.full_to_rfp` /
 `linalg.rfp_to_full` default to exactly this layout, so
 `linalg.rfp_to_full(kernel_symm_rfp(X), n)` round-trips without arguments.
 
+## Packed local descriptors
+
+`representations.packing.pack_local` stores local descriptors without padding, molecule by
+molecule: `X (sum(N), rep_size)` and `dX (sum(N D), rep_size)` ordered by atom, then derivative
+direction. Directions are Cartesian (`D = 3 N`) or, with `U = internal_basis(R)`, the
+`3 N - 6` internal ones. A kernel built from projected derivatives is `Bᵀ K B` with
+`B = diag(I, U_1, U_2, …)`; labels are `Uᵀ dY` and weights map back with `alpha_F = U alpha`.
+
 ## dtypes and devices
 
 * CPU: `float64` arrays and `int32` integer arrays, C-contiguous. Inputs are
   converted (`forcecast`) only for dtype, never silently for layout of outputs.
-* CUDA: `torch.Tensor` on a single CUDA device. Outputs are allocated with the
+* CUDA: `torch.Tensor` on a single CUDA device (`kernel_full_symm_rfp_packed`
+  streams its inputs from CPU tensors instead). Outputs are allocated with the
   input tensor's options (same device). Each function documents its precision.
   Non-contiguous inputs are rejected with a clear error.
 

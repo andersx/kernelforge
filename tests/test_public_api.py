@@ -16,6 +16,7 @@ PUBLIC = [
     "kernelforge.representations.fchl18",
     "kernelforge.representations.fchl19",
     "kernelforge.representations.invdist",
+    "kernelforge.representations.packing",
     "kernelforge.rff",
     "kernelforge.linalg",
     "kernelforge.datasets",
