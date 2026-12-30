@@ -21,7 +21,7 @@ def _generate_with_gradients_md_single(
     three_body_weight: float = 13.4,
     deterministic: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Generate FCHL19 ACSF representations and Jacobians on the GPU (FP32) using an
+    """Generate FCHL19 ACSF representations and Jacobians on the GPU (float32 or float64) using an
     MD-oriented single-molecule gradient path.
 
     This specialized path is intended for ``nm == 1`` inference workloads.
@@ -29,8 +29,8 @@ def _generate_with_gradients_md_single(
     Returns
     -------
     (rep, grad)
-        rep : torch.Tensor, shape (1, max_atoms, rep_size), float32, CUDA
-        grad : torch.Tensor, shape (1, max_atoms, rep_size, max_atoms, 3), float32, CUDA
+        rep : torch.Tensor, shape (1, max_atoms, rep_size), matching ``R.dtype``, CUDA
+        grad : torch.Tensor, shape (1, max_atoms, rep_size, max_atoms, 3), matching ``R.dtype``, CUDA
     """
 
 def generate(
@@ -52,17 +52,17 @@ def generate(
     three_body_weight: float = 13.4,
     deterministic: bool = False,
 ) -> torch.Tensor:
-    """Generate FCHL19 ACSF representations on the GPU (FP32).
+    """Generate FCHL19 ACSF representations on the GPU (float32 or float64).
 
     Parameters
     ----------
-    coords : torch.Tensor, shape (nm, max_atoms, 3), float32, CUDA
+    R : torch.Tensor, shape (nm, max_atoms, 3), float32 or float64, CUDA
         Batched padded Cartesian coordinates.
-    Q : torch.Tensor, shape (nm, max_atoms), int32, CUDA
-        Element indices in [0, nelements).  Padded slots may hold any value.
+    element_idx : torch.Tensor, shape (nm, max_atoms), int32, CUDA
+        Element indices in [0, n_elements).  Padded slots may hold any value.
     N : torch.Tensor, shape (nm,), int32, CUDA
         Number of active atoms per molecule.
-    nelements : int
+    n_elements : int
         Number of distinct element types.
     nRs2 : int, default 24
         Number of two-body radial basis functions.
@@ -86,12 +86,14 @@ def generate(
         Power-law decay exponent for three-body ATM denominator.
     three_body_weight : float, default 13.4
         Three-body weight; rescaled internally by sqrt(eta3/pi).
+    deterministic : bool, default False
+        Use sequential single-thread accumulation per atom for bit-for-bit determinism.
 
     Returns
     -------
-    rep : torch.Tensor, shape (nm, max_atoms, rep_size), float32, CUDA
+    rep : torch.Tensor, shape (nm, max_atoms, rep_size), matching ``R.dtype``, CUDA
         Per-atom FCHL19 representations.  Padded slots (i >= N[m]) are zeroed.
-        rep_size = nelements*nRs2 + nelements*(nelements+1)//2 * nRs3 * 2*nFourier
+        rep_size = n_elements*nRs2 + n_elements*(n_elements+1)//2 * nRs3 * 2*nFourier
     """
 
 def generate_with_gradients(
@@ -113,11 +115,11 @@ def generate_with_gradients(
     three_body_weight: float = 13.4,
     deterministic: bool = False,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Generate FCHL19 ACSF representations and coordinate Jacobians on the GPU (FP32).
+    """Generate FCHL19 ACSF representations and coordinate Jacobians on the GPU (float32 or float64).
 
     Returns
     -------
     (rep, grad)
-        rep : torch.Tensor, shape (nm, max_atoms, rep_size), float32, CUDA
-            grad : torch.Tensor, shape (nm, max_atoms, rep_size, max_atoms, 3), float32, CUDA
+        rep : torch.Tensor, shape (nm, max_atoms, rep_size), matching ``R.dtype``, CUDA
+        grad : torch.Tensor, shape (nm, max_atoms, rep_size, max_atoms, 3), matching ``R.dtype``, CUDA
     """

@@ -5,8 +5,9 @@
 #       sources, compiled with optimisation flags + BLAS + OpenMP, and a
 #       pybind11 module <name> built from the binding sources.
 #
-#   kf_add_cuda_module(<name> SOURCES <src...> [LIBS <libs...>])
-#       CUDA/Torch module <name> (C++20, Torch headers first, fast-math nvcc).
+#   kf_add_cuda_module(<name> [NO_FAST_MATH] SOURCES <src...> [LIBS <libs...>])
+#       CUDA/Torch module <name> (C++20, Torch headers first, fast-math nvcc unless
+#       NO_FAST_MATH is given).
 #
 # Every module is appended to the global property KF_MODULES, which drives the
 # install() rules in the top-level CMakeLists.txt.
@@ -56,7 +57,7 @@ function(kf_add_cpp_module name)
 endfunction()
 
 function(kf_add_cuda_module name)
-  cmake_parse_arguments(ARG "" "" "SOURCES;LIBS" ${ARGN})
+  cmake_parse_arguments(ARG "NO_FAST_MATH" "" "SOURCES;LIBS" ${ARGN})
 
   pybind11_add_module(${name} MODULE ${ARG_SOURCES})
   # Torch include dirs must precede the standalone pybind11 headers so that
@@ -74,8 +75,14 @@ function(kf_add_cuda_module name)
     # duplicate fatbin generation.
     CUDA_ARCHITECTURES OFF)
   target_compile_definitions(${name} PRIVATE KF_TORCH_BUILD_VERSION="${KF_TORCH_VERSION}")
-  target_compile_options(${name} PRIVATE
-    $<$<COMPILE_LANGUAGE:CUDA>:-O3 --use_fast_math>
-    $<$<COMPILE_LANGUAGE:CXX>:-O3>)
+  if(ARG_NO_FAST_MATH)
+    target_compile_options(${name} PRIVATE
+      $<$<COMPILE_LANGUAGE:CUDA>:-O3>
+      $<$<COMPILE_LANGUAGE:CXX>:-O3>)
+  else()
+    target_compile_options(${name} PRIVATE
+      $<$<COMPILE_LANGUAGE:CUDA>:-O3 --use_fast_math>
+      $<$<COMPILE_LANGUAGE:CXX>:-O3>)
+  endif()
   _kf_register_module(${name})
 endfunction()

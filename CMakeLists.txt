@@ -108,6 +108,13 @@ if(NOT KF_CUDA_ONLY)
     SOURCES  src/core/representations/fchl19_repr.cpp
              src/core/representations/fchl19_variants.cpp
     BINDINGS src/bindings/cpu/fchl19_repr.cpp)
+  # FCHL19 descriptors and analytic gradients require IEEE-754 arithmetic
+  # (no -ffast-math reassociation, reciprocal approximations, or clamp/NaN elision).
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|IntelLLVM")
+    target_compile_options(kf_fchl19_repr PRIVATE -fno-fast-math)
+  elseif(CMAKE_CXX_COMPILER_ID STREQUAL "Intel")
+    target_compile_options(kf_fchl19_repr PRIVATE -fp-model=precise)
+  endif()
 
   kf_add_cpp_module(invdist_repr
     SOURCES  src/core/representations/invdist_repr.cpp
@@ -199,7 +206,10 @@ if(KF_WITH_CUDA)
   kf_add_cuda_module(cuda_fchl18_repr
     SOURCES src/cuda/representations/fchl18_repr.cu src/bindings/cuda/fchl18_repr.cpp)
 
+  # Omit --use_fast_math so FP64 and FP32 FCHL19 descriptors and analytic
+  # gradients retain full IEEE-754 accuracy (especially near-collinear angles).
   kf_add_cuda_module(cuda_fchl19_repr
+    NO_FAST_MATH
     SOURCES src/cuda/representations/fchl19_repr.cu src/bindings/cuda/fchl19_repr.cpp)
 
   kf_add_cuda_module(cuda_invdist_repr
