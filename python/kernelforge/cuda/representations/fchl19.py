@@ -36,7 +36,7 @@ def generate(
 
     Parameters
     ----------
-    R : torch.Tensor, shape (n_mol, max_atoms, 3), float32
+    R : torch.Tensor, shape (n_mol, max_atoms, 3), float32 or float64
     Z : torch.Tensor, shape (n_mol, max_atoms), int32, 0 for padding
     N : torch.Tensor, shape (n_mol,), int32, optional (inferred from ``Z``)
     elements : sequence of int
@@ -47,7 +47,7 @@ def generate(
 
     Returns
     -------
-    X : torch.Tensor, shape (n_mol, max_atoms, rep_size)
+    X : torch.Tensor, shape (n_mol, max_atoms, rep_size), matching ``R.dtype``
     """
     return _m.generate(*_args(R, Z, N, elements), **options)
 

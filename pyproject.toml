@@ -41,6 +41,10 @@ dev = [
 ase = [
     "ase>=3.28.0",
 ]
+# Permutation symmetries from the bond graph (representations.symmetry).
+symmetry = [
+    "rdkit>=2024.3",
+]
 # Run and test the notebooks in examples/notebooks/ (make test-notebooks).
 notebooks = [
     "ipykernel>=6.29",
@@ -183,4 +187,6 @@ replace-imports-with-any = [
     "ase.**",
     "qmllib",
     "qmllib.**",
+    "rdkit",
+    "rdkit.**",
 ]

@@ -47,3 +47,22 @@ def fd_mixed(
             / (2 * eps)
         )
     return np.stack(cols, axis=1)
+
+
+def fd_jacobian_batched(
+    f: Callable[[NDArray[np.float64]], ArrayLike], x: ArrayLike, eps: float
+) -> NDArray[np.float64]:
+    """Like :func:`fd_jacobian` with an 8th-order stencil, for errors near machine precision.
+
+    *f* is called once with all displaced points, shape ``(8 x.size, *x.shape)``, and returns
+    one value or array for each. *eps* is rounded to a power of two, so that the displaced
+    coordinates are exact also far from the origin.
+    """
+    eps = 2.0 ** round(np.log2(eps))
+    x = np.array(x, dtype=np.float64)
+    steps = np.array([4, 3, 2, 1, -1, -2, -3, -4])
+    weights = np.array([-1 / 280, 4 / 105, -1 / 5, 4 / 5, -4 / 5, 1 / 5, -4 / 105, 1 / 280])
+    unit = np.eye(x.size).reshape(x.size, 1, *x.shape)
+    points = x + eps * steps.reshape(-1, *[1] * x.ndim) * unit
+    values = np.asarray(f(points.reshape(-1, *x.shape)), np.float64)
+    return np.einsum("s,ks...->k...", weights, values.reshape(x.size, 8, *values.shape[1:])) / eps

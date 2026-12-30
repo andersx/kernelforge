@@ -107,3 +107,51 @@ def test_basis_variant(variant: str) -> None:
     # analytic gradient vs central differences; grad[:, :, c] = d rep / d R.ravel()[c]
     fd = np.moveaxis(fd_jacobian(lambda c: _m.generate(c, Z_CH2, **kw), COORDS_CH2, 1e-6), 0, -1)
     np.testing.assert_allclose(grad, fd, rtol=5e-6, atol=5e-8)
+
+
+def test_variants_higher_fourier_collinear_and_cutoff_boundary() -> None:
+    """Regression tests for A3 nFourier>1, A2/A4 near-collinear, and SplitR rij==acut no-NaN."""
+    # 1. A3 (odd_fourier_split_r) with nFourier=2 and zeta=0.5 (tests missing harmonic order o)
+    kw_a3: dict[str, Any] = {
+        **SMALL_KW,
+        "nFourier": 2,
+        "zeta": 0.5,
+        "three_body_type": "odd_fourier_split_r",
+        "nRs3_minus": NRS3_MINUS,
+    }
+    rep_a3, grad_a3 = _m.generate_with_gradients(COORDS_CH2, Z_CH2, **kw_a3)
+    np.testing.assert_allclose(
+        _m.generate(COORDS_CH2, Z_CH2, **kw_a3), rep_a3, rtol=1e-13, atol=1e-14
+    )
+    fd_a3 = np.moveaxis(
+        fd_jacobian(lambda c: _m.generate(c, Z_CH2, **kw_a3), COORDS_CH2, 1e-6), 0, -1
+    )
+    np.testing.assert_allclose(grad_a3, fd_a3, rtol=1e-7, atol=1e-8)
+
+    # 2. A2 (cosine_rbar) on near-collinear geometry (no 1/sin division)
+    bend = np.deg2rad(1e-4)
+    coords_lin = np.array(
+        [[0.0, 0.0, 0.0], [1.1, 0.0, 0.0], [-1.1 * np.cos(bend), 1.1 * np.sin(bend), 0.0]],
+        dtype=np.float64,
+    )
+    kw_a2: dict[str, Any] = {
+        **SMALL_KW,
+        "three_body_type": "cosine_rbar",
+        "nCosine": N_COSINE,
+    }
+    _, grad_a2 = _m.generate_with_gradients(coords_lin, Z_CH2, **kw_a2)
+    fd_a2 = np.moveaxis(
+        fd_jacobian(lambda c: _m.generate(c, Z_CH2, **kw_a2), coords_lin, 1e-6), 0, -1
+    )
+    np.testing.assert_allclose(grad_a2, fd_a2, rtol=1e-7, atol=1e-8)
+
+    # 3. A3/A4 at exact cutoff boundary rij == acut: must stay finite (no 0/0 NaN)
+    coords_cut = np.array([[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [0.0, 1.2, 0.0]], dtype=np.float64)
+    for tbt, extra in (
+        ("odd_fourier_split_r", {"nRs3_minus": NRS3_MINUS}),
+        ("cosine_split_r", {"nCosine": N_COSINE, "nRs3_minus": NRS3_MINUS}),
+    ):
+        kw_c: dict[str, Any] = {**SMALL_KW, "three_body_type": tbt, **extra}
+        rep_c, grad_c = _m.generate_with_gradients(coords_cut, Z_CH2, **kw_c)
+        assert np.all(np.isfinite(rep_c))
+        assert np.all(np.isfinite(grad_c))
