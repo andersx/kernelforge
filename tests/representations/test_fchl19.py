@@ -310,3 +310,20 @@ def test_analytic_grad_higher_fourier_harmonics_and_large_translation() -> None:
     rep_s, grad_s = generate_with_gradients(coords_shifted, Z, **kw)
     np.testing.assert_allclose(rep_s, rep_u, rtol=1e-12, atol=1e-13)
     np.testing.assert_allclose(grad_s, grad_u, rtol=1e-12, atol=1e-13)
+
+
+def test_collinear_gradient_is_not_rounding_noise() -> None:
+    """Away from the origin, coordinate rounding must not pick a bending direction."""
+    axis = np.array([2.0, -1.0, 2.0]) / 3.0
+    line = np.outer([0.0, 1.16, -1.56], axis)
+    Z = np.array([6, 8, 7], dtype=np.int32)
+    n2 = 3 * 24  # two-body features, then alternating cos and sin harmonics
+    for shift in np.random.default_rng(0).normal(size=(20, 3)) * 100.0:
+        _, grad = generate_with_gradients(line + shift, Z, elements=[6, 7, 8])
+        np.testing.assert_allclose(grad[0, n2 + 1 :: 2], 0.0, atol=1e-12)
+
+    # A real bend of 1e-9 rad is still resolved near the origin: d sin(theta) is not small.
+    normal = np.array([1.0, 2.0, 0.0]) / np.sqrt(5.0)
+    bent = line + 1e-9 * np.outer([0.0, 1.0, 0.0], normal)
+    _, grad = generate_with_gradients(bent, Z, elements=[6, 7, 8])
+    assert np.max(np.abs(grad[0, n2 + 1 :: 2])) > 1e-3

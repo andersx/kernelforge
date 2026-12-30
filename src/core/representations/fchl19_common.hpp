@@ -7,16 +7,22 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 #include <vector>
 
 namespace kf::fchl19 {
 
-// Threshold on sin(theta) = ||e_ij x e_ik|| below which the non-smooth cusp
-// gradient of sin(o*theta) (nabla theta) is set to zero (symmetric subgradient).
-// Cosine harmonics T_o(cos theta) never divide by sin(theta) and stay exact everywhere.
-inline constexpr double SIN_COLLINEAR_EPS = 1e-15;
+// Rounding error of sin(theta) = ||e_ij x e_ik|| for a collinear triplet. The unit vectors come
+// from differences of stored coordinates, so the error grows with the distance from the origin
+// (coord_max: largest |coordinate| of the centre) relative to the bond lengths. At or below it
+// the direction of the plane normal is noise, and the gradient of sin(o*theta), which has a
+// cusp at 0 and pi, is set to zero (symmetric subgradient). Cosine harmonics T_o(cos theta)
+// never divide by sin(theta) and need no threshold.
+inline double sin_rounding_error(double coord_max, double invrij, double invrik) {
+    return 2.0 * std::numeric_limits<double>::epsilon() * (3.0 + coord_max * (invrij + invrik));
+}
 
 // Flat 2D indexing: (i, j) -> i*ncols + j
 inline std::size_t idx2(std::size_t i, std::size_t j, std::size_t ncols) {
@@ -82,7 +88,7 @@ inline double sin_from_unit_vectors(
 // Triplet angle geometry and gradients at center atom i with neighbors j, k.
 // - dcos_{i,j,k}  = nabla_{i,j,k} cos(theta_i)   (C^inf, no 1/sin division)
 // - gperp_{i,j,k} = nabla_{i,j,k} cos(theta_i) / sin(theta_i) = -nabla_{i,j,k} theta_i
-//                   (computed from unit plane normal c / ||c||; zero if sin_i <= eps)
+//                   (computed from unit plane normal c / ||c||; zero if sin_i is rounding error)
 struct TripletAngleGeom {
     double cos_i;
     double sin_i;
@@ -96,7 +102,7 @@ struct TripletAngleGeom {
 
 inline TripletAngleGeom compute_triplet_angle_geom(
     double eij0, double eij1, double eij2, double eik0, double eik1, double eik2, double invrij,
-    double invrik
+    double invrik, double coord_max
 ) {
     TripletAngleGeom g{};
     g.cos_i = std::max(-1.0, std::min(1.0, eij0 * eik0 + eij1 * eik1 + eij2 * eik2));
@@ -120,7 +126,7 @@ inline TripletAngleGeom compute_triplet_angle_geom(
     g.dcos_i1 = -(g.dcos_j1 + g.dcos_k1);
     g.dcos_i2 = -(g.dcos_j2 + g.dcos_k2);
 
-    if (g.sin_i > SIN_COLLINEAR_EPS) {
+    if (g.sin_i > sin_rounding_error(coord_max, invrij, invrik)) {
         const double inv_sin = 1.0 / g.sin_i;
         const double chx = cx * inv_sin;
         const double chy = cy * inv_sin;

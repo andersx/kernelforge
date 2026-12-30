@@ -6,6 +6,7 @@ import math
 from typing import Any
 
 import numpy as np
+import pytest
 import torch
 
 from kernelforge._ext import cuda_fchl18_repr, cuda_fchl19_repr, cuda_invdist_repr
@@ -177,6 +178,24 @@ def test_fchl19_fp64_matches_cpu_and_is_deterministic() -> None:
     )
     torch.testing.assert_close(md_r, gpu_r, rtol=1e-12, atol=1e-13)
     torch.testing.assert_close(md_g, gpu_g, rtol=1e-12, atol=1e-13)
+
+
+@pytest.mark.parametrize(("dtype", "atol"), [(np.float32, 1e-4), (np.float64, 1e-12)])
+def test_fchl19_collinear_gradient_is_not_rounding_noise(
+    dtype: type[np.floating[Any]], atol: float
+) -> None:
+    """Away from the origin, coordinate rounding must not pick a bending direction."""
+    line = np.outer([0.0, 1.16, -1.56], np.array([2.0, -1.0, 2.0]) / 3.0)
+    shifts = np.random.default_rng(0).normal(size=(20, 3)) * 100.0
+    z = np.array([6, 8, 7], dtype=np.int32)
+    n2 = 3 * FCHL19_PARAMS["nRs2"]
+    batch = _fchl19_batch([line + s for s in shifts], [z] * 20, [6, 7, 8], dtype=dtype)
+    _, grad = cuda_fchl19_repr.generate_with_gradients(*batch, 3, **FCHL19_PARAMS)
+    assert grad[:, 0, n2 + 1 :: 2].abs().max().item() < atol
+
+    single = _fchl19_batch([line + shifts[0]], [z], [6, 7, 8], dtype=dtype)
+    _, grad = cuda_fchl19_repr._generate_with_gradients_md_single(*single, 3, **FCHL19_PARAMS)
+    assert grad[:, 0, n2 + 1 :: 2].abs().max().item() < atol
 
 
 def _invdist_coords(nm: int = 8, n_atoms: int = 9) -> np.ndarray:
