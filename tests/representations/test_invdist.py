@@ -1,7 +1,9 @@
 import numpy as np
+import pytest
 
 from kernelforge.representations import invdist
-from tests._fd import fd_jacobian
+from tests._fd import fd_jacobian, fd_jacobian_batched
+from tests._geometries import HARD
 
 
 def _strict_upper_pairs(N: int) -> list[tuple[int, int]]:
@@ -61,3 +63,11 @@ def test_eps_stability_no_nan_inf() -> None:
     x, J = invdist.generate_with_gradients(R, eps=1e-8)
     assert np.isfinite(x).all()
     assert np.isfinite(J).all()
+
+
+@pytest.mark.parametrize("name", HARD)
+def test_jacobian_of_hard_geometries(name: str) -> None:
+    R, _ = HARD[name]
+    x, J = invdist.generate_with_gradients(R)
+    fd = fd_jacobian_batched(invdist.generate, R, 0.01 / np.max(x))
+    np.testing.assert_allclose(J, fd, atol=1e-11 * np.max(np.abs(fd)), rtol=0)

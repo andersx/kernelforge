@@ -123,6 +123,13 @@ direction. Directions are Cartesian (`D = 3 N`) or, with `U = internal_basis(R)`
 `3 N - 6` internal ones. A kernel built from projected derivatives is `Bᵀ K B` with
 `B = diag(I, U_1, U_2, …)`; labels are `Uᵀ dY` and weights map back with `alpha_F = U alpha`.
 
+## sGDML kernel
+
+`cuda.kernels.sgdml` follows the global-kernel conventions with the kernel summed over
+permutations of the training descriptor. It is Gaussian by default; with `radial="matern52"`,
+sGDML's own kernel, `sigma` is sGDML's `sig` and not a Gaussian width. `perms` are descriptor permutations `(n_perms, rep_size)` that form a group, with
+`X[perms[q]] = generate(R[atom_perms[q]])` (`representations.symmetry`).
+
 ## dtypes and devices
 
 * CPU: `float64` arrays and `int32` integer arrays, C-contiguous. Inputs are
