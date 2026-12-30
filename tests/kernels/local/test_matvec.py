@@ -5,6 +5,7 @@ import pytest
 from numpy.typing import NDArray
 
 from kernelforge.kernels import local as _kernels
+from tests._cancelling import cancelling_model, exact_prediction
 
 # (nm1, nm2, max_atoms, rep_size): single query (the prediction case) and a general batch
 SIZES = [(1, 5, 5, 12), (3, 4, 6, 16)]
@@ -120,3 +121,20 @@ def test_full_matvec_matches_dense(nm1: int, nm2: int, max_atoms: int, rep_size:
     assert F.shape == (3 * int(n1.sum()),)
     np.testing.assert_allclose(E, pred[:nm1], rtol=1e-8, atol=1e-10)
     np.testing.assert_allclose(F, pred[nm1:], rtol=1e-8, atol=1e-10)
+
+
+def test_energy_sums_with_cancelling_weights() -> None:
+    """Weights of 1e8 that nearly cancel: a running total over all atoms is off by 1e-5."""
+    m = cancelling_model(spread=0.05)
+    n1, n2 = np.ones(len(m.x), np.int32), np.ones(len(m.x_train), np.int32)
+    sets = (m.x[:, None], n1[:, None], n1, m.x_train[:, None], n2[:, None], n2)
+
+    E = _kernels.kernel_matvec(*sets, m.weight, sigma=5.0)
+    ref, _ = exact_prediction(m._replace(alpha_desc=0 * m.alpha_desc), 5.0)
+    np.testing.assert_allclose(E, ref, rtol=0, atol=4e-6)
+
+    E, _ = _kernels.kernel_full_matvec(
+        sets[0], m.dx[:, None], *sets[1:], m.weight, m.alpha_desc[:, None], sigma=5.0
+    )
+    ref, _ = exact_prediction(m, 5.0)
+    np.testing.assert_allclose(E, ref, rtol=0, atol=4e-6)

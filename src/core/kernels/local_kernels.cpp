@@ -27,6 +27,19 @@ namespace local {
 //  # FCHL19 KERNEL HELPERS #
 //  #########################
 
+// Sum of n terms by recursive halving. Prediction sums have many large terms that nearly
+// cancel; the rounding error grows like log(n) here instead of n for a running total.
+static double pairwise_sum(const double *v, int n) {
+    if (n <= 16) {
+        double sum = 0.0;
+        for (int i = 0; i < n; ++i)
+            sum += v[i];
+        return sum;
+    }
+    const int half = n / 2;
+    return pairwise_sum(v, half) + pairwise_sum(v + half, n - half);
+}
+
 // Distinct labels across both sets, with q1 (nm1,max_atoms1) and q2 (nm2,max_atoms2)
 static inline void collect_distinct_labels_T(
     const int *q1, int nm1, int max_atoms1, const int *n1, const int *q2, int nm2, int max_atoms2,
@@ -3208,6 +3221,7 @@ void kernel_jacobian_t_matvec(
             std::vector<double> td((size_t)TILE * TILE);
             std::vector<double> ta((size_t)TILE * TILE);
             std::vector<double> Eloc(nm1, 0.0);
+            double terms[TILE];
 #pragma omp for collapse(2) schedule(dynamic)
             for (int j0 = 0; j0 < S; j0 += TILE) {
                 for (int i0 = 0; i0 < R; i0 += TILE) {
@@ -3250,8 +3264,9 @@ void kernel_jacobian_t_matvec(
                         for (int jj = 0; jj < nj; ++jj) {
                             const double inner = ta[(size_t)ii * nj + jj] - scB[j0 + jj];
                             const double l2 = nA[i0 + ii] + nB[j0 + jj] + td[(size_t)ii * nj + jj];
-                            Eloc[ia] += std::exp(l2 * inv_2sigma2) * inv_sigma2 * inner;
+                            terms[jj] = std::exp(l2 * inv_2sigma2) * inv_sigma2 * inner;
                         }
+                        Eloc[ia] += pairwise_sum(terms, nj);
                     }
                 }
             }
@@ -3394,6 +3409,7 @@ void kernel_full_matvec(
         {
             std::vector<double> td((size_t)TILE * TILE), ta((size_t)TILE * TILE);
             std::vector<double> Gloc((size_t)R * rep_size, 0.0), wloc(R, 0.0), el(nm1, 0.0);
+            double terms[TILE];
 #pragma omp for collapse(2) schedule(dynamic)
             for (int j0 = 0; j0 < S; j0 += TILE) {
                 for (int i0 = 0; i0 < R; i0 += TILE) {
@@ -3442,7 +3458,7 @@ void kernel_full_matvec(
                             const double expdiag = eb * inv_sigma2;
                             const double expd = -eb * inv_sigma4;
                             const double aE = wB[j0 + jj];
-                            el[ia] += eb * aE + expdiag * inner;
+                            terms[jj] = eb * aE + expdiag * inner;
                             const double expd_inner = expd * inner;
                             const double expdiag_aE = expdiag * aE;
                             wloc[gi] += expdiag_aE;
@@ -3454,6 +3470,7 @@ void kernel_full_matvec(
                                 g[k] += expdiag * ad[k] + expd_inner * d + expdiag_aE * xb[k];
                             }
                         }
+                        el[ia] += pairwise_sum(terms, nj);
                     }
                 }
             }
@@ -3585,6 +3602,7 @@ void kernel_matvec(
         {
             std::vector<double> tile((size_t)TILE * TILE);
             std::vector<double> yloc(nm1, 0.0);
+            double terms[TILE];
 #pragma omp for collapse(2) schedule(dynamic)
             for (int j0 = 0; j0 < S; j0 += TILE) {
                 for (int i0 = 0; i0 < R; i0 += TILE) {
@@ -3611,8 +3629,9 @@ void kernel_matvec(
                         for (int jj = 0; jj < nj; ++jj) {
                             const double l2 =
                                 nA[i0 + ii] + nB[j0 + jj] + tile[(size_t)ii * nj + jj];
-                            yloc[ia] += std::exp(l2 * inv_2sigma2) * wB[j0 + jj];
+                            terms[jj] = std::exp(l2 * inv_2sigma2) * wB[j0 + jj];
                         }
+                        yloc[ia] += pairwise_sum(terms, nj);
                     }
                 }
             }

@@ -19,14 +19,15 @@ energy + force kernel, with the block order, signs and RFP layout of
 from __future__ import annotations
 
 import math
-from typing import Literal
+from typing import Literal, NamedTuple
 
+import numpy as np
 import torch
 
-__all__ = ["compute_alpha_desc", "kernel_full_matvec", "kernel_full_symm_rfp"]
+__all__ = ["Matvec", "compute_alpha_desc", "kernel_full_matvec", "kernel_full_symm_rfp"]
 
 #: Elements of the largest (queries, training descriptors) work array in the matvec.
-_MATVEC_ELEMENTS = 1 << 25
+_MATVEC_ELEMENTS = 1 << 24
 
 Radial = Literal["gaussian", "matern52"]
 
@@ -83,6 +84,53 @@ def _radial(
     s = a * r
     e = torch.exp(-s)
     return (1 + s + s * s / 3) * e, a**2 / 3 * (1 + s) * e, a**4 / 3 * e
+
+
+def _radial_change(
+    r: torch.Tensor, sigma: float, radial: Radial
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """``k``, ``g1`` and ``g2`` of :func:`_radial` minus their values at ``r = 0``."""
+    if radial == "gaussian":
+        k = torch.expm1(-0.5 * (r / sigma) ** 2)
+        return k, k / sigma**2, k / sigma**4
+    a = math.sqrt(5.0) / sigma
+    s = a * r
+    e = torch.expm1(-s)
+    t = s + s * s / 3
+    return e + (e * t + t), a**2 / 3 * (e + (e * s + s)), a**4 / 3 * e
+
+
+class _Totals(NamedTuple):
+    """Sums over the training descriptors y_j (all permutations), with a_j = alpha_desc."""
+
+    weight: float  # alpha_E
+    ya: float  # y_j . a_j
+    alpha: torch.Tensor  # a_j
+    wy: torch.Tensor  # alpha_E y_j
+    ya_y: torch.Tensor  # (y_j . a_j) y_j
+    alpha_y: torch.Tensor  # a_j y_j^T
+
+
+def _totals(
+    Y: torch.Tensor, alpha_E: torch.Tensor, alpha_desc: torch.Tensor, group: torch.Tensor
+) -> tuple[_Totals, torch.Tensor]:
+    """Totals for unpermuted ``Y``, and ``y_j . a_j``, summed in extended precision."""
+    y, w, a = (t.cpu().numpy().astype(np.longdouble) for t in (Y, alpha_E, alpha_desc))
+    g, ya = group.cpu().numpy(), (y * a).sum(axis=1)
+
+    def device(v: np.ndarray) -> torch.Tensor:
+        return torch.from_numpy(v.astype(np.float64)).to(Y.device)
+
+    outer = alpha_desc.T @ Y
+    totals = _Totals(
+        weight=float(len(g) * w.sum()),
+        ya=float(len(g) * ya.sum()),
+        alpha=device(a.sum(axis=0)[g].sum(axis=0)),
+        wy=device((w @ y)[g].sum(axis=0)),
+        ya_y=device((ya @ y)[g].sum(axis=0)),
+        alpha_y=torch.stack([outer[p][:, p] for p in group]).sum(0),
+    )
+    return totals, device(ya)
 
 
 class _RfpUpper:
@@ -188,6 +236,93 @@ def compute_alpha_desc(dX: torch.Tensor, alpha_F: torch.Tensor) -> torch.Tensor:
     return torch.bmm(alpha_F.view(dX.shape[0], 1, dX.shape[1]), dX)[:, 0]
 
 
+class Matvec:
+    """Energies and gradients from the full kernel without forming it, for repeated calls (MD).
+
+    The weights are large and nearly cancel. As in
+    :class:`kernelforge.cuda.kernels.local.PackedMatvec`, the part of the sums with the kernel at
+    zero distance therefore comes from totals over the training set, prepared once, and only the
+    change of the kernel with distance is summed per query, unless most training descriptors are
+    far away.
+
+    Parameters
+    ----------
+    X : torch.Tensor, shape (n, rep_size), float64
+        Training descriptors.
+    alpha_E : torch.Tensor, shape (n,)
+    alpha_desc : torch.Tensor, shape (n, rep_size)
+        From :func:`compute_alpha_desc`.
+    sigma, perms, radial
+        As in :func:`kernel_full_symm_rfp`.
+    """
+
+    def __init__(
+        self,
+        X: torch.Tensor,
+        alpha_E: torch.Tensor,
+        alpha_desc: torch.Tensor,
+        *,
+        sigma: float,
+        perms: torch.Tensor | None = None,
+        radial: Radial = "gaussian",
+    ) -> None:
+        _check("X", X, 2)
+        _check("alpha_E", alpha_E, 1)
+        _check("alpha_desc", alpha_desc, 2)
+        _check_radial(radial, sigma)
+        if alpha_desc.shape != X.shape or len(alpha_E) != len(X):
+            msg = "X, alpha_E and alpha_desc do not match"
+            raise ValueError(msg)
+        self.sigma, self.radial = sigma, radial
+        group = _group(perms, X.shape[1], X.device)
+        self._mean = X.mean(0)[group].mean(0)[group].amax(0)  # amax: identical in all copies
+        X = X - self._mean
+        self._totals, y_dot_w = _totals(X, alpha_E, alpha_desc, group)
+        self._Y, self._W = (t[:, group].reshape(-1, X.shape[1]) for t in (X, alpha_desc))
+        self._weight = alpha_E.repeat_interleave(len(group))
+        self._y_dot_w = y_dot_w.repeat_interleave(len(group))
+        self._at_zero = tuple(v.item() for v in _radial(X.new_zeros(()), sigma, radial))
+
+    def __call__(self, X: torch.Tensor, dX: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Energies ``(n1,)`` and gradients ``(n1 D,)`` of the query descriptors."""
+        _check_set(X, dX)
+        if X.shape[1] != self._Y.shape[1]:
+            msg = f"X has {X.shape[1]} features, expected {self._Y.shape[1]}"
+            raise ValueError(msg)
+        energies, gradients = [], []
+        step = max(1, _MATVEC_ELEMENTS // len(self._Y))
+        for x, J in zip(X.split(step), dX.split(step), strict=True):
+            energy, grad = self._contract(x - self._mean)
+            energies.append(energy)
+            gradients.append(torch.bmm(J, grad[..., None]))
+        return torch.cat(energies), torch.cat(gradients).flatten()
+
+    def _contract(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Energies and descriptor derivatives of centred descriptors."""
+        r = torch.cdist(x, self._Y, compute_mode="donot_use_mm_for_euclid_dist")
+        values = _radial(r, self.sigma, self.radial)
+        near = values[0].mean(1, keepdim=True) > 0.5
+        k, g1, g2 = (
+            torch.where(near, change, value)
+            for change, value in zip(
+                _radial_change(r, self.sigma, self.radial), values, strict=True
+            )
+        )
+        dw = x @ self._W.T - self._y_dot_w  # (x - y) . w
+        energy = k @ self._weight + (g1 * dw).sum(1)
+        c = g1 * self._weight + g2 * dw
+        grad = g1 @ self._W - c.sum(1, keepdim=True) * x + c @ self._Y
+
+        # the same sums with k, g1 and g2 at zero distance
+        t, (_, g1_0, g2_0) = self._totals, self._at_zero
+        dw_0 = x @ t.alpha[:, None] - t.ya
+        energy_0 = t.weight + g1_0 * dw_0
+        c_0 = g1_0 * t.weight + g2_0 * dw_0
+        cy_0 = g1_0 * t.wy + g2_0 * (x @ t.alpha_y - t.ya_y)
+        energy = energy + (near * energy_0)[:, 0]
+        return energy, grad + near * (g1_0 * t.alpha - c_0 * x + cy_0)
+
+
 def kernel_full_matvec(
     X1: torch.Tensor,
     dX1: torch.Tensor,
@@ -203,25 +338,6 @@ def kernel_full_matvec(
 
     ``dX1`` normally holds the Cartesian derivatives, also for a model trained on projected ones:
     only ``alpha_desc`` (from :func:`compute_alpha_desc`) depends on the projection.
+    Use :class:`Matvec` to predict repeatedly with the same weights.
     """
-    _check_set(X1, dX1, "1")
-    _check("X2", X2, 2)
-    _check("alpha_E", alpha_E, 1)
-    _check("alpha_desc", alpha_desc, 2)
-    _check_radial(radial, sigma)
-    if X2.shape[1] != X1.shape[1] or alpha_desc.shape != X2.shape or len(alpha_E) != len(X2):
-        msg = "X2, alpha_E, alpha_desc and X1 do not match"
-        raise ValueError(msg)
-    group = _group(perms, X1.shape[1], X1.device)
-    Y, W = (t[:, group].reshape(-1, X1.shape[1]) for t in (X2, alpha_desc))
-    a = alpha_E.repeat_interleave(len(group))
-    y_dot_w = (Y * W).sum(1)
-    energies, gradients = [], []
-    for x, J in zip(*(t.split(max(1, _MATVEC_ELEMENTS // len(Y))) for t in (X1, dX1)), strict=True):
-        r = torch.cdist(x, Y, compute_mode="donot_use_mm_for_euclid_dist")
-        k, g1, g2 = _radial(r, sigma, radial)
-        dw = x @ W.T - y_dot_w  # (x - y) . w
-        energies.append(k @ a + (g1 * dw).sum(1))
-        c = g1 * a + g2 * dw
-        gradients.append(torch.bmm(J, (g1 @ W - c.sum(1, keepdim=True) * x + c @ Y)[..., None]))
-    return torch.cat(energies), torch.cat(gradients).flatten()
+    return Matvec(X2, alpha_E, alpha_desc, sigma=sigma, perms=perms, radial=radial)(X1, dX1)
