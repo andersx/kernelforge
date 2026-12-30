@@ -46,13 +46,23 @@ _QUERY_ATOMS = 4096
 
 
 class _TrainAtoms(NamedTuple):
-    """Training atoms with one label."""
+    """Training atoms j with one label: x_j relative to their mean, a_j = alpha_desc, weight w_j.
 
+    The remaining entries are sums over j, the parts of the prediction that do not depend on k.
+    """
+
+    mean: torch.Tensor
     X: torch.Tensor
     alpha_desc: torch.Tensor
     weight: torch.Tensor  # alpha_E of the molecule
-    sq_norm: torch.Tensor  # |x|^2
-    x_dot_alpha: torch.Tensor  # x . alpha_desc
+    sq_norm: torch.Tensor  # |x_j|^2
+    x_dot_alpha: torch.Tensor  # x_j . a_j
+    sum_w: float
+    sum_xa: float  # x_j . a_j
+    sum_alpha: torch.Tensor  # a_j
+    sum_wx: torch.Tensor  # w_j x_j
+    sum_xa_x: torch.Tensor  # (x_j . a_j) x_j
+    sum_alpha_x: torch.Tensor  # a_j x_j^T, (rep_size, rep_size)
 
 
 class PackedMatvec:
@@ -100,12 +110,35 @@ class PackedMatvec:
         self._train: dict[int, _TrainAtoms] = {}
         for label in np.unique(Z).tolist():
             atoms = np.flatnonzero(label == Z)
-            x, a = self._to_device(X[atoms]), self._to_device(alpha_desc[atoms])
-            self._train[label] = _TrainAtoms(
-                x, a, self._to_device(weights[atoms]), (x * x).sum(1), (x * a).sum(1)
-            )
+            self._train[label] = self._train_atoms(X[atoms], alpha_desc[atoms], weights[atoms])
+
+    def _train_atoms(
+        self, X: NDArray[np.float64], alpha_desc: NDArray[np.float64], weight: NDArray[np.float64]
+    ) -> _TrainAtoms:
+        mean = X.mean(axis=0)
+        X = X - mean
+        # The weights are large and nearly cancel, so sum them in extended precision.
+        xl, wl = X.astype(np.longdouble), weight.astype(np.longdouble)
+        xa = np.einsum("jf,jf->j", xl, alpha_desc)
+        x, a = self._to_device(X), self._to_device(alpha_desc)
+        return _TrainAtoms(
+            mean=self._to_device(mean),
+            X=x,
+            alpha_desc=a,
+            weight=self._to_device(weight),
+            sq_norm=(x * x).sum(1),
+            x_dot_alpha=self._to_device(xa),
+            sum_w=float(wl.sum()),
+            sum_xa=float(xa.sum()),
+            sum_alpha=self._to_device(alpha_desc.sum(axis=0, dtype=np.longdouble)),
+            sum_wx=self._to_device(wl @ xl),
+            sum_xa_x=self._to_device(xa @ xl),
+            sum_alpha_x=a.T @ x,
+        )
 
     def _to_device(self, a: NDArray[np.generic]) -> torch.Tensor:
+        if a.dtype == np.longdouble:
+            a = a.astype(np.float64)
         return torch.from_numpy(np.ascontiguousarray(a)).to(self.device)
 
     @torch.no_grad()
@@ -128,15 +161,33 @@ class PackedMatvec:
         return E, contract_gradients(query, dE_dX.cpu().numpy())
 
     def _contract(self, x: torch.Tensor, train: _TrainAtoms) -> tuple[torch.Tensor, torch.Tensor]:
-        """Atomic energies and their descriptor derivatives, with d = x_i - x_j.
+        """Atomic energies and their descriptor derivatives.
 
-        E_i = sum_j w_ij with w_ij = k_ij (alpha_E + d . alpha_desc_j / sigma^2), and
-        dE_i/dx_i = sum_j (k_ij alpha_desc_j - w_ij d) / sigma^2.
+        With d = x_i - x_j, a_j = alpha_desc and l_ij = alpha_E + d . a_j / sigma^2:
+
+            E_i = sum_j k_ij l_ij,    dE_i/dx_i = sum_j k_ij (a_j - l_ij d) / sigma^2.
+
+        The terms are large and nearly cancel. For similar atoms k is close to 1, and most of the
+        rounding error comes from sum_j l_ij, which is the same sum with k = 1. So that part is
+        evaluated from sums over j prepared in advance, and only the small remainder with
+        k - 1 = expm1(...) is summed here. Query atoms that are far from most training atoms
+        (mean k below 1/2) use k directly, which is then the smaller factor.
         """
         inv_s2 = 1.0 / self.sigma**2
+        x = x - train.mean
         dist2 = (x * x).sum(1)[:, None] + train.sq_norm - 2.0 * (x @ train.X.T)
-        k = torch.exp(-0.5 * inv_s2 * dist2)
-        w = k * (train.weight + inv_s2 * (x @ train.alpha_desc.T - train.x_dot_alpha))
-        energy = w.sum(1)
-        grad = inv_s2 * (k @ train.alpha_desc + w @ train.X - x * energy[:, None])
-        return energy, grad
+        exponent = -0.5 * inv_s2 * dist2
+        k = torch.exp(exponent)
+        linear = train.weight + inv_s2 * (x @ train.alpha_desc.T - train.x_dot_alpha)
+
+        near = k.mean(1, keepdim=True) > 0.5
+        k = torch.where(near, torch.expm1(exponent), k)
+        w = k * linear
+        energy = w.sum(1, keepdim=True)
+        grad = k @ train.alpha_desc + w @ train.X - x * energy
+
+        # sum_j l_ij and sum_j (a_j - l_ij d)
+        energy_1 = train.sum_w + inv_s2 * (x @ train.sum_alpha[:, None] - train.sum_xa)
+        sum_lx = train.sum_wx + inv_s2 * (x @ train.sum_alpha_x - train.sum_xa_x)
+        grad_1 = train.sum_alpha + sum_lx - x * energy_1
+        return (energy + near * energy_1)[:, 0], inv_s2 * (grad + near * grad_1)

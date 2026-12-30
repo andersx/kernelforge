@@ -20,6 +20,7 @@ from kernelforge.representations.packing import (
     internal_basis,
     pack_local,
 )
+from tests._cancelling import cancelling_model, exact_prediction
 
 SIGMA = 2.0
 N_MOL = 12
@@ -93,6 +94,22 @@ def test_matvec_is_kernel_times_weights(
     np.testing.assert_allclose(
         np.concatenate(matvec(p)), ref, rtol=0, atol=1e-12 * np.abs(ref).max()
     )
+
+
+@pytest.mark.parametrize(
+    ("spread", "sigma", "atol_E", "atol_dY"),
+    [(0.05, 5.0, 1e-8, 1e-7), (3.0, 0.3, 1e-13, 3e-12)],  # k close to 1 and k close to 0
+)
+def test_matvec_with_cancelling_weights(
+    spread: float, sigma: float, atol_E: float, atol_dY: float
+) -> None:
+    m = cancelling_model(spread)
+    ones = np.ones(len(m.x_train), dtype=np.int32)
+    query = pack_local(list(m.x[:, None]), list(m.dx[:, None]), [[1]] * len(m.x))
+    E, dY = PackedMatvec(m.x_train, ones, ones, m.weight, m.alpha_desc, sigma=sigma)(query)
+    ref_E, ref_dY = exact_prediction(m, sigma)
+    np.testing.assert_allclose(E, ref_E.astype(float), rtol=0, atol=atol_E)
+    np.testing.assert_allclose(dY, ref_dY.astype(float).ravel(), rtol=0, atol=atol_dY)
 
 
 def test_matvec_ignores_labels_missing_from_training() -> None:
