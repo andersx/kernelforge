@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -172,20 +173,22 @@ def test_matvec_is_kernel_times_weights(
 def test_solve_packed(forces: bool, backend: str) -> None:
     p = _packed(forces, n_mol=40, rep=30)
     K = _reference(p, "matern52", WEIGHTS)
-    y = np.random.default_rng(1).normal(size=len(K))
+    y = np.random.default_rng(1).normal(size=(len(K), 2))
     diagonal = np.full(len(K), 1e-3)
     diagonal[: len(p.N)] = 1e-2
-    alpha = solve_packed(
-        p,
-        y,
-        sigma=SIGMA,
-        radial="matern52",
-        label_weights=WEIGHTS,
-        l2=1e-3 if forces else 1e-2,
-        l2_energy=1e-2,
-        tile_rows=30,
-    )
-    np.testing.assert_allclose(alpha, np.linalg.solve(K + np.diag(diagonal), y), rtol=1e-8)
+    expected = np.linalg.solve(K + np.diag(diagonal), y)
+    for labels, weights in ((y, expected), (y[:, 0], expected[:, 0])):
+        alpha = solve_packed(
+            p,
+            labels,
+            sigma=SIGMA,
+            radial="matern52",
+            label_weights=WEIGHTS,
+            l2=1e-3 if forces else 1e-2,
+            l2_energy=1e-2,
+            tile_rows=30,
+        )
+        np.testing.assert_allclose(alpha, weights, rtol=1e-8)
 
 
 def test_input_validation() -> None:
@@ -230,6 +233,25 @@ def test_cholesky_of_random_matrix(sizes: list[int], bits: int, backend: str) ->
             B0 = B.clone()
             assert (A @ chol.solve(B) - B).abs().max().item() < 1e-12
             assert torch.equal(B, B0)
+
+
+def test_cholesky_in_a_file(backend: str, tmp_path: Path) -> None:
+    sizes, n = [700, 700, 500], 1900
+    start = [0, 700, 1400, 1900]
+    g = torch.Generator("cuda").manual_seed(3)
+    M = torch.rand(n, n, generator=g, **KW)
+    A = M @ M.T + n * torch.eye(n, **KW)
+
+    def block(i: int, j: int, out: torch.Tensor) -> None:
+        out.copy_(A[start[i] : start[i + 1], start[j] : start[j + 1]])
+
+    B = torch.rand(n, 3, generator=g, **KW)
+    with (
+        TiledCholesky(sizes, block) as in_memory,
+        TiledCholesky(sizes, block, margin_bytes=1 << 60, storage_dir=tmp_path) as in_file,
+    ):
+        torch.testing.assert_close(in_file.solve(B), in_memory.solve(B), rtol=1e-12, atol=0)
+    assert not list(tmp_path.iterdir())
 
 
 @pytest.mark.parametrize("bad", [0, 255, 699, 700, 1899])

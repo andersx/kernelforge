@@ -140,11 +140,12 @@ semidefinite. Without it, atoms interact only if their labels are equal.
 
 `cuda.out_of_core.solve_packed` trains on packed descriptors when the kernel does not fit on the
 GPU. `PackedBlocks` computes the kernel in blocks of whole molecules, and `TiledCholesky` factors it
-block column by block column with the factor in host memory: `4 m²` bytes for `m` labels. Within
-blocks, rows are grouped by molecule (its energy, then its derivatives); `solve_packed` takes labels
-and returns weights in the usual order `[E; dY]`. `TiledCholesky` accepts any symmetric matrix given
-by a `block(i, j, out)` function. The factorization uses emulated FP64 products where
-`cuda.linalg.oz_available()`, and native FP64 otherwise.
+block column by block column with the factor in host memory, `4 m²` bytes for `m` labels, or in a
+file (`storage_dir`). Within blocks, rows are grouped by molecule (its energy, then its
+derivatives); `solve_packed` takes labels and returns weights in the usual order `[E; dY]`.
+`TiledCholesky` accepts any symmetric matrix given by a `block(i, j, out)` function. The
+factorization uses emulated FP64 products where `cuda.linalg.oz_available()`, and native FP64
+otherwise.
 
 ## sGDML kernel
 
