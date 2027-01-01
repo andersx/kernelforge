@@ -171,6 +171,24 @@ Names follow one scheme in every module (`kernel`, `kernel_symm`, `kernel_jacobi
 `kernelforge.cuda` with the same names and take torch tensors
 (`pip install 'kernelforge[cuda]'`, Linux).
 
+Training sets whose kernel does not fit on the GPU can be fitted with the factor in host memory
+(`4 m^2` bytes for `m` labels):
+
+```python
+from kernelforge.cuda.kernels.local import PackedMatvec
+from kernelforge.cuda.out_of_core import solve_packed
+from kernelforge.representations.packing import compute_alpha_desc, pack_local
+
+# X, dX, Z: lists with one array per molecule, from representations.fchl19
+train = pack_local(X, dX, Z)
+alpha = solve_packed(train, y, sigma=2.0, l2=1e-8)  # y = [energies; gradients]
+n = len(train.N)
+model = PackedMatvec(
+    train.X, train.Z, train.N, alpha[:n], compute_alpha_desc(train, alpha[n:]), sigma=2.0
+)
+energies, gradients = model(pack_local(X_test, dX_test, Z_test))
+```
+
 ## Command-line tools
 
 - `kernelcli` — train and evaluate a model on rMD17 / QM7b / QM9 / small_mols_mini

@@ -1,3 +1,4 @@
+#include "cuda/curfp/curfp_dense_oz.h"
 #include "cuda/curfp/curfp_internal.h"
 
 #include <stdlib.h>
@@ -177,4 +178,21 @@ curfpStatus_t curfpDpftrsOz(
     (void)opts;
     return CURFP_STATUS_NOT_INITIALIZED;
 }
+
+namespace curfp_oz {
+curfpStatus_t dense_gemm(
+    curfpHandle_t, const Dense &, const Dense &, const Dense &, double, double, int
+) {
+    return CURFP_STATUS_NOT_INITIALIZED;
+}
+curfpStatus_t dense_syrk(curfpHandle_t, const Dense &, const Dense &, double, double, int) {
+    return CURFP_STATUS_NOT_INITIALIZED;
+}
+curfpStatus_t dense_trsm(curfpHandle_t, const Dense &, const Dense &, bool, int) {
+    return CURFP_STATUS_NOT_INITIALIZED;
+}
+curfpStatus_t dense_potrf(curfpHandle_t, const Dense &, int *, int) {
+    return CURFP_STATUS_NOT_INITIALIZED;
+}
+}  // namespace curfp_oz
 #endif

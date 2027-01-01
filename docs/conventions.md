@@ -122,6 +122,29 @@ molecule: `X (sum(N), rep_size)` and `dX (sum(N D), rep_size)` ordered by atom, 
 direction. Directions are Cartesian (`D = 3 N`) or, with `U = internal_basis(R)`, the
 `3 N - 6` internal ones. A kernel built from projected derivatives is `Bᵀ K B` with
 `B = diag(I, U_1, U_2, …)`; labels are `Uᵀ dY` and weights map back with `alpha_F = U alpha`.
+With `dX=None` only the descriptors are packed (`D = 0`), for models of energies alone.
+
+`cuda.kernels.local` has FP64 kernels for this layout. `radial` selects, with `r = |x - y|`:
+
+| `radial` | `k(r)` |
+|---|---|
+| `"gaussian"` | `exp(-r² / (2 sigma²))` |
+| `"matern52"` | `(1 + s + s²/3) exp(-s)`, `s = √5 r / sigma` |
+| `"rational_quadratic"` | `1 / (1 + r² / (2 sigma²))` |
+
+`label_weights = (labels, matrix)` multiplies the kernel of two atoms by a weight that depends on
+their labels, e.g. to couple chemically similar elements. The matrix must be symmetric and positive
+semidefinite. Without it, atoms interact only if their labels are equal.
+
+## Out-of-core training
+
+`cuda.out_of_core.solve_packed` trains on packed descriptors when the kernel does not fit on the
+GPU. `PackedBlocks` computes the kernel in blocks of whole molecules, and `TiledCholesky` factors it
+block column by block column with the factor in host memory: `4 m²` bytes for `m` labels. Within
+blocks, rows are grouped by molecule (its energy, then its derivatives); `solve_packed` takes labels
+and returns weights in the usual order `[E; dY]`. `TiledCholesky` accepts any symmetric matrix given
+by a `block(i, j, out)` function. The factorization uses emulated FP64 products where
+`cuda.linalg.oz_available()`, and native FP64 otherwise.
 
 ## sGDML kernel
 

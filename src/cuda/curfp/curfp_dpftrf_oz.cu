@@ -23,6 +23,7 @@
  * The GEMM, SYRK and tile-inverse building blocks are in curfp_oz_engine.h.
  */
 
+#include "cuda/curfp/curfp_dense_oz.h"
 #include "cuda/curfp/curfp_oz_engine.h"
 
 using namespace curfp_oz;
@@ -298,32 +299,8 @@ struct Oz : OzCore {
     }
 };
 
-}  // namespace
-
-extern "C" curfpStatus_t curfpDpftrfOz(
-    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, double *A,
-    int *info, const curfpOzOpts_t *opts
-) {
-    CURFP_CHECK_HANDLE(handle);
-    if (n < 0 || !info) return CURFP_STATUS_INVALID_VALUE;
-    *info = 0;
-
-    curfpOzOpts_t oo;
-    curfpStatus_t ost = oz_opts(handle, opts, &oo);
-    if (ost != CURFP_STATUS_SUCCESS) return ost;
-    if (n == 0) return CURFP_STATUS_SUCCESS;
-
-    // ---- small n: the original routine with cuBLAS/cuSOLVER emulation switched on is faster ----
-    if (n < oo.small_n) {
-        return oz_native(handle, oo, [&] {
-            if (oo.emulate) {
-                set_blas_emulation(handle->cublas, oo);
-                set_solver_emulation(handle->cusolver, oo);
-            }
-            return curfpDpftrf(handle, transr, uplo, n, A, info);
-        });
-    }
-
+curfpStatus_t factor(curfpHandle_t handle, const Layout &L, int *info, curfpOzOpts_t oo) {
+    const int n = L.n;
     // Panel width: measured on an RTX 5070 Ti, 512 is 4-7% faster up to n = 12288 (less native
     // POTRF/TRTRI work); 1024 is 2-3% faster from n = 24576 (wider emulated GEMMs).
     if (oo.inner_nb == 0) oo.inner_nb = n <= 12288 ? 512 : 1024;
@@ -335,7 +312,7 @@ extern "C" curfpStatus_t curfpDpftrfOz(
 
     auto setup = [&](Oz &z) {
         const curfpOzOpts_t &o = z.o;
-        z.L.init(transr, uplo, n, A);
+        z.L = L;
         int nb = std::min(o.inner_nb, n);
         int diag_c = 0;
         if (o.diag_mode == CURFP_OZ_DIAG_GEMM_TRI) diag_c = std::min(o.outer_nb, n);
@@ -355,8 +332,14 @@ extern "C" curfpStatus_t curfpDpftrfOz(
             z.alloc_tmp(nb, n);
         }
         int lw = 0;
-        OZ_CS(cusolverDnDpotrf_bufferSize(z.cs, CUBLAS_FILL_MODE_LOWER, nb, A, std::max(nb, 1), &lw)
-        );
+        OZ_CS(cusolverDnDpotrf_bufferSize(
+            z.cs,
+            CUBLAS_FILL_MODE_LOWER,
+            nb,
+            L.r11.p,
+            std::max(nb, 1),
+            &lw
+        ));
         z.potrf_lwork = std::max(lw, 1);
         z.potrf_work = ensure<double>(z.C.potrf, sizeof(double) * z.potrf_lwork, z.s);
         z.ninfo = 0;  // exact number of diagonal panels; slot [ninfo] is a scratch slot for TRTRI
@@ -390,4 +373,47 @@ extern "C" curfpStatus_t curfpDpftrfOz(
         }
     };
     return oz_run<Oz>(handle, oo, n, setup, work, done);
+}
+
+}  // namespace
+
+curfpStatus_t curfp_oz::dense_potrf(
+    curfpHandle_t handle, const Dense &A, int *info, int mantissa_bits
+) {
+    CURFP_CHECK_HANDLE(handle);
+    *info = 0;
+    curfpOzOpts_t oo;
+    dense_opts(handle, mantissa_bits, &oo);
+    Layout L;
+    L.init_dense(View{A.p, A.ld, A.m, A.n, A.row_major});
+    return factor(handle, L, info, oo);
+}
+
+extern "C" curfpStatus_t curfpDpftrfOz(
+    curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, double *A,
+    int *info, const curfpOzOpts_t *opts
+) {
+    CURFP_CHECK_HANDLE(handle);
+    if (n < 0 || !info) return CURFP_STATUS_INVALID_VALUE;
+    *info = 0;
+
+    curfpOzOpts_t oo;
+    curfpStatus_t ost = oz_opts(handle, opts, &oo);
+    if (ost != CURFP_STATUS_SUCCESS) return ost;
+    if (n == 0) return CURFP_STATUS_SUCCESS;
+
+    // ---- small n: the original routine with cuBLAS/cuSOLVER emulation switched on is faster ----
+    if (n < oo.small_n) {
+        return oz_native(handle, oo, [&] {
+            if (oo.emulate) {
+                set_blas_emulation(handle->cublas, oo);
+                set_solver_emulation(handle->cusolver, oo);
+            }
+            return curfpDpftrf(handle, transr, uplo, n, A, info);
+        });
+    }
+
+    Layout L;
+    L.init(transr, uplo, n, A);
+    return factor(handle, L, info, oo);
 }

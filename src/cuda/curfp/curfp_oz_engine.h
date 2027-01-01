@@ -64,6 +64,12 @@ struct Layout {
     // The three regions for an RFP array (same parameter table as curfpDpftrf). For uplo = U the
     // views describe the lower triangle of the same symmetric matrix (or L = U^T for a factor).
     void init(curfpOperation_t transr, curfpFillMode_t uplo, int n_, const double *A);
+    // A dense matrix, of which A is the lower triangle: a single region.
+    void init_dense(View A) {
+        n = n1 = A.c;
+        r11 = A;
+        r21 = r22 = A.sub(0, 0, 0, 0);
+    }
 };
 
 // ---------------------------------------------------------------------------
@@ -847,6 +853,14 @@ struct OzTri : OzCore {
                 make_inverse_to(L.block(i0, i0, c, c), winv(i0, c).p, nb, 0, dinfo + tile_of(i0));
             }
     }
+    // A zero on the diagonal: the tile inverse reports it
+    void check_tiles() {
+        if (native_tiles()) return;
+        std::vector<int> h(ninfo);
+        OZ_CU(cudaMemcpy(h.data(), dinfo, sizeof(int) * ninfo, cudaMemcpyDeviceToHost));
+        for (int v : h)
+            if (v != 0) throw OzError{CURFP_STATUS_EXECUTION_FAILED};
+    }
     bool native_tiles() const {
         return o.trsm_mode == CURFP_OZ_TRSM_NATIVE || o.trsm_mode == CURFP_OZ_TRSM_RECURSIVE;
     }
@@ -936,6 +950,9 @@ void oz_start(OzCore &z, OzCache *cache, int n, size_t scratch, size_t *wsb_out)
 void oz_stats(OzCore &z, size_t wsb, size_t scratch);
 // Defaults, handle-wide bits, zeroed statistics; INVALID_VALUE for an unknown mode
 curfpStatus_t oz_opts(curfpHandle_t handle, const curfpOzOpts_t *opts, curfpOzOpts_t *out);
+// Options of the dense routines. They are called many times in a row with different shapes, so the
+// workspace has one size; GEMMs too large for it are split.
+void dense_opts(curfpHandle_t handle, int mantissa_bits, curfpOzOpts_t *out);
 
 struct OzPool {  // keep lent-out workspace memory in the pool while we run; restore the policy
                  // after

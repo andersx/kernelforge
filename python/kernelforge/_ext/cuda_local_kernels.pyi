@@ -1,5 +1,7 @@
 """CUDA Gaussian kernels for local descriptors (private; use kernelforge.cuda.kernels.local)."""
 
+from collections.abc import Sequence
+
 import torch
 
 def _kernel_full_matvec_cached(
@@ -214,40 +216,39 @@ def kernel_full_symm_rfp_packed(
     D: torch.Tensor,
     *,
     sigma: float,
+    radial: str = "gaussian",
+    labels: Sequence[int] = ...,
+    label_weights: Sequence[float] = ...,
     mantissa_bits: int = 55,
     chunk_bytes: int = 536870912,
     tile_cols: int = 4096,
 ) -> torch.Tensor:
-    """FP64 symmetric local energy + force kernel in RFP storage (TRANSR='N', UPLO='U').
+    """FP64 symmetric local energy (+ force) kernel in RFP storage; see
+    :func:`kernelforge.cuda.kernels.local.kernel_full_symm_rfp_packed`."""
 
-    The inputs are CPU tensors without padding, as returned by
-    ``kernelforge.representations.packing.pack_local``; they are streamed to the current CUDA
-    device in chunks. The derivatives may be Cartesian (``D = 3 N``) or projected on the
-    internal degrees of freedom (``D = 3 N - 6``).
+class _PackedKernel:
+    """Blocks of the kernel; see :class:`kernelforge.cuda.kernels.local.PackedBlocks`."""
 
-    Parameters
-    ----------
-    X : torch.Tensor, shape (sum(N), rep_size), float64, CPU
-    dX : torch.Tensor, shape (sum(N * D), rep_size), float64, CPU
-        Derivatives ordered by molecule, atom, direction.
-    Z : torch.Tensor, shape (sum(N),), int32, CPU
-    N : torch.Tensor, shape (n,), int32, CPU
-    D : torch.Tensor, shape (n,), int32, CPU
-        Derivative directions per molecule.
-    sigma : float
-    mantissa_bits : int, default 55
-        Precision of the emulated (Ozaki) FP64 matrix products; 0 = native FP64, which is also
-        used when the loaded cuBLAS is older than 13.7.
-    chunk_bytes : int, default 512 MiB
-        Descriptor data held on the GPU at a time (twice this amount when streaming).
-    tile_cols : int, default 4096
-        Order of the largest matrix product.
-
-    Returns
-    -------
-    K_rfp : torch.Tensor, shape (M (M + 1) / 2,), float64, CUDA
-        ``M = n + sum(D)``, energies first.
-    """
+    def __init__(
+        self,
+        X: torch.Tensor,
+        dX: torch.Tensor,
+        Z: torch.Tensor,
+        N: torch.Tensor,
+        D: torch.Tensor,
+        block_mols: Sequence[int],
+        *,
+        sigma: float,
+        radial: str,
+        labels: Sequence[int],
+        label_weights: Sequence[float],
+        mantissa_bits: int,
+        chunk_bytes: int,
+        tile_cols: int,
+    ) -> None: ...
+    @property
+    def block_rows(self) -> list[int]: ...
+    def block(self, i: int, j: int, out: torch.Tensor) -> None: ...
 
 def kernel_symm(X: torch.Tensor, Z: torch.Tensor, N: torch.Tensor, *, sigma: float) -> torch.Tensor:
     """Symmetric local kernel.

@@ -10,19 +10,6 @@
 
 using namespace curfp_oz;
 
-namespace {
-
-// A zero on the diagonal of the factor: the tile inverse reports it
-void check_tiles(OzTri &z) {
-    if (z.native_tiles()) return;
-    std::vector<int> h(z.ninfo);
-    OZ_CU(cudaMemcpy(h.data(), z.dinfo, sizeof(int) * z.ninfo, cudaMemcpyDeviceToHost));
-    for (int v : h)
-        if (v != 0) throw OzError{CURFP_STATUS_EXECUTION_FAILED};
-}
-
-}  // namespace
-
 extern "C" curfpStatus_t curfpDpftrsOz(
     curfpHandle_t handle, curfpOperation_t transr, curfpFillMode_t uplo, int n, int nrhs,
     const double *A, double *B, int ldb, const curfpOzOpts_t *opts
@@ -57,6 +44,6 @@ extern "C" curfpStatus_t curfpDpftrsOz(
             z.solve_fwd(0, n, X);
             z.solve_bwd(0, n, X);
         },
-        [](OzTri &z) { check_tiles(z); }
+        [](OzTri &z) { z.check_tiles(); }
     );
 }

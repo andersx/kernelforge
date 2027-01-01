@@ -55,3 +55,12 @@ def test_pack_local_rejects_mismatched_input() -> None:
         pack_local(X, [np.zeros((3, 5, 6))], [[1, 1, 1]])
     with pytest.raises(ValueError, match="U has 6 rows"):
         pack_local(X, dX, [[1, 1, 1]], [np.zeros((6, 2))])
+
+
+def test_pack_local_without_derivatives() -> None:
+    packed = pack_local([np.ones((3, 5)), np.ones((2, 5))], None, [[1, 6, 1], [1, 1]])
+    assert packed.X.shape == (5, 5)
+    assert packed.dX.shape == (0, 5)
+    np.testing.assert_array_equal(packed.D, [0, 0])
+    with pytest.raises(ValueError, match="U needs"):
+        pack_local([np.ones((3, 5))], None, [[1, 1, 1]], [np.ones((9, 3))])
