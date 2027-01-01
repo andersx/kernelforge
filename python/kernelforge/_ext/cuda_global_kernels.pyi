@@ -85,6 +85,35 @@ def cublas_version() -> tuple[int, int, int]:
 def get_oz_mantissa_bits() -> int:
     """Return the default Ozaki-II mantissa precision on the current CUDA device (0 = automatic)."""
 
+def oz_gemm(
+    C: torch.Tensor,
+    A: torch.Tensor,
+    B: torch.Tensor,
+    *,
+    alpha: float = 1.0,
+    beta: float = 0.0,
+    mantissa_bits: int = 0,
+) -> None:
+    """C = alpha * A @ B.T + beta * C in place, with Ozaki-II emulated FP64."""
+
+def oz_syrk(
+    C: torch.Tensor,
+    A: torch.Tensor,
+    *,
+    alpha: float = 1.0,
+    beta: float = 0.0,
+    mantissa_bits: int = 0,
+) -> None:
+    """Lower triangle of C = alpha * A @ A.T + beta * C in place."""
+
+def oz_trsm(
+    L: torch.Tensor, X: torch.Tensor, *, trans: bool = False, mantissa_bits: int = 0
+) -> None:
+    """Solve L Y = X (or L.T Y = X) for a lower triangular L, overwriting X with Y."""
+
+def oz_potrf(A: torch.Tensor, *, mantissa_bits: int = 0) -> int:
+    """Lower Cholesky factor in place; returns the order of the first bad minor, or 0."""
+
 def oz_available() -> bool:
     """Return True if the build and loaded cuBLAS support Ozaki-II FP64 emulation (>= 13.7)."""
 

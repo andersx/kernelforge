@@ -14,6 +14,8 @@
 //   this convention: sizes are stated in the cuBLAS (rows, cols) sense.
 #pragma once
 
+#include "cuda/curfp/curfp_dense_oz.h"
+
 #include <cstddef>
 
 namespace kf::cuda::global {
@@ -138,6 +140,22 @@ void rfp_potrs_oz(
     const double *d_L_rfp, double *d_B, int N, int nrhs, bool uplo_upper = true, int min_rhs = -1,
     int mantissa_bits = -1, size_t workspace_bytes = 0, size_t mem_budget_bytes = 0
 );
+
+// ---------------------------------------------------------------------------
+// Dense float64 routines built from Ozaki-II emulated GEMMs (see curfp_dense_oz.h). They need
+// oz_available(); mantissa_bits = 0 is automatic.
+// ---------------------------------------------------------------------------
+void oz_gemm(  // C = alpha * A * B^T + beta * C
+    const curfp_oz::Dense &C, const curfp_oz::Dense &A, const curfp_oz::Dense &B, double alpha,
+    double beta, int mantissa_bits
+);
+void oz_syrk(  // lower triangle of C = alpha * A * A^T + beta * C
+    const curfp_oz::Dense &C, const curfp_oz::Dense &A, double alpha, double beta, int mantissa_bits
+);
+void oz_trsm(  // X = L^-1 X, or L^-T X
+    const curfp_oz::Dense &L, const curfp_oz::Dense &X, bool trans, int mantissa_bits
+);
+void oz_potrf(const curfp_oz::Dense &A, int *info, int mantissa_bits);
 
 // ---------------------------------------------------------------------------
 // Ozaki-II capability, precision and cache helpers (current CUDA device).

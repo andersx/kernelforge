@@ -34,6 +34,7 @@ CUDA = [
     "kernelforge.cuda.representations.invdist",
     "kernelforge.cuda.rff",
     "kernelforge.cuda.linalg",
+    "kernelforge.cuda.out_of_core",
 ]
 
 

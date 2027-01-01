@@ -59,7 +59,7 @@ def _reference(m: dict[str, Any], projected: bool) -> tuple[PackedLocal, np.ndar
     return pack_local(m["X"], m["dX"], m["Z"], m["U"]), B.T @ m["K"] @ B
 
 
-def _kernel(packed: PackedLocal, **options: int) -> np.ndarray:
+def _kernel(packed: PackedLocal, **options: Any) -> np.ndarray:
     K = kernel_full_symm_rfp_packed(*map(torch.from_numpy, packed), sigma=SIGMA, **options)
     assert K.is_cuda
     return linalg.rfp_to_full(K.cpu().numpy(), N_MOL + int(packed.D.sum()))

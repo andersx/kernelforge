@@ -26,6 +26,9 @@
 #include "bindings/cuda/binding_utils.hpp"
 #include "cuda/kernels/local_packed_kernels.hpp"
 
+#include <string>
+#include <vector>
+
 #include <pybind11/stl.h>
 
 #include <c10/cuda/CUDAStream.h>
@@ -174,77 +177,167 @@ torch::Tensor py_kernel_full_symm_rfp(
 }
 
 // ---------------------------------------------------------------------------
-// kernel_full_symm_rfp_packed (FP64 energy+force, derivatives streamed from the host)
+// Packed FP64 kernels (energy, or energy+force; descriptors streamed from the host)
 // ---------------------------------------------------------------------------
 
-static void check_host(const torch::Tensor &t, const char *name, torch::ScalarType dtype, int dim) {
+namespace {
+
+void check_host(const torch::Tensor &t, const char *name, torch::ScalarType dtype, int dim) {
     TORCH_CHECK_VALUE(t.device().is_cpu(), name, " must be a CPU tensor");
     TORCH_CHECK_VALUE(t.scalar_type() == dtype, name, " must be ", torch::toString(dtype));
     TORCH_CHECK_VALUE(t.is_contiguous(), name, " must be contiguous");
     TORCH_CHECK_VALUE(t.dim() == dim, name, " must be ", dim, "-D");
 }
 
-torch::Tensor py_kernel_full_symm_rfp_packed(
-    torch::Tensor X,   // (sum N, rep)
-    torch::Tensor dX,  // (sum N * D, rep)
-    torch::Tensor Z,   // (sum N,)
-    torch::Tensor N,   // (nm,)
-    torch::Tensor D,   // (nm,)
-    double sigma, int mantissa_bits, long long chunk_bytes, int tile_cols
+kf::cuda::local::PackedSet packed_set(
+    const torch::Tensor &X,   // (sum N, rep)
+    const torch::Tensor &dX,  // (sum N * D, rep)
+    const torch::Tensor &Z,   // (sum N,)
+    const torch::Tensor &N,   // (nm,)
+    const torch::Tensor &D    // (nm,)
 ) {
     check_host(X, "X", torch::kFloat64, 2);
     check_host(dX, "dX", torch::kFloat64, 2);
     check_host(Z, "Z", torch::kInt32, 1);
     check_host(N, "N", torch::kInt32, 1);
     check_host(D, "D", torch::kInt32, 1);
-    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
-    TORCH_CHECK_VALUE(
-        mantissa_bits >= 0 && mantissa_bits <= 63,
-        "mantissa_bits must be 0 (native FP64) or at most 63"
-    );
-    TORCH_CHECK_VALUE(chunk_bytes > 0, "chunk_bytes must be positive");
-    TORCH_CHECK_VALUE(tile_cols > 0, "tile_cols must be positive");
-
     const auto nm = N.size(0);
     TORCH_CHECK_VALUE(nm > 0, "at least one molecule is required");
     TORCH_CHECK_VALUE(D.size(0) == nm, "D must have one entry per molecule");
     const int *n = N.data_ptr<int>(), *d = D.data_ptr<int>();
-    int64_t n_atoms = 0, n_rows = 0, BIG = nm;
+    int64_t n_atoms = 0, n_rows = 0;
     for (int64_t m = 0; m < nm; ++m) {
         TORCH_CHECK_VALUE(n[m] > 0, "N must be positive");
         TORCH_CHECK_VALUE(d[m] >= 0, "D must not be negative");
         n_atoms += n[m];
         n_rows += static_cast<int64_t>(n[m]) * d[m];
-        BIG += d[m];
     }
     TORCH_CHECK_VALUE(X.size(0) == n_atoms, "X must have sum(N) rows");
     TORCH_CHECK_VALUE(Z.size(0) == n_atoms, "Z must have sum(N) entries");
     TORCH_CHECK_VALUE(dX.size(0) == n_rows, "dX must have sum(N * D) rows");
     TORCH_CHECK_VALUE(X.size(1) > 0, "X must have at least one feature");
     TORCH_CHECK_VALUE(dX.size(1) == X.size(1), "dX and X must have the same number of features");
-
-    auto K_rfp = torch::empty(
-        {BIG * (BIG + 1) / 2},
-        torch::TensorOptions().dtype(torch::kFloat64).device(torch::kCUDA)
-    );
-    kf::cuda::local::PackedKernelOptions opts;
-    opts.chunk_bytes = static_cast<std::size_t>(chunk_bytes);
-    opts.tile_cols = tile_cols;
-    opts.mantissa_bits = mantissa_bits;
-    kf::cuda::local::kernel_full_symm_rfp_packed(
+    return {
         X.data_ptr<double>(),
         dX.data_ptr<double>(),
         Z.data_ptr<int>(),
         n,
         d,
-        K_rfp.data_ptr<double>(),
-        sigma,
         static_cast<int>(nm),
         static_cast<int>(X.size(1)),
-        opts
+    };
+}
+
+kf::cuda::local::PackedKernelParams packed_params(
+    double sigma, const std::string &radial, const std::vector<int> &labels,
+    const std::vector<double> &label_weights
+) {
+    TORCH_CHECK_VALUE(sigma > 0.0, "sigma must be positive");
+    TORCH_CHECK_VALUE(
+        label_weights.size() == labels.size() * labels.size(),
+        "label_weights must have one row and column per label"
     );
+    kf::cuda::local::PackedKernelParams params;
+    params.sigma = sigma;
+    params.labels = labels;
+    params.label_weights = label_weights;
+    if (radial == "gaussian")
+        params.radial = kf::cuda::local::Radial::gaussian;
+    else if (radial == "matern52")
+        params.radial = kf::cuda::local::Radial::matern52;
+    else if (radial == "rational_quadratic")
+        params.radial = kf::cuda::local::Radial::rational_quadratic;
+    else
+        TORCH_CHECK_VALUE(
+            false,
+            "radial must be 'gaussian', 'matern52' or 'rational_quadratic', got '",
+            radial,
+            "'"
+        );
+    return params;
+}
+
+kf::cuda::local::PackedKernelOptions packed_options(
+    int mantissa_bits, long long chunk_bytes, int tile_cols
+) {
+    TORCH_CHECK_VALUE(
+        mantissa_bits >= 0 && mantissa_bits <= 63,
+        "mantissa_bits must be 0 (native FP64) or at most 63"
+    );
+    TORCH_CHECK_VALUE(chunk_bytes > 0, "chunk_bytes must be positive");
+    TORCH_CHECK_VALUE(tile_cols > 0, "tile_cols must be positive");
+    kf::cuda::local::PackedKernelOptions opts;
+    opts.chunk_bytes = static_cast<std::size_t>(chunk_bytes);
+    opts.tile_cols = tile_cols;
+    opts.mantissa_bits = mantissa_bits;
+    return opts;
+}
+
+torch::Tensor py_kernel_full_symm_rfp_packed(
+    torch::Tensor X, torch::Tensor dX, torch::Tensor Z, torch::Tensor N, torch::Tensor D,
+    double sigma, const std::string &radial, const std::vector<int> &labels,
+    const std::vector<double> &label_weights, int mantissa_bits, long long chunk_bytes,
+    int tile_cols
+) {
+    const auto set = packed_set(X, dX, Z, N, D);
+    const auto params = packed_params(sigma, radial, labels, label_weights);
+    const auto opts = packed_options(mantissa_bits, chunk_bytes, tile_cols);
+    const int64_t BIG = set.n_mol + D.sum().item<int64_t>();
+    auto K_rfp = torch::empty(
+        {BIG * (BIG + 1) / 2},
+        torch::TensorOptions().dtype(torch::kFloat64).device(torch::kCUDA)
+    );
+    kf::cuda::local::kernel_full_symm_rfp_packed(set, params, K_rfp.data_ptr<double>(), opts);
     return K_rfp;
 }
+
+// Python handle of kf::cuda::local::PackedKernel; keeps the host tensors alive.
+class PyPackedKernel {
+public:
+    PyPackedKernel(
+        torch::Tensor X, torch::Tensor dX, torch::Tensor Z, torch::Tensor N, torch::Tensor D,
+        const std::vector<int> &block_mols, double sigma, const std::string &radial,
+        const std::vector<int> &labels, const std::vector<double> &label_weights, int mantissa_bits,
+        long long chunk_bytes, int tile_cols
+    )
+        : tensors_{X, dX, Z, N, D},
+          device_(c10::cuda::current_device()),
+          kernel_(
+              packed_set(X, dX, Z, N, D), packed_params(sigma, radial, labels, label_weights),
+              block_mols, packed_options(mantissa_bits, chunk_bytes, tile_cols)
+          ) {}
+
+    std::vector<long long> block_rows() const { return kernel_.block_rows(); }
+
+    void block(int i, int j, torch::Tensor out) {
+        const auto &rows = kernel_.block_rows();
+        const int n = static_cast<int>(rows.size());
+        TORCH_CHECK_VALUE(0 <= j && j <= i && i < n, "block (i, j) needs 0 <= j <= i < ", n);
+        TORCH_CHECK_VALUE(
+            out.is_cuda() && out.device().index() == device_ &&
+                out.scalar_type() == torch::kFloat64 && out.is_contiguous(),
+            "out must be a contiguous float64 tensor on CUDA device ",
+            static_cast<int>(device_)
+        );
+        TORCH_CHECK_VALUE(
+            out.dim() == 2 && out.size(0) == rows[i] && out.size(1) == rows[j],
+            "out must have shape (",
+            rows[i],
+            ", ",
+            rows[j],
+            ")"
+        );
+        const c10::cuda::CUDAGuard guard(device_);
+        kernel_.block(i, j, out.data_ptr<double>());
+    }
+
+private:
+    std::vector<torch::Tensor> tensors_;
+    c10::DeviceIndex device_;
+    kf::cuda::local::PackedKernel kernel_;
+};
+
+}  // namespace
 
 // ---------------------------------------------------------------------------
 // kernel_symm (energy-only K_EE)
@@ -726,42 +819,60 @@ K_rfp : torch.Tensor
         py::arg("D"),
         py::kw_only(),
         py::arg("sigma"),
+        py::arg("radial") = "gaussian",
+        py::arg("labels") = std::vector<int>{},
+        py::arg("label_weights") = std::vector<double>{},
         py::arg("mantissa_bits") = 55,
         py::arg("chunk_bytes") = 512LL << 20,
         py::arg("tile_cols") = 4096,
         py::call_guard<py::gil_scoped_release>(),
         R"pbdoc(
-FP64 symmetric local energy + force kernel in RFP storage (TRANSR='N', UPLO='U').
-
-The inputs are CPU tensors without padding, as returned by
-``kernelforge.representations.packing.pack_local``; they are streamed to the current CUDA
-device in chunks. The derivatives may be Cartesian (``D = 3 N``) or projected on the
-internal degrees of freedom (``D = 3 N - 6``).
-
-Parameters
-----------
-X : torch.Tensor, shape (sum(N), rep_size), float64, CPU
-dX : torch.Tensor, shape (sum(N * D), rep_size), float64, CPU
-    Derivatives ordered by molecule, atom, direction.
-Z : torch.Tensor, shape (sum(N),), int32, CPU
-N : torch.Tensor, shape (n,), int32, CPU
-D : torch.Tensor, shape (n,), int32, CPU
-    Derivative directions per molecule.
-sigma : float
-mantissa_bits : int, default 55
-    Precision of the emulated (Ozaki) FP64 matrix products; 0 = native FP64, which is also
-    used when the loaded cuBLAS is older than 13.7.
-chunk_bytes : int, default 512 MiB
-    Descriptor data held on the GPU at a time (twice this amount when streaming).
-tile_cols : int, default 4096
-    Order of the largest matrix product.
-
-Returns
--------
-K_rfp : torch.Tensor, shape (M (M + 1) / 2,), float64, CUDA
-    ``M = n + sum(D)``, energies first.
+FP64 symmetric local energy (+ force) kernel in RFP storage; see
+kernelforge.cuda.kernels.local.kernel_full_symm_rfp_packed.
 )pbdoc"
     );
+
+    py::class_<PyPackedKernel>(m, "_PackedKernel")
+        .def(
+            py::init<
+                torch::Tensor,
+                torch::Tensor,
+                torch::Tensor,
+                torch::Tensor,
+                torch::Tensor,
+                const std::vector<int> &,
+                double,
+                const std::string &,
+                const std::vector<int> &,
+                const std::vector<double> &,
+                int,
+                long long,
+                int>(),
+            py::arg("X"),
+            py::arg("dX"),
+            py::arg("Z"),
+            py::arg("N"),
+            py::arg("D"),
+            py::arg("block_mols"),
+            py::kw_only(),
+            py::arg("sigma"),
+            py::arg("radial"),
+            py::arg("labels"),
+            py::arg("label_weights"),
+            py::arg("mantissa_bits"),
+            py::arg("chunk_bytes"),
+            py::arg("tile_cols"),
+            py::call_guard<py::gil_scoped_release>()
+        )
+        .def_property_readonly("block_rows", &PyPackedKernel::block_rows)
+        .def(
+            "block",
+            &PyPackedKernel::block,
+            py::arg("i"),
+            py::arg("j"),
+            py::arg("out"),
+            py::call_guard<py::gil_scoped_release>()
+        );
 
     m.def(
         "kernel_symm",

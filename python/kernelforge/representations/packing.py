@@ -40,7 +40,7 @@ class PackedLocal(NamedTuple):
     dX: NDArray[np.float64]  # noqa: N815
     Z: NDArray[np.int32]  #: Atom labels, ``(sum(N),)``.
     N: NDArray[np.int32]  #: Atoms per molecule.
-    D: NDArray[np.int32]  #: Derivative directions per molecule.
+    D: NDArray[np.int32]  #: Derivative directions per molecule; 0 without derivatives.
 
 
 def internal_basis(R: ArrayLike) -> NDArray[np.float64]:
@@ -80,7 +80,7 @@ def internal_basis(R: ArrayLike) -> NDArray[np.float64]:
 
 def pack_local(
     X: Sequence[NDArray[np.float64]],
-    dX: Sequence[NDArray[np.float64]],
+    dX: Sequence[NDArray[np.float64]] | None,
     Z: Sequence[ArrayLike],
     U: Sequence[NDArray[np.float64]] | None = None,
 ) -> PackedLocal:
@@ -90,17 +90,29 @@ def pack_local(
     ----------
     X : sequence of ndarray, shape (n_atoms, rep_size)
     dX : sequence of ndarray, shape (n_atoms, rep_size, 3 n_atoms) or (n_atoms, rep_size, n_atoms, 3)
-        As returned by :func:`kernelforge.representations.fchl19.generate_with_gradients`.
+        As returned by :func:`kernelforge.representations.fchl19.generate_with_gradients`. None
+        packs the descriptors alone (``D = 0``), for models and predictions without forces.
     Z : sequence of array_like, shape (n_atoms,)
     U : sequence of ndarray, shape (3 n_atoms, D), optional
         Directions to differentiate along, e.g. from :func:`internal_basis`; the Cartesian
         axes if omitted.
     """  # noqa: E501
     n_mol = len(X)
-    if n_mol == 0 or len(dX) != n_mol or len(Z) != n_mol or (U is not None and len(U) != n_mol):
+    if n_mol == 0 or any(len(a) != n_mol for a in (dX, Z, U) if a is not None):
         msg = "X, dX, Z (and U) must hold the same, non-zero number of molecules"
         raise ValueError(msg)
     n_atoms = [len(x) for x in X]
+    if dX is None:
+        if U is not None:
+            msg = "U needs the derivatives dX"
+            raise ValueError(msg)
+        return PackedLocal(
+            X=np.concatenate(X).astype(np.float64, copy=False),
+            dX=np.empty((0, X[0].shape[1])),
+            Z=np.concatenate([np.asarray(z, dtype=np.int32) for z in Z]),
+            N=np.array(n_atoms, dtype=np.int32),
+            D=np.zeros(n_mol, dtype=np.int32),
+        )
     n_dirs = [3 * n for n in n_atoms] if U is None else [u.shape[1] for u in U]
     rep_size = X[0].shape[1]
     n_rows = sum(n * d for n, d in zip(n_atoms, n_dirs, strict=True))

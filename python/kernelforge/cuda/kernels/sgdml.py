@@ -18,11 +18,13 @@ energy + force kernel, with the block order, signs and RFP layout of
 
 from __future__ import annotations
 
-import math
 from typing import Literal, NamedTuple
 
 import numpy as np
 import torch
+
+from kernelforge.cuda.kernels._radial import radial_change as _radial_change
+from kernelforge.cuda.kernels._radial import radial_values as _radial
 
 __all__ = ["Matvec", "compute_alpha_desc", "kernel_full_matvec", "kernel_full_symm_rfp"]
 
@@ -71,33 +73,6 @@ def _group(perms: torch.Tensor | None, rep_size: int, device: torch.device) -> t
         msg = "perms must be a group: distinct and closed under composition"
         raise ValueError(msg)
     return p.to(device)
-
-
-def _radial(
-    r: torch.Tensor, sigma: float, radial: Radial
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """``k``, ``g1`` and ``g2`` with ``dk/dx = -g1 d`` and ``d2k/dxdy = g1 I - g2 d d^T``."""
-    if radial == "gaussian":
-        k = torch.exp(-0.5 * (r / sigma) ** 2)
-        return k, k / sigma**2, k / sigma**4
-    a = math.sqrt(5.0) / sigma
-    s = a * r
-    e = torch.exp(-s)
-    return (1 + s + s * s / 3) * e, a**2 / 3 * (1 + s) * e, a**4 / 3 * e
-
-
-def _radial_change(
-    r: torch.Tensor, sigma: float, radial: Radial
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """``k``, ``g1`` and ``g2`` of :func:`_radial` minus their values at ``r = 0``."""
-    if radial == "gaussian":
-        k = torch.expm1(-0.5 * (r / sigma) ** 2)
-        return k, k / sigma**2, k / sigma**4
-    a = math.sqrt(5.0) / sigma
-    s = a * r
-    e = torch.expm1(-s)
-    t = s + s * s / 3
-    return e + (e * t + t), a**2 / 3 * (e + (e * s + s)), a**4 / 3 * e
 
 
 class _Totals(NamedTuple):

@@ -3,6 +3,20 @@
 All notable changes to this project are documented here
 (format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)).
 
+## Unreleased
+
+### Added
+
+- `kernelforge.cuda.out_of_core`: kernel regression with training kernels larger than GPU memory.
+  `solve_packed` trains on packed local descriptors (energies, or energies and forces) with separate
+  regularisation of the energies; `TiledCholesky` factors any matrix given block by block.
+  The factor is kept in host memory, or in a file with `storage_dir`.
+- `kernelforge.cuda.kernels.local.PackedBlocks`: the packed FP64 kernel one block at a time.
+- The packed FP64 kernel and `PackedMatvec` support energies without forces, Matern-5/2 and
+  rational-quadratic radial functions (`radial`), and coupling between different atom labels
+  (`label_weights`). `PackedMatvec` streams training sets that do not fit on the GPU.
+- `radial="rational_quadratic"` for the sGDML-type kernels.
+
 ## 2.0.1 — 2026-11-30
 
 ### Fixed

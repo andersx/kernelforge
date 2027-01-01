@@ -152,7 +152,8 @@ if(KF_WITH_CUDA)
     list(APPEND _kf_curfp_sources
       src/cuda/curfp/curfp_oz_engine.cu
       src/cuda/curfp/curfp_dpftrf_oz.cu
-      src/cuda/curfp/curfp_dpftrs_oz.cpp)
+      src/cuda/curfp/curfp_dpftrs_oz.cpp
+      src/cuda/curfp/curfp_dense_oz.cpp)
   endif()
   add_library(kf_curfp STATIC ${_kf_curfp_sources})
   target_include_directories(kf_curfp PUBLIC ${KF_SRC_DIR})

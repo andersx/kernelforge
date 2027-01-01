@@ -1151,6 +1151,53 @@ void rfp_potrs_oz(
 }
 
 // ---------------------------------------------------------------------------
+// Dense Ozaki-II routines
+// ---------------------------------------------------------------------------
+namespace {
+
+// Run f(handle) with the cuRFP handle of the current device and room for its workspace.
+template <class F>
+void with_oz_handle(const char *name, F f) {
+    const int dev = current_curfp_device();
+    std::lock_guard<std::mutex> lock(s_curfp_mu[dev]);
+    curfpHandle_t h = get_curfp_locked(dev);
+    require_oz_locked(h);
+    ensure_oz_memory_locked(h, 0, 0, 0);
+    check_oz_status(f(h), name);
+}
+
+}  // namespace
+
+void oz_gemm(
+    const curfp_oz::Dense &C, const curfp_oz::Dense &A, const curfp_oz::Dense &B, double alpha,
+    double beta, int mantissa_bits
+) {
+    with_oz_handle("oz_gemm", [&](curfpHandle_t h) {
+        return curfp_oz::dense_gemm(h, C, A, B, alpha, beta, mantissa_bits);
+    });
+}
+
+void oz_syrk(
+    const curfp_oz::Dense &C, const curfp_oz::Dense &A, double alpha, double beta, int mantissa_bits
+) {
+    with_oz_handle("oz_syrk", [&](curfpHandle_t h) {
+        return curfp_oz::dense_syrk(h, C, A, alpha, beta, mantissa_bits);
+    });
+}
+
+void oz_trsm(const curfp_oz::Dense &L, const curfp_oz::Dense &X, bool trans, int mantissa_bits) {
+    with_oz_handle("oz_trsm", [&](curfpHandle_t h) {
+        return curfp_oz::dense_trsm(h, L, X, trans, mantissa_bits);
+    });
+}
+
+void oz_potrf(const curfp_oz::Dense &A, int *info, int mantissa_bits) {
+    with_oz_handle("oz_potrf", [&](curfpHandle_t h) {
+        return curfp_oz::dense_potrf(h, A, info, mantissa_bits);
+    });
+}
+
+// ---------------------------------------------------------------------------
 // Ozaki-II capability, precision and cache helpers
 // ---------------------------------------------------------------------------
 int cublas_version() {

@@ -25,6 +25,7 @@
 #include "bindings/cuda/binding_utils.hpp"
 
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -488,6 +489,74 @@ void py_rfp_potrs_oz(
     py_rfp_potrs(L_rfp, B, uplo, true, min_rhs, mantissa_bits, workspace_bytes, mem_budget_bytes);
 }
 
+// ---------------------------------------------------------------------------
+// Dense Ozaki-II routines (used by kernelforge.cuda._fp64)
+// ---------------------------------------------------------------------------
+
+static curfp_oz::Dense dense(const torch::Tensor &t, const char *name) {
+    TORCH_CHECK_VALUE(
+        t.is_cuda() && t.scalar_type() == torch::kFloat64 && t.dim() == 2 && t.numel() > 0,
+        name,
+        " must be a non-empty 2-D float64 CUDA tensor"
+    );
+    constexpr int64_t kMax = std::numeric_limits<int>::max();
+    const int64_t m = t.size(0), n = t.size(1);
+    TORCH_CHECK_VALUE(m <= kMax && n <= kMax, name, " is too large");
+    double *p = t.data_ptr<double>();
+    const int rows = static_cast<int>(m), cols = static_cast<int>(n);
+    if ((n == 1 || t.stride(1) == 1) && (m == 1 || t.stride(0) >= n))
+        return {p, static_cast<long>(m == 1 ? n : t.stride(0)), rows, cols, true};
+    if ((m == 1 || t.stride(0) == 1) && (n == 1 || t.stride(1) >= m))
+        return {p, static_cast<long>(n == 1 ? m : t.stride(1)), rows, cols, false};
+    TORCH_CHECK_VALUE(false, "the rows or the columns of ", name, " must be contiguous");
+    return {};
+}
+
+static void check_square(const curfp_oz::Dense &a, const char *name) {
+    TORCH_CHECK_VALUE(a.m == a.n, name, " must be square, got (", a.m, ", ", a.n, ")");
+}
+
+static void check_bits(int mantissa_bits) {
+    TORCH_CHECK_VALUE(mantissa_bits >= 0, "mantissa_bits must be >= 0, got ", mantissa_bits);
+}
+
+void py_oz_gemm(
+    torch::Tensor C, torch::Tensor A, torch::Tensor B, double alpha, double beta, int mantissa_bits
+) {
+    const auto c = dense(C, "C"), a = dense(A, "A"), b = dense(B, "B");
+    TORCH_CHECK_VALUE(
+        c.m == a.m && c.n == b.m && a.n == b.n,
+        "C (m, n), A (m, k) and B (n, k) do not match"
+    );
+    check_bits(mantissa_bits);
+    kf::cuda::global::oz_gemm(c, a, b, alpha, beta, mantissa_bits);
+}
+
+void py_oz_syrk(torch::Tensor C, torch::Tensor A, double alpha, double beta, int mantissa_bits) {
+    const auto c = dense(C, "C"), a = dense(A, "A");
+    check_square(c, "C");
+    TORCH_CHECK_VALUE(c.m == a.m, "C (n, n) and A (n, k) do not match");
+    check_bits(mantissa_bits);
+    kf::cuda::global::oz_syrk(c, a, alpha, beta, mantissa_bits);
+}
+
+void py_oz_trsm(torch::Tensor L, torch::Tensor X, bool trans, int mantissa_bits) {
+    const auto l = dense(L, "L"), x = dense(X, "X");
+    check_square(l, "L");
+    TORCH_CHECK_VALUE(l.m == x.m, "L (n, n) and X (n, nrhs) do not match");
+    check_bits(mantissa_bits);
+    kf::cuda::global::oz_trsm(l, x, trans, mantissa_bits);
+}
+
+int py_oz_potrf(torch::Tensor A, int mantissa_bits) {
+    const auto a = dense(A, "A");
+    check_square(a, "A");
+    check_bits(mantissa_bits);
+    int info = 0;
+    kf::cuda::global::oz_potrf(a, &info, mantissa_bits);
+    return info;
+}
+
 std::tuple<int, int, int> py_cublas_version() {
     const int v = kf::cuda::global::cublas_version();
     return {v / 10000, (v / 100) % 100, v % 100};
@@ -778,6 +847,55 @@ Returns
 -------
 None
 )pbdoc"
+    );
+
+    m.def(
+        "oz_gemm",
+        kf::cuda::bindings::entry(&py_oz_gemm),
+        py::arg("C"),
+        py::arg("A"),
+        py::arg("B"),
+        py::kw_only(),
+        py::arg("alpha") = 1.0,
+        py::arg("beta") = 0.0,
+        py::arg("mantissa_bits") = 0,
+        py::call_guard<py::gil_scoped_release>(),
+        "C = alpha * A @ B.T + beta * C in place, with Ozaki-II emulated FP64."
+    );
+
+    m.def(
+        "oz_syrk",
+        kf::cuda::bindings::entry(&py_oz_syrk),
+        py::arg("C"),
+        py::arg("A"),
+        py::kw_only(),
+        py::arg("alpha") = 1.0,
+        py::arg("beta") = 0.0,
+        py::arg("mantissa_bits") = 0,
+        py::call_guard<py::gil_scoped_release>(),
+        "Lower triangle of C = alpha * A @ A.T + beta * C in place."
+    );
+
+    m.def(
+        "oz_trsm",
+        kf::cuda::bindings::entry(&py_oz_trsm),
+        py::arg("L"),
+        py::arg("X"),
+        py::kw_only(),
+        py::arg("trans") = false,
+        py::arg("mantissa_bits") = 0,
+        py::call_guard<py::gil_scoped_release>(),
+        "Solve L Y = X (or L.T Y = X) for a lower triangular L, overwriting X with Y."
+    );
+
+    m.def(
+        "oz_potrf",
+        kf::cuda::bindings::entry(&py_oz_potrf),
+        py::arg("A"),
+        py::kw_only(),
+        py::arg("mantissa_bits") = 0,
+        py::call_guard<py::gil_scoped_release>(),
+        "Lower Cholesky factor in place; returns the order of the first bad minor, or 0."
     );
 
     m.def(

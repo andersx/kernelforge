@@ -325,6 +325,12 @@ curfpStatus_t oz_opts(curfpHandle_t handle, const curfpOzOpts_t *opts, curfpOzOp
     return CURFP_STATUS_SUCCESS;
 }
 
+void dense_opts(curfpHandle_t handle, int mantissa_bits, curfpOzOpts_t *out) {
+    curfpOzOptsDefault(out);
+    out->mantissa_bits = mantissa_bits < 0 ? handle->oz_mantissa_bits : mantissa_bits;
+    out->workspace_bytes = (size_t)1 << 30;
+}
+
 }  // namespace curfp_oz
 
 extern "C" void curfpOzOptsDefault(curfpOzOpts_t *o) {
